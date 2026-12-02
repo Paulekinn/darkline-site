@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Impressum – PauLekiNn</title>
+<style>
+:root{--bg:#03070e;--fg:#f3faff;--muted:#a9c3d6;--cyan:#29e6ff;--pink:#ff3fa8;--violet:#8a5cff;--card:rgba(8,16,28,.82)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--fg)}
+body{min-height:100vh;font-family:"Segoe UI",system-ui,Arial,sans-serif;line-height:1.6;
+  background:
+    radial-gradient(900px 500px at 10% -10%,rgba(41,230,255,.14),transparent 60%),
+    radial-gradient(800px 500px at 110% 110%,rgba(255,63,168,.14),transparent 60%),
+    var(--bg);
+  display:flex;align-items:center;justify-content:center;padding:40px 16px}
+.card{position:relative;width:100%;max-width:620px;padding:44px 40px;border-radius:14px;background:var(--card)}
+.card::before{content:"";position:absolute;inset:0;border-radius:14px;padding:2px;
+  background:linear-gradient(90deg,var(--cyan),var(--violet) 50%,var(--pink));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  filter:drop-shadow(0 0 6px rgba(41,230,255,.6)) drop-shadow(0 0 10px rgba(255,63,168,.45));pointer-events:none}
+.kicker{font-size:13px;letter-spacing:6px;font-weight:600;color:var(--muted)}
+h1{font-size:clamp(34px,8vw,48px);line-height:1.1;font-weight:600;letter-spacing:3px;margin:6px 0 10px;
+  text-shadow:0 0 6px var(--cyan),0 0 18px rgba(41,230,255,.6),0 0 30px rgba(255,63,168,.4)}
+.line{height:3px;width:110px;border-radius:2px;background:linear-gradient(90deg,var(--cyan),var(--pink));box-shadow:0 0 8px var(--pink);margin-bottom:30px}
+h2{font-size:13px;letter-spacing:4px;font-weight:600;color:var(--cyan);margin:26px 0 8px}
+h2:first-of-type{margin-top:0}
+p,address{font-style:normal;font-size:17px}
+.note{font-size:14px;color:var(--muted)}
+a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--pink)}
+a:hover{color:var(--pink)}
+@media (max-width:480px){.card{padding:32px 22px}}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="kicker">PAULEKINN</div>
+  <h1>IMPRESSUM</h1>
+  <div class="line"></div>
+
+  <h2>ANGABEN GEMÄSS § 5 DDG</h2>
+  <address>
+    Paul Wiez<br>
+    c/o Darkline Performance Motorsport<br>
+    Hauptstraße 79<br>
+    32457 Porta Westfalica<br>
+    Deutschland
+  </address>
+
+  <h2>KONTAKT</h2>
+  <p>E-Mail: <a href="mailto:paulekinn@live.de">paulekinn@live.de</a></p>
+
+  <p class="note" style="margin-top:26px">Dieses Impressum gilt für den Twitch-Kanal twitch.tv/paulekinn sowie die zugehörigen Social-Media-Profile.</p>
+</main>
+</body>
+</html>
