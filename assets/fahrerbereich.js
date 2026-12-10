@@ -86,7 +86,17 @@
     ? `<span class="fb-zu">Anfrage gestellt</span><button type="button" class="fb-abmelden" data-serie-aktion="serie-anfrage-zurueck" data-serie="${esc(s.id)}">Zurückziehen</button>`
     : `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anfragen" data-serie="${esc(s.id)}">Beitritt anfragen</button>`);
   // Fahrzeug für die Season: Pflicht, wenn die Season eine Liste erlaubter Modelle hat. Ein Wechsel später nur nach den Regeln der Season.
-  const modellAuswahl = (s, wert = "") => ((s.modelle || []).length ? `<select data-modell aria-label="Fahrzeug wählen"><option value="">Fahrzeug wählen</option>${s.modelle.map((m) => `<option value="${esc(m)}"${m === wert ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>` : "");
+  const modellAuswahl = (s, wert = "") => ((s.modelle || []).length ? `<select data-modell aria-label="Fahrzeug wählen"><option value="">Fahrzeug wählen</option>${s.modelle.map((m) => `<option value="${esc(m)}"${(s.modellKlassen || {})[m] ? ` data-klasse="${esc(s.modellKlassen[m])}"` : ""}${m === wert ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>` : "");
+  // Multiclass: Nach der Wahl der Fahrzeugklasse stehen nur noch die Fahrzeuge dieser Klasse zur Wahl.
+  // Fahrzeuge ohne bekannte Klasse (data-klasse fehlt) bleiben immer sichtbar.
+  document.addEventListener("change", (e) => {
+    const klasse = e.target.closest && e.target.closest('select[id^="fz-"]');
+    if (!klasse) return;
+    const modell = klasse.parentElement.querySelector("select[data-modell]");
+    if (!modell) return;
+    for (const o of modell.options) o.hidden = !!(o.value && klasse.value && o.dataset.klasse && o.dataset.klasse !== klasse.value);
+    if (modell.selectedOptions[0] && modell.selectedOptions[0].hidden) modell.value = "";
+  });
   const seasonKnopf = (s) => `${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Für die Season anmelden</button>`;
   // Eigenes Fahrzeug in einer Season und Wechsel
   function fahrzeugZeile(s) {

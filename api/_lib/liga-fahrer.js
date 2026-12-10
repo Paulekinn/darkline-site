@@ -247,6 +247,7 @@ async function serieAnmelden(s, profil, body, alle, kat) {
   formulaIratingPruefen(serie, profil);
   // Das Fahrzeug wird vor der Anmeldung geprüft, damit niemand ohne Auto in der Season steht.
   F.modellPruefen(serie, String(body.modell || ""));
+  F.klassePruefen(serie, String(body.modell || ""), fahrzeugklasseWaehlen(serie.fahrzeugklassen || [], String(body.fahrzeugklasse || "")));
   const pfad = A.mitgliedPfad(serie.id, s.id, fahrzeugklasseWaehlen(serie.fahrzeugklassen || [], String(body.fahrzeugklasse || "")), profil.iracingName);
   await F.waehlen(serie, s.id, String(body.modell || ""), profil.iracingName);
   await blobPut(pfad, "1", "text/plain");
@@ -265,6 +266,7 @@ async function serieAnfragen(s, profil, body, alle, kat) {
   if (alle.some((e) => e.typ === "serie" && e.serieId === serie.id && e.discordId === s.id)) return;
   if (await Anfragen.lesen(serie.id, s.id)) return;
   formulaIratingPruefen(serie, profil);
+  F.klassePruefen(serie, String(body.modell || ""), fahrzeugklasseWaehlen(serie.fahrzeugklassen || [], String(body.fahrzeugklasse || "")));
   const anfrage = {
     name: profil.iracingName, custId: profil.custId || "", irating: A.iratingFuer(profil, serie.kategorie) ?? profil.irating ?? null,
     fahrzeugklasse: fahrzeugklasseWaehlen(serie.fahrzeugklassen || [], String(body.fahrzeugklasse || "")),

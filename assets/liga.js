@@ -552,6 +552,17 @@
     regelnAnhaengen(s);
   }
 
+  // Multiclass: Nach der Wahl der Fahrzeugklasse stehen nur noch die Fahrzeuge dieser Klasse zur Wahl.
+  // Fahrzeuge ohne bekannte Klasse (data-klasse fehlt) bleiben immer sichtbar.
+  document.addEventListener("change", (e) => {
+    const klasse = e.target.closest && e.target.closest('select[id^="fz-"]');
+    if (!klasse) return;
+    const modell = klasse.parentElement.querySelector("select[data-modell]");
+    if (!modell) return;
+    for (const o of modell.options) o.hidden = !!(o.value && klasse.value && o.dataset.klasse && o.dataset.klasse !== klasse.value);
+    if (modell.selectedOptions[0] && modell.selectedOptions[0].hidden) modell.value = "";
+  });
+
   /* ---------- Serien: Anmeldung, Karten und Übersicht ---------- */
   let fahrerStand = null;
   const FARBEN = ["rot", "blau", "lila", "gruen", "gelb", "tuerkis"];
@@ -599,7 +610,8 @@
     const auswahl = klassen.length > 1 ? `<select id="fz-${esc(s.id)}" class="liga-auswahl" aria-label="Fahrzeugklasse wählen"><option value="">Klasse</option>${klassen.map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join("")}</select>` : "";
     // Fahrzeugwahl der Season: Die erlaubten Modelle kommen mit dem Fahrerstand.
     const modelle = (eigen && eigen.modelle) || [];
-    const modell = modelle.length ? `<select data-modell class="liga-auswahl" aria-label="Fahrzeug wählen"><option value="">Fahrzeug wählen</option>${modelle.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join("")}</select>` : "";
+    const zuKlasse = (eigen && eigen.modellKlassen) || {};
+    const modell = modelle.length ? `<select data-modell class="liga-auswahl" aria-label="Fahrzeug wählen"><option value="">Fahrzeug wählen</option>${modelle.map((m) => `<option value="${esc(m)}"${zuKlasse[m] ? ` data-klasse="${esc(zuKlasse[m])}"` : ""}>${esc(m)}</option>`).join("")}</select>` : "";
     return s.aufAnfrage
       ? `${auswahl}${modell}<button type="button" class="liga-melden" data-serie-aktion="serie-anfragen" data-serie="${esc(s.id)}">Beitritt anfragen</button>`
       : `${auswahl}${modell}<button type="button" class="liga-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Jetzt anmelden</button>`;

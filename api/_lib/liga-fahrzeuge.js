@@ -59,6 +59,12 @@ function modellPruefen(serie, modell) {
   if (!treffer) throw new Hinweis("Bitte wähle dein Fahrzeug für diese Season aus.");
   return treffer;
 }
+// Multiclass: Das gewählte Fahrzeug muss zur gewählten Fahrzeugklasse passen (soweit die Zuordnung es kennt).
+function klassePruefen(serie, modell, klasse) {
+  if (!modell || !klasse) return;
+  const gehoert = require("./fahrzeugklassen").zuordnen(serie.fahrzeugklassen || [], serie.modelle || [])[modellPruefen(serie, modell)];
+  if (gehoert && gehoert !== klasse) throw new Hinweis(`Der ${modell} gehört zur Klasse ${gehoert}. Bitte wähle ein Fahrzeug aus der Klasse ${klasse}.`);
+}
 const freiUebrig = (serie, eintrag) => Math.max(0, (serie.freieWechsel || 0) - ((eintrag && eintrag.wechsel) || []).filter((w) => w.art === "frei").length);
 
 const lesen = async (serieId, discordId) => { const t = await blobGet(pfad(serieId, discordId)); return t ? JSON.parse(t) : null; };
@@ -123,4 +129,4 @@ function abweichungen(ergebnis, discordVon, fahrzeuge) {
   });
 }
 
-module.exports = { automatisch, alleAbgleichen, pruefeModelle, gleichesModell, modellPruefen, freiUebrig, lesen, derSerie, offeneAntraege, waehlen, wechseln, entscheiden, setzen, loeschen, abweichungen };
+module.exports = { klassePruefen, automatisch, alleAbgleichen, pruefeModelle, gleichesModell, modellPruefen, freiUebrig, lesen, derSerie, offeneAntraege, waehlen, wechseln, entscheiden, setzen, loeschen, abweichungen };

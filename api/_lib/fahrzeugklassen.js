@@ -25,4 +25,12 @@ function passende(klassen, fahrzeuge) {
   return [...new Set(fahrzeuge.map((n) => String(n || "").trim()).filter((n) => n && regeln.some((passt) => passt(n))))].sort((a, b) => a.localeCompare(b, "de"));
 }
 
-module.exports = { NAMEN, passende };
+// Multiclass: welches erlaubte Fahrzeug zu welcher Fahrzeugklasse der Season gehört, als { Modell: Klasse }.
+// Klassen, die hier keine Regel haben, und Fahrzeuge ohne Treffer fehlen in der Zuordnung, sie stehen dann bei jeder Klasse zur Wahl.
+function zuordnen(klassen, modelle) {
+  const regeln = KLASSEN.filter(([k]) => klassen.includes(k));
+  if (klassen.length < 2 || !regeln.length) return {};
+  return Object.fromEntries((modelle || []).map((m) => [m, (regeln.find(([, passt]) => passt(m)) || [])[0]]).filter(([, k]) => k));
+}
+
+module.exports = { NAMEN, passende, zuordnen };
