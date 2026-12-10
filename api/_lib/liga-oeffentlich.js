@@ -4,11 +4,33 @@ const P = require("./liga-profil");
 const R = require("./liga-reports");
 const { eventReihe } = require("./liga-events");
 const Community = require("./liga-community");
+const A = require("./liga-anmeldung");
+const { blobList } = require("./blob");
+
+// Wie viele Fahrer gemeldet sind, nur als Zahl und je Fahrzeugklasse. Seasons zählen die Season-Anmeldungen,
+// Events die Anmeldungen zu ihren Rennen (ohne Abmeldungen). Namen bleiben intern.
+async function anmeldezahlen(serien, rennen) {
+  const [mitglieder, anmeldungen, abmeldungen] = await Promise.all(["liga/serien/", "liga/anmeldungen/", "liga/abmeldungen/"].map((p) => blobList(p).then((l) => l.map(A.leseEintrag).filter(Boolean))));
+  const ab = new Set(abmeldungen.map((e) => `${e.rennenId}/${e.discordId}`));
+  const serieVon = new Map(rennen.map((r) => [r.id, r.serie]));
+  const je = new Map();
+  const zaehle = (serieId, e) => { if (!je.has(serieId)) je.set(serieId, new Map()); je.get(serieId).set(e.discordId, e.fahrzeugklasse || ""); };
+  const typ = new Map(serien.map((s) => [s.id, s.typ]));
+  mitglieder.forEach((e) => { if (typ.get(e.serieId) && typ.get(e.serieId) !== "event") zaehle(e.serieId, e); });
+  anmeldungen.forEach((e) => { const sid = serieVon.get(e.rennenId); if (typ.get(sid) === "event" && !ab.has(`${e.rennenId}/${e.discordId}`)) zaehle(sid, e); });
+  return Object.fromEntries([...je].map(([id, fahrer]) => {
+    const klassen = {};
+    for (const k of fahrer.values()) if (k) klassen[k] = (klassen[k] || 0) + 1;
+    return [id, { gesamt: fahrer.size, klassen }];
+  }));
+}
 
 module.exports = async (req, res) => {
   if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });
   const { serien, rennen, einstellungen } = await D.katalog(false);
   const antwort = { serien, rennen: rennen.map(D.oeffentlichesRennen), kopfbildVersion: einstellungen.kopfbildVersion || 0 };
+  // Ein Fehler beim Zählen blendet nur die Zahlen aus.
+  antwort.angemeldet = await anmeldezahlen(serien, rennen).catch((e) => { console.warn("Anmeldezahlen:", e.message); return {}; });
   // Kommende Community-Rennen für die Übersicht. Ein Fehler hier blendet nur den Abschnitt aus.
   if (!(req.query || {}).serie) {
     const liste = await Community.alle(false).catch(() => []);

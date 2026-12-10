@@ -366,6 +366,15 @@
 
   // Öffentliche Zusatzangaben je anonymer Kennung
   let fahrerProfile = {};
+  // Anmeldezahlen je Serie ({ gesamt, klassen }), erst ab ANMELDUNG_AB Fahrern sichtbar, damit eine fast leere Season nicht abschreckt.
+  let anmeldeZahlen = {};
+  const ANMELDUNG_AB = 3;
+  const angemeldetText = (id, mitKlassen) => {
+    const z = anmeldeZahlen[id];
+    if (!z || z.gesamt < ANMELDUNG_AB) return "";
+    const klassen = Object.entries(z.klassen || {});
+    return `${z.gesamt} Fahrer${mitKlassen && klassen.length > 1 ? ` (${klassen.map(([k, n]) => `${k} ${n}`).join(" · ")})` : ""}`;
+  };
   // Mit Kennung führt der Name zum Profil, bei älteren Tabellen ohne Kennung öffnet er die Karte.
   function fahrerLink(klasseId, pos, name, pid) {
     const p = (pid && fahrerProfile[pid]) || {};
@@ -522,6 +531,7 @@
     const daten = [
       ["Anmeldung", esc(anmeldung)],
       ["Umfang", esc(event ? "Einzelrennen" : `${s.rennenGesamt} Rennen${s.gewerteteRennen < s.rennenGesamt ? `, beste ${s.gewerteteRennen} zählen` : ""}`)],
+      angemeldetText(s.id, true) ? ["Angemeldet", esc(angemeldetText(s.id, true))] : null,
       fzKlassen ? [(s.fahrzeugklassen || []).length > 1 ? "Fahrzeugklassen" : "Fahrzeugklasse", `<span class="liga-poster-klassen">${fzKlassen}</span>`] : null,
       klassen ? ["Fahrerklassen", `<span class="liga-poster-klassen">${klassen}</span>`] : null,
     ].filter(Boolean);
@@ -658,7 +668,7 @@
         <h3><a href="${serienLink(s)}">${esc(s.name)}</a></h3>
         ${s.beschreibung ? `<p>${esc(s.beschreibung)}</p>` : ""}
         <div class="liga-poster-klassen">${klassen}</div>
-        <dl class="liga-poster-daten"><div><dt>Umfang</dt><dd>${esc(umfang)}</dd></div><div><dt>Nächstes Rennen</dt><dd>${naechstes ? `${esc(terminText(naechstes))} · ${esc(naechstes.strecke || naechstes.titel)}` : "Termine folgen"}</dd></div></dl>
+        <dl class="liga-poster-daten"><div><dt>Umfang</dt><dd>${esc(umfang)}</dd></div>${angemeldetText(s.id, true) ? `<div><dt>Angemeldet</dt><dd>${esc(angemeldetText(s.id, true))}</dd></div>` : ""}<div><dt>Nächstes Rennen</dt><dd>${naechstes ? `${esc(terminText(naechstes))} · ${esc(naechstes.strecke || naechstes.titel)}` : "Termine folgen"}</dd></div></dl>
         <div class="liga-serie-aktion">${s.status === "geplant"
           // Geplante Serien haben noch keine Tabelle: der Link zur Serie wird der Hauptknopf.
           ? `<a class="liga-melden zweit" href="${serienLink(s)}">${s.typ === "event" ? "Infos" : "Details"}</a>${serienAktion(s)}`
@@ -833,11 +843,14 @@
     // Nur Zahlen über null zeigen, sonst wirkt die Liga zwischen den Saisons leer.
     const inPlanung = aktiv.length - imBetrieb(aktiv);
     const klassenMax = Math.max(0, ...aktiv.filter((s) => !s.ohneKlassen).map((s) => (s.klassen || []).length));
+    // Anmeldungen in laufenden Serien und Events: wer in zwei Serien fährt, zählt zweimal, deshalb „Anmeldungen“ statt „Fahrer“
+    const gemeldetGesamt = aktiv.reduce((n, s) => n + ((anmeldeZahlen[s.id] || {}).gesamt || 0), 0);
     const fakten = [
       [imBetrieb(aktiv), imBetrieb(aktiv) === 1 ? "Aktive Serie" : "Aktive Serien"],
       [inPlanung, inPlanung === 1 ? "Serie in Planung" : "Serien in Planung"],
       [termine.length, termine.length === 1 ? "Geplantes Rennen" : "Geplante Rennen"],
       [klassenMax, "iRating-Klassen"],
+      [gemeldetGesamt >= ANMELDUNG_AB ? gemeldetGesamt : 0, gemeldetGesamt === 1 ? "Anmeldung" : "Anmeldungen"],
     ].filter(([n]) => n > 0);
     $("liga-fortschritt").innerHTML = fakten.length ? `<div class="liga-fakten">${fakten.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("")}</div>` : "";
     hochzaehlen($("liga-fortschritt").querySelectorAll(".liga-fakten b"));
@@ -971,6 +984,7 @@
   Promise.all([lade(`api/liga?r=oeffentlich${kennung ? `&serie=${encodeURIComponent(kennung)}` : ""}`), lade("api/liga?r=fahrer")]).then(([daten, fahrer]) => {
     fahrerStand = fahrer;
     fahrerProfile = (daten && daten.fahrerprofile) || {};
+    anmeldeZahlen = (daten && daten.angemeldet) || {};
     const serien = (daten && daten.serien) || [];
     const rennen = (daten && daten.rennen) || [];
     const s = kennung && serien.find((x) => x.id === kennung);
