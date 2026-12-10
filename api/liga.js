@@ -10,6 +10,8 @@ const wachhalten = async (req, res) => {
   await blobGet("wachhalten");
   await Renntag.erinnern().catch((e) => console.error("Liga-Erinnerung:", e.message));
   await DiscordEvents.abgleichen().catch((e) => console.error("Discord-Events:", e.message));
+  // Automatische Fahrzeuglisten der Seasons mit Garage 61 abgleichen
+  await require("./_lib/liga-fahrzeuge").alleAbgleichen().catch((e) => console.error("Fahrzeuglisten:", e.message));
   // Wer den Discord verlassen hat und zurückkommt, bekommt Rolle und Namen wieder.
   await require("./_lib/liga-discord").alleAbgleichen().catch((e) => console.error("Discord-Rollen:", e.message));
   return res.status(200).json({ ok: true });

@@ -8,7 +8,7 @@ const { Hinweis } = D;
 
 const WURZEL = "liga/daten/fahrzeuge/";
 const pfad = (serieId, discordId) => `${WURZEL}${D.brauchtId(serieId)}/${D.brauchtId(discordId)}.json`;
-const MAX_MODELLE = 60;
+const MAX_MODELLE = 150;
 
 // Liste der erlaubten Modelle aus dem Admin-Formular: eine Zeile je Modell, doppelte fallen weg.
 function pruefeModelle(eingabe) {
@@ -17,6 +17,33 @@ function pruefeModelle(eingabe) {
   const eindeutig = liste.filter((m, i) => liste.findIndex((x) => x.toLowerCase() === m.toLowerCase()) === i);
   if (eindeutig.length > MAX_MODELLE) throw new Hinweis(`Bitte höchstens ${MAX_MODELLE} Fahrzeuge eintragen.`);
   return eindeutig;
+}
+
+// Automatische Fahrzeugliste: Sind Klassen gewählt, gelten alle passenden Fahrzeuge aus Garage 61 plus die Zusätze von Hand.
+// Liefert die Serie mit neuer Liste „modelle“, oder unverändert, wenn keine Klassen gewählt sind.
+async function automatisch(serie, fahrzeuge) {
+  if (!(serie.modelleKlassen || []).length) return serie;
+  const namen = fahrzeuge || [...(await require("./g61").cars()).values()];
+  const modelle = pruefeModelle([...require("./fahrzeugklassen").passende(serie.modelleKlassen, namen), ...(serie.modelleZusatz || [])]);
+  const gleich = JSON.stringify(modelle) === JSON.stringify(serie.modelle || []);
+  return gleich ? serie : { ...serie, modelle, modelleStand: new Date().toISOString() };
+}
+
+// Täglicher Abgleich (api/liga.js): neue Fahrzeuge kommen dazu, weggefallene fliegen raus. Beendete Serien bleiben, wie sie sind.
+// Bereits gemeldete Fahrer behalten ihr Modell, auch wenn es aus der Liste fällt.
+async function alleAbgleichen() {
+  const { serien } = await D.katalog(true, true);
+  const betroffen = serien.filter((s) => s.status !== "beendet" && (s.modelleKlassen || []).length);
+  if (!betroffen.length) return 0;
+  const namen = [...(await require("./g61").cars()).values()];
+  let geaendert = 0;
+  for (const s of betroffen) {
+    const roh = JSON.parse((await blobGet(`liga/daten/serien/${D.brauchtId(s.id)}.json`)) || "null");
+    if (!roh) continue;
+    const neu = await automatisch(roh, namen);
+    if (neu !== roh) { await D.serieSpeichern(s.id, neu); geaendert++; }
+  }
+  return geaendert;
 }
 
 // Ob ein Fahrzeug aus der iRacing-Datei dem gemeldeten Modell entspricht. Groß- und Kleinschreibung, Leer- und Sonderzeichen zählen nicht.
@@ -96,4 +123,4 @@ function abweichungen(ergebnis, discordVon, fahrzeuge) {
   });
 }
 
-module.exports = { pruefeModelle, gleichesModell, modellPruefen, freiUebrig, lesen, derSerie, offeneAntraege, waehlen, wechseln, entscheiden, setzen, loeschen, abweichungen };
+module.exports = { automatisch, alleAbgleichen, pruefeModelle, gleichesModell, modellPruefen, freiUebrig, lesen, derSerie, offeneAntraege, waehlen, wechseln, entscheiden, setzen, loeschen, abweichungen };

@@ -18,7 +18,7 @@ const PORT = Number(process.env.PORT || 8146);
 
 Object.assign(process.env, {
   SESSION_SECRET: "vorschau-geheimnis-mit-mindestens-32-zeichen!!", SUPABASE_URL: "https://projekt.supabase.co/", SUPABASE_SECRET_KEY: "sb_secret_test",
-  DISCORD_BOT_TOKEN: "x", DISCORD_GUILD_ID: "1", LIGA_ROLLE_INTERESSENT: "2", LIGA_ROLLE_FAHRER: "3", LIGA_DISCORD_WEBHOOK_TEAM: "https://discord.com/api/webhooks/test/team",
+  DISCORD_BOT_TOKEN: "x", GARAGE61_TOKEN: "demo", DISCORD_GUILD_ID: "1", LIGA_ROLLE_INTERESSENT: "2", LIGA_ROLLE_FAHRER: "3", LIGA_DISCORD_WEBHOOK_TEAM: "https://discord.com/api/webhooks/test/team",
 });
 
 /* ---------- Supabase-Attrappe wie in den Tests, Discord wird nur mitgeschrieben ---------- */
@@ -26,6 +26,11 @@ const zeilen = new Map();
 const echterFetch = global.fetch; // nur für das Titelbild der Live-Seite
 global.fetch = async (url, o = {}) => {
   const u = new URL(url);
+  // Garage 61: kleine erfundene Fahrzeugliste für die automatische Fahrzeugwahl
+  if (u.hostname === "garage61.net" && u.pathname.endsWith("/cars")) {
+    const namen = ["BMW M4 GT3 EVO", "Porsche 911 GT3 R (992)", "Ferrari 296 GT3", "Mercedes-AMG GT3 2020", "Porsche 911 GT3 Cup (992)", "BMW M4 G82 GT4 EVO", "Aston Martin Vantage GT4", "Dallara P217", "Ligier JS P320"];
+    return { ok: true, status: 200, json: async () => ({ items: namen.map((name, i) => ({ id: i + 1, name })) }), text: async () => "" };
+  }
   if (u.hostname !== "projekt.supabase.co") {
     if (o.body) { try { const b = JSON.parse(o.body); if (b.content || b.embeds) console.log(`[DISCORD] ${u.pathname} ${b.content ? `→ ${b.content}` : `→ Karte: ${b.embeds[0].title}`}`); } catch (e) { /* kein JSON */ } }
     return { ok: true, status: 200, json: async () => ({ id: "kanal" }), text: async () => "{}", arrayBuffer: async () => new ArrayBuffer(0) };

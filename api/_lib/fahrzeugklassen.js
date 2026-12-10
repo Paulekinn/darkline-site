@@ -1,0 +1,28 @@
+// Fahrzeugklassen für die automatische Fahrzeugliste einer Season: Name der Klasse und Erkennung am iRacing-Fahrzeugnamen (wie in Garage 61).
+// Dieselbe Liste steht in assets/liga-admin.js (FAHRZEUGKLASSEN) für die Knöpfe im Formular. Bei Änderungen beide anpassen.
+const KLASSEN = [
+  ["GT3", (n) => /\bGT3\b/i.test(n) && !/\bCup\b/i.test(n)],
+  ["GT4", (n) => /\bGT4\b/i.test(n)],
+  ["GTP", (n) => /\bGTP\b|Hybrid V8|\b963\b|\b499P\b|ARX-06|V-Series\.R/i.test(n)],
+  ["LMP2", (n) => /\bLMP2\b|\bP217\b/i.test(n)],
+  ["LMP3", (n) => /\bLMP3\b|\bP320\b/i.test(n)],
+  ["TCR", (n) => /\bTCR\b/i.test(n)],
+  ["F4", (n) => /\bF4\b/i.test(n)],
+  ["Formula Renault 2.0", (n) => /Formula Renault 2\.0|\bFR ?2\.0\b/i.test(n)],
+  ["Formula Ford / FF1600", (n) => /\bFF1600\b|Formula Ford/i.test(n)],
+  ["Formula Vee", (n) => /Formula Vee/i.test(n)],
+  ["Super Formula Lights", (n) => /Super Formula Lights|\bSF ?Lights\b|\bSF23 Lights\b/i.test(n)],
+  ["Super Formula", (n) => /Super Formula|\bSF ?23\b|\bSF ?19\b/i.test(n) && !/Lights/i.test(n)],
+  ["F3", (n) => /\bF3\b|Formula 3|Dallara F3|FIA F3/i.test(n)],
+  ["IndyCar (IR-18)", (n) => /\bIR-?18\b|IndyCar/i.test(n)],
+  ["Formel 1", (n) => /\bW1[2-4]\b|\bFW31\b|\bMP4-30\b|\bF1\b|Formula 1/i.test(n)],
+];
+const NAMEN = KLASSEN.map(([k]) => k);
+
+// Alle Fahrzeuge aus der Liste, die zu einer der Klassen gehören, alphabetisch
+function passende(klassen, fahrzeuge) {
+  const regeln = KLASSEN.filter(([k]) => klassen.includes(k)).map(([, passt]) => passt);
+  return [...new Set(fahrzeuge.map((n) => String(n || "").trim()).filter((n) => n && regeln.some((passt) => passt(n))))].sort((a, b) => a.localeCompare(b, "de"));
+}
+
+module.exports = { NAMEN, passende };

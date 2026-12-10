@@ -578,6 +578,22 @@
     Dirt_Road: ["Pro 4", "Pro 2", "Rallycross", "Rally"],
     Dirt_Oval: ["Sprint Car", "Late Model", "Modified", "Street Stock", "Midget"],
   };
+  // Fahrzeugwahl: Klassen automatisch (täglich mit Garage 61 abgeglichen) plus Fahrzeuge von Hand.
+  // Ohne gewählte Klasse ist das Textfeld die ganze Liste, mit Klassen nur die Zusätze.
+  function modelleFeld(w) {
+    const klassen = w.modelleKlassen || [];
+    const liste = (v) => (Array.isArray(v) ? v.join("\n") : v || "");
+    const aktuell = Array.isArray(w.modelle) ? w.modelle : [];
+    const info = !klassen.length ? ""
+      : aktuell.length && w.modelleStand ? `<details class="a-hinweis"><summary>Aktuell erlaubt: ${aktuell.length} Fahrzeuge · zuletzt geändert am ${esc(datumKurz(String(w.modelleStand).slice(0, 10)))}</summary>${esc(aktuell.join(", "))}</details>`
+      : '<small class="a-hinweis">Die Fahrzeuge werden beim Speichern aus Garage 61 geholt.</small>';
+    return `<div class="a-feld breit"><label>Alle Fahrzeuge dieser Klassen erlauben (automatisch, täglich mit Garage 61 abgeglichen)</label>
+        <div class="a-chips">${FAHRZEUGKLASSEN.map(([k]) => `<label class="a-chip-wahl"><input type="checkbox" name="mk" value="${esc(k)}"${klassen.includes(k) ? " checked" : ""}><span>${esc(k)}</span></label>`).join("")}</div>
+        ${info}<small class="a-hinweis">Neue Fahrzeuge kommen automatisch dazu, weggefallene fliegen raus. Wer schon gemeldet ist, behält sein Auto.</small></div>
+      ${feld("Fahrzeuge von Hand (eins pro Zeile)", `<textarea name="modelle" id="s-modelle" style="min-height:70px" placeholder="BMW M4 GT3&#10;Porsche 911 GT3 R (992)">${esc(klassen.length ? liste(w.modelleZusatz) : liste(w.modelle))}</textarea><small class="a-hinweis">Mit Klassen oben: zusätzlich erlaubte Fahrzeuge. Ohne Klassen: die komplette Liste, leer = keine Fahrzeugwahl.</small>`, true)}
+      <div class="a-feld breit"><label>Fahrzeug von Hand hinzufügen</label><div class="a-leiste"><input id="s-modell-neu" list="a-modelle" autocomplete="off" placeholder="Name aus iRacing"><datalist id="a-modelle">${(fahrzeugListe || []).map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist><button type="button" class="a-knopf zweit klein" data-modell-neu="1">Hinzufügen</button><button type="button" class="a-knopf zweit klein" data-modelle-laden="1">${fahrzeugListe ? "Liste neu laden" : "Liste aus Garage 61 laden"}</button></div><small class="a-hinweis" id="s-modelle-status" role="status">${fahrzeugListe ? `${fahrzeugListe.length} Fahrzeuge aus Garage 61 geladen. Tippe einen Teil des Namens und wähle aus den Vorschlägen.` : ""}</small></div>`;
+  }
+
   function fahrzeugklassenFeld(w) {
     const gewaehlt = w.fahrzeugklassen || [];
     const liste = KLASSEN_AUSWAHL[w.kategorie] || KLASSEN_AUSWAHL.Sports_Car;
@@ -650,8 +666,7 @@
       <div class="a-felder" id="s-voraussetzungen"${w.aufAnfrage ? "" : " hidden"}>${feld("Voraussetzungen (öffentlich sichtbar, leer lassen ohne)", `<textarea name="voraussetzungen" maxlength="400" style="min-height:60px" placeholder="z. B. iRating ab 1.500, Teilnahme am Pre-Test">${esc(w.voraussetzungen || "")}</textarea>`, true)}</div>
       <p class="a-hinweis">Anfragen erscheinen im Cockpit und im Rennleitungs-Kanal. Gäste für einzelne Rennen gibt es in einer privaten Season nicht.</p></div>
       <div class="a-felder">
-        ${feld("Erlaubte Fahrzeuge (eins pro Zeile, leer = keine Fahrzeugwahl)", `<textarea name="modelle" id="s-modelle" style="min-height:90px" placeholder="BMW M4 GT3&#10;Porsche 911 GT3 R (992)">${esc(Array.isArray(w.modelle) ? w.modelle.join("\n") : w.modelle || "")}</textarea>`, true)}
-        <div class="a-feld breit"><label>Fahrzeug hinzufügen</label><div class="a-leiste"><input id="s-modell-neu" list="a-modelle" autocomplete="off" placeholder="Name aus iRacing"><datalist id="a-modelle">${(fahrzeugListe || []).map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist><button type="button" class="a-knopf zweit klein" data-modell-neu="1">Hinzufügen</button>${fahrzeugListe ? "" : '<button type="button" class="a-knopf zweit klein" data-modelle-laden="1">Liste aus Garage 61 laden</button>'}</div><div class="a-leiste"><span class="a-beschriftung">Ganze Klasse</span>${FAHRZEUGKLASSEN.map(([k]) => `<button type="button" class="a-knopf zweit klein" data-modell-klasse="${k}">${k}</button>`).join("")}</div><small class="a-hinweis" id="s-modelle-status" role="status">${fahrzeugListe ? `${fahrzeugListe.length} Fahrzeuge aus Garage 61 geladen. Tippe einen Teil des Namens, etwa „GT3“, und wähle aus den Vorschlägen.` : ""}</small></div>
+        ${modelleFeld(w)}
         ${feld("Freie Fahrzeugwechsel je Fahrer", eingabe("freieWechsel", w.freieWechsel ?? 0, 'type="number" min="0" max="10"'))}
       </div><p class="a-hinweis">Mit Fahrzeugliste wählt jeder Fahrer bei der Anmeldung sein Modell. Weitere Wechsel als die freien nur mit eurer Zustimmung. Fährt jemand ein anderes Auto als gemeldet, erscheint das nach dem Einlesen im Cockpit.</p>`)}
       ${abschnittForm(3, "Klassen", `<label class="a-check"><input type="checkbox" name="ohneKlassen" id="s-ohne-klassen"${w.ohneKlassen ? " checked" : ""}> Keine Klassen nach iRating: alle fahren in einer gemeinsamen Wertung, bei Multiclass je Fahrzeugklasse</label>
@@ -1856,6 +1871,7 @@
     if (b.dataset.modelleLaden || b.dataset.modellKlasse) {
       // Formular-Eingaben bleiben erhalten: Das Formular wird nicht neu gezeichnet, die Rückmeldung steht direkt neben dem Knopf.
       const status = document.getElementById("s-modelle-status");
+      if (b.dataset.modelleLaden) fahrzeugListe = null; // „Liste neu laden“ holt immer frisch
       if (!fahrzeugListe) {
         b.disabled = true;
         status.textContent = "Lade Fahrzeuge aus Garage 61 …";
@@ -1866,8 +1882,8 @@
         const dl = document.getElementById("a-modelle");
         if (dl) dl.innerHTML = fahrzeugListe.map((n) => `<option value="${esc(n)}"></option>`).join("");
         const laden = document.querySelector("[data-modelle-laden]");
-        if (laden) laden.remove();
-        status.textContent = `${fahrzeugListe.length} Fahrzeuge aus Garage 61 geladen. Tippe einen Teil des Namens, etwa „GT3“, und wähle aus den Vorschlägen.`;
+        if (laden) laden.textContent = "Liste neu laden";
+        status.textContent = `${fahrzeugListe.length} Fahrzeuge aus Garage 61 geladen. Tippe einen Teil des Namens und wähle aus den Vorschlägen.`;
       }
       if (!b.dataset.modellKlasse) { const feldNeu = document.getElementById("s-modell-neu"); if (feldNeu) feldNeu.focus(); return; }
       // Ganze Klasse: alle passenden Modelle anhängen, schon eingetragene bleiben einmalig
@@ -2034,6 +2050,9 @@
       // Fahrzeugklassen aus der Auswahl und der freien Eingabe, ohne doppelte
       w.fahrzeugklassen = [...new Set([...fd.getAll("fk"), ...String(w.fkWeitere || "").split(",")].map((x) => x.trim()).filter(Boolean))];
       delete w.fk; delete w.fkWeitere;
+      // Automatische Fahrzeugliste: mit Klassen ist das Textfeld nur der Zusatz, die Liste rechnet der Server aus.
+      w.modelleKlassen = fd.getAll("mk"); delete w.mk;
+      w.modelleZusatz = w.modelleKlassen.length ? w.modelle : "";
       // Eingaben merken, damit sie bei einem Fehler im Formular stehen bleiben
       form.werte = { ...w, punkte: String(w.punkte).split(/[\s,;]+/).filter(Boolean) };
       // Nach dem Speichern steht man im Reiter, in den die Serie jetzt gehört.

@@ -308,7 +308,12 @@ const aktionen = {
     // Die Einrichtung der Sichtung steht im eigenen Menüpunkt. Das Season-Formular schickt sie nicht mit, sie bleibt erhalten.
     const gespeichert = b.id && D.istId(b.id) ? JSON.parse((await blobGet(`liga/daten/serien/${b.id}.json`)) || "{}") : {};
     const sichtung = Object.fromEntries(D.SICHTUNG_FELDER.filter((k) => gespeichert[k] !== undefined && (b.serie || {})[k] === undefined).map((k) => [k, gespeichert[k]]));
-    const daten = D.pruefeSerie({ ...sichtung, ...(b.serie || {}) });
+    let daten = D.pruefeSerie({ ...sichtung, ...(b.serie || {}) });
+    // Automatische Fahrzeugliste gleich beim Speichern holen. Antwortet Garage 61 nicht, bleibt die bisherige Liste, der tägliche Abgleich holt es nach.
+    if (daten.modelleKlassen.length) {
+      try { daten = await require("./liga-fahrzeuge").automatisch({ ...daten, modelle: gespeichert.modelle || [], modelleStand: gespeichert.modelleStand || "" }); }
+      catch (e) { console.warn("Fahrzeugliste:", e.message); daten = { ...daten, modelle: gespeichert.modelle || daten.modelleZusatz, modelleStand: gespeichert.modelleStand || "" }; }
+    }
     let id = b.id;
     if (id) {
       const bisher = serieFinden(kat, D.brauchtId(id));

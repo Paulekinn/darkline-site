@@ -98,6 +98,11 @@ function pruefeSerie(e) {
     ...pruefeEinstufung(e, klassen, ohneKlassen),
     // Fahrzeugwahl: erlaubte Modelle (leer = keine Wahl) und freie Wechsel je Fahrer und Season
     modelle: require("./liga-fahrzeuge").pruefeModelle(e.modelle),
+    // Automatische Fahrzeugliste: alle Garage-61-Fahrzeuge dieser Klassen plus die Zusätze von Hand.
+    // Die Liste „modelle“ errechnet der Server beim Speichern und im täglichen Abgleich (liga-fahrzeuge.js).
+    modelleKlassen: (Array.isArray(e.modelleKlassen) ? e.modelleKlassen : []).map(String).filter((k, i, a) => require("./fahrzeugklassen").NAMEN.includes(k) && a.indexOf(k) === i),
+    modelleZusatz: require("./liga-fahrzeuge").pruefeModelle(e.modelleZusatz),
+    modelleStand: text(e.modelleStand, 30),
     freieWechsel: ganzzahl(e.freieWechsel ?? 0, "Freie Fahrzeugwechsel", 0, 10),
   };
   pruefeRegeln(serie);
