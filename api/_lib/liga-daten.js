@@ -392,7 +392,10 @@ async function katalog(frisch) {
     const s = r.streckeId && strecken.find((x) => x.id === r.streckeId);
     return s && s.kartenVersion ? { ...r, streckenBild: { k: `strecke-${s.id}`, v: s.kartenVersion } } : r;
   }), strecken);
-  const serien = serienRoh.map((s) => ({ ...s, status: wirksamerStatus(s, rennen, Date.now()) }));
+  // Reihenfolge aus dem Cockpit (Einstellung „serienReihenfolge“); Serien, die dort fehlen, folgen in bisheriger Reihenfolge.
+  const reihe = Array.isArray((einstellungen || {}).serienReihenfolge) ? einstellungen.serienReihenfolge : [];
+  const platz = (s, i) => { const p = reihe.indexOf(s.id); return p < 0 ? reihe.length + i : p; };
+  const serien = serienRoh.map((s, i) => [platz(s, i), { ...s, status: wirksamerStatus(s, rennen, Date.now()) }]).sort((a, b) => a[0] - b[0]).map(([, s]) => s);
   katalogCache = { bis: Date.now() + 60000, wert: { serien, rennen, strecken, einstellungen: einstellungen || {} } };
   return katalogCache.wert;
 }

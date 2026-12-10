@@ -675,7 +675,9 @@
     </form>`;
   }
 
-  function serieKarte(s) {
+  // Pfeile zum Umsortieren innerhalb der angezeigten Liste (Seasons, Events oder Archiv).
+  function serieKarte(s, i, liste) {
+    const pfeile = liste && liste.length > 1 ? `<span class="a-sortier"><button type="button" class="a-knopf zweit klein" data-serie-schieben="${esc(s.id)}" data-richtung="-1" aria-label="${esc(s.name)} nach vorne"${i === 0 ? " disabled" : ""}>↑</button><button type="button" class="a-knopf zweit klein" data-serie-schieben="${esc(s.id)}" data-richtung="1" aria-label="${esc(s.name)} nach hinten"${i === liste.length - 1 ? " disabled" : ""}>↓</button></span>` : "";
     const eigene = d.rennen.filter((r) => r.serie === s.id).sort((a, b) => `${a.datum} ${a.startzeit}`.localeCompare(`${b.datum} ${b.startzeit}`));
     const anzahl = eigene.length;
     const anteil = Math.min(100, Math.round((anzahl / Math.max(1, s.rennenGesamt)) * 100));
@@ -695,7 +697,7 @@
         <h3>${esc(s.name)}</h3>
         <p class="a-hinweis">${esc([window.LigaKarte.KATEGORIEN[s.kategorie] || "Sports Car", istEvent ? "" : s.saison, s.ohneKlassen ? "Ohne iRating-Klassen" : `${(s.klassen || []).length} Klassen`, istEvent ? "" : `${s.gewerteteRennen} von ${s.rennenGesamt} Rennen gewertet`].filter(Boolean).join(" · "))}</p>
         ${info}
-        <div class="a-leiste">${s.status === "geplant" ? `<button type="button" class="a-knopf klein" data-serie-oeffnen="${esc(s.id)}">Anmeldung öffnen</button>` : ""}<button type="button" class="a-knopf${s.status === "geplant" ? " zweit" : ""} klein" data-serie-bearbeiten="${esc(s.id)}">Bearbeiten</button>${aktionen}<a class="a-knopf zweit klein" href="/liga?serie=${encodeURIComponent(s.id)}">Ansehen</a></div>
+        <div class="a-leiste">${s.status === "geplant" ? `<button type="button" class="a-knopf klein" data-serie-oeffnen="${esc(s.id)}">Anmeldung öffnen</button>` : ""}<button type="button" class="a-knopf${s.status === "geplant" ? " zweit" : ""} klein" data-serie-bearbeiten="${esc(s.id)}">Bearbeiten</button>${aktionen}<a class="a-knopf zweit klein" href="/liga?serie=${encodeURIComponent(s.id)}">Ansehen</a>${pfeile}</div>
       </div>
     </article>`;
   }
@@ -711,7 +713,7 @@
     const liste = listen[serienReiter];
     return `${kopf}${formular}
       <section class="a-karte"><div class="a-kartenkopf"><h2>${texte[0]}</h2>${texte[1] ? `<button type="button" class="a-knopf" data-serie-neu="${serienReiter}">${texte[1]}</button>` : ""}</div>
-      ${liste.length ? `<div class="a-serien">${liste.map(serieKarte).join("")}</div>` : `<p class="a-leer">${texte[2]}</p>`}</section>`;
+      ${liste.length ? `${liste.length > 1 ? '<p class="a-hinweis">Mit ↑ und ↓ legst du fest, in welcher Reihenfolge die Serien auf der Liga-Seite erscheinen.</p>' : ""}<div class="a-serien">${liste.map(serieKarte).join("")}</div>` : `<p class="a-leer">${texte[2]}</p>`}</section>`;
   }
 
   /* ---------- Rennen ---------- */
@@ -1733,6 +1735,15 @@
     if (b.dataset.serienReiter) { serienReiter = b.dataset.serienReiter; form = null; setzeMeldung(""); return zeichne(); }
     if (b.dataset.serieNeu) { form = { art: "serie", id: null, werte: b.dataset.serieNeu === "event" ? { ...NEUE_SERIE, typ: "event", rennenGesamt: 1, gewerteteRennen: 1 } : NEUE_SERIE }; planer = null; return zeigeFormular(); }
     if (b.dataset.terminNeu) { const s = serieVon(b.dataset.terminNeu); rennenFilter = s.id; tab = "rennen"; planer = null; form = { art: "rennen", id: null, werte: { ...NEUES_RENNEN, serie: s.id, titel: s.name, briefing: s.briefingVorlage || "" } }; return zeigeFormular(); }
+    if (b.dataset.serieSchieben) {
+      // Nur innerhalb der sichtbaren Liste tauschen, die Gesamtreihenfolge der übrigen Serien bleibt gleich.
+      const sichtbar = d.serien.filter((s) => (serienReiter === "archiv" ? s.status === "beendet" : s.status !== "beendet" && (serienReiter === "event") === (s.typ === "event")));
+      const i = sichtbar.findIndex((s) => s.id === b.dataset.serieSchieben), j = i + Number(b.dataset.richtung);
+      if (i < 0 || j < 0 || j >= sichtbar.length) return;
+      const ids = d.serien.map((s) => s.id), a = ids.indexOf(sichtbar[i].id), z = ids.indexOf(sichtbar[j].id);
+      [ids[a], ids[z]] = [ids[z], ids[a]];
+      return aktion({ aktion: "serien-reihenfolge", ids }, "Reihenfolge gespeichert.");
+    }
     if (b.dataset.serieOeffnen) {
       const { id, bildVersion: bild, ...s } = serieVon(b.dataset.serieOeffnen);
       return aktion({ aktion: "serie-speichern", id, serie: { ...s, status: "anmeldung", anmeldungOffen: true }, vorher: serieVon(id) }, "Anmeldung geöffnet.");

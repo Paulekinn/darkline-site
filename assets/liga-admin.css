@@ -410,3 +410,5 @@ small .a-akte-name:hover,small .a-akte-name:focus-visible{color:var(--a-text);te
 .a-karte details>summary{cursor:pointer;list-style-position:inside;margin-top:10px}
 details.a-karte>summary{margin-top:0}
 .a-karte details form{margin-top:8px}
+.a-sortier{display:inline-flex;gap:4px;margin-left:auto}
+.a-sortier .a-knopf[disabled]{opacity:.35;cursor:default}

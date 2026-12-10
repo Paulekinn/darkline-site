@@ -158,6 +158,7 @@ async function protokollText(b, kat) {
   const texte = {
     "serie-speichern": () => `${b.id ? "Serie geändert" : "Serie angelegt"}: ${(b.serie || {}).name}`,
     "serie-loeschen": () => `Serie gelöscht: ${serie(b.id)}`,
+    "serien-reihenfolge": () => "Reihenfolge der Serien geändert",
     "strecke-speichern": () => `${b.id ? "Strecke geändert" : "Strecke angelegt"}: ${(b.strecke || {}).name}`,
     "strecke-loeschen": () => `Strecke gelöscht: ${strecke(b.id)}`,
     "strecken-import": () => "Streckenliste aus Garage 61 importiert",
@@ -528,6 +529,14 @@ const aktionen = {
     if (!gast) throw new Hinweis("Diesen Gast gibt es nicht mehr.");
     const zeit = new Date().toISOString();
     await Gaeste.gastSpeichern(rennenId, discordId, b.schritt === "entfernt" ? { ...gast, entfernt: zeit } : { ...gast, inLiga: zeit });
+    return {};
+  },
+  // Reihenfolge der Serien auf /liga und im Cockpit. Unbekannte IDs fallen weg, fehlende Serien hängen hinten an.
+  async "serien-reihenfolge"(b, kat) {
+    const bekannt = new Set(kat.serien.map((s) => s.id));
+    const reihe = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(String).filter((id) => bekannt.has(id)))];
+    if (!reihe.length) throw new Hinweis("Keine gültige Reihenfolge übergeben.");
+    await D.einstellungenSpeichern({ ...(kat.einstellungen || {}), serienReihenfolge: reihe });
     return {};
   },
   // Link zur iRacing-Liga, er steht in der Direktnachricht an freigegebene Gäste. Leer entfernt ihn.
