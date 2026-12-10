@@ -417,3 +417,4 @@ details.a-karte>summary{margin-top:0}
 .a-plaetze label{display:flex;align-items:center;gap:6px;margin:0}
 .a-plaetze span{font-size:.8rem;font-weight:700;letter-spacing:.04em}
 .a-plaetze input{width:80px}
+.a-datum.offen small{font-size:.5rem;text-align:center;line-height:1.1}

@@ -500,7 +500,7 @@
       .forEach(({ s, r }) => zeileF("Anmeldung", "gelb", `s-${esc(s.farbe || "rot")}`, s.name, `<small>Erstes Rennen am ${esc(datumKurz(r.datum))}, die Season steht noch auf „Geplant“.</small>`, `<button type="button" class="a-knopf klein" data-serie-oeffnen="${esc(s.id)}">Anmeldung öffnen</button>`));
     (d.sichtungen || []).filter((x) => !x.vorbei || x.komplett < x.fahrer).forEach((x) => zeileF("Sichtung", "grau", serienFarbe(x.serie), x.serieName, `<small>${x.eingerichtet ? `${x.komplett} von ${x.fahrer} Fahrern mit allen Strecken${x.teil ? `, ${x.teil} teilweise` : ""} · ${x.laeuft ? `läuft bis ${datumKurz(x.bis)}` : x.vorbei ? "vorbei" : `ab ${datumKurz(x.von)}`}` : "Noch nicht fertig eingerichtet"}</small>`, `<button type="button" class="a-knopf zweit klein" data-sichtung-oeffnen="${esc(x.serie)}">Öffnen</button>`));
     // Alle Rennen gefahren, aber noch nicht beendet: Das entscheidet die Rennleitung, wenn Reports und Strafen erledigt sind.
-    laufend.filter((s) => { const eigene = d.rennen.filter((r) => r.serie === s.id && r.status !== "abgesagt"); return eigene.length >= s.rennenGesamt && eigene.every((r) => String(r.datum) < heute()); })
+    laufend.filter((s) => { const eigene = d.rennen.filter((r) => r.serie === s.id && r.status !== "abgesagt"); return eigene.length >= s.rennenGesamt && eigene.every((r) => r.datum && String(r.datum) < heute()); })
       .forEach((s) => zeileF("Abschluss", "grau", `s-${esc(s.farbe || "rot")}`, s.name, "<small>Alle Rennen sind gefahren. Beende die Serie, sobald Reports und Strafen erledigt sind.</small>", `<button type="button" class="a-knopf zweit klein" data-serie-bearbeiten="${esc(s.id)}">Öffnen</button>`));
     const faelligHtml = faellig.length ? `<section class="a-karte a-ck-bereich"><div class="a-kartenkopf"><h2>Fällig</h2><span class="a-chip">${faellig.length}</span></div><div class="a-liste">${faellig.join("")}</div></section>` : "";
 
@@ -709,14 +709,14 @@
   // Pfeile zum Umsortieren innerhalb der angezeigten Liste (Seasons, Events oder Archiv).
   function serieKarte(s, i, liste) {
     const pfeile = liste && liste.length > 1 ? `<span class="a-sortier"><button type="button" class="a-knopf zweit klein" data-serie-schieben="${esc(s.id)}" data-richtung="-1" aria-label="${esc(s.name)} nach vorne"${i === 0 ? " disabled" : ""}>↑</button><button type="button" class="a-knopf zweit klein" data-serie-schieben="${esc(s.id)}" data-richtung="1" aria-label="${esc(s.name)} nach hinten"${i === liste.length - 1 ? " disabled" : ""}>↓</button></span>` : "";
-    const eigene = d.rennen.filter((r) => r.serie === s.id).sort((a, b) => `${a.datum} ${a.startzeit}`.localeCompare(`${b.datum} ${b.startzeit}`));
+    const eigene = d.rennen.filter((r) => r.serie === s.id).sort(nachTermin);
     const anzahl = eigene.length;
     const anteil = Math.min(100, Math.round((anzahl / Math.max(1, s.rennenGesamt)) * 100));
     const istEvent = s.typ === "event";
     const offen = s.status !== "beendet";
     const termin = eigene[0];
     const info = istEvent
-      ? `<p class="a-serie-termin">${termin ? esc([datumKurz(termin.datum), termin.startzeit && `${termin.startzeit} Uhr`, termin.strecke].filter(Boolean).join(" · ")) : "Noch kein Termin"}</p>`
+      ? `<p class="a-serie-termin">${termin ? esc([termin.datum ? datumKurz(termin.datum) : "Termin folgt", termin.startzeit && `${termin.startzeit} Uhr`, termin.strecke].filter(Boolean).join(" · ")) : "Noch kein Termin"}</p>`
       : `<div class="a-fortschritt" role="img" aria-label="${anzahl} von ${s.rennenGesamt} Rennen geplant"><i style="width:${anteil}%"></i></div><p class="a-hinweis">${anzahl} von ${s.rennenGesamt} Rennen geplant</p>`;
     const aktionen = istEvent
       ? `${offen ? (termin ? `<button type="button" class="a-knopf zweit klein" data-rennen-bearbeiten="${esc(termin.id)}">Termin bearbeiten</button>` : `<button type="button" class="a-knopf zweit klein" data-termin-neu="${esc(s.id)}">Termin anlegen</button>`) : ""}<button type="button" class="a-knopf zweit klein" data-serie-kopie="${esc(s.id)}">Duplizieren</button>`
@@ -800,6 +800,7 @@
     const zugang = brauchtZugang(s);
     const pruefungen = [
       ["Titel", wert("titel") ? "ok" : "fehlt", wert("titel") || "Bitte einen Titel eintragen"],
+      f.elements.terminOffen && f.elements.terminOffen.checked ? ["Termin", "info", "Termin folgt: ohne Anmeldung, Discord-Event und Erinnerung, bis das Datum steht"] :
       ["Termin", wert("datum") && wert("startzeit") ? "ok" : "fehlt", wert("datum") && wert("startzeit") ? `${datumKurz(wert("datum"))}, ${wert("startzeit")} Uhr` : "Bitte Datum und Rennstart eintragen"],
       ["Strecke", !strecke ? "fehlt" : ausBibliothek ? "ok" : "info", !strecke ? "Bitte eine Strecke wählen" : ausBibliothek ? `${strecke}, mit Streckenkarte aus der Bibliothek` : `${strecke}, nicht in der Bibliothek, also ohne Streckenkarte`],
       ["Startplätze", Number(wert("plaetze")) > 0 ? "ok" : "fehlt", Number(wert("plaetze")) > 0 ? `${wert("plaetze")} Plätze` : "Bitte die Zahl der Startplätze eintragen"],
@@ -832,10 +833,10 @@
             ${feld("Titel", eingabe("titel", w.titel, 'maxlength="80" placeholder="Rennen 1 · Spa"'))}
             ${feld("Serie oder Event", auswahl("serie", w.serie || serieId, d.serien.map((s) => [s.id, s.name])))}
             ${feld("Status", auswahl("status", w.status, [["geplant", "Geplant"], ["abgesagt", "Abgesagt"]]))}
-            ${feld("Datum", eingabe("datum", w.datum, 'type="date"'))}
+            ${feld("Datum", eingabe("datum", w.datum, `type="date"${w.terminOffen ? " disabled" : ""}`))}
             ${feld("Rennstart (deutsche Zeit)", eingabe("startzeit", w.startzeit, 'type="time"'))}
             ${feld("Startplätze", eingabe("plaetze", w.plaetze, 'type="number" min="1"'))}
-          </div>${w.sichtung ? '<label class="a-check"><input type="checkbox" name="sichtung" checked> Altes Sichtungsrennen: zählt nicht für die Tabelle. Die Sichtung läuft inzwischen über Garage 61.</label>' : ""}`)}
+          </div><label class="a-check"><input type="checkbox" name="terminOffen"${w.terminOffen ? " checked" : ""}> Datum steht noch nicht fest: Das Rennen erscheint mit Strecke und „Termin folgt“. Anmeldung, Discord-Event und Erinnerung gibt es erst, wenn das Datum eingetragen ist.</label>${w.sichtung ? '<label class="a-check"><input type="checkbox" name="sichtung" checked> Altes Sichtungsrennen: zählt nicht für die Tabelle. Die Sichtung läuft inzwischen über Garage 61.</label>' : ""}`)}
           ${abschnittForm(2, "Ablauf", `<div class="a-felder unten">
             ${ablaufFelder(w)}
             ${feld("Abweichende Fahrzeuge (nur wenn anders als in der Season)", eingabe("fahrzeuge", w.fahrzeuge, 'maxlength="80" placeholder="Leer lassen: Angaben der Season"'), true)}
@@ -856,16 +857,18 @@
   }
   const kartenVorschau = (s) => (s && s.id ? (s.kartenVersion ? `<img class="a-karten-bild" src="${esc(streckeBild(s))}" alt="Streckenkarte ${esc(streckeLabel(s))}">` : '<p class="a-leer">Für diese Strecke gibt es noch keine Karte. Du kannst sie unter „Strecken“ erzeugen oder hochladen.</p>') : '<p class="a-leer">Noch keine Strecke aus der Bibliothek gewählt.</p>');
 
+  // Nach Datum und Uhrzeit, Rennen ohne Datum („Termin folgt“) zuletzt
+  const nachTermin = (a, b) => (!a.datum - !b.datum) || `${a.datum} ${a.startzeit}`.localeCompare(`${b.datum} ${b.startzeit}`);
   function terminZeile(r) {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(r.datum || "");
-    const vorbei = String(r.datum) < heute();
+    const vorbei = !!r.datum && String(r.datum) < heute();
     const s = serieVon(r.serie);
     const warnungen = vorbei || r.status === "abgesagt" ? [] : rennenWarnungen(r);
     return `<article class="a-termin ${serienFarbe(r.serie)}${vorbei ? " vorbei" : ""}">
-      <div class="a-datum"><b>${m ? m[3] : "–"}</b><small>${m ? MONATE[+m[2] - 1] : ""}</small></div>
+      <div class="a-datum${m ? "" : " offen"}"><b>${m ? m[3] : "?"}</b><small>${m ? MONATE[+m[2] - 1] : "Termin folgt"}</small></div>
       <div class="a-termin-karte">${r.streckenBild ? `<img src="${esc(kartenUrl(r.streckenBild))}" alt="" loading="lazy">` : ""}</div>
       <div class="a-termin-text"><b>${esc(r.titel)}</b><small>${esc([s ? s.name : "", r.startzeit ? `${r.startzeit} Uhr` : "", r.strecke, r.plaetze ? `${r.plaetze} Plätze` : ""].filter(Boolean).join(" · "))}</small><span class="a-leiste">${r.sichtung ? '<span class="a-chip hell">Sichtung</span>' : ""}${r.status === "abgesagt" ? statusChip("abgesagt") : ""}${warnungen.map((w) => `<span class="a-chip gelb">${esc(w)}</span>`).join("")}</span></div>
-      <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-rennen-bearbeiten="${esc(r.id)}">Bearbeiten</button><button type="button" class="a-knopf zweit klein" data-rennen-schieben="${esc(r.id)}" data-titel="${esc(r.titel)}">Verschieben</button><button type="button" class="a-knopf zweit klein" data-rennen-kopie="${esc(r.id)}">Duplizieren</button><button type="button" class="a-knopf gefahr klein" data-rennen-weg="${esc(r.id)}" data-titel="${esc(r.titel)}">Löschen</button></div>
+      <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-rennen-bearbeiten="${esc(r.id)}">Bearbeiten</button>${r.datum ? `<button type="button" class="a-knopf zweit klein" data-rennen-schieben="${esc(r.id)}" data-titel="${esc(r.titel)}">Verschieben</button>` : ""}<button type="button" class="a-knopf zweit klein" data-rennen-kopie="${esc(r.id)}">Duplizieren</button><button type="button" class="a-knopf gefahr klein" data-rennen-weg="${esc(r.id)}" data-titel="${esc(r.titel)}">Löschen</button></div>
     </article>`;
   }
 
@@ -920,10 +923,11 @@
   }
 
   function rennenTab() {
-    const nachZeit = (a, b) => `${a.datum} ${a.startzeit}`.localeCompare(`${b.datum} ${b.startzeit}`);
+    const nachZeit = nachTermin;
     const gefiltert = d.rennen.filter((r) => rennenFilter === "alle" || r.serie === rennenFilter);
-    const kommend = gefiltert.filter((r) => String(r.datum) >= heute()).sort(nachZeit);
-    const vorbei = gefiltert.filter((r) => String(r.datum) < heute()).sort((a, b) => nachZeit(b, a));
+    // Rennen ohne Datum („Termin folgt“) stehen bei den kommenden ganz hinten.
+    const kommend = gefiltert.filter((r) => !r.datum || String(r.datum) >= heute()).sort(nachZeit);
+    const vorbei = gefiltert.filter((r) => r.datum && String(r.datum) < heute()).sort((a, b) => nachZeit(b, a));
     const chips = [["alle", "Alle"], ...d.serien.map((s) => [s.id, s.name])].map(([id, n]) => `<button type="button" class="a-filter" data-rennen-filter="${esc(id)}" aria-pressed="${rennenFilter === id}">${esc(n)}</button>`).join("");
     const offeneSerien = d.serien.filter((s) => s.status !== "beendet");
     const knoepfe = d.serien.length ? `<div class="a-leiste">${offeneSerien.length ? `<button type="button" class="a-knopf zweit" data-planer="${esc((serieVon(rennenFilter) || offeneSerien[0]).id)}">Saison planen</button>` : ""}<button type="button" class="a-knopf" data-rennen-neu="1">Neues Rennen</button></div>` : "";
@@ -1664,7 +1668,11 @@
   app.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#f-serie")) setTimeout(serienCheck, 0); });
   // Rennen-Formular: Checkliste bei jeder Eingabe neu prüfen (auch wenn spätere Handler früh aussteigen)
   app.addEventListener("input", (e) => { if (e.target.closest && e.target.closest("#f-rennen")) rennenCheck(); });
-  app.addEventListener("change", (e) => { if (e.target.closest && e.target.closest("#f-rennen")) rennenCheck(); });
+  app.addEventListener("change", (e) => {
+    // „Datum steht noch nicht fest“ sperrt das Datumsfeld
+    if (e.target.name === "terminOffen" && e.target.form) { const d = e.target.form.elements.datum; d.disabled = e.target.checked; if (e.target.checked) d.value = ""; }
+    if (e.target.closest && e.target.closest("#f-rennen")) rennenCheck();
+  });
 
   app.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
@@ -2076,6 +2084,8 @@
       if (await aktion({ aktion: "serie-speichern", id: form.id, serie: w, vorher: form.vorher }, w.typ === "event" ? "Event gespeichert." : "Season gespeichert.")) { serienReiter = w.status === "beendet" ? "archiv" : w.typ === "event" ? "event" : "liga"; zeichne(); }
     } else if (f.id === "f-rennen") {
       w.sichtung = f.elements.sichtung ? f.elements.sichtung.checked : false;
+      w.terminOffen = f.elements.terminOffen.checked;
+      if (w.terminOffen) w.datum = "";
       dauernSetzen(w);
       form.werte = w;
       aktion({ aktion: "rennen-speichern", id: form.id, rennen: { ...w, streckeId: (streckeAus(w.strecke) || {}).id || "" }, vorher: form.vorher },"Rennen gespeichert.");

@@ -645,13 +645,15 @@ const aktionen = {
     const tage = Number(b.tage);
     if (!Number.isInteger(tage) || tage === 0 || Math.abs(tage) > 365) throw new Hinweis("Bitte gib die Anzahl der Tage als ganze Zahl an, negativ für früher.");
     const zeit = (r) => `${r.datum} ${r.startzeit}`;
-    const liste = b.folgende ? kat.rennen.filter((r) => r.serie === ziel.serie && zeit(r) >= zeit(ziel)) : [ziel];
+    if (!ziel.datum) throw new Hinweis("Dieses Rennen hat noch kein Datum. Trag es im Rennen ein.");
+    // Rennen ohne Datum („Termin folgt“) bleiben, wie sie sind.
+    const liste = b.folgende ? kat.rennen.filter((r) => r.serie === ziel.serie && r.datum && zeit(r) >= zeit(ziel)) : [ziel];
     await Promise.all(liste.map((r) => { const { id, ...daten } = rennenDaten(r); return D.rennenSpeichern(id, { ...daten, datum: D.datumPlus(r.datum, tage) }); }));
     return { anzahl: liste.length };
   },
   async "rennen-duplizieren"(b, kat) {
     const { id, ...daten } = rennenDaten(rennenFinden(kat, b.id));
-    const kopie = { ...daten, titel: `${daten.titel} (Kopie)`.slice(0, 80), datum: D.datumPlus(daten.datum, 7), status: "geplant" };
+    const kopie = { ...daten, titel: `${daten.titel} (Kopie)`.slice(0, 80), datum: daten.datum ? D.datumPlus(daten.datum, 7) : "", status: "geplant" };
     const neu = D.neueRennenId(kopie);
     await D.rennenSpeichern(neu, kopie);
     return { id: neu };

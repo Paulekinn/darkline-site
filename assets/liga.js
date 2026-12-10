@@ -696,7 +696,7 @@
   function terminZeile(r, s) {
     const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(r.datum || "");
     return `<a class="liga-termin ${farbeSerie(s)}${s.typ === "event" ? " ist-event" : ""}" href="${serienLink(s)}">
-      <span class="liga-termin-datum"><b>${d ? d[3] : "–"}</b><small>${d ? MONATE[+d[2] - 1] : ""}</small></span>
+      <span class="liga-termin-datum${d ? "" : " offen"}"><b>${d ? d[3] : "?"}</b><small>${d ? MONATE[+d[2] - 1] : "Termin folgt"}</small></span>
       <span class="liga-termin-text"><span class="liga-badges">${artBadge(s.typ, true)}${katBadge(s.kategorie, true)}</span><b>${esc(r.titel)}</b><small>${esc(s.name)}${r.startzeit ? ` · ${esc(r.startzeit)} Uhr` : ""}${r.sichtung ? " · Sichtung" : ""}</small></span>
     </a>`;
   }

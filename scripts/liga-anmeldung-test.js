@@ -2113,6 +2113,16 @@ const tests = {
     const o = D.oeffentlichesRennen(r);
     assert.deepStrictEqual([o.passwort, o.briefing, o.server, o.titel], [undefined, undefined, undefined, "Runde 1"]);
   },
+  "Termin folgt: Rennen ohne Datum ist erlaubt, ohne Anmeldung und ohne Discord-Event": () => {
+    const e = { titel: "Runde 2", serie: "gt3", datum: "", startzeit: "", plaetze: "30", strecke: "Spa", terminOffen: true };
+    const r = D.pruefeRennen(e, ["gt3"]);
+    assert.deepStrictEqual([r.terminOffen, r.datum, r.startzeit], [true, "", ""]);
+    assert.strictEqual(D.pruefeRennen({ ...e, datum: "2026-12-24" }, ["gt3"]).datum, "", "Datum wird bei „Termin folgt“ verworfen");
+    assert.throws(() => D.pruefeRennen({ ...e, terminOffen: false }, ["gt3"]), /Datum/);
+    assert.ok(/^termin-folgt-runde-2-/.test(D.neueRennenId(r)));
+    const stand = A.baueRennen([{ id: "x", ...r }], [], { jetzt: Date.now(), schlussMinuten: 60, discordId: "1", serien: { gt3: { id: "gt3" } } });
+    assert.strictEqual(stand.length, 0);
+  },
   "Streckenhinweise hängen am passenden Rennen": () => {
     const strecken = [
       { id: "spa-gp", name: "Circuit de Spa-Francorchamps", variante: "Grand Prix", hinweise: "Track Limits Eau Rouge" },

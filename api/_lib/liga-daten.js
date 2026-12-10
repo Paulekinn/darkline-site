@@ -220,10 +220,13 @@ function pruefeRennen(e, serienIds) {
   const titel = text(e.titel, 80);
   if (titel.length < 2) throw new Hinweis("Bitte gib dem Rennen einen Titel.");
   if (!serienIds.includes(e.serie)) throw new Hinweis("Bitte wähle eine Serie aus.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(e.datum || ""))) throw new Hinweis("Bitte gib ein Datum an.");
-  if (!/^\d{1,2}:\d{2}$/.test(String(e.startzeit || "").trim())) throw new Hinweis("Bitte gib die Startzeit als 20:00 an.");
+  // „Termin folgt“: Strecke steht fest, Datum noch nicht. Ohne Datum gibt es keine Anmeldung, kein Discord-Event und keine Erinnerung.
+  const terminOffen = e.terminOffen === true || e.terminOffen === "true" || e.terminOffen === "on";
+  if (!terminOffen && !/^\d{4}-\d{2}-\d{2}$/.test(String(e.datum || ""))) throw new Hinweis("Bitte gib ein Datum an oder hake „Datum steht noch nicht fest“ an.");
+  const zeit = String(e.startzeit || "").trim();
+  if (!(terminOffen && !zeit) && !/^\d{1,2}:\d{2}$/.test(zeit)) throw new Hinweis("Bitte gib die Startzeit als 20:00 an.");
   return {
-    titel, serie: e.serie, status: e.status === "abgesagt" ? "abgesagt" : "geplant", datum: e.datum, startzeit: String(e.startzeit).trim(),
+    titel, serie: e.serie, status: e.status === "abgesagt" ? "abgesagt" : "geplant", datum: terminOffen ? "" : e.datum, startzeit: zeit, terminOffen,
     strecke: text(e.strecke, 80), streckeId: istId(e.streckeId) ? e.streckeId : "", fahrzeuge: text(e.fahrzeuge, 80), plaetze: ganzzahl(e.plaetze, "Startplätze", 1, 200),
     training: text(e.training, 20), qualifying: text(e.qualifying, 20), renndauer: text(e.renndauer, 20), wetter: text(e.wetter, 60), server: text(e.server, 60),
     passwort: text(e.passwort, 60), briefing: text(e.briefing, 10000),
@@ -320,7 +323,7 @@ function pruefeBild(daten) {
 const oeffentlichesRennen = ({ passwort, briefing, server, ...rest }) => rest;
 
 const zufall = () => crypto.randomBytes(3).toString("hex");
-const neueRennenId = (e) => `${String(e.datum).slice(0, 7)}-${slug(e.titel).slice(0, 50) || "rennen"}-${zufall()}`;
+const neueRennenId = (e) => `${String(e.datum || "").slice(0, 7) || "termin-folgt"}-${slug(e.titel).slice(0, 50) || "rennen"}-${zufall()}`;
 
 /* ---------- Speicher ---------- */
 const idAus = (p) => p.split("/").pop().replace(/\.json$/, "");

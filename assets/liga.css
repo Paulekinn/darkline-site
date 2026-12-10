@@ -683,3 +683,5 @@ a.liga-stream:hover em{color:#ff5a61}
 .liga-dabei.warten{background:color-mix(in srgb,var(--liga-gelb,#ffb020) 14%,#07090a);box-shadow:inset 0 0 0 1.5px var(--liga-gelb,#ffb020);color:var(--liga-gelb,#ffb020)}
 .liga-vorschau > div:has(.liga-plaetze.gross){grid-column:span 2}
 @media (max-width:640px){.liga-vorschau > div:has(.liga-plaetze.gross){grid-column:1/-1}}
+/* Rennen ohne Datum: „Termin folgt“ */
+.liga-termin-datum.offen small{font-size:.5rem;line-height:1.1;text-align:center}
