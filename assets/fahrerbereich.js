@@ -71,9 +71,11 @@
     return teile.join(" · ");
   }
 
-  function klassenAuswahl(id, klassen) {
+  // Volle Klassen bleiben wählbar, man kommt dort auf die Warteliste.
+  const klassenText = (k, belegung) => { const b = (belegung || {})[k]; return !b ? k : b.belegt >= b.plaetze ? `${k} · voll, Warteliste` : `${k} · ${b.plaetze - b.belegt} frei`; };
+  function klassenAuswahl(id, klassen, belegung) {
     if (klassen.length < 2) return "";
-    return `<select id="fz-${esc(id)}" aria-label="Fahrzeugklasse wählen"><option value="">Klasse wählen</option>${klassen.map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join("")}</select>`;
+    return `<select id="fz-${esc(id)}" aria-label="Fahrzeugklasse wählen"><option value="">Klasse wählen</option>${klassen.map((k) => `<option value="${esc(k)}">${esc(klassenText(k, belegung))}</option>`).join("")}</select>`;
   }
 
   const GESCHLOSSEN = '<span class="fb-zu">Anmeldung geschlossen</span>';
@@ -84,7 +86,7 @@
   // Private Season: Anfrage statt Anmeldung, bei offener Anfrage der Stand
   const anfrageAktion = (s) => (s.anfrage
     ? `<span class="fb-zu">Anfrage gestellt</span><button type="button" class="fb-abmelden" data-serie-aktion="serie-anfrage-zurueck" data-serie="${esc(s.id)}">Zurückziehen</button>`
-    : `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anfragen" data-serie="${esc(s.id)}">Beitritt anfragen</button>`);
+    : `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen, s.belegung)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anfragen" data-serie="${esc(s.id)}">Beitritt anfragen</button>`);
   // Fahrzeug für die Season: Pflicht, wenn die Season eine Liste erlaubter Modelle hat. Ein Wechsel später nur nach den Regeln der Season.
   const modellAuswahl = (s, wert = "") => ((s.modelle || []).length ? `<select data-modell aria-label="Fahrzeug wählen"><option value="">Fahrzeug wählen</option>${s.modelle.map((m) => `<option value="${esc(m)}"${(s.modellKlassen || {})[m] ? ` data-klasse="${esc(s.modellKlassen[m])}"` : ""}${m === wert ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>` : "");
   // Multiclass: Nach der Wahl der Fahrzeugklasse stehen nur noch die Fahrzeuge dieser Klasse zur Wahl.
@@ -117,7 +119,7 @@
   function aktionHtml(r) {
     if (!r.offen) return r.status === "abgesagt" ? "" : r.ich ? dabeiStatus(r) : GESCHLOSSEN;
     const season = profilFertig() ? offeneSeason(r) : null;
-    if (r.ich) return `${dabeiStatus(r)}${season ? `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen)}${seasonKnopf(season)}` : ""}<button type="button" class="fb-abmelden" data-aktion="abmelden" data-rennen="${esc(r.id)}" data-quelle="${esc(r.ich.quelle)}">Abmelden</button>`;
+    if (r.ich) return `${dabeiStatus(r)}${season ? `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season.belegung)}${seasonKnopf(season)}` : ""}<button type="button" class="fb-abmelden" data-aktion="abmelden" data-rennen="${esc(r.id)}" data-quelle="${esc(r.ich.quelle)}">Abmelden</button>`;
     if (r.anmeldungZu) return r.anmeldungFolgt ? FOLGT : GESCHLOSSEN;
     if (r.nurFreigegeben) return NUR_FREIGABE;
     if (!profilFertig()) return '<button type="button" class="fb-knopf fb-melden" data-profil="1">Erst Profil ausfüllen</button>';
@@ -131,8 +133,8 @@
     const voll = r.plaetze && r.starter.length >= r.plaetze;
     // In einer Season ist die Anmeldung für alle Runden der Normalfall. Ein einzelnes Rennen als Gast gibt es nur nach Freigabe der Rennleitung (Reglement 2.2).
     if (r.gastAnfrage) return `<span class="fb-zu">Gastanfrage gestellt, die Rennleitung entscheidet</span><button type="button" class="fb-abmelden" data-aktion="gast-anfrage-zurueck" data-rennen="${esc(r.id)}">Zurückziehen</button>`;
-    if (r.gastNoetig) return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen)}${season ? seasonKnopf(season) : ""}<button type="button" class="${season ? "fb-abmelden" : "fb-knopf fb-melden"}" data-aktion="gast-anfragen" data-rennen="${esc(r.id)}">Nur dieses Rennen: als Gast anfragen</button>`;
-    if (season) return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen)}${seasonKnopf(season)}<button type="button" class="fb-abmelden" data-aktion="anmelden" data-rennen="${esc(r.id)}">${voll ? "Nur dieses Rennen, auf die Warteliste" : "Nur dieses Rennen als Gast"}</button>`;
+    if (r.gastNoetig) return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season && season.belegung)}${season ? seasonKnopf(season) : ""}<button type="button" class="${season ? "fb-abmelden" : "fb-knopf fb-melden"}" data-aktion="gast-anfragen" data-rennen="${esc(r.id)}">Nur dieses Rennen: als Gast anfragen</button>`;
+    if (season) return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season.belegung)}${seasonKnopf(season)}<button type="button" class="fb-abmelden" data-aktion="anmelden" data-rennen="${esc(r.id)}">${voll ? "Nur dieses Rennen, auf die Warteliste" : "Nur dieses Rennen als Gast"}</button>`;
     return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen)}<button type="button" class="fb-knopf fb-melden" data-aktion="anmelden" data-rennen="${esc(r.id)}">${voll ? "Auf die Warteliste" : "Jetzt anmelden"}</button>`;
   }
 
@@ -268,12 +270,12 @@
     if (!offene.length) return "";
     const zeilen = offene.map((s) => {
       let aktion = "";
-      if (s.ich) aktion = `<span class="fb-dabei"><i aria-hidden="true">✓</i>Dabei</span><button type="button" class="fb-abmelden" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}">Abmelden</button>`;
+      if (s.ich) aktion = `<span class="fb-dabei${s.warteliste ? " warten" : ""}"><i aria-hidden="true">${s.warteliste ? "⏳" : "✓"}</i>${s.warteliste ? `Warteliste · Platz ${s.warteliste}` : "Dabei"}</span><button type="button" class="fb-abmelden" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}">Abmelden</button>`;
       else if (s.anfrage) aktion = anfrageAktion(s);
       else if (s.aufAnfrage && s.anmeldungOffen && profilFertig()) aktion = anfrageAktion(s);
-      else if (s.anmeldungOffen && profilFertig()) aktion = `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Jetzt anmelden</button>`;
+      else if (s.anmeldungOffen && profilFertig()) aktion = `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen, s.belegung)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Jetzt anmelden</button>`;
       else if (!s.anmeldungOffen) aktion = s.status === "geplant" ? FOLGT : GESCHLOSSEN;
-      const info = [s.aufAnfrage && !s.ich ? `Privat${s.voraussetzungen ? `: ${s.voraussetzungen}` : ""}` : "", s.ich ? `Dabei${s.fahrzeugklasse ? ` · ${s.fahrzeugklasse}` : ""}` : "", s.einstufungDurchRennleitung ? "Einstufung durch Rennleitung" : s.formulaIratingFehlt ? "Formula-iRating im Profil fehlt" : s.klasse].filter(Boolean).join(" · ");
+      const info = [s.aufAnfrage && !s.ich ? `Privat${s.voraussetzungen ? `: ${s.voraussetzungen}` : ""}` : "", s.ich ? `${s.warteliste ? `Warteliste Platz ${s.warteliste}` : "Dabei"}${s.fahrzeugklasse ? ` · ${s.fahrzeugklasse}` : ""}` : "", s.einstufungDurchRennleitung ? "Einstufung durch Rennleitung" : s.formulaIratingFehlt ? "Formula-iRating im Profil fehlt" : s.klasse].filter(Boolean).join(" · ");
       return `<li class="${farbe(s.farbe)}${s.ich ? " dabei" : ""}"><span class="fb-serie-bild" ${motiv(bildVon(s.id, s.bildVersion))} aria-hidden="true"></span><div>${artBadge(s.typ)} ${katBadge(s.kategorie)} <a href="/liga?serie=${encodeURIComponent(s.id)}">${esc(s.name)}</a>${info ? `<small>${esc(info)}</small>` : ""}</div><div class="fb-serie-aktion">${aktion}</div>${s.ich ? fahrzeugZeile(s) : ""}</li>`;
     }).join("");
     return `<section class="fb-panel"><h3>Serien und Events</h3><ul class="fb-serien">${zeilen}</ul></section>`;

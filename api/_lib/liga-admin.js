@@ -60,6 +60,7 @@ async function serienDetails(kat, id) {
   const mitglieder = alle.filter((e) => e.typ === "serie" && e.serieId === id);
   const direkt = alle.filter((e) => e.typ === "rennen" && kat.rennen.some((r) => r.id === e.rennenId && r.serie === id));
   const ids = [...new Set([...mitglieder, ...direkt].map((e) => e.discordId))];
+  const warten = A.serienWarteliste(serie, alle);
   const profile = new Map(await Promise.all(ids.map(async (d) => { const t = await blobGet(A.profilPfad(d)); return [d, t ? JSON.parse(t) : null]; })));
   // Letztes iRating je iRacing-ID aus den eingelesenen Ergebnissen
   const ausErgebnis = new Map();
@@ -72,7 +73,7 @@ async function serienDetails(kat, id) {
     const irating = p ? ausErgebnis.get(p.custId) ?? A.iratingFuer(p, serie.kategorie) : null;
     const auto = sportsCar && irating !== null ? (klasseFuer(irating, serie.klassen) || {}).id || "" : "";
     const pid = p && p.custId ? fahrerKennung(p.custId) : "";
-    return { pid, nummer: p ? p.nummer ?? "" : "", land: p ? p.land || "" : "", team: p ? p.team || "" : "", bild: (pid && oeffentlich[pid] && oeffentlich[pid].bild) || "", discordId: d, name: eintrag.name, mitglied: mitglieder.some((e) => e.discordId === d), fahrzeugklasse: eintrag.fahrzeugklasse, custId: p ? p.custId : "", iratingAngabe: p ? A.iratingFuer(p, serie.kategorie) ?? (serie.kategorie === "Formula" ? null : p.irating) : null, iratingErgebnis: p && ausErgebnis.has(p.custId) ? ausErgebnis.get(p.custId) : null, klasseAuto: auto, klasseFest: p ? privat.einstufung[p.custId] || "" : "", modell: (fahrzeuge.get(d) || {}).modell || "", wechsel: ((fahrzeuge.get(d) || {}).wechsel || []).length };
+    return { pid, nummer: p ? p.nummer ?? "" : "", land: p ? p.land || "" : "", team: p ? p.team || "" : "", bild: (pid && oeffentlich[pid] && oeffentlich[pid].bild) || "", discordId: d, name: eintrag.name, mitglied: mitglieder.some((e) => e.discordId === d), warteliste: warten.get(d) || 0, fahrzeugklasse: eintrag.fahrzeugklasse, custId: p ? p.custId : "", iratingAngabe: p ? A.iratingFuer(p, serie.kategorie) ?? (serie.kategorie === "Formula" ? null : p.irating) : null, iratingErgebnis: p && ausErgebnis.has(p.custId) ? ausErgebnis.get(p.custId) : null, klasseAuto: auto, klasseFest: p ? privat.einstufung[p.custId] || "" : "", modell: (fahrzeuge.get(d) || {}).modell || "", wechsel: ((fahrzeuge.get(d) || {}).wechsel || []).length };
   }).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const opt = { jetzt: Date.now(), schlussMinuten: 60, discordId: "", serien: { [id]: serie }, mitIds: true };
   return {
@@ -987,6 +988,7 @@ const aktionen = {
     const weg = alle.filter((e) => e.discordId === String(b.discordId) && ((e.typ === "serie" && e.serieId === b.serie) || (e.typ !== "serie" && ids.has(e.rennenId))));
     if (weg.length) await blobDelete(weg.map((e) => e.pfad));
     await F.loeschen(b.serie, String(b.discordId)).catch(() => {});
+    await A.nachrueckerMelden(serieFinden(kat, b.serie), alle, alle.filter((e) => !weg.includes(e))).catch((e) => console.warn("Nachrücker:", e.message));
     return {};
   },
   async "fahrer-aus-rennen"(b, kat) {

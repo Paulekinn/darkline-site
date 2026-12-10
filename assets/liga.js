@@ -373,7 +373,19 @@
     const z = anmeldeZahlen[id];
     if (!z || z.gesamt < ANMELDUNG_AB) return "";
     const klassen = Object.entries(z.klassen || {});
-    return `${z.gesamt} Fahrer${mitKlassen && klassen.length > 1 ? ` (${klassen.map(([k, n]) => `${k} ${n}`).join(" · ")})` : ""}`;
+    return `${z.gesamt} Fahrer${mitKlassen && klassen.length > 1 && !Object.keys(z.belegung || {}).length ? ` (${klassen.map(([k, n]) => `${k} ${n}`).join(" · ")})` : ""}`;
+  };
+  // Plätze je Fahrzeugklasse: „GT3 12/20 · GT4 voll, 2 warten“. Ohne Grenzen leer.
+  const plaetzeHtml = (s) => {
+    const grenzen = s.klassenPlaetze || {};
+    const z = anmeldeZahlen[s.id] || {};
+    const klassen = (s.fahrzeugklassen || []).filter((k) => grenzen[k] > 0);
+    if (!klassen.length) return "";
+    return klassen.map((k) => {
+      const b = (z.belegung || {})[k] || { plaetze: grenzen[k], belegt: 0, warteliste: 0 };
+      const voll = b.belegt >= b.plaetze;
+      return `<span class="liga-platz${voll ? " voll" : ""}">${esc(k)} ${voll ? `voll${b.warteliste ? `, ${b.warteliste} ${b.warteliste === 1 ? "wartet" : "warten"}` : ""}` : `${b.belegt}/${b.plaetze}`}</span>`;
+    }).join("");
   };
   // Mit Kennung führt der Name zum Profil, bei älteren Tabellen ohne Kennung öffnet er die Karte.
   function fahrerLink(klasseId, pos, name, pid) {
@@ -532,6 +544,7 @@
       ["Anmeldung", esc(anmeldung)],
       ["Umfang", esc(event ? "Einzelrennen" : `${s.rennenGesamt} Rennen${s.gewerteteRennen < s.rennenGesamt ? `, beste ${s.gewerteteRennen} zählen` : ""}`)],
       angemeldetText(s.id, true) ? ["Angemeldet", esc(angemeldetText(s.id, true))] : null,
+      plaetzeHtml(s) ? ["Plätze je Klasse", `<span class="liga-plaetze">${plaetzeHtml(s)}</span>`] : null,
       fzKlassen ? [(s.fahrzeugklassen || []).length > 1 ? "Fahrzeugklassen" : "Fahrzeugklasse", `<span class="liga-poster-klassen">${fzKlassen}</span>`] : null,
       klassen ? ["Fahrerklassen", `<span class="liga-poster-klassen">${klassen}</span>`] : null,
     ].filter(Boolean);
@@ -612,12 +625,12 @@
     const geschlossen = '<span class="liga-zu">Anmeldung geschlossen</span>';
     if (!fahrerStand || !fahrerStand.angemeldet) return offen ? `<a class="liga-melden" href="/api/discord-login?ziel=liga">${s.aufAnfrage ? "Beitritt anfragen" : "Jetzt anmelden"}</a>` : geschlossen;
     const eigen = (fahrerStand.serien || []).find((x) => x.id === s.id);
-    if (eigen && eigen.ich) return `<span class="liga-dabei"><i aria-hidden="true">✓</i>Du bist dabei</span><button type="button" class="liga-abmelden" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}">Abmelden</button>`;
+    if (eigen && eigen.ich) return `<span class="liga-dabei${eigen.warteliste ? " warten" : ""}"><i aria-hidden="true">${eigen.warteliste ? "⏳" : "✓"}</i>${eigen.warteliste ? `Warteliste ${esc(eigen.fahrzeugklasse)} · Platz ${eigen.warteliste}` : "Du bist dabei"}</span><button type="button" class="liga-abmelden" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}">Abmelden</button>`;
     if (eigen && eigen.anfrage) return `<span class="liga-folgt">Anfrage gestellt, die Rennleitung entscheidet</span><button type="button" class="liga-abmelden" data-serie-aktion="serie-anfrage-zurueck" data-serie="${esc(s.id)}">Anfrage zurückziehen</button>`;
     if (!offen) return geschlossen;
     if (!fahrerStand.fahrer.profil) return `<a class="liga-melden" href="/fahrerbereich">${s.aufAnfrage ? "Beitritt anfragen" : "Jetzt anmelden"}</a>`;
     const klassen = s.fahrzeugklassen || [];
-    const auswahl = klassen.length > 1 ? `<select id="fz-${esc(s.id)}" class="liga-auswahl" aria-label="Fahrzeugklasse wählen"><option value="">Klasse</option>${klassen.map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join("")}</select>` : "";
+    const auswahl = klassen.length > 1 ? `<select id="fz-${esc(s.id)}" class="liga-auswahl" aria-label="Fahrzeugklasse wählen"><option value="">Klasse</option>${klassen.map((k) => { const b = ((eigen && eigen.belegung) || {})[k]; return `<option value="${esc(k)}">${esc(!b ? k : b.belegt >= b.plaetze ? `${k} · voll, Warteliste` : `${k} · ${b.plaetze - b.belegt} frei`)}</option>`; }).join("")}</select>` : "";
     // Fahrzeugwahl der Season: Die erlaubten Modelle kommen mit dem Fahrerstand.
     const modelle = (eigen && eigen.modelle) || [];
     const zuKlasse = (eigen && eigen.modellKlassen) || {};
@@ -668,7 +681,7 @@
         <h3><a href="${serienLink(s)}">${esc(s.name)}</a></h3>
         ${s.beschreibung ? `<p>${esc(s.beschreibung)}</p>` : ""}
         <div class="liga-poster-klassen">${klassen}</div>
-        <dl class="liga-poster-daten"><div><dt>Umfang</dt><dd>${esc(umfang)}</dd></div>${angemeldetText(s.id, true) ? `<div><dt>Angemeldet</dt><dd>${esc(angemeldetText(s.id, true))}</dd></div>` : ""}<div><dt>Nächstes Rennen</dt><dd>${naechstes ? `${esc(terminText(naechstes))} · ${esc(naechstes.strecke || naechstes.titel)}` : "Termine folgen"}</dd></div></dl>
+        <dl class="liga-poster-daten"><div><dt>Umfang</dt><dd>${esc(umfang)}</dd></div>${angemeldetText(s.id, true) ? `<div><dt>Angemeldet</dt><dd>${esc(angemeldetText(s.id, true))}</dd></div>` : ""}${plaetzeHtml(s) ? `<div><dt>Plätze</dt><dd class="liga-plaetze">${plaetzeHtml(s)}</dd></div>` : ""}<div><dt>Nächstes Rennen</dt><dd>${naechstes ? `${esc(terminText(naechstes))} · ${esc(naechstes.strecke || naechstes.titel)}` : "Termine folgen"}</dd></div></dl>
         <div class="liga-serie-aktion">${s.status === "geplant"
           // Geplante Serien haben noch keine Tabelle: der Link zur Serie wird der Hauptknopf.
           ? `<a class="liga-melden zweit" href="${serienLink(s)}">${s.typ === "event" ? "Infos" : "Details"}</a>${serienAktion(s)}`

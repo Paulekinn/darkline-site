@@ -21,7 +21,7 @@ async function anmeldezahlen(serien, rennen) {
   return Object.fromEntries([...je].map(([id, fahrer]) => {
     const klassen = {};
     for (const k of fahrer.values()) if (k) klassen[k] = (klassen[k] || 0) + 1;
-    return [id, { gesamt: fahrer.size, klassen }];
+    return [id, { gesamt: fahrer.size, klassen, belegung: A.klassenBelegung(serien.find((s) => s.id === id), klassen) }];
   }));
 }
 

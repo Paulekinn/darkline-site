@@ -370,3 +370,6 @@ a.fb-link{text-decoration:none}
 .fb-renntag-liste input{width:18px;height:18px;accent-color:var(--liga-gruen)}
 .fb-kalender{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 @media (max-width:760px){.fb-renntag-reihe{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fb-renntag-reihe .fb-fakten{grid-column:1/-1}}
+
+/* Season-Warteliste je Fahrzeugklasse */
+.fb-dabei.warten{background:color-mix(in srgb,var(--liga-gelb,#ffb020) 14%,#07090a);box-shadow:inset 0 0 0 1.5px var(--liga-gelb,#ffb020);color:var(--liga-gelb,#ffb020)}

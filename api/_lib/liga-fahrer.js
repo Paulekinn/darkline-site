@@ -312,7 +312,9 @@ async function serieAbmelden(s, body, alle, kat) {
   const weg = alle.filter((e) => e.discordId === s.id && ((e.typ === "serie" && e.serieId === serie.id) || (e.typ !== "serie" && ids.has(e.rennenId))));
   if (weg.length) await blobDelete(weg.map((e) => e.pfad));
   await F.loeschen(serie.id, s.id).catch(() => {});
-  return merke(alle.filter((e) => !weg.includes(e)));
+  const rest = alle.filter((e) => !weg.includes(e));
+  await A.nachrueckerMelden(serie, alle, rest).catch((e) => console.warn("Nachrücker:", e.message));
+  return merke(rest);
 }
 
 // Eine geänderte Startnummer wird nicht übernommen, sondern geht als Antrag an die Rennleitung. Die erste Nummer darf der Fahrer selbst wählen.

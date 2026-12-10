@@ -412,3 +412,8 @@ details.a-karte>summary{margin-top:0}
 .a-karte details form{margin-top:8px}
 .a-sortier{display:inline-flex;gap:4px;margin-left:auto}
 .a-sortier .a-knopf[disabled]{opacity:.35;cursor:default}
+/* Plätze je Fahrzeugklasse im Season-Formular */
+.a-plaetze{display:flex;flex-wrap:wrap;gap:8px}
+.a-plaetze label{display:flex;align-items:center;gap:6px;margin:0}
+.a-plaetze span{font-size:.8rem;font-weight:700;letter-spacing:.04em}
+.a-plaetze input{width:80px}

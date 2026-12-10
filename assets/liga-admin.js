@@ -601,7 +601,22 @@
     return `<div class="a-feld breit"><label>Fahrzeugklassen (nur bei Multiclass, sonst nichts anklicken)</label>
       <div class="a-chips" id="s-fk">${liste.map((k) => `<label class="a-chip-wahl"><input type="checkbox" name="fk" value="${esc(k)}"${gewaehlt.includes(k) ? " checked" : ""}><span>${esc(k)}</span></label>`).join("")}</div>
       <input name="fkWeitere" value="${esc(weitere.join(", "))}" placeholder="Weitere Klassen, mit Komma getrennt" autocomplete="off">
-      <small class="a-hinweis">Bei mehreren Klassen wählt jeder Fahrer bei der Anmeldung seine Klasse, und es gibt eine Wertung je Klasse. Die Auswahl richtet sich nach der iRacing-Kategorie.</small></div>`;
+      <small class="a-hinweis">Bei mehreren Klassen wählt jeder Fahrer bei der Anmeldung seine Klasse, und es gibt eine Wertung je Klasse. Die Auswahl richtet sich nach der iRacing-Kategorie.</small></div>
+      <div class="a-feld breit" id="s-kp">${plaetzeFelder(gewaehlt, w.klassenPlaetze || {})}</div>`;
+  }
+  // Plätze je Fahrzeugklasse: ein Feld je gewählter Klasse, leer heißt unbegrenzt
+  function plaetzeFelder(klassen, werte) {
+    if (!klassen.length) return "";
+    return `<label>Plätze je Klasse (leer = unbegrenzt)</label>
+      <div class="a-plaetze">${klassen.map((k) => `<label><span>${esc(k)}</span><input type="number" name="kp_${esc(k)}" min="1" max="200" step="1" value="${esc(werte[k] ?? "")}" placeholder="∞"></label>`).join("")}</div>
+      <small class="a-hinweis">Ist eine Klasse voll, können sich weitere Fahrer trotzdem anmelden und kommen auf die Warteliste dieser Klasse. Springt jemand ab, rückt der Nächste nach und bekommt eine Discord-Nachricht.</small>`;
+  }
+  function plaetzeNeu(f) {
+    const ziel = f && f.querySelector("#s-kp");
+    if (!ziel) return;
+    const werte = Object.fromEntries([...ziel.querySelectorAll('input[name^="kp_"]')].map((x) => [x.name.slice(3), x.value]));
+    const klassen = [...new Set([...[...f.querySelectorAll('input[name="fk"]:checked')].map((x) => x.value), ...String(f.elements.fkWeitere.value || "").split(",").map((x) => x.trim()).filter(Boolean)])];
+    ziel.innerHTML = plaetzeFelder(klassen, werte);
   }
 
   // Checkliste unter dem Season-Formular: was fehlt (rot), was freiwillig ist (gelb), was passt (grün)
@@ -1058,7 +1073,7 @@
     const abw = abweichung(f);
     return `<tr data-suche="${esc(`${f.name} ${f.custId} ${f.team || ""} ${f.nummer || ""}`.toLowerCase())}">
       <td><div class="a-fahrer">${bild}<div>${akteName(f.name, f.custId, f.discordId, `<b>${f.nummer ? `<span class="a-nr">#${esc(f.nummer)}</span> ` : ""}${window.LigaKarte.flagge(f.land)}${esc(f.name)}</b>`)}${f.team ? `<small>${esc(f.team)}</small>` : ""}</div>${fahrzeugChip(f.fahrzeugklasse)}</div></td>
-      <td>${f.mitglied ? '<span class="a-chip hell">Season</span>' : '<span class="a-chip">Einzeln</span>'}${f.custId ? "" : ' <span class="a-chip rot">Kein Profil</span>'}</td>
+      <td>${f.mitglied ? '<span class="a-chip hell">Season</span>' : '<span class="a-chip">Einzeln</span>'}${f.warteliste ? ` <span class="a-chip gold">Warteliste ${esc(f.fahrzeugklasse)} · Platz ${f.warteliste}</span>` : ""}${f.custId ? "" : ' <span class="a-chip rot">Kein Profil</span>'}</td>
       <td>${esc(f.custId) || "–"}</td>
       <td class="rechts">${zahl(f.iratingAngabe)}</td>
       <td class="rechts ${abw ? "a-abweichung" : ""}">${zahl(f.iratingErgebnis)}${abw ? " !" : ""}</td>
@@ -2050,6 +2065,8 @@
       // Fahrzeugklassen aus der Auswahl und der freien Eingabe, ohne doppelte
       w.fahrzeugklassen = [...new Set([...fd.getAll("fk"), ...String(w.fkWeitere || "").split(",")].map((x) => x.trim()).filter(Boolean))];
       delete w.fk; delete w.fkWeitere;
+      w.klassenPlaetze = {};
+      for (const k of Object.keys(w).filter((x) => x.startsWith("kp_"))) { if (String(w[k]).trim() && w.fahrzeugklassen.includes(k.slice(3))) w.klassenPlaetze[k.slice(3)] = Number(w[k]); delete w[k]; }
       // Automatische Fahrzeugliste: mit Klassen ist das Textfeld nur der Zusatz, die Liste rechnet der Server aus.
       w.modelleKlassen = fd.getAll("mk"); delete w.mk;
       w.modelleZusatz = w.modelleKlassen.length ? w.modelle : "";
@@ -2082,6 +2099,7 @@
 
   app.addEventListener("change", async (e) => {
     const t = e.target;
+    if (t.name === "fk") plaetzeNeu(t.form);
     if (t.id === "a-serie") {
       serieId = t.value; vorschau = null; datei = null; zugelassen = []; sichtungForm = null; setzeMeldung("");
       await lade().catch(() => setzeMeldung("Die Daten konnten nicht geladen werden.", true));
@@ -2187,8 +2205,13 @@
       const gewaehlt = [...new Set([...[...f.querySelectorAll('input[name="fk"]:checked')].map((x) => x.value), ...String(f.elements.fkWeitere.value || "").split(",").map((x) => x.trim()).filter(Boolean)])];
       const neu = document.createElement("div");
       neu.innerHTML = fahrzeugklassenFeld({ kategorie: t.value, fahrzeugklassen: gewaehlt });
-      document.getElementById("s-fk").closest(".a-feld").replaceWith(neu.firstElementChild);
+      const alt = document.getElementById("s-fk").closest(".a-feld");
+      const werte = Object.fromEntries([...f.querySelectorAll('input[name^="kp_"]')].map((x) => [x.name.slice(3), x.value]));
+      document.getElementById("s-kp").remove();
+      alt.replaceWith(...neu.children);
+      document.getElementById("s-kp").innerHTML = plaetzeFelder(gewaehlt, werte);
     }
+    if (t.name === "fkWeitere") plaetzeNeu(t.form);
     if (t.closest && t.closest("#a-klassen")) { klassenKontrolle(); return serienCheck(); }
     if (t.closest && t.closest("#f-serie")) serienCheck();
     if (t.id === "a-strecken-suche") { streckenSuche = t.value; streckenAlle = false; return streckenListeNeu(); }

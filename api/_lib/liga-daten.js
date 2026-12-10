@@ -25,6 +25,15 @@ function brauchtId(s) {
 const slug = (s) => String(s || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
+function klassenPlaetzePruefen(roh, klassen) {
+  const namen = (Array.isArray(klassen) ? klassen : String(klassen || "").split(",")).map((x) => text(x, 20)).filter(Boolean);
+  const plaetze = {};
+  for (const [k, v] of Object.entries(roh && typeof roh === "object" ? roh : {})) {
+    if (!namen.includes(k) || v === "" || v === null || v === undefined) continue;
+    plaetze[k] = ganzzahl(v, `Plätze ${k}`, 1, 200);
+  }
+  return plaetze;
+}
 function ganzzahl(v, name, min, max) {
   const n = Number(v);
   if (!Number.isInteger(n) || n < min || n > max) throw new Hinweis(`${name}: bitte eine ganze Zahl von ${min} bis ${max} eingeben.`);
@@ -79,6 +88,8 @@ function pruefeSerie(e) {
     briefingVorlage: text(e.briefingVorlage, 10000),
     kategorie: KATEGORIEN.includes(e.kategorie) ? e.kategorie : "Sports_Car",
     fahrzeugklassen: (Array.isArray(e.fahrzeugklassen) ? e.fahrzeugklassen : String(e.fahrzeugklassen || "").split(",")).map((x) => text(x, 20)).filter(Boolean),
+    // Plätze je Fahrzeugklasse, leer heißt unbegrenzt. Ist eine Klasse voll, kommen weitere Fahrer auf die Warteliste.
+    klassenPlaetze: klassenPlaetzePruefen(e.klassenPlaetze, e.fahrzeugklassen),
     rennenGesamt: ganzzahl(e.rennenGesamt, "Rennen gesamt", 1, 100),
     gewerteteRennen: ganzzahl(e.gewerteteRennen, "Gewertete Rennen", 1, 100),
     anmeldeschlussMinuten: ganzzahl(e.anmeldeschlussMinuten, "Anmeldeschluss", 0, 10080),

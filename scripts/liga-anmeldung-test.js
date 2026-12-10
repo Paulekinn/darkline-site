@@ -1973,6 +1973,20 @@ const tests = {
     const b = A.ordne([eintrag("r1", "5", 100), eintrag("r1", "9", 100)], 1);
     assert.strictEqual(a.starter[0].discordId, b.starter[0].discordId);
   },
+  "Plätze je Klasse: volle Klasse kommt auf die Warteliste, andere Klasse nicht": () => {
+    const { starter, warteliste } = A.ordne([eintrag("r1", "1", 100, "A", "GT4"), eintrag("r1", "2", 200, "B", "GT4"), eintrag("r1", "3", 300, "C", "GT3")], 0, { GT4: 1 });
+    assert.deepStrictEqual(starter.map((e) => e.discordId), ["1", "3"]);
+    assert.deepStrictEqual(warteliste.map((e) => e.discordId), ["2"]);
+    assert.strictEqual(A.wartePlatz(warteliste, warteliste[0], { GT4: 1 }), 1);
+  },
+  "Season-Warteliste je Klasse und Nachrücken nach Austritt": () => {
+    const m = (id, ms, fz) => A.leseEintrag({ pathname: A.mitgliedPfad("s1", id, fz, `F${id}`), uploadedAt: iso(ms) });
+    const serie = { id: "s1", klassenPlaetze: { GT3: 2 } };
+    const alle = [m("1", 100, "GT3"), m("2", 200, "GT3"), m("3", 300, "GT3"), m("4", 400, "GT3"), m("5", 150, "GT4")];
+    assert.deepStrictEqual([...A.serienWarteliste(serie, alle)], [["3", 1], ["4", 2]]);
+    assert.deepStrictEqual([...A.serienWarteliste(serie, alle.filter((e) => e.discordId !== "1"))], [["4", 1]]);
+    assert.deepStrictEqual(A.klassenBelegung(serie, { GT3: 4, GT4: 1 }), { GT3: { plaetze: 2, belegt: 2, warteliste: 2 } });
+  },
   "Doppelte Anmeldung zählt nur einmal": () => {
     assert.strictEqual(A.ordne([eintrag("r1", "1", 100), eintrag("r1", "1", 500)], 5).starter.length, 1);
   },
