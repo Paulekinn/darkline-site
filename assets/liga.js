@@ -376,16 +376,19 @@
     return `${z.gesamt} Fahrer${mitKlassen && klassen.length > 1 && !Object.keys(z.belegung || {}).length ? ` (${klassen.map(([k, n]) => `${k} ${n}`).join(" · ")})` : ""}`;
   };
   // Plätze je Fahrzeugklasse: „GT3 12/20 · GT4 voll, 2 warten“. Ohne Grenzen leer.
-  const plaetzeHtml = (s) => {
+  const plaetzeHtml = (s, gross = false) => {
     const grenzen = s.klassenPlaetze || {};
     const z = anmeldeZahlen[s.id] || {};
     const klassen = (s.fahrzeugklassen || []).filter((k) => grenzen[k] > 0);
     if (!klassen.length) return "";
-    return klassen.map((k) => {
+    // Je Klasse ein Balken in der Klassenfarbe, daneben die genaue Zahl. Voll wird gelb.
+    return `<div class="liga-plaetze${gross ? " gross" : ""}">${klassen.map((k) => {
       const b = (z.belegung || {})[k] || { plaetze: grenzen[k], belegt: 0, warteliste: 0 };
       const voll = b.belegt >= b.plaetze;
-      return `<span class="liga-platz${voll ? " voll" : ""}">${esc(k)} ${voll ? `voll${b.warteliste ? `, ${b.warteliste} ${b.warteliste === 1 ? "wartet" : "warten"}` : ""}` : `${b.belegt}/${b.plaetze}`}</span>`;
-    }).join("");
+      const zahl = voll ? `voll${b.warteliste ? ` · ${b.warteliste} ${b.warteliste === 1 ? "wartet" : "warten"}` : ""}` : `${b.belegt}/${b.plaetze}`;
+      const anteil = Math.min(100, Math.round((b.belegt / b.plaetze) * 100));
+      return `<div class="liga-plaetze-zeile${voll ? " voll" : ""}" style="--k:${window.LigaKarte.fahrzeugFarbe(k)}" role="img" aria-label="${esc(k)}: ${b.belegt} von ${b.plaetze} Plätzen belegt${b.warteliste ? `, ${b.warteliste} auf der Warteliste` : ""}"><span class="liga-plaetze-name">${esc(k)}</span><span class="liga-plaetze-spur"><i style="width:${anteil}%"></i></span><span class="liga-plaetze-zahl">${zahl}</span></div>`;
+    }).join("")}</div>`;
   };
   // Mit Kennung führt der Name zum Profil, bei älteren Tabellen ohne Kennung öffnet er die Karte.
   function fahrerLink(klasseId, pos, name, pid) {
@@ -544,7 +547,7 @@
       ["Anmeldung", esc(anmeldung)],
       ["Umfang", esc(event ? "Einzelrennen" : `${s.rennenGesamt} Rennen${s.gewerteteRennen < s.rennenGesamt ? `, beste ${s.gewerteteRennen} zählen` : ""}`)],
       angemeldetText(s.id, true) ? ["Angemeldet", esc(angemeldetText(s.id, true))] : null,
-      plaetzeHtml(s) ? ["Plätze je Klasse", `<span class="liga-plaetze">${plaetzeHtml(s)}</span>`] : null,
+      plaetzeHtml(s) ? ["Plätze je Klasse", plaetzeHtml(s, true)] : null,
       fzKlassen ? [(s.fahrzeugklassen || []).length > 1 ? "Fahrzeugklassen" : "Fahrzeugklasse", `<span class="liga-poster-klassen">${fzKlassen}</span>`] : null,
       klassen ? ["Fahrerklassen", `<span class="liga-poster-klassen">${klassen}</span>`] : null,
     ].filter(Boolean);
@@ -681,7 +684,7 @@
         <h3><a href="${serienLink(s)}">${esc(s.name)}</a></h3>
         ${s.beschreibung ? `<p>${esc(s.beschreibung)}</p>` : ""}
         <div class="liga-poster-klassen">${klassen}</div>
-        <dl class="liga-poster-daten"><div><dt>Umfang</dt><dd>${esc(umfang)}</dd></div>${angemeldetText(s.id, true) ? `<div><dt>Angemeldet</dt><dd>${esc(angemeldetText(s.id, true))}</dd></div>` : ""}${plaetzeHtml(s) ? `<div><dt>Plätze</dt><dd class="liga-plaetze">${plaetzeHtml(s)}</dd></div>` : ""}<div><dt>Nächstes Rennen</dt><dd>${naechstes ? `${esc(terminText(naechstes))} · ${esc(naechstes.strecke || naechstes.titel)}` : "Termine folgen"}</dd></div></dl>
+        <dl class="liga-poster-daten"><div><dt>Umfang</dt><dd>${esc(umfang)}</dd></div>${angemeldetText(s.id, true) ? `<div><dt>Angemeldet</dt><dd>${esc(angemeldetText(s.id, true))}</dd></div>` : ""}<div><dt>Nächstes Rennen</dt><dd>${naechstes ? `${esc(terminText(naechstes))} · ${esc(naechstes.strecke || naechstes.titel)}` : "Termine folgen"}</dd></div></dl>${plaetzeHtml(s)}
         <div class="liga-serie-aktion">${s.status === "geplant"
           // Geplante Serien haben noch keine Tabelle: der Link zur Serie wird der Hauptknopf.
           ? `<a class="liga-melden zweit" href="${serienLink(s)}">${s.typ === "event" ? "Infos" : "Details"}</a>${serienAktion(s)}`

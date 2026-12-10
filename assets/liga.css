@@ -668,8 +668,18 @@ a.liga-stream:hover em{color:#ff5a61}
 .liga-kopf .liga-fakten>div:nth-child(4){animation-delay:.21s}
 .liga-kopf .liga-feature{animation:liga-rein-rechts .8s cubic-bezier(.2,.7,.2,1) .15s both}
 
-/* Plätze je Fahrzeugklasse und Warteliste */
-.liga-plaetze{display:flex;flex-wrap:wrap;gap:4px 10px}
-.liga-platz{white-space:nowrap}
-.liga-platz.voll{color:var(--liga-gelb,#ffb020)}
+/* Plätze je Fahrzeugklasse als Balken, Warteliste */
+.liga-plaetze{display:grid;gap:5px;width:100%;max-width:520px;margin-top:10px;flex-shrink:0}
+.liga-plaetze-zeile{display:grid;grid-template-columns:minmax(34px,auto) 1fr auto;align-items:center;gap:8px;font:700 .62rem/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase}
+.liga-plaetze-name{color:var(--k)}
+.liga-plaetze-spur{height:6px;background:rgba(255,255,255,.1);overflow:hidden}
+.liga-plaetze-spur i{display:block;height:100%;background:var(--k);transition:width .6s ease}
+.liga-plaetze-zahl{color:#cfd6d3;white-space:nowrap;min-width:3.2em;text-align:right}
+.liga-plaetze-zeile.voll .liga-plaetze-spur i{background:var(--liga-gelb,#ffb020)}
+.liga-plaetze-zeile.voll .liga-plaetze-zahl{color:var(--liga-gelb,#ffb020)}
+.liga-plaetze.gross{margin-top:4px;gap:8px;max-width:420px}
+.liga-plaetze.gross .liga-plaetze-zeile{font-size:.74rem;grid-template-columns:minmax(44px,auto) 1fr auto}
+.liga-plaetze.gross .liga-plaetze-spur{height:9px}
 .liga-dabei.warten{background:color-mix(in srgb,var(--liga-gelb,#ffb020) 14%,#07090a);box-shadow:inset 0 0 0 1.5px var(--liga-gelb,#ffb020);color:var(--liga-gelb,#ffb020)}
+.liga-vorschau > div:has(.liga-plaetze.gross){grid-column:span 2}
+@media (max-width:640px){.liga-vorschau > div:has(.liga-plaetze.gross){grid-column:1/-1}}
