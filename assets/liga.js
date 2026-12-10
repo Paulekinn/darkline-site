@@ -366,9 +366,9 @@
 
   // Öffentliche Zusatzangaben je anonymer Kennung
   let fahrerProfile = {};
-  // Anmeldezahlen je Serie ({ gesamt, klassen }), erst ab ANMELDUNG_AB Fahrern sichtbar, damit eine fast leere Season nicht abschreckt.
+  // Anmeldezahlen je Serie ({ gesamt, klassen }), sichtbar ab ANMELDUNG_AB Fahrern.
   let anmeldeZahlen = {};
-  const ANMELDUNG_AB = 3;
+  const ANMELDUNG_AB = 1;
   const angemeldetText = (id, mitKlassen) => {
     const z = anmeldeZahlen[id];
     if (!z || z.gesamt < ANMELDUNG_AB) return "";
