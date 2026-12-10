@@ -551,7 +551,9 @@
       fzKlassen ? [(s.fahrzeugklassen || []).length > 1 ? "Fahrzeugklassen" : "Fahrzeugklasse", `<span class="liga-poster-klassen">${fzKlassen}</span>`] : null,
       klassen ? ["Fahrerklassen", `<span class="liga-poster-klassen">${klassen}</span>`] : null,
     ].filter(Boolean);
-    const modelle = (s.modelle || []).length ? `<h3 class="liga-regel-titel">Fahrzeuge zur Wahl (${s.modelle.length})</h3><ul class="liga-modelle">${s.modelle.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "";
+    // Gilt die automatische Liste einer Fahrzeugklasse, reicht die Klasse: welche Autos dazugehören, gibt iRacing vor.
+    // Nur eine von Hand eingeschränkte Auswahl wird aufgelistet.
+    const modelle = (s.modelle || []).length && !(s.modelleKlassen || []).length ? `<h3 class="liga-regel-titel">Fahrzeuge zur Wahl (${s.modelle.length})</h3><ul class="liga-modelle">${s.modelle.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "";
     const privat = s.aufAnfrage ? `<div class="liga-privat"><h3>Private Season</h3><p>Die Teilnahme ist nur nach Freigabe durch die Rennleitung möglich. Stelle eine Beitrittsanfrage, du bekommst die Entscheidung per Discord-Nachricht.</p>${s.voraussetzungen ? `<p><b>Voraussetzungen:</b> ${esc(s.voraussetzungen)}</p>` : ""}</div>` : "";
     einfuegen(abschnitt(event ? "Das Event" : "Die Season", STATUS[s.status] || "", "", `<dl class="liga-vorschau">${daten.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join("")}</dl>${privat}${modelle}`));
 
