@@ -38,9 +38,9 @@ function ogImage(img) {
 // ---------- Reihenfolge der Startseiten-Bereiche (Admin → Einstellungen → Startseite – Reihenfolge) ----------
 // Sortiert die Bereiche und die Menüpunkte in index.html nach content/layout.json, bevor daraus die Unterseiten entstehen.
 // Ausgeblendete Bereiche und Menüpunkte bekommen "hidden" (site.js füllt sie trotzdem, es fehlt also nichts).
-// Hero oben und "Box, Box" unten bleiben fest.
+// Hero oben und "Mitmachen" (#box) unten bleiben fest.
 // Neue Bereiche hier und in admin/config.yml eintragen, sonst findet die Sortierung sie nicht und lässt alles unverändert.
-const SECTIONS = ["news", "lineup", "klassement", "liga", "garage", "shop", "partner"];
+const SECTIONS = ["news", "liga", "garage", "shop", "partner"];
 function arrangeSections() {
   const file = path.join(ROOT, "content", "layout.json");
   if (!fs.existsSync(file)) return;

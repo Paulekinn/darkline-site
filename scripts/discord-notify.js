@@ -123,7 +123,7 @@ function newsCard(p) {
   ] : [];
   return {
     key: `news/${p.id}`,
-    content: `**${kat === "Rennbericht" ? "Neuer Rennbericht" : kat === "Rennvorschau" ? "Rennvorschau" : "News aus der Box"}**`,
+    content: `**${kat === "Rennbericht" ? "Neuer Rennbericht" : kat === "Rennvorschau" ? "Rennvorschau" : "Neues von Darkline"}**`,
     embed: {
       author: { name: [kat, race && race.serie, fmt(p.datum)].filter(Boolean).join(" · ") },
       title: p.titel,

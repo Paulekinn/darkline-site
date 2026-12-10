@@ -106,10 +106,11 @@ collections:
       - { label: Rennberichte, field: kategorie, pattern: Rennbericht }
       - { label: Rennvorschauen, field: kategorie, pattern: Rennvorschau }
       - { label: Team, field: kategorie, pattern: Team }
+      - { label: Community, field: kategorie, pattern: Community }
     editor: { preview: false }
     fields:
       - { name: titel, label: Titel, widget: string }
-      - { name: kategorie, label: Kategorie, widget: select, options: [Rennvorschau, Rennbericht, Team, Fahrer, Partner], default: Team }
+      - { name: kategorie, label: Kategorie, widget: select, options: [Community, Liga, Rennvorschau, Rennbericht, Team, Fahrer, Partner], default: Community }
       - { name: datum, label: Datum, widget: datetime, format: "YYYY-MM-DD", date_format: "DD.MM.YYYY", time_format: false }
       - { name: teaser, label: Kurztext, widget: text, required: false }
       - { name: bild, label: Bild, widget: image, required: false, media_folder: /img/news, public_folder: /img/news }
@@ -207,7 +208,7 @@ collections:
           - name: bereiche
             label: Bereiche
             label_singular: Bereich
-            hint: "Reihenfolge per Ziehen ändern. Gilt für die Startseite und das Menü. Ausgeblendete Bereiche verschwinden samt Menüpunkt. Hero oben und „Box, Box“ unten bleiben fest."
+            hint: "Reihenfolge per Ziehen ändern. Gilt für die Startseite und das Menü. Ausgeblendete Bereiche verschwinden samt Menüpunkt. Hero oben und „Mitmachen“ unten bleiben fest."
             widget: list
             allow_add: false
             allow_remove: false
@@ -218,8 +219,6 @@ collections:
                 widget: select
                 options:
                   - { label: News, value: news }
-                  - { label: Lineup, value: lineup }
-                  - { label: Saison, value: klassement }
                   - { label: Liga, value: liga }
                   - { label: Garage, value: garage }
                   - { label: Shop, value: shop }
