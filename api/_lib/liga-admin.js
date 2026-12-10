@@ -1012,7 +1012,7 @@ module.exports = async (req, res) => {
     if (istSteward(s) && ["protokoll", "teams"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
     // Das Protokoll wird nur beim Öffnen des Bereichs geholt.
     if ((req.query || {}).nur === "protokoll") return res.status(200).json({ angemeldet: true, protokoll: await protokollLesen().catch(() => []) });
-    const kat = await D.katalog(true);
+    const kat = await D.katalog(true, true);
     // Alle registrierten Fahrer, erst beim Öffnen der Ansicht geholt
     if ((req.query || {}).nur === "fahrer") return res.status(200).json({ angemeldet: true, fahrer: await alleFahrer(kat) });
     // Teams für die Rennleitung: mit Discord-IDs zum Verwalten, ohne Einladungscode
@@ -1049,7 +1049,7 @@ module.exports = async (req, res) => {
   if (!s) return res.status(401).json({ error: "Bitte melde dich erneut an." });
   if (!Object.prototype.hasOwnProperty.call(aktionen, body.aktion)) return res.status(400).json({ error: "Unbekannte Aktion." });
   if (istSteward(s) && !STEWARD_AKTIONEN.has(body.aktion)) return res.status(403).json({ error: NUR_LEITUNG });
-  const kat = await D.katalog(true);
+  const kat = await D.katalog(true, true);
   // Das Protokoll nutzt den Stand von vor der Aktion, damit Namen auch nach einem Löschen auffindbar sind. Eingetragen wird nur bei Erfolg.
   const antwort = await aktionen[body.aktion](body, kat, s);
   fehlendCache = { bis: 0, wert: null };

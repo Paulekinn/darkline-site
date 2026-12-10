@@ -70,6 +70,8 @@ function pruefeSerie(e) {
     anmeldungOffen: e.anmeldungOffen !== false && e.anmeldungOffen !== "false",
     // Private Season: Fahrer stellen eine Beitrittsanfrage, die Rennleitung gibt frei. Bei Events gibt es das nicht.
     aufAnfrage: e.typ !== "event" && (e.aufAnfrage === true || e.aufAnfrage === "true"),
+    // Entwurf: nur im Cockpit sichtbar, sonst nirgends (Liga-Seite, Fahrerbereich, Discord, Kalender)
+    entwurf: e.entwurf === true || e.entwurf === "true",
     voraussetzungen: e.typ !== "event" && (e.aufAnfrage === true || e.aufAnfrage === "true") ? text(e.voraussetzungen, 400) : "",
     farbe: FARBEN.includes(e.farbe) ? e.farbe : "rot",
     beschreibung: text(e.beschreibung, 400),
@@ -383,7 +385,14 @@ function streckenZusammen(eigene, importiert) {
 
 // Serien und Rennen, kurz pro Funktionsinstanz zwischengespeichert. Nach eigenen Änderungen wird neu gelesen.
 let katalogCache = { bis: 0, wert: null };
-async function katalog(frisch) {
+// Ohne „alle“ fehlen Entwürfe samt ihren Rennen. Nur das Cockpit fragt mit alle = true.
+async function katalog(frisch, alle = false) {
+  const k = await katalogVoll(frisch);
+  if (alle || !k.serien.some((s) => s.entwurf)) return k;
+  const sichtbar = new Set(k.serien.filter((s) => !s.entwurf).map((s) => s.id));
+  return { ...k, serien: k.serien.filter((s) => sichtbar.has(s.id)), rennen: k.rennen.filter((r) => sichtbar.has(r.serie)) };
+}
+async function katalogVoll(frisch) {
   if (!frisch && katalogCache.wert && katalogCache.bis > Date.now()) return katalogCache.wert;
   const [serienRoh, rennenRoh, eigeneStrecken, importiert, einstellungen] = await Promise.all([ordner(`${WURZEL}serien/`), ordner(`${WURZEL}rennen/`), ordner(`${WURZEL}strecken/`), leseJson(STRECKEN_IMPORT), leseJson(`${WURZEL}einstellungen.json`)]);
   const strecken = streckenZusammen(eigeneStrecken, importiert || []);

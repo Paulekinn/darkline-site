@@ -644,7 +644,8 @@
         ${eingabe("einspruchStunden", w.einspruchStunden ?? 48, 'type="hidden"')}
         ${feld("Strafpunkte-Grenze (0 = aus)", eingabe("strafpunkteGrenze", w.strafpunkteGrenze ?? 0, 'type="number" min="0"'))}
         ${fahrzeugklassenFeld(w)}
-      </div><label class="a-check"><input type="checkbox" name="anmeldungOffen"${w.anmeldungOffen !== false ? " checked" : ""}> Fahrer können sich anmelden</label><p class="a-hinweis">Solange der Status „Geplant“ ist, bleibt die Anmeldung immer geschlossen.</p>
+      </div><label class="a-check"><input type="checkbox" name="entwurf"${w.entwurf ? " checked" : ""}> Entwurf: nur für die Rennleitung sichtbar, nicht auf der Liga-Seite, im Fahrerbereich oder im Discord</label>
+      <label class="a-check"><input type="checkbox" name="anmeldungOffen"${w.anmeldungOffen !== false ? " checked" : ""}> Fahrer können sich anmelden</label><p class="a-hinweis">Solange der Status „Geplant“ ist, bleibt die Anmeldung immer geschlossen.</p>
       <div data-nur-liga${w.typ === "event" ? " hidden" : ""}><label class="a-check"><input type="checkbox" name="aufAnfrage" id="s-auf-anfrage"${w.aufAnfrage ? " checked" : ""}> Private Season: Anmeldung nur auf Anfrage, ihr gebt jeden Fahrer frei</label>
       <div class="a-felder" id="s-voraussetzungen"${w.aufAnfrage ? "" : " hidden"}>${feld("Voraussetzungen (öffentlich sichtbar, leer lassen ohne)", `<textarea name="voraussetzungen" maxlength="400" style="min-height:60px" placeholder="z. B. iRating ab 1.500, Teilnahme am Pre-Test">${esc(w.voraussetzungen || "")}</textarea>`, true)}</div>
       <p class="a-hinweis">Anfragen erscheinen im Cockpit und im Rennleitungs-Kanal. Gäste für einzelne Rennen gibt es in einer privaten Season nicht.</p></div>
@@ -693,7 +694,7 @@
     return `<article class="a-serie s-${esc(s.farbe || "rot")}${s.status === "beendet" ? " beendet" : ""}">
       <div class="a-serie-bild" style="background-image:url('${esc(window.LigaKarte.bildVon(s.id, s.bildVersion))}')" aria-hidden="true"></div>
       <div class="a-serie-inhalt">
-        <div class="a-leiste">${istEvent ? '<span class="a-chip gold">★ Event</span>' : '<span class="a-chip hell">Season</span>'}${s.status === "geplant" ? '<span class="a-chip">Geplant</span>' : statusChip(s.status)}${s.anmeldungOffen === false && s.status !== "geplant" ? '<span class="a-chip">Anmeldung zu</span>' : ""}${s.aufAnfrage ? '<span class="a-chip">Privat</span>' : ""}</div>
+        <div class="a-leiste">${istEvent ? '<span class="a-chip gold">★ Event</span>' : '<span class="a-chip hell">Season</span>'}${s.status === "geplant" ? '<span class="a-chip">Geplant</span>' : statusChip(s.status)}${s.anmeldungOffen === false && s.status !== "geplant" ? '<span class="a-chip">Anmeldung zu</span>' : ""}${s.aufAnfrage ? '<span class="a-chip">Privat</span>' : ""}${s.entwurf ? '<span class="a-chip gold">Entwurf · nur Rennleitung</span>' : ""}</div>
         <h3>${esc(s.name)}</h3>
         <p class="a-hinweis">${esc([window.LigaKarte.KATEGORIEN[s.kategorie] || "Sports Car", istEvent ? "" : s.saison, s.ohneKlassen ? "Ohne iRating-Klassen" : `${(s.klassen || []).length} Klassen`, istEvent ? "" : `${s.gewerteteRennen} von ${s.rennenGesamt} Rennen gewertet`].filter(Boolean).join(" · "))}</p>
         ${info}
@@ -2027,6 +2028,7 @@
       const namen = fd.getAll("k_name"), min = fd.getAll("k_min"), max = fd.getAll("k_max"), farben = fd.getAll("k_farbe");
       w.klassen = namen.map((name, i) => ({ name, min: min[i], max: max[i], farbe: farben[i] || "" }));
       w.anmeldungOffen = f.elements.anmeldungOffen.checked;
+      w.entwurf = f.elements.entwurf.checked;
       w.aufAnfrage = f.elements.aufAnfrage.checked;
       w.ohneKlassen = f.elements.ohneKlassen.checked;
       // Fahrzeugklassen aus der Auswahl und der freien Eingabe, ohne doppelte
