@@ -1,4 +1,4 @@
-// Nimmt die Antwort von Discord entgegen, prüft Servermitgliedschaft und Rolle und meldet im Teambereich an.
+// Nimmt die Antwort von Discord entgegen, prüft Servermitgliedschaft und Rolle und meldet im Community-Bereich (/team) an.
 // Beginnt der Status mit "liga.", geht es um den Fahrerbereich: Dort reicht die Servermitgliedschaft, und es gibt nur das Liga-Cookie.
 // Beginnt er mit "liga-admin.", geht es um die Rennleitung: Dort ist eine Rolle aus LIGA_ADMIN_ROLE_IDS Pflicht.
 const { appendCookie, readCookie, createSession, createLigaSession, createLigaAdminSession } = require("./_lib/session");
@@ -69,7 +69,7 @@ module.exports = async (req, res) => {
     if (allowed.length && !(member.roles || []).some((r) => allowed.includes(r))) return fail("keine-rolle");
 
     const user = member.user || {};
-    createSession(res, { id: user.id, name: member.nick || user.global_name || user.username || "Teammitglied" });
+    createSession(res, { id: user.id, name: member.nick || user.global_name || user.username || "Mitglied" });
     return res.redirect(302, "/team");
   } catch (e) {
     return fail("technik");

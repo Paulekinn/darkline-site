@@ -15,7 +15,7 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const SITE = "https://darklineperformance.de";
-const BRAND = "Darkline Performance Motorsport";
+const BRAND = "Darkline Performance";
 const RED = 0xd3121b;
 const STORE = ".github/discord-posts.json";
 const WEBHOOK = process.env.DISCORD_WEBHOOK_URL;

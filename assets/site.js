@@ -1,4 +1,4 @@
-/* Darkline Performance Motorsport – lädt alle Inhalte aus /content/*.json (gepflegt über /admin) */
+/* Darkline Performance – lädt alle Inhalte aus /content/*.json (gepflegt über /admin) */
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -43,7 +43,7 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
 
   /* ---------- Kalender-Link kopieren ---------- */
-  $("cal-copy").addEventListener("click", async (e) => {
+  if ($("cal-copy")) $("cal-copy").addEventListener("click", async (e) => {
     const b = e.currentTarget, url = "https://darklineperformance.de/kalender.ics";
     try { await navigator.clipboard.writeText(url); b.textContent = "Kopiert ✓"; } catch (err) { window.prompt("Kalender-Link:", url); }
     setTimeout(() => { b.textContent = "Link kopieren"; }, 2000);
@@ -58,8 +58,6 @@
       a.href = k === "email" ? "mailto:" + v : v;
     });
     document.querySelectorAll("[data-text]").forEach((el) => { const v = s[el.dataset.text]; if (v) el.textContent = v; });
-    // Open Seat im CMS ausgeschaltet: Bewerbungen bleiben möglich, aber ohne Versprechen eines freien Cockpits
-    if (s.open_seat === false && $("box-title")) $("box-title").textContent = "Initiativ bewerben.";
     $("year").textContent = today.getFullYear();
   }
 
@@ -224,7 +222,7 @@
     $("results-more-btn").textContent = resultsOpen ? "Weniger anzeigen" : `Alle Ergebnisse anzeigen (+${extra})`;
     $("results").querySelectorAll("li.extra").forEach((li) => { li.hidden = !resultsOpen; });
   }
-  $("results-more-btn").addEventListener("click", () => {
+  if ($("results-more-btn")) $("results-more-btn").addEventListener("click", () => {
     resultsOpen = !resultsOpen; renderResults();
     if (!resultsOpen) $("klassement").scrollIntoView({ block: "start" });
   });
@@ -280,7 +278,7 @@
   let selC = 0;
   function renderCars(fromUser) {
     const cars = D.cars;
-    $("cars-meta").textContent = `${cars.length} Team-Liverys`;
+    $("cars-meta").textContent = `${cars.length} Liverys`;
     if (!cars.length) { $("showroom").hidden = true; return; }
     selC = (selC + cars.length) % cars.length;
     const c = cars[selC], pad = (n) => String(n).padStart(2, "0");
@@ -407,7 +405,7 @@
     // Streams der eingesetzten Fahrer (Feld "Stream" im Fahrerprofil), danach der Team-Kanal
     const streams = (r.crew || []).map((c) => driverByName(c)).filter((d) => d && d.stream)
       .map((d) => `<a class="link" href="${esc(d.stream)}" target="_blank" rel="noopener">${esc(d.name)}${done ? "" : " live"} ↗</a>`);
-    if (twitch) streams.push(`<a class="link" href="${esc(twitch)}" target="_blank" rel="noopener">Darkline-Teamkanal ↗</a>`);
+    if (twitch) streams.push(`<a class="link" href="${esc(twitch)}" target="_blank" rel="noopener">Darkline auf Twitch ↗</a>`);
     return `<section class="dhero">${r.banner ? `<div class="bg"><img src="${esc(src(r.banner))}" alt=""></div>` : ""}
       <div class="wrap"><div><span class="eyb">${done ? "Rennbericht" : "Rennvorschau"} · ${esc(r.klasse || "")}</span>
       <h1 class="wide" id="d-title">${esc(r.titel)}</h1>
@@ -419,7 +417,7 @@
         ${r.fazit ? `<div class="box"><span class="lbl">Kurzfazit</span><p style="margin:0">${esc(r.fazit)}</p></div>` : ""}
         ${streams.length ? `<div class="box"><span class="lbl">${done ? "Twitch" : "Live auf Twitch"}</span><p style="margin:0 0 10px">${done ? "Unsere Rennen laufen live auf Twitch." : `Live dabei${parseDate(r.datum) ? " am " + esc(fmt(r.datum)) : ""}${r.startzeit ? " ab " + esc(r.startzeit) + " Uhr" : ""}.`}</p>${streams.join("")}</div>` : ""}
         ${related.length ? `<div class="box"><span class="lbl">Passende News</span>${related.map((p) => `<a class="link" href="/news/${esc(p.id)}">${esc(p.titel)} →</a>`).join("")}</div>` : ""}
-        <div class="box"><a class="link" href="#klassement">← Zur Saison</a></div>
+        <div class="box"><a class="link" href="#news">← Zu den News</a></div>
       </aside></div>`;
   }
   function driverDetail(d) {
@@ -454,7 +452,7 @@
           <div><dt>Plätze gutgemacht</dt><dd class="${st.gained > 0 ? "up" : ""}">${st.total ? (st.gained > 0 ? "+" : "") + st.gained : "–"}</dd></div>
           <div><dt>Gefahrene Klassen</dt><dd>${st.klassen.length ? st.klassen.map(esc).join(", ") : "–"}</dd></div>
         </dl></div>
-        <div class="box"><a class="link" href="#lineup">← Zum Lineup</a></div>
+        <div class="box"><a class="link" href="#news">← Zu den News</a></div>
       </aside></div>`;
   }
   function newsDetail(p) {
@@ -477,9 +475,9 @@
     if (!m && legacy) { history.replaceState(null, "", "/" + legacy[1] + "/" + legacy[2]); m = detailPath(); }
     if (m) {
       const id = decodeURIComponent(m[2]);
-      if (m[1] === "rennen") { const r = D.races.find((x) => x.id === id); if (r) { document.title = r.titel + (r.ziel && r.status === "abgeschlossen" ? " – P" + r.ziel : "") + " · Darkline Performance Motorsport"; return openDetail(raceDetail(r), "klassement"); } }
-      if (m[1] === "fahrer") { const d = D.drivers.find((x) => slugify(x.name) === id); if (d) { document.title = d.name + " · Darkline Performance Motorsport"; return openDetail(driverDetail(d), "lineup"); } }
-      if (m[1] === "news") { const p = D.posts.find((x) => x.id === id); if (p) { document.title = p.titel + " · Darkline Performance Motorsport"; return openDetail(newsDetail(p), "news"); } }
+      if (m[1] === "rennen") { const r = D.races.find((x) => x.id === id); if (r) { document.title = r.titel + (r.ziel && r.status === "abgeschlossen" ? " – P" + r.ziel : "") + " · Darkline Performance"; return openDetail(raceDetail(r), "news"); } }
+      if (m[1] === "fahrer") { const d = D.drivers.find((x) => slugify(x.name) === id); if (d) { document.title = d.name + " · Darkline Performance"; return openDetail(driverDetail(d), "news"); } }
+      if (m[1] === "news") { const p = D.posts.find((x) => x.id === id); if (p) { document.title = p.titel + " · Darkline Performance"; return openDetail(newsDetail(p), "news"); } }
     }
     document.title = baseTitle;
     closeDetail(false);
@@ -537,7 +535,13 @@
       partners: (partners && partners.partners) || [],
       shop: shop || {},
     };
-    applySettings(); renderPitwall(); renderDrivers(); renderCalendar(); renderResults(); renderNews(); renderCars(); renderShop(); renderPartners();
+    applySettings();
+    // Lineup, Saison und Pitwall gehörten zum aufgelösten Team; die Bereiche gibt es auf der Startseite nicht mehr.
+    if ($("nextrace")) renderPitwall();
+    if ($("entries")) renderDrivers();
+    if ($("calendar")) renderCalendar();
+    if ($("results")) renderResults();
+    renderNews(); renderCars(); renderShop(); renderPartners();
     if (detailPath() || /^#(rennen|news)-/.test(location.hash)) route();
   })();
 })();

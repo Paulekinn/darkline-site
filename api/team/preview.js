@@ -50,19 +50,19 @@ module.exports = async (req, res) => {
   if (ZOOM.test(q.zoom || "")) params.set("zoom", q.zoom);
   const target = `/team#telemetrie${params.toString() ? `?${params}` : ""}`;
 
-  let title = "Telemetrie-Vergleich · Darkline Performance Motorsport";
-  let text = "Vergleich zweier Runden im Teambereich. Nur für Teammitglieder, Anmeldung mit Discord.";
+  let title = "Telemetrie-Vergleich · Darkline Performance";
+  let text = "Vergleich zweier Runden im Community-Bereich. Anmeldung mit Discord.";
   try {
     if (ID.test(params.get("a") || "") && REF.test(params.get("b") || "")) {
       const A = await lapMeta(params.get("a"));
       title = `${A.track} · ${A.driver} vs. Referenzrunde`;
-      text = [zoomLabel(params.get("zoom"), A, null), A.car, `A ${lapTime(A.lapTime)}`].filter(Boolean).join(" · ") + " · Telemetrie im Teambereich (Login mit Discord)";
+      text = [zoomLabel(params.get("zoom"), A, null), A.car, `A ${lapTime(A.lapTime)}`].filter(Boolean).join(" · ") + " · Telemetrie im Community-Bereich (Login mit Discord)";
     } else if (ID.test(params.get("a") || "")) {
       const [A, B] = await Promise.all([lapMeta(params.get("a")), ID.test(params.get("b") || "") ? lapMeta(params.get("b")) : null]);
       title = B ? `${A.track} · ${A.driver} vs. ${B.driver}` : `${A.track} · ${A.driver}`;
       const parts = [zoomLabel(params.get("zoom"), A, B), A.car,
         B ? `A ${lapTime(A.lapTime)} · B ${lapTime(B.lapTime)} (${signed(B.lapTime - A.lapTime)})` : lapTime(A.lapTime)];
-      text = parts.filter(Boolean).join(" · ") + " · Telemetrie im Teambereich (Login mit Discord)";
+      text = parts.filter(Boolean).join(" · ") + " · Telemetrie im Community-Bereich (Login mit Discord)";
     }
   } catch (e) {
     // Garage 61 nicht erreichbar oder Runde nicht freigegeben: allgemeine Vorschau
@@ -75,7 +75,7 @@ module.exports = async (req, res) => {
 <html lang="de"><head><meta charset="utf-8">
 <title>${esc(title)}</title>
 <meta name="robots" content="noindex,nofollow">
-<meta property="og:site_name" content="Darkline Performance Motorsport">
+<meta property="og:site_name" content="Darkline Performance">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(text)}">
@@ -84,7 +84,7 @@ module.exports = async (req, res) => {
 <meta name="theme-color" content="#d3121b">
 <meta http-equiv="refresh" content="0;url=${esc(target)}">
 </head><body style="background:#08090a;color:#e8ecea;font-family:system-ui,sans-serif">
-<p><a href="${esc(target)}" style="color:#e8ecea">Weiter zum Teambereich</a></p>
+<p><a href="${esc(target)}" style="color:#e8ecea">Weiter zum Community-Bereich</a></p>
 <script>location.replace(${JSON.stringify(target)});</script>
 </body></html>`);
 };

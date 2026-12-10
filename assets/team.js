@@ -1,12 +1,12 @@
-// Teambereich: zeigt Anmeldung oder Inhalte, je nachdem ob ein gültiger Login besteht.
+// Community-Bereich (/team): zeigt Anmeldung oder Inhalte, je nachdem ob ein gültiger Login besteht.
 (function () {
   var ERRORS = {
     "abgebrochen": "Die Anmeldung wurde abgebrochen.",
     "ungueltig": "Die Anmeldung ist abgelaufen oder ungültig. Bitte noch einmal versuchen.",
-    "konfiguration": "Der Teambereich ist noch nicht fertig eingerichtet. Bitte bei der Teamleitung melden.",
+    "konfiguration": "Der Community-Bereich ist noch nicht fertig eingerichtet. Bitte bei der Serverleitung melden.",
     "discord": "Discord hat die Anmeldung nicht bestätigt. Bitte noch einmal versuchen.",
     "kein-mitglied": "Dein Discord-Konto ist nicht auf unserem Server.",
-    "keine-rolle": "Dein Discord-Konto hat keine Rolle mit Zugang (Teammitglied oder VIP).",
+    "keine-rolle": "Dein Discord-Konto hat keine Rolle mit Zugang. Tritt unserem Discord bei und beantworte die Fragen beim Beitritt, dann bekommst du die Rolle Community.",
     "technik": "Technischer Fehler bei der Anmeldung. Bitte später noch einmal versuchen."
   };
   var $ = function (id) { return document.getElementById(id); };
@@ -123,7 +123,7 @@
   function loadTracks() {
     var box = $("rl-tracks");
     api("/api/team/leaderboard").then(function (d) {
-      if (!d.tracks.length) return message(box, "In den letzten " + d.days + " Tagen ist niemand aus dem Team gefahren.");
+      if (!d.tracks.length) return message(box, "In den letzten " + d.days + " Tagen ist niemand aus der Community gefahren.");
       var head = el("tr", null, [
         el("th", { textContent: "Strecke" }),
         el("th", { className: "num", textContent: "Fahrzeit" }),
@@ -230,7 +230,7 @@
     var range = bestRange;
     api("/api/team/leaderboard?track=" + encodeURIComponent(track.id) + (range === "4w" ? "&zeitraum=4w" : "")).then(function (d) {
       if (range !== bestRange) return; // inzwischen umgeschaltet
-      if (!d.cars.length) return message(content, range === "4w" ? "In den letzten 4 Wochen ist hier niemand aus dem Team gefahren." : "Für diese Strecke sind keine Runden des Teams sichtbar.");
+      if (!d.cars.length) return message(content, range === "4w" ? "In den letzten 4 Wochen ist hier niemand aus der Community gefahren." : "Für diese Strecke sind keine Runden aus der Community sichtbar.");
       showCars(content, d.cars, track.id);
     }).catch(function (e) { message(content, e.message, true); });
   }
@@ -351,7 +351,7 @@
     ]);
 
     if (!w.time) {
-      box.replaceChildren(trend, axis, head, el("p", { className: "msg", textContent: "In dieser Woche ist niemand aus dem Team gefahren." }));
+      box.replaceChildren(trend, axis, head, el("p", { className: "msg", textContent: "In dieser Woche ist niemand aus der Community gefahren." }));
       return;
     }
 
@@ -545,7 +545,7 @@
         return { id: c.id, name: c.name, laps: c.laps.filter(function (l) { return l.telemetry; }),
           refs: r[1].filter(function (x) { return x.car === c.id; }) };
       }).filter(function (c) { return c.laps.length || c.refs.length; });
-      if (!tm.cars.length) return message($("tm-view"), "Auf dieser Strecke teilt niemand aus dem Team seine Telemetrie.");
+      if (!tm.cars.length) return message($("tm-view"), "Auf dieser Strecke teilt niemand aus der Community seine Telemetrie.");
       var pick = tm.cars.some(function (c) { return c.id === carId; }) ? carId : tm.cars[0].id;
       fillSelect($("tm-car"), tm.cars.map(function (c) {
         return { value: c.id, label: c.name + " · " + c.laps.length + " Fahrer" + (c.refs.length ? " · ★ " + c.refs.length : "") };
