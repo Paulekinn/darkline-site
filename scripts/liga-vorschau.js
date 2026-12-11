@@ -1,7 +1,7 @@
 // Lokale Liga-Demo zum Testen: echte Liga-Handler aus dem Repo, alle Daten nur im Arbeitsspeicher.
 // Supabase und Discord sind abgefangen (Discord-Nachrichten landen im Log). Ein Neustart setzt alles zurück.
 //
-// Start:   node scripts/liga-vorschau.js        → http://localhost:8146/liga
+// Start:   node scripts/liga-vorschau.js        → http://localhost:8146/  (Übersicht aller Demo-Seiten)
 // Anmelden als Testnutzer (setzt das Cookie und leitet weiter):
 //   /login?als=anna     Stammfahrerin im GT3 Sprint Cup, Report offen, Formula-iRating, bei Garage 61 gemeldet (ohne „Erste Schritte“)
 //   /login?als=ben      Fahrer ohne Season, Chef von „Night Racers“, kein Formula-iRating
@@ -283,6 +283,46 @@ h1{font-size:1.3rem;margin:0 0 4px}p{color:#9aa5a0;margin:0 0 18px}a{display:blo
 a:hover{background:#1d2124}b{display:block}small{color:#9aa5a0}</style>
 <main><h1>Demo-Anmeldung</h1><p>Statt Discord: Als wen möchtest du dich anmelden?</p>${wahl.map(([k, n, t]) => `<a href="/login?als=${k}"><b>${n}</b><small>${t}</small></a>`).join("")}</main>`);
   }
+  // Startseite der Demo: alle Seiten und Testnutzer auf einen Blick
+  if (u.pathname === "/" || u.pathname === "/demo") {
+    const oeffentlich = [
+      ["/liga", "Liga-Startseite", "Ligen, Termine, Events, Community-Rennen, Archiv"],
+      ["/liga?serie=gt3-sprint", "Serienseite GT3 Sprint Cup", "Fortschritt, Rennbericht, Tabelle, Titelkampf, Fahrerkarten"],
+      ["/fahrer", "Fahrerübersicht", "Alle Fahrer mit Suche und Sortierung"],
+      ["", "Fahrerprofil Carla Fast", "Karte im Kopf, Erfolge, Formkurve, Ergebnisse", "profil"],
+      ["/teams", "Teamliste", "Alle Teams"],
+      ["", "Teamseite Night Racers", "Mitglieder und Teamfarbe", "team"],
+      ["/regelwerk", "Regelwerk", ""],
+    ];
+    const eingeloggt = [
+      ["anna", "/fahrerbereich", "Fahrerbereich als Anna Racer #12", "Stammfahrerin mit Fahrerkarte, Report offen"],
+      ["neu", "/fahrerbereich", "Fahrerbereich als Neuling", "Discord-Konto ohne Profil: Registrierung ausprobieren"],
+      ["ben", "/fahrerbereich#team", "Team-Reiter als Teamchef Ben Neu #7", "Team ändern, Mitglieder, Einladungslink"],
+      ["anna", "/fahrerbereich#team", "Team-Reiter ohne Team (Anna)", "Team gründen oder beitreten"],
+      ["carla", "/fahrerbereich", "Fahrerbereich als Carla Fast #21", "GT3 Sprint Cup und Mitglied bei Night Racers"],
+      ["leitung", "", "Cockpit als Rennleitung", "Verwaltung der Liga"],
+    ];
+    const zeile = ([href, titel, text, platz]) => `<a href="${href}"${platz ? ` data-platz="${platz}"` : ""}><b>${titel}</b>${text ? `<small>${text}</small>` : ""}</a>`;
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    return res.end(`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Liga-Demo · Darkline</title>
+<style>body{margin:0;background:#0b0d0e;color:#e8ece9;font:16px/1.4 system-ui,sans-serif;padding:28px 16px}main{max-width:880px;margin:0 auto}
+h1{font-size:1.6rem;margin:0 0 6px;text-transform:uppercase;letter-spacing:.02em}h1 span{color:#d3121b}p{color:#9aa5a0;margin:0 0 22px;max-width:62ch}
+h2{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:#ffb020;margin:26px 0 10px}
+.raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+a{display:block;padding:13px 15px;background:#15181a;border-left:3px solid #d3121b;color:inherit;text-decoration:none}a:hover{background:#1d2124}
+.ein a{border-left-color:#62bdff}b{display:block;font-size:.95rem}small{display:block;margin-top:3px;color:#9aa5a0;font-size:.8rem}
+.fuss{margin-top:28px;font-size:.82rem}.fuss a{display:inline;padding:0;background:none;border:0;color:#e8ece9;text-decoration:underline}</style>
+<main><h1>Liga-Demo <span>·</span> Darkline</h1>
+<p>Alle Namen, Ergebnisse und Teams sind erfunden. Die Daten liegen nur im Arbeitsspeicher: Du kannst alles ausprobieren, ein Neustart der Demo setzt alles zurück. Nachrichten an Discord werden nicht verschickt.</p>
+<h2>Öffentliche Seiten</h2><div class="raster">${oeffentlich.map(zeile).join("")}</div>
+<h2>Eingeloggt ansehen</h2><div class="raster ein">${eingeloggt.map(([als, ziel, titel, text]) => zeile([`/login?als=${als}${ziel ? `&ziel=${encodeURIComponent(ziel)}` : ""}`, titel, text])).join("")}</div>
+<p class="fuss">Abmelden: <a href="/logout">/logout</a> · Zurück zu dieser Übersicht: <a href="/demo">/demo</a></p></main>
+<script>
+fetch("/api/liga?r=fahrerliste").then((r) => r.json()).then((d) => { const f = (d.fahrer || []).find((x) => x.name === "Carla Fast"); const a = document.querySelector('[data-platz="profil"]'); a.href = f ? "/fahrer?id=" + f.pid : "/fahrer"; }).catch(() => {});
+fetch("/api/liga?r=teams").then((r) => r.json()).then((d) => { const t = (d.teams || []).find((x) => x.name === "Night Racers"); const a = document.querySelector('[data-platz="team"]'); a.href = t ? "/teams?id=" + t.id : "/teams"; }).catch(() => {});
+</script></html>`);
+  }
   if (u.pathname === "/logout") { res.writeHead(302, { "Set-Cookie": ["dpm_liga=; Path=/; Max-Age=0", "dpm_liga_admin=; Path=/; Max-Age=0"], Location: "/liga" }); return res.end(); }
   if (u.pathname === "/api/liga") {
     let body = "";
@@ -300,7 +340,7 @@ a:hover{background:#1d2124}b{display:block}small{color:#9aa5a0}</style>
     const ziel = JSON.parse(fs.readFileSync(path.join(WURZEL, "content", "settings.json"), "utf8"))[u.pathname.slice(1)];
     res.writeHead(302, { Location: ziel }); return res.end();
   }
-  let p = u.pathname === "/" ? "/liga.html" : u.pathname;
+  let p = u.pathname;
   if (!path.extname(p)) p += ".html";
   const datei = path.join(WURZEL, p);
   if (!datei.startsWith(WURZEL) || !fs.existsSync(datei)) { res.statusCode = 404; return res.end("404"); }
@@ -308,5 +348,5 @@ a:hover{background:#1d2124}b{display:block}small{color:#9aa5a0}</style>
   // Nichts zwischenspeichern: Nach einer Änderung an CSS oder JS soll ein normales Neuladen reichen.
   res.setHeader("Cache-Control", "no-store");
   fs.createReadStream(datei).pipe(res);
-}).listen(PORT, () => console.log(`Liga-Demo bereit: http://localhost:${PORT}/liga  (Anmelden: /login?als=anna|ben|carla|neu|steward|leitung)`)))
+}).listen(PORT, () => console.log(`Liga-Demo bereit: http://localhost:${PORT}/  (Übersicht) · Anmelden: /login?als=anna|ben|carla|neu|steward|leitung`)))
   .catch((e) => { console.error("Testdaten konnten nicht angelegt werden:", e); process.exit(1); });
