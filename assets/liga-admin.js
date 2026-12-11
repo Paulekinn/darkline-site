@@ -182,7 +182,7 @@
     const hex = window.LigaKarte.klassenFarbwert(wert);
     return `<span class="a-klasse-farbe"><i class="a-farbfeld" style="${hex ? `background:${hex}` : ""}" aria-hidden="true"></i><select name="k_farbe" aria-label="Klassenfarbe"><option value="">Automatisch</option>${window.LigaKarte.KLASSEN_FARBEN.map(([n, t]) => `<option value="${n}"${n === wert ? " selected" : ""}>${t}</option>`).join("")}</select></span>`;
   };
-  const klasseZeile = (k) => `<div class="a-klasse"><input name="k_name" value="${esc(k.name)}" placeholder="Name" aria-label="Klassenname">${farbAuswahl(k.farbe || "")}<input name="k_min" type="number" min="0" value="${esc(k.min)}" aria-label="iRating von"><input name="k_max" type="number" min="0" value="${esc(k.max ?? "")}" placeholder="offen" aria-label="iRating bis"><button type="button" class="a-knopf zweit klein" data-klasse-weg="1">Weg</button></div>`;
+  const klasseZeile = (k) => `<div class="a-klasse"><input name="k_name" value="${esc(k.name)}" placeholder="Name" aria-label="Klassenname">${farbAuswahl(k.farbe || "")}<input name="k_min" type="number" min="0" value="${esc(k.min)}" aria-label="iRating von"><input name="k_max" type="number" min="0" value="${esc(k.max ?? "")}" placeholder="offen" aria-label="iRating bis"><button type="button" class="a-knopf weg klein" data-klasse-weg="1">Weg</button></div>`;
 
   /* ---------- Bilder ---------- */
   const istStrecke = (ziel) => String(ziel).startsWith("strecke:");
@@ -439,7 +439,7 @@
 
   // Stewards sehen im Cockpit nur, was Reports betrifft.
   function stewardCockpit(offene, einsprueche) {
-    const kachel = (wert, text, art) => `<button type="button" class="a-kennzahl ${art}" data-tab="reports"><b>${wert}</b><span>${esc(text)}</span></button>`;
+    const kachel = (wert, text, art) => `<button type="button" class="a-kennzahl ${art}${+wert === 0 ? " null" : ""}" data-tab="reports"><b>${wert}</b><span>${esc(text)}</span></button>`;
     return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Stewards · ${esc(d.name)}</span><h1>Cockpit</h1><p>${offene.length ? `${offene.length} ${offene.length === 1 ? "Report wartet" : "Reports warten"} auf eine Entscheidung.` : "Keine offenen Reports, alles erledigt."}</p></div></section>
       <div class="a-kennzahlen">${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "")}${einsprueche.length ? kachel(einsprueche.length, "Einsprüche", "alarm") : ""}</div>
       <section class="a-karte"><h2>Zu entscheiden</h2>${offene.length ? `<div class="a-liste">${offene.slice(0, 8).map(reportZeile).join("")}</div>` : '<p class="a-leer">Aktuell liegt kein Report vor.</p>'}</section>
@@ -461,7 +461,7 @@
     const mitArt = (html, text, farbe) => html.replace("<span>", `<span>${art(text, farbe)}`);
     // Der Name öffnet die Fahrer-Akte, damit man vor der Entscheidung nachsehen kann, wer das ist
     const mitAkte = (name, cust, discord) => (cust || discord ? akteName(name || "Fahrer", cust, discord, `<b>${esc(name || "Fahrer")}</b>`) : `<b>${esc(name || "Fahrer")}</b>`);
-    const knoepfe = (attr, daten, ja = "Freigeben", nein = "Ablehnen") => `<div class="a-leiste"><button type="button" class="a-knopf klein" ${attr}="ja" ${daten}>${ja}</button><button type="button" class="a-knopf zweit klein" ${attr}="nein" ${daten}>${nein}</button></div>`;
+    const knoepfe = (attr, daten, ja = "Freigeben", nein = "Ablehnen") => `<div class="a-leiste"><button type="button" class="a-knopf ja klein" ${attr}="ja" ${daten}>${ja}</button><button type="button" class="a-knopf weg klein" ${attr}="nein" ${daten}>${nein}</button></div>`;
 
     /* ---------- 1. Zu entscheiden: alles, wo jemand auf eine Antwort wartet ---------- */
     // Reihenfolge: betrifft ein Rennen in den nächsten 7 Tagen, dann Reports, dann der Rest. Innerhalb davon das Älteste zuerst.
@@ -481,7 +481,7 @@
     });
     (d.nummernWuensche || []).forEach((w) => {
       const daten = `data-discord="${esc(w.discordId)}" data-name="${esc(w.name)}" data-nummer="${esc(w.nach)}"`;
-      neu("anfragen", `<div class="a-abschluss s-rot"><span>${art("Startnummer", "grau")}${mitAkte(w.name, "", w.discordId)}<small>Von #${esc(w.von)} auf #${esc(w.nach)}, beantragt ${esc(zeit(w.seit))}</small></span><div class="a-leiste"><button type="button" class="a-knopf klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf zweit klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div></div>`, w.seit);
+      neu("anfragen", `<div class="a-abschluss s-rot"><span>${art("Startnummer", "grau")}${mitAkte(w.name, "", w.discordId)}<small>Von #${esc(w.von)} auf #${esc(w.nach)}, beantragt ${esc(zeit(w.seit))}</small></span><div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div></div>`, w.seit);
     });
     (d.fahrzeugAntraege || []).forEach((a) => {
       const daten = `data-serie="${esc(a.serie)}" data-discord="${esc(a.discordId)}"`;
@@ -498,7 +498,7 @@
         <details class="a-mehr"><summary>Details</summary>${a.banner ? `<img class="a-banner-klein" src="${esc(communityBild(a))}" alt="Banner ${esc(a.titel)}" loading="lazy">` : ""}<small>${esc(infos)}</small><small>„${esc(a.beschreibung)}“</small><small>Beantragt ${esc(zeit(a.erstellt))}</small></details>
         ${offen ? `<span class="a-community-wahl"><label class="a-check">Stewarding <select data-community-stewarding aria-label="Stewarding für ${esc(a.titel)}"><option value="">Bitte wählen</option><option value="darkline">Durch Darkline</option><option value="eigene">Auf eigene Verantwortung</option></select></label>
         <label class="a-check"><input type="checkbox" data-community-sponsored> Darkline Sponsored</label></span>` : ""}</span>
-        <div class="a-leiste">${offen ? `<button type="button" class="a-knopf klein" data-community-entscheid="ja" ${daten}>Jetzt freigeben</button><button type="button" class="a-knopf zweit klein" data-community-oeffnen="">Abbrechen</button>` : `<button type="button" class="a-knopf klein" data-community-oeffnen="${esc(a.id)}">Freigeben …</button><button type="button" class="a-knopf zweit klein" data-community-entscheid="nein" ${daten}>Ablehnen</button>`}</div></div>`, a.erstellt, String(a.start).slice(0, 10));
+        <div class="a-leiste">${offen ? `<button type="button" class="a-knopf ja klein" data-community-entscheid="ja" ${daten}>Jetzt freigeben</button><button type="button" class="a-knopf zweit klein" data-community-oeffnen="">Abbrechen</button>` : `<button type="button" class="a-knopf ja klein" data-community-oeffnen="${esc(a.id)}">Freigeben …</button><button type="button" class="a-knopf weg klein" data-community-entscheid="nein" ${daten}>Ablehnen</button>`}</div></div>`, a.erstellt, String(a.start).slice(0, 10));
     });
     (d.communityAenderungen || []).forEach((a) => {
       const daten = `data-id="${esc(a.id)}" data-titel="${esc(a.titel)}" data-name="${esc(a.name)}"`;
@@ -529,14 +529,14 @@
       const teile = [p.noShows.length ? `Nicht erschienen: ${p.noShows.map((f) => f.name).join(", ")}` : "", p.incidents.length ? `Viele Incidents: ${p.incidents.map((f) => `${f.name} (${f.incidents})`).join(", ")}` : ""].filter(Boolean);
       const fz = (p.fahrzeuge || []).map((f) => {
         const daten = `data-serie="${esc(p.serie)}" data-discord="${esc(f.discordId || "")}" data-name="${esc(f.name)}"`;
-        return `<small class="a-pruefung">Anderes Fahrzeug: ${esc(f.name)} fuhr ${esc(f.gefahren)} statt ${esc(f.gemeldet)}</small><span class="a-pruefung-knoepfe"><button type="button" class="a-knopf zweit klein" data-fahrzeug-genehmigen="1" ${daten} data-modell="${esc(f.gefahren)}">Wechsel genehmigen</button><button type="button" class="a-knopf gefahr klein" data-fahrzeug-streichen="1" ${daten} data-rennen="${esc(p.id)}" data-cust="${esc(f.cust)}">Ergebnis streichen</button></span>`;
+        return `<small class="a-pruefung">Anderes Fahrzeug: ${esc(f.name)} fuhr ${esc(f.gefahren)} statt ${esc(f.gemeldet)}</small><span class="a-pruefung-knoepfe"><button type="button" class="a-knopf ja klein" data-fahrzeug-genehmigen="1" ${daten} data-modell="${esc(f.gefahren)}">Wechsel genehmigen</button><button type="button" class="a-knopf gefahr klein" data-fahrzeug-streichen="1" ${daten} data-rennen="${esc(p.id)}" data-cust="${esc(f.cust)}">Ergebnis streichen</button></span>`;
       }).join("");
-      zeileF("Nach dem Rennen", "gelb", serienFarbe(p.serie), p.strecke, `<small>${esc([p.serieName, zeit(p.start)].join(" · "))}</small>${teile.map((t) => `<small class="a-pruefung">${esc(t)}</small>`).join("")}${fz}`, `<button type="button" class="a-knopf zweit klein" data-pruefung-erledigt="${esc(p.id)}" data-serie="${esc(p.serie)}">Erledigt</button>`);
+      zeileF("Nach dem Rennen", "gelb", serienFarbe(p.serie), p.strecke, `<small>${esc([p.serieName, zeit(p.start)].join(" · "))}</small>${teile.map((t) => `<small class="a-pruefung">${esc(t)}</small>`).join("")}${fz}`, `<button type="button" class="a-knopf ja klein" data-pruefung-erledigt="${esc(p.id)}" data-serie="${esc(p.serie)}">Erledigt</button>`);
     });
     (d.gastHinweise || []).forEach((h) => {
       const daten = `data-rennen="${esc(h.rennen)}" data-discord="${esc(h.discordId)}" data-name="${esc(h.name || "")}"`;
       const aufnehmen = h.schritt === "aufnehmen";
-      zeileF("iRacing-Liga", "blau", serienFarbe(h.serie), h.name || "Gast", `<small>${esc(`${h.rennenTitel} · ${datumKurz(h.datum)}${h.startzeit ? ` ${h.startzeit}` : ""}`)}</small><small>${esc(aufnehmen ? `Gast vor dem Rennen aufnehmen${h.custId ? `, iRacing-ID ${h.custId}` : ""}` : `Rennen vorbei: Gast wieder entfernen${h.custId ? ` (iRacing-ID ${h.custId})` : ""}`)}</small>`, `<div class="a-leiste">${h.custId ? `<button type="button" class="a-knopf zweit klein" data-kopieren="${esc(h.custId)}">ID kopieren</button>` : ""}<button type="button" class="a-knopf klein" data-gast-liga="${aufnehmen ? "aufgenommen" : "entfernt"}" ${daten}>${aufnehmen ? "Aufgenommen" : "Entfernt"}</button></div>`, { cust: h.custId, discord: h.discordId });
+      zeileF("iRacing-Liga", "blau", serienFarbe(h.serie), h.name || "Gast", `<small>${esc(`${h.rennenTitel} · ${datumKurz(h.datum)}${h.startzeit ? ` ${h.startzeit}` : ""}`)}</small><small>${esc(aufnehmen ? `Gast vor dem Rennen aufnehmen${h.custId ? `, iRacing-ID ${h.custId}` : ""}` : `Rennen vorbei: Gast wieder entfernen${h.custId ? ` (iRacing-ID ${h.custId})` : ""}`)}</small>`, `<div class="a-leiste">${h.custId ? `<button type="button" class="a-knopf zweit klein" data-kopieren="${esc(h.custId)}">ID kopieren</button>` : ""}<button type="button" class="a-knopf ja klein" data-gast-liga="${aufnehmen ? "aufgenommen" : "entfernt"}" ${daten}>${aufnehmen ? "Aufgenommen" : "Entfernt"}</button></div>`, { cust: h.custId, discord: h.discordId });
     });
     // Eine geplante Serie wechselt nicht von selbst. Rückt ihr Termin näher, erinnert das Cockpit an die Anmeldung.
     const grenze = plusTage(heute(), 14);
@@ -549,7 +549,7 @@
     const faelligHtml = faellig.length ? `<section class="a-karte a-ck-bereich"><div class="a-kartenkopf"><h2>Fällig</h2><span class="a-chip">${faellig.length}</span></div><div class="a-liste">${faellig.join("")}</div></section>` : "";
 
     /* ---------- 3. Überblick: nur zum Ansehen ---------- */
-    const kachel = (wert, text, stil, ziel) => `<button type="button" class="a-kennzahl ${stil}" data-tab="${ziel}" title="${esc(text)} öffnen"><b>${wert}</b><span>${esc(text)} →</span></button>`;
+    const kachel = (wert, text, stil, ziel) => `<button type="button" class="a-kennzahl ${stil}${+wert === 0 ? " null" : ""}" data-tab="${ziel}" title="${esc(text)} öffnen"><b>${wert}</b><span>${esc(text)} →</span></button>`;
     const termine = kommend.slice(0, 6).map(terminKurz).join("");
     const gesperrt = d.gesperrt || [];
     const gesperrtHtml = gesperrt.length ? `<section class="a-karte"><div class="a-kartenkopf"><h2>Gesperrte Fahrer</h2><span class="a-chip rot">${gesperrt.length}</span></div><div class="a-liste">${gesperrt.map((x) => `<div class="a-abschluss s-rot"><span>${akteName(x.name, x.cust, x.discordId, `<b>${x.nummer ? `<span class="a-nr">#${esc(x.nummer)}</span> ` : ""}${esc(x.name)}</b>`)}<small>${x.bis ? `bis einschließlich ${esc(datumDe(x.bis))}` : "bis auf Weiteres"} · ${esc(x.grund)}</small></span>${akteKnopf(x.name, x.cust, x.discordId)}</div>`).join("")}</div></section>` : "";
@@ -558,7 +558,7 @@
     const communityKommendHtml = cKommend.length ? `<section class="a-karte"><div class="a-kartenkopf"><h2>Kommende Community-Rennen</h2><span class="a-chip">${cKommend.length}</span></div><div class="a-liste">${cKommend.map((a) => {
       const daten = `data-titel="${esc(a.titel)}" data-name="${esc(a.name)}"`;
       const infos = [`${terminLang(a.start)} Uhr`, a.strecke, `${a.gemeldet} von ${a.plaetze} gemeldet`, a.stewarding === "darkline" ? "Stewarding durch Darkline" : "auf eigene Verantwortung", a.sponsored ? "Darkline Sponsored" : ""].filter(Boolean).join(" · ");
-      return `<div class="a-abschluss s-rot"><span><b>${esc(a.titel)}</b><small>von ${esc(a.name)}</small><small>${esc(infos)}</small></span><div class="a-leiste">${a.banner ? `<button type="button" class="a-knopf zweit klein" data-community-banner-weg="${esc(a.id)}" ${daten}>Banner entfernen</button>` : ""}<button type="button" class="a-knopf gefahr klein" data-community-absagen="${esc(a.id)}" data-gemeldet="${esc(a.gemeldet)}" ${daten}>Absagen …</button></div></div>`;
+      return `<div class="a-abschluss s-rot"><span><b>${esc(a.titel)}</b><small>von ${esc(a.name)}</small><small>${esc(infos)}</small></span><div class="a-leiste">${a.banner ? `<button type="button" class="a-knopf weg klein" data-community-banner-weg="${esc(a.id)}" ${daten}>Banner entfernen</button>` : ""}<button type="button" class="a-knopf gefahr klein" data-community-absagen="${esc(a.id)}" data-gemeldet="${esc(a.gemeldet)}" ${daten}>Absagen …</button></div></div>`;
     }).join("")}</div><p class="a-hinweis">Veranstalter können ihren Banner bis zum Start ändern. Bei einer Absage bekommen Veranstalter und alle Gemeldeten eine Direktnachricht.</p></section>` : "";
     // Link zur iRacing-Liga für die Direktnachricht an freigegebene Gäste
     const ligaLinkForm = `<form class="a-leiste" data-gast-link-form><input type="url" name="link" value="${esc(d.iracingLigaLink || "")}" placeholder="https://members-ng.iracing.com/…" aria-label="Link zur iRacing-Liga" style="flex:1 1 260px"><button type="submit" class="a-knopf zweit klein">Speichern</button></form>`;
@@ -595,7 +595,7 @@
     if (!liste.length) return "";
     return `<section class="a-karte"><div class="a-kartenkopf"><h2>Community-Ergebnisse</h2><span class="a-chip">${liste.length}</span></div><p class="a-hinweis">Der Veranstalter lädt das Ergebnis hoch. Ein falsches Ergebnis entfernt ihr hier, danach kann er ein neues hochladen.</p><div class="a-liste">${liste.map((a) => {
       const stand = !a.hochgeladen ? "Ergebnis fehlt" : `${a.stand === "vorlaeufig" ? "Vorläufig" : "Endgültig"} · ${a.podium.map((n, i) => `P${i + 1} ${n}`).join(", ")}`;
-      return `<div class="a-abschluss s-rot"><span><b>${esc(a.titel)}</b><small>von ${esc(a.name)} · ${esc(terminLang(a.start))} Uhr${a.team ? " · Teamrennen" : ""}${a.stewarding === "darkline" ? " · Stewarding durch Darkline" : ""}</small><small${a.hochgeladen ? "" : ' class="a-bild-fehler"'}>${esc(stand)}</small></span>${a.hochgeladen ? `<button type="button" class="a-knopf zweit klein" data-community-ergebnis-weg="${esc(a.id)}" data-titel="${esc(a.titel)}">Ergebnis entfernen</button>` : ""}</div>`;
+      return `<div class="a-abschluss s-rot"><span><b>${esc(a.titel)}</b><small>von ${esc(a.name)} · ${esc(terminLang(a.start))} Uhr${a.team ? " · Teamrennen" : ""}${a.stewarding === "darkline" ? " · Stewarding durch Darkline" : ""}</small><small${a.hochgeladen ? "" : ' class="a-bild-fehler"'}>${esc(stand)}</small></span>${a.hochgeladen ? `<button type="button" class="a-knopf weg klein" data-community-ergebnis-weg="${esc(a.id)}" data-titel="${esc(a.titel)}">Ergebnis entfernen</button>` : ""}</div>`;
     }).join("")}</div></section>`;
   }
 
@@ -1174,7 +1174,7 @@
   function akteHtml() {
     if (!akte) return "";
     const { faelle, strafen, summen: s } = akte.daten;
-    const zahl_ = (w, t, art) => `<div class="a-kennzahl ${w && art ? art : ""}"><b>${w}</b><span>${t}</span></div>`;
+    const zahl_ = (w, t, art) => `<div class="a-kennzahl ${w && art ? art : ""}${+w === 0 ? " null" : ""}"><b>${w}</b><span>${t}</span></div>`;
     const fall = (f) => `<button type="button" class="a-fall" data-report="${esc(f.id)}"><span class="a-fall-kopf"><span class="a-chip ${f.rolle === "gemeldet" ? "rot" : ""}">${f.rolle === "gemeldet" ? "Gemeldet" : "Hat gemeldet"}</span>${f.urteil ? `<span class="a-chip">${esc(urteilKurz(f.urteil))}</span>` : '<span class="a-chip gelb">Offen</span>'}<time>${esc(zeit(f.erstellt))}</time></span><b>${esc(f.von)} <span>meldet</span> ${esc(f.gegen)}</b><small>${esc([f.serieName, f.rennenTitel].filter(Boolean).join(" · "))}</small></button>`;
     const strafeZeile = (x) => `<tr><td>${esc(x.serieName)}</td><td class="rechts">${esc(x.typ === "zeit" ? `+${x.sekunden} s` : x.typ === "dsq" ? "DSQ" : `−${x.punkte}`)}</td><td class="umbruch">${esc(x.grund)}</td><td class="rechts">${x.ausReport ? '<span class="a-chip">aus Report</span>' : istSteward() || !x.id ? "" : `<button type="button" class="a-knopf gefahr klein" data-akte-strafe-weg="${esc(x.id)}" data-serie="${esc(x.serie)}">Löschen</button>`}</td></tr>`;
     return `<section class="a-karte a-form"><div class="a-kartenkopf"><h2>Akte: ${esc(akte.name)}</h2><div class="a-leiste">${akte.daten.profil && !akte.bearbeiten && !istSteward() ? '<button type="button" class="a-knopf klein" data-akte-bearbeiten="auf">Profil bearbeiten</button>' : ""}${akteAusCockpit ? '<button type="button" class="a-knopf klein" data-akte-cockpit="1">Zurück zum Cockpit</button>' : ""}<button type="button" class="a-knopf zweit klein" data-akte-zu="1">Schließen</button></div></div>
@@ -1318,7 +1318,7 @@
     const team = (f) => (f.imTeam === null ? "?" : f.imTeam ? '<span class="a-chip gruen">ja</span>' : f.teamAnfrage ? `<span class="a-chip gelb" title="Hat am ${esc(zeit(f.teamAnfrage))} auf „Team beitreten“ geklickt. Bitte in Garage 61 freigeben.">angefragt</span>` : '<span class="a-chip rot">nein</span>');
     const zeile = (f) => `<tr><td><b>${esc(f.name)}</b>${f.modell ? `<small class="a-unter">${esc(f.modell)}</small>` : (serie.modelle || []).length ? '<small class="a-unter a-abweichung">kein Auto gemeldet</small>' : ""}</td><td>${team(f)}</td>${f.strecken.map((z, i) => zelle(z, v.strecken[i], f)).join("")}<td class="rechts"><b>${prozentText(f.prozent)}</b></td><td>${f.vollstaendig ? `<b>${esc(name(f.vorschlag))}</b>` : `<span class="a-chip gelb" title="Nicht jede Strecke abgegeben, es gilt iRating oder deine Einstufung">${f.strecken.filter((z) => z.status === "abgegeben").length} von ${v.strecken.length}</span>`}</td><td>${esc(name(f.nachIrating))}<small class="a-unter">${zahl(f.irating)}</small></td><td>${f.fest ? (f.fest === f.vorschlag ? '<span class="a-chip gruen">Übernommen</span>' : `<span class="a-chip gelb">${esc(name(f.fest))}</span>`) : '<span class="a-chip">nach iRating</span>'}</td></tr>`;
     const zaehlen = (st) => v.fahrer.reduce((n, f) => n + f.strecken.filter((z) => z.status === st).length, 0);
-    const kachel = (w, t, art) => `<div class="a-kennzahl ${w && art ? art : ""}"><b>${w}</b><span>${esc(t)}</span></div>`;
+    const kachel = (w, t, art) => `<div class="a-kennzahl ${w && art ? art : ""}${+w === 0 ? " null" : ""}"><b>${w}</b><span>${esc(t)}</span></div>`;
     const auswahlFahrer = `<option value="">Fahrer wählen</option>${v.fahrer.map((f) => `<option value="${esc(f.discordId)}">${esc(f.name)}</option>`).join("")}`;
     const unbekannt = v.unbekannt.length ? `<section class="a-karte a-karte-info"><div class="a-kartenkopf"><h2>Nicht zugeordnet</h2><span class="a-chip gelb">${v.unbekannt.length}</span></div><p class="a-hinweis">Diese Garage-61-Fahrer sind auf den Sichtungsstrecken gefahren, ihr Name passt aber zu keinem oder zu mehreren Fahrern der Season. Ordne sie von Hand zu.</p><div class="a-liste">${v.unbekannt.map((u) => `<div class="a-abschluss"><span><b>${esc(u.name || u.slug)}</b><small>${esc(u.slug)} · ${u.runden} Runden</small></span><div class="a-leiste"><select data-sicht-fahrer="${esc(u.slug)}" aria-label="Season-Fahrer für ${esc(u.name || u.slug)}">${auswahlFahrer}</select><button type="button" class="a-knopf klein" data-sicht-zuordnen="${esc(u.slug)}">Zuordnen</button></div></div>`).join("")}</div></section>` : "";
     const zuordnung = v.zuordnung.length ? `<details class="a-rennen"><summary>Von Hand zugeordnet (${v.zuordnung.length})</summary><ol class="a-namen">${v.zuordnung.map((z) => `<li><span>${esc(z.slug)} → ${esc(z.name || z.discordId)}</span><button type="button" class="a-weg" data-sicht-loesen="${esc(z.slug)}" aria-label="Zuordnung lösen">×</button></li>`).join("")}</ol></details>` : "";
@@ -1383,7 +1383,7 @@
     const gezeigt = gruppen[alleFilter] || liste;
     const chips = [["alle", `Alle ${liste.length}`], ["season", `In einer Season ${gruppen.season.length}`], ["ohne", `Ohne Season ${gruppen.ohne.length}`], ["offen", `Übersicht nicht gefragt ${gruppen.offen.length}`]].map(([id, t]) => `<button type="button" class="a-filter" data-alle-filter="${id}" aria-pressed="${alleFilter === id}">${esc(t)}</button>`).join("");
     // Jede Kachel filtert die Liste darunter, ein zweiter Klick zeigt wieder alle.
-    const kachel = (filter, t, art) => { const w = gruppen[filter].length; return `<button type="button" class="a-kennzahl ${w && art ? art : ""}" data-alle-filter="${filter}" aria-pressed="${alleFilter === filter}"><b>${w}</b><span>${esc(t)}</span></button>`; };
+    const kachel = (filter, t, art) => { const w = gruppen[filter].length; return `<button type="button" class="a-kennzahl ${w && art ? art : ""}${w === 0 ? " null" : ""}" data-alle-filter="${filter}" aria-pressed="${alleFilter === filter}"><b>${w}</b><span>${esc(t)}</span></button>`; };
     return `${akteHtml()}<section class="a-karte">${kopf}
       <div class="a-kennzahlen">${kachel("alle", "Registriert")}${kachel("season", "In einer Season")}${kachel("ohne", "Ohne Season")}${kachel("sichtbar", "In der Fahrerübersicht")}${kachel("g61team", "Im Garage-61-Team")}${kachel("g61wartet", "Garage 61 wartet", "warnung")}</div>
       ${liste.length ? `<div class="a-leiste">${chips}<input type="search" id="a-fahrer-suche" class="a-suche" placeholder="Fahrer, ID, Team oder Season suchen" aria-label="Fahrer suchen"></div>
@@ -1408,7 +1408,7 @@
     const mitglieder = t.mitglieder.map((m) => `<li><span>${m.nummer ? `<span class="a-nr">#${esc(m.nummer)}</span> ` : ""}${esc(m.name)}${m.chef ? ' <span class="a-chip gold">Chef</span>' : ""}</span><button type="button" class="a-weg" data-team-raus="${esc(t.id)}" data-fahrer="${esc(m.discordId)}" data-fahrer-name="${esc(m.name)}" data-name="${esc(t.name)}" aria-label="${esc(m.name)} aus dem Team entfernen">×</button></li>`).join("");
     const form = teamEdit === t.id ? `<form class="a-form" id="a-team-form" data-team="${esc(t.id)}"><div class="a-raster">${feld("Name", eingabe("name", t.name, 'maxlength="40"'))}${feld("Kürzel", eingabe("kuerzel", t.kuerzel, 'maxlength="4"'))}${feld("Farbe", auswahl("farbe", t.farbe, TEAMFARBEN))}</div><div class="a-leiste"><button type="submit" class="a-knopf">Speichern</button><button type="button" class="a-knopf zweit" data-team-edit="">Abbrechen</button></div></form>` : "";
     const logo = t.logo ? `<img class="a-team-logo" src="api/liga?r=bild&k=team-${encodeURIComponent(t.id)}&v=${encodeURIComponent(t.logo)}" alt="" width="36" height="36">` : "";
-    return `<section class="a-karte"><div class="a-kartenkopf"><h2>${logo || `<span class="a-chip hell">${esc(t.kuerzel)}</span> `}${esc(t.name)}</h2><div class="a-leiste">${t.anfragen ? `<span class="a-chip gelb">${t.anfragen} offene Anfrage${t.anfragen === 1 ? "" : "n"}</span>` : ""}${t.logo ? `<button type="button" class="a-knopf zweit klein" data-team-logo-weg="${esc(t.id)}" data-name="${esc(t.name)}">Logo entfernen</button>` : ""}<a class="a-knopf zweit klein" href="/teams?id=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Teamseite</a><button type="button" class="a-knopf zweit klein" data-team-edit="${esc(t.id)}">Bearbeiten</button><button type="button" class="a-knopf gefahr klein" data-team-loeschen="${esc(t.id)}" data-name="${esc(t.name)}">Löschen</button></div></div>
+    return `<section class="a-karte"><div class="a-kartenkopf"><h2>${logo || `<span class="a-chip hell">${esc(t.kuerzel)}</span> `}${esc(t.name)}</h2><div class="a-leiste">${t.anfragen ? `<span class="a-chip gelb">${t.anfragen} offene Anfrage${t.anfragen === 1 ? "" : "n"}</span>` : ""}${t.logo ? `<button type="button" class="a-knopf weg klein" data-team-logo-weg="${esc(t.id)}" data-name="${esc(t.name)}">Logo entfernen</button>` : ""}<a class="a-knopf zweit klein" href="/teams?id=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Teamseite</a><button type="button" class="a-knopf zweit klein" data-team-edit="${esc(t.id)}">Bearbeiten</button><button type="button" class="a-knopf gefahr klein" data-team-loeschen="${esc(t.id)}" data-name="${esc(t.name)}">Löschen</button></div></div>
       ${form}
       <ol class="a-namen">${mitglieder}</ol>
       <p class="a-hinweis">Gegründet am ${esc(datumKurz(t.erstellt))} · ${t.mitglieder.length} ${t.mitglieder.length === 1 ? "Fahrer" : "Fahrer"}</p>
@@ -1432,7 +1432,7 @@
     const filter = gruppen[fahrerFilter] || det.fahrer;
     const chips = [["alle", `Alle ${det.fahrer.length}`], ["profil", `Ohne Profil ${ohneProfil.length}`], ["abweichung", `iRating-Abweichung ${abweichend.length}`]].map(([id, t]) => `<button type="button" class="a-filter" data-fahrer-filter="${id}" aria-pressed="${fahrerFilter === id}">${esc(t)}</button>`).join("");
     // Jede Kachel filtert die Liste, ein zweiter Klick zeigt wieder alle.
-    const kachel = (_, t, art, id) => { const w = gruppen[id].length; return `<button type="button" class="a-kennzahl ${w && art ? art : ""}" data-fahrer-filter="${id}" aria-pressed="${fahrerFilter === id}"><b>${w}</b><span>${esc(t)}</span></button>`; };
+    const kachel = (_, t, art, id) => { const w = gruppen[id].length; return `<button type="button" class="a-kennzahl ${w && art ? art : ""}${w === 0 ? " null" : ""}" data-fahrer-filter="${id}" aria-pressed="${fahrerFilter === id}"><b>${w}</b><span>${esc(t)}</span></button>`; };
     const liste = (r, l) => l.map((f, i) => `<li><span>${i + 1}. ${esc(f.name)}</span>${fahrzeugChip(f.fahrzeugklasse)}<button type="button" class="a-weg" data-aus-rennen="${esc(r.id)}" data-fahrer="${esc(f.discordId)}" data-name="${esc(f.name)}" aria-label="${esc(f.name)} aus dem Rennen nehmen">×</button></li>`).join("");
     const rennen = det.rennen.map((r) => `<details class="a-rennen"><summary>${esc(r.titel)} · ${esc(zeit(r.start))} · ${r.starter.length}/${r.plaetze}${r.warteliste.length ? ` · ${r.warteliste.length} warten` : ""}</summary>
         ${r.starter.length ? `<ol class="a-namen">${liste(r, r.starter)}</ol>` : '<p class="a-hinweis" style="padding:0 12px 10px">Noch niemand gemeldet.</p>'}
@@ -1495,7 +1495,7 @@
     const fehlendHtml = (det.fehlend || []).map((r) => `<li class="a-erg a-erg-fehlt"><div class="a-erg-kopf"><div class="a-erg-text"><b>${esc(r.titel || r.strecke)}</b><small>${esc(zeit(r.start))}</small></div><span class="a-chip rot">Ergebnis fehlt</span>${lesen ? "" : '<button type="button" class="a-knopf klein" data-datei-waehlen="1">Ergebnis einlesen</button>'}</div></li>`).join("");
     const ergebnisse = [...det.ergebnisse].reverse().map((e) => {
       const offen = ergebnisOffen === e.id;
-      const haupt = !lesen && e.stand === "vorlaeufig" ? `<button type="button" class="a-knopf klein" data-ergebnis-endgueltig="${esc(e.id)}">Endgültig freigeben</button>` : "";
+      const haupt = !lesen && e.stand === "vorlaeufig" ? `<button type="button" class="a-knopf ja klein" data-ergebnis-endgueltig="${esc(e.id)}">Endgültig freigeben</button>` : "";
       return `<li class="a-erg${offen ? " offen" : ""}"><div class="a-erg-kopf"><div class="a-erg-text"><b>${esc(titelVon(e))}</b><small>${esc([zeit(e.start), e.titel ? [e.strecke, e.variante].filter(Boolean).join(" · ") : "", `${e.fahrer.length} Fahrer`].filter(Boolean).join(" · "))}</small></div><div class="a-erg-chips">${standChips(e)}</div><div class="a-leiste a-erg-aktionen"><button type="button" class="a-knopf zweit klein" data-ergebnis-ansehen="${esc(e.id)}" aria-expanded="${offen}">${offen ? "Schließen" : "Ansehen"}</button>${haupt}${lesen ? "" : menue(e)}</div></div>${offen ? ansicht(e) : ""}</li>`;
     }).join("");
     const rennenListe = fehlendHtml || ergebnisse ? `<ul class="a-erg-liste">${fehlendHtml}${ergebnisse}</ul>` : '<p class="a-leer">Noch kein Ergebnis eingelesen.</p>';
@@ -1536,7 +1536,7 @@
   function reportChip(r) {
     if (einspruchOffen(r)) return '<span class="a-chip rot">Einspruch</span>';
     if (r.urteil) return `<span class="a-chip">${esc(urteilKurz(r.urteil))}${r.endgueltig ? " · endgültig" : ""}</span>`;
-    return r.status === "pruefung" ? '<span class="a-chip gelb">In Prüfung</span>' : '<span class="a-chip gelb">Offen</span>';
+    return r.status === "pruefung" ? '<span class="a-chip blau">In Prüfung</span>' : '<span class="a-chip gelb">Offen</span>';
   }
 
   function reportZeile(r) {

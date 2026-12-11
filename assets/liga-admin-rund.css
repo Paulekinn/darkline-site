@@ -1,0 +1,69 @@
+/* Cockpit im runden Stil, passend zu Ligaseite und Fahrerbereich: runde Karten mit feinem Rahmen, weiche Chips,
+   runde Knöpfe und Felder, normale Schrift für kleine Beschriftungen. Zahlen, IDs und Zeiten in Tabellen bleiben Mono.
+   Dazu farbige Entscheidungen: grün = freigeben/bestätigen, rot getönt = ablehnen/entfernen.
+   Wird von liga-admin.html nach liga-admin.css geladen. */
+:root{--r-karte:14px;--r-klein:10px;--r-chip:7px;--r-knopf:9px;--rahmen:1px solid rgba(255,255,255,.08)}
+
+/* Karten und Flächen; farbige Kanten werden zu einer feinen Akzentlinie innen */
+.a-karte,.a-serie,.a-strecke,.a-kennzahl,.a-alarm,.a-meldung,.a-abschluss,.a-fall,.a-einspruch,.a-checkliste,.a-sperre,
+.a-termin-kurz,.a-weiter,.a-erg,.a-login-karte,.a-menue-liste{border-radius:var(--r-karte)}
+.a-abschluss,.a-fall,.a-einspruch,.a-termin-kurz,.a-erg,.a-meldung,.a-sperre,.a-checkliste,.a-weiter{border-radius:var(--r-klein)}
+.a-karte,.a-serie,.a-strecke,.a-kennzahl{overflow:hidden;border:var(--rahmen)}
+.a-karte{border-top:var(--rahmen);box-shadow:inset 0 3px 0 var(--a-linie)}
+.a-ck-bereich{border-top:var(--rahmen);box-shadow:inset 0 3px 0 var(--a-rot)}
+.a-serie{border-top:var(--rahmen);box-shadow:inset 0 4px 0 var(--s)}
+.a-strecke{border-top:var(--rahmen);box-shadow:inset 0 3px 0 var(--a-linie)}
+.a-kennzahl{border-top:var(--rahmen);box-shadow:inset 0 3px 0 var(--a-linie)}
+.a-kennzahl[aria-pressed="true"]{box-shadow:inset 0 3px 0 var(--a-text)}
+.a-kennzahl.alarm{box-shadow:inset 0 3px 0 var(--a-rot-hell)}
+.a-kennzahl.warnung{box-shadow:inset 0 3px 0 var(--a-gelb);background:linear-gradient(150deg,color-mix(in srgb,var(--a-gelb) 16%,var(--a-flaeche)),var(--a-flaeche) 70%)}
+.a-kennzahl.null b{color:var(--a-leise)}
+.a-abschluss{border-left:0;box-shadow:inset 4px 0 0 var(--s)}
+.a-fall{border-left:0;box-shadow:inset 4px 0 0 var(--s,var(--a-linie))}
+.a-einspruch,.a-checkliste{border-left:0;box-shadow:inset 3px 0 0 var(--a-rot-hell)}
+.a-meldung{border-left:0;box-shadow:inset 4px 0 0 var(--a-ok)}
+.a-sperre{border-left:0;box-shadow:inset 4px 0 0 var(--a-rot)}
+.a-termin-kurz{border-left:0;box-shadow:inset 3px 0 0 var(--s,var(--a-rot))}
+.a-weiter{border-left:0;box-shadow:inset 3px 0 0 #3fd277}
+.a-erg{border-left:0;box-shadow:inset 3px 0 0 var(--a-linie)}
+.a-alarm{border-left:0;box-shadow:inset 5px 0 0 var(--a-rot-hell),0 10px 30px rgba(0,0,0,.5)}
+
+/* Navigation und Reiter */
+.a-nav button{border-radius:var(--r-knopf)}
+.a-reiter button{border-radius:var(--r-klein) var(--r-klein) 0 0}
+.a-menue-liste button{border-radius:8px}
+
+/* Knöpfe */
+.a-knopf,.a-filter,.a-chip-wahl span{border-radius:var(--r-knopf);transform:none}
+.a-knopf.klein{border-radius:8px}
+.a-knopf.ja{background:color-mix(in srgb,var(--a-ok) 18%,transparent);box-shadow:inset 0 0 0 1.5px var(--a-ok);color:var(--a-ok)}
+.a-knopf.ja:hover{background:color-mix(in srgb,var(--a-ok) 30%,transparent)}
+.a-knopf.weg{background:color-mix(in srgb,#ff7a80 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#ff7a80 50%,transparent);color:#ff7a80}
+.a-knopf.weg:hover{background:color-mix(in srgb,#ff7a80 22%,transparent)}
+.a-knopf.ja:focus-visible{outline-color:var(--a-ok)}
+.a-knopf.weg:focus-visible{outline-color:#ff7a80}
+
+/* Felder */
+input,select,textarea{border-radius:var(--r-knopf)}
+input[type="checkbox"],input[type="radio"]{border-radius:revert}
+
+/* Chips und Abzeichen */
+.a-chip,.a-art,.a-fz{border-radius:var(--r-chip);font-family:var(--a-breit);letter-spacing:0;text-transform:none;font-weight:600}
+.a-chip{font-size:.72rem;padding:3px 9px}
+.a-art{font-size:.7rem;padding:3px 9px}
+.a-fz{border-left:0;font-size:.72rem}
+.a-avatar{clip-path:none;border-radius:9px}
+.a-filter{font-family:var(--a-breit);font-size:.76rem;font-weight:600}
+.a-chip-wahl span{font-family:var(--a-breit);letter-spacing:0;font-weight:600}
+
+/* Kleine Beschriftungen in der normalen Schrift statt Mono-Großbuchstaben */
+.a-kennzahl span,th,.a-feld label,.a-beschriftung,.a-klassen-kopf,.a-fakten dt,.a-datum small,.a-tk-datum,.a-unterkopf{
+  font-family:var(--a-breit);letter-spacing:0;text-transform:none}
+.a-kennzahl span{font-size:.78rem;font-weight:500}
+th{font-size:.74rem;font-weight:600}
+.a-feld label,.a-beschriftung,.a-klassen-kopf,.a-fakten dt{font-size:.76rem;font-weight:500}
+.a-datum small,.a-tk-datum{font-size:.68rem;font-weight:600}
+.a-unterkopf{font-size:.84rem}
+
+/* Report-Status: Offen = gelb (wartet), In Prüfung = blau (wird bearbeitet) */
+.a-chip.blau{background:color-mix(in srgb,#62bdff 18%,var(--a-flaeche));color:#62bdff}
