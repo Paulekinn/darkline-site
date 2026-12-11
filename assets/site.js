@@ -506,7 +506,7 @@
     const link = (s) => `<a href="/liga?serie=${encodeURIComponent(s.id)}">${esc(s.name)}</a>${tv(s)}`;
     const gruppe = (status, text) => {
       const treffer = serien.filter((s) => s.status === status);
-      return treffer.length ? `<li class="${status}"><span>${text}: ${link(treffer[0])}${treffer.length > 1 ? ` und ${treffer.length - 1} weitere` : ""}</span></li>` : "";
+      return treffer.length ? `<li class="${status}"><span class="dsrs-chip">${text}</span><span>${link(treffer[0])}${treffer.length > 1 ? ` und ${treffer.length - 1} weitere` : ""}</span></li>` : "";
     };
     const jetzt = Date.now();
     const offen = new Set(serien.filter((s) => s.status !== "beendet").map((s) => s.id));
@@ -516,7 +516,7 @@
       const r = naechstes.r;
       const tag = new Date(`${r.datum}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" });
       const s = serien.find((x) => x.id === r.serie);
-      return `<li class="termin"><span>Nächstes Rennen: ${esc(tag)}, ${esc(r.startzeit)} Uhr${r.strecke ? ` · ${esc(r.strecke)}` : ""}${s ? ` <small>${esc(s.name)}</small>` : ""}</span></li>`;
+      return `<li class="termin"><span class="dsrs-chip">Nächstes Rennen</span><span>${esc(tag)}, ${esc(r.startzeit)} Uhr${r.strecke ? ` · ${esc(r.strecke)}` : ""}${s ? ` <small>${esc(s.name)}</small>` : ""}</span></li>`;
     })() : "";
     const zeilen = [gruppe("laeuft", "Läuft"), gruppe("anmeldung", "Anmeldung offen"), termin, gruppe("geplant", "Demnächst")].filter(Boolean).slice(0, 3);
     liste.innerHTML = zeilen.length ? zeilen.join("") : "<li><span>Neue Ligen und Events kündigen wir zuerst im Discord an.</span></li>";
