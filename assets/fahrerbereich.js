@@ -27,6 +27,7 @@
   let hinweiseOffen = true; // Streckenhinweise sind kurz und wichtig, deshalb zuerst offen
   let starterOffen = false;
   let ansicht = "uebersicht"; // "uebersicht", "rennen", "team", "community", "reports", "sichtung", "profil"
+  if (location.hash === "#team") { ansicht = "team"; history.replaceState(null, "", location.pathname + location.search); } // Sprung von der öffentlichen Teamseite
   let reportEntwurf = {};
   let filter = null;       // "meine", "alle" oder eine Serienkennung
   let auswahl = null;      // Kennung des Rennens im großen Block
@@ -719,11 +720,7 @@
       return;
     }
     if (ansicht === "team") {
-      const hinweis = '<section class="fb-panel"><h3>So funktionieren Teams</h3><p class="fb-klein">Jeder registrierte Fahrer kann ein Team gründen und ist dann Teamchef. Mitglieder kommen per Einladungslink dazu oder stellen eine Anfrage, die der Teamchef annimmt. Du bist in höchstens einem Team.</p><p class="fb-profil-link"><a class="fb-link" href="/teams">Alle Teams ansehen</a></p></section>';
-      main.innerHTML = rahmen(`${einladungPanel()}<div class="fb-raster">
-        <div class="fb-haupt-spalte">${teamPanel() || '<section class="fb-panel"><h3>Dein Team</h3><p class="fb-klein">Registriere dich zuerst als Fahrer, dann kannst du ein Team gründen oder einem beitreten.</p><p class="fb-profil-link"><button type="button" class="fb-link" data-profil="1">Zur Registrierung</button></p></section>'}</div>
-        <aside class="fb-seiten-spalte">${hinweis}</aside>
-      </div>`);
+      main.innerHTML = rahmen(`${einladungPanel()}${teamAnsicht()}`);
       return;
     }
     if (ansicht === "community") {
@@ -785,43 +782,67 @@
       <div class="fb-feld"><label for="t-farbe">Teamfarbe</label><select id="t-farbe">${TEAMFARBEN.map(([v, n]) => `<option value="${v}"${v === (t.farbe || "rot") ? " selected" : ""}>${n}</option>`).join("")}</select></div>`;
   const teamEingaben = () => ({ name: $("t-name").value, kuerzel: $("t-kz").value, farbe: $("t-farbe").value });
 
-  function teamPanel() {
-    if (!profilFertig()) return "";
+  // Team-Reiter in Karten: Team, Anfragen, Mitglieder, Einladen und abgesetzt die Gefahrenzone.
+  // Ohne Team stehen Gründen und Beitreten gleichwertig nebeneinander.
+  function teamAnsicht() {
+    if (!profilFertig()) return `<section class="fb-panel"><h3>Dein Team</h3><p class="fb-klein">Registriere dich zuerst als Fahrer, dann kannst du ein Team gründen oder einem beitreten.</p><p class="fb-profil-link"><button type="button" class="fb-knopf" data-profil="1">Zur Registrierung</button></p></section>`;
     const t = stand.team;
+    const wieTeams = '<section class="fb-panel"><h3>So funktionieren Teams</h3><p class="fb-klein">Jeder registrierte Fahrer kann ein Team gründen und ist dann Teamchef. Mitglieder kommen per Einladungslink dazu oder stellen eine Anfrage, die der Teamchef annimmt. Du bist in höchstens einem Team.</p><p class="fb-klein">Teamname, Kürzel und alle Mitglieder mit iRacing-Name und Startnummer stehen öffentlich auf der Teamseite.</p><p class="fb-profil-link"><a class="fb-link" href="/teams">Alle Teams ansehen</a></p></section>';
     if (!t) {
       const anfragen = stand.teamAnfragen || [];
       const liste = (stand.teams || []).map((x) => {
         const angefragt = anfragen.includes(x.id);
-        const knopf = angefragt ? `<span class="fb-zu">Angefragt</span><button type="button" class="fb-abmelden" data-team-aktion="team-anfrage-zurueck" data-team="${esc(x.id)}">Zurückziehen</button>` : x.voll ? '<span class="fb-zu">Voll</span>' : `<button type="button" class="fb-abmelden" data-team-aktion="team-anfragen" data-team="${esc(x.id)}">Anfragen</button>`;
-        return `<li>${teamZeichen(x, 28)}<a href="/teams?id=${encodeURIComponent(x.id)}">${esc(x.name)}</a><small>${x.anzahl} ${x.anzahl === 1 ? "Fahrer" : "Fahrer"}</small><span class="fb-team-knopfe">${knopf}</span></li>`;
+        const knopf = angefragt ? `<span class="fb-zu">Angefragt</span><button type="button" class="fb-abmelden" data-team-aktion="team-anfrage-zurueck" data-team="${esc(x.id)}">Zurückziehen</button>` : x.voll ? '<span class="fb-zu">Voll</span>' : `<button type="button" class="fb-knopf zweit" data-team-aktion="team-anfragen" data-team="${esc(x.id)}">Anfragen</button>`;
+        return `<li class="${farbe(x.farbe)}">${teamZeichen(x, 40)}<div><a href="/teams?id=${encodeURIComponent(x.id)}">${esc(x.name)}</a><small>${x.anzahl} ${x.anzahl === 1 ? "Fahrer" : "Fahrer"}</small></div><span class="fb-team-knopfe">${knopf}</span></li>`;
       }).join("");
-      return `<section class="fb-panel"><h3>Dein Team</h3>
-        <p class="fb-klein">Du bist in keinem Team. Gründe eins und lade deine Teamkollegen per Link ein, oder frag bei einem bestehenden Team an.</p>
-        <details class="fb-team-neu"><summary>Team gründen</summary><form class="fb-profil" id="fb-team-form" novalidate>${teamFelder()}<div class="fb-profil-fuss"><button type="submit" class="fb-knopf">Team gründen</button><p>Du wirst Teamchef. Teamname, Kürzel und alle Mitglieder mit iRacing-Name und Startnummer stehen öffentlich auf der Teamseite.</p></div></form></details>
-        ${liste ? `<h4 class="fb-zwischen">Bestehende Teams</h4><ul class="fb-team-liste">${liste}</ul>` : ""}
-      </section>`;
+      const gruenden = teamBearbeiten
+        ? `<form class="fb-profil" id="fb-team-form" novalidate>${teamFelder()}<div class="fb-profil-fuss"><button type="submit" class="fb-knopf">Team gründen</button><button type="button" class="fb-knopf zweit" data-team-bearbeiten="zu">Abbrechen</button><p>Du wirst Teamchef und kannst danach ein Logo hochladen und Mitglieder einladen.</p></div></form>`
+        : '<p class="fb-klein">Du wirst Teamchef, lädst ein Logo hoch und holst deine Teamkollegen per Link dazu.</p><p class="fb-profil-link"><button type="button" class="fb-knopf" data-team-bearbeiten="auf">Team gründen</button></p>';
+      return `<div class="fb-raster">
+          <div class="fb-haupt-spalte"><div class="fb-team-wege">
+            <section class="fb-panel fb-team-weg"><h3>Eigenes Team gründen</h3>${gruenden}</section>
+            <section class="fb-panel fb-team-weg"><h3>Einem Team beitreten</h3>${liste ? `<ul class="fb-team-liste">${liste}</ul>` : '<p class="fb-klein">Noch gibt es kein Team. Gründe das erste!</p>'}</section>
+          </div></div>
+          <aside class="fb-seiten-spalte">${wieTeams}</aside>
+        </div>`;
     }
+    // Mitglieder: öffentliche Daten (Bild, Kennung) und beim Chef die Verwaltungsdaten (Discord-ID) zusammenführen
     const verwaltung = t.istChef ? (t.verwaltung || []) : [];
-    const mitglieder = (t.istChef ? verwaltung : t.mitglieder).map((m) => `<li><span>${m.nummer ? `<b>#${esc(m.nummer)}</b> ` : ""}${esc(m.name)}${m.chef ? ' <em title="Teamchef">★ Chef</em>' : ""}</span>${t.istChef && !m.chef ? `<span class="fb-team-knopfe"><button type="button" class="fb-abmelden" data-team-aktion="team-chef" data-fahrer="${esc(m.discordId)}" data-name="${esc(m.name)}">Zum Chef machen</button><button type="button" class="fb-abmelden" data-team-aktion="team-entfernen" data-fahrer="${esc(m.discordId)}" data-name="${esc(m.name)}">Entfernen</button></span>` : ""}</li>`).join("");
-    const link = t.istChef ? `${location.origin}/fahrerbereich?team=${t.einladung}` : "";
-    const chefTeil = t.istChef ? `
-      <h4 class="fb-zwischen">Teamlogo</h4>
-      <div class="fb-team-logo-feld">${t.logo ? teamLogo(t, 72) : `<span class="fb-team-logo leer ${farbe(t.farbe)}" aria-hidden="true">${esc(t.kuerzel)}</span>`}
-        <div><label class="fb-abmelden fb-datei">${t.logo ? "Anderes Logo hochladen" : "Logo hochladen"}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-team-logo="1" hidden></label>${t.logo ? ' <button type="button" class="fb-abmelden" data-team-aktion="team-logo-weg">Entfernen</button>' : ""}
-        <p class="fb-klein">PNG, JPG, WebP oder SVG. Wird quadratisch auf 512 × 512 Pixel gebracht, transparente Flächen bleiben erhalten.</p></div>
-      </div>
-      <h4 class="fb-zwischen">Einladungslink</h4>
-      <p class="fb-klein">Wer diesen Link öffnet und registriert ist, tritt sofort bei. Teile ihn nur mit deinen Teamkollegen.</p>
-      <div class="fb-kalender"><button type="button" class="fb-abmelden" data-kopieren="${esc(link)}">Link kopieren</button><button type="button" class="fb-abmelden" data-team-aktion="team-link-neu">Neuen Link erzeugen</button></div>
-      ${(t.anfragen || []).length ? `<h4 class="fb-zwischen">Anfragen (${t.anfragen.length})</h4><ul class="fb-team-mitglieder">${t.anfragen.map((a) => `<li><span>${a.nummer ? `<b>#${esc(a.nummer)}</b> ` : ""}${esc(a.name)}</span><span class="fb-team-knopfe"><button type="button" class="fb-knopf fb-melden" data-team-aktion="team-anfrage-entscheiden" data-fahrer="${esc(a.discordId)}" data-ja="1">Annehmen</button><button type="button" class="fb-abmelden" data-team-aktion="team-anfrage-entscheiden" data-fahrer="${esc(a.discordId)}">Ablehnen</button></span></li>`).join("")}</ul>` : ""}
-      ${teamBearbeiten ? `<form class="fb-profil" id="fb-team-form" novalidate>${teamFelder(t)}<div class="fb-profil-fuss"><button type="submit" class="fb-knopf">Speichern</button><button type="button" class="fb-knopf zweit" data-team-bearbeiten="zu">Abbrechen</button></div></form>` : ""}` : "";
-    return `<section class="fb-panel ${farbe(t.farbe)} fb-team"><h3>Dein Team</h3>
-      <div class="fb-team-kopf">${teamZeichen(t, 48)}<strong>${esc(t.name)}</strong></div>
-      <ul class="fb-team-mitglieder">${mitglieder}</ul>
-      ${chefTeil}
-      <p class="fb-profil-link"><a class="fb-link" href="/teams?id=${encodeURIComponent(t.id)}">Teamseite</a>${t.istChef && !teamBearbeiten ? ' <button type="button" class="fb-link" data-team-bearbeiten="auf">Team bearbeiten</button>' : ""} ${t.istChef ? '<button type="button" class="fb-link" data-team-aktion="team-aufloesen">Team auflösen</button>' : '<button type="button" class="fb-link" data-team-aktion="team-verlassen">Team verlassen</button>'}</p>
-      ${t.istChef && (t.verwaltung || []).length > 1 ? '<p class="fb-klein">Zum Verlassen machst du zuerst ein anderes Mitglied zum Teamchef.</p>' : ""}
+    const mitglied = (m) => {
+      const v = verwaltung.find((x) => x.name === m.name && (x.nummer || null) === (m.nummer || null));
+      const bild = m.bild && m.pid ? `<img class="fb-tm-bild" src="${esc(window.LigaKarte.avatarVon(m.pid, m.bild))}" alt="" width="48" height="48" loading="lazy">` : `<span class="fb-tm-bild leer" aria-hidden="true">${esc(String(m.name).split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase())}</span>`;
+      const name = `${m.nummer ? `<em>#${esc(m.nummer)}</em> ` : ""}${esc(m.name)}`;
+      const aktionen = v && !m.chef ? `<span class="fb-tm-aktion"><button type="button" class="fb-abmelden" data-team-aktion="team-chef" data-fahrer="${esc(v.discordId)}" data-name="${esc(m.name)}">Zum Chef machen</button><button type="button" class="fb-abmelden" data-team-aktion="team-entfernen" data-fahrer="${esc(v.discordId)}" data-name="${esc(m.name)}">Entfernen</button></span>` : "";
+      return `<li>${bild}<div class="fb-tm-text"><strong>${m.pid ? `<a href="/fahrer?id=${encodeURIComponent(m.pid)}">${name}</a>` : name}</strong>${m.chef ? '<small class="fb-tm-chef">★ Teamchef</small>' : "<small>Mitglied</small>"}${aktionen}</div></li>`;
+    };
+    const kopf = `<section class="fb-panel fb-team-karte ${farbe(t.farbe)}">
+      <div class="fb-pkarte-kopf"><h3>Dein Team</h3>${t.istChef && !teamBearbeiten ? '<button type="button" class="fb-knopf zweit fb-aendern" data-team-bearbeiten="auf"><i aria-hidden="true">✎</i> Ändern</button>' : ""}</div>
+      ${teamBearbeiten && t.istChef ? `<div class="fb-team-logo-feld">${t.logo ? teamLogo(t, 72) : `<span class="fb-team-logo leer ${farbe(t.farbe)}" aria-hidden="true">${esc(t.kuerzel)}</span>`}
+          <div><div class="fb-kalender"><label class="fb-knopf zweit fb-datei">${t.logo ? "Anderes Logo hochladen" : "Logo hochladen"}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-team-logo="1" hidden></label>${t.logo ? '<button type="button" class="fb-abmelden" data-team-aktion="team-logo-weg">Logo entfernen</button>' : ""}</div>
+          <p class="fb-klein">PNG, JPG, WebP oder SVG. Wird quadratisch auf 512 × 512 Pixel gebracht, transparente Flächen bleiben erhalten.</p></div>
+        </div>
+        <form class="fb-profil" id="fb-team-form" novalidate><div class="fb-gruppe-zwei">${teamFelder(t)}</div><div class="fb-profil-fuss"><button type="submit" class="fb-knopf">Speichern</button><button type="button" class="fb-knopf zweit" data-team-bearbeiten="zu">Fertig</button></div></form>`
+        : `<div class="fb-team-identitaet">${t.logo ? teamLogo(t, 88) : `<span class="fb-team-logo leer gross ${farbe(t.farbe)}" aria-hidden="true">${esc(t.kuerzel)}</span>`}
+          <div><strong>${esc(t.name)}</strong><small>${esc(t.kuerzel)} · ${t.mitglieder.length} ${t.mitglieder.length === 1 ? "Fahrer" : "Fahrer"}</small><a class="fb-abmelden" href="/teams?id=${encodeURIComponent(t.id)}">Öffentliche Teamseite →</a></div>
+        </div>${t.istChef && !t.logo ? '<p class="fb-klein">Noch kein Logo. Über „Ändern“ lädst du eins hoch.</p>' : ""}`}
     </section>`;
+    const anfragen = t.istChef && (t.anfragen || []).length ? `<section class="fb-panel fb-panel-wichtig"><h3>Anfragen <span>${t.anfragen.length}</span></h3><ul class="fb-team-mitglieder">${t.anfragen.map((a) => `<li><span>${a.nummer ? `<b>#${esc(a.nummer)}</b> ` : ""}${esc(a.name)}</span><span class="fb-team-knopfe"><button type="button" class="fb-knopf" data-team-aktion="team-anfrage-entscheiden" data-fahrer="${esc(a.discordId)}" data-ja="1">Annehmen</button><button type="button" class="fb-abmelden" data-team-aktion="team-anfrage-entscheiden" data-fahrer="${esc(a.discordId)}">Ablehnen</button></span></li>`).join("")}</ul></section>` : "";
+    const mitglieder = `<section class="fb-panel"><h3>Mitglieder <span>${t.mitglieder.length}</span></h3><ul class="fb-tm-liste ${farbe(t.farbe)}">${t.mitglieder.map(mitglied).join("")}</ul></section>`;
+    const link = t.istChef ? `${location.origin}/fahrerbereich?team=${t.einladung}` : "";
+    const einladen = t.istChef ? `<section class="fb-panel fb-team-einladen"><h3>Mitglieder einladen</h3>
+      <p class="fb-klein">Wer diesen Link öffnet und registriert ist, tritt sofort bei. Teile ihn nur mit deinen Teamkollegen.</p>
+      <input class="fb-einladung-link" type="text" readonly value="${esc(link)}" aria-label="Einladungslink" onclick="this.select()">
+      <div class="fb-kalender"><button type="button" class="fb-knopf" data-kopieren="${esc(link)}">Link kopieren</button><button type="button" class="fb-abmelden" data-team-aktion="team-link-neu">Neuen Link erzeugen</button></div>
+    </section>` : "";
+    const andere = t.istChef && (t.verwaltung || []).length > 1;
+    const gefahr = `<section class="fb-panel fb-gefahr"><h3>${t.istChef ? "Team auflösen" : "Team verlassen"}</h3>
+      <p class="fb-klein">${t.istChef ? `${andere ? "Willst du nur gehen? Mach zuerst ein anderes Mitglied zum Teamchef, dann kannst du das Team verlassen. " : ""}Beim Auflösen verlieren alle Mitglieder das Team. Das lässt sich nicht rückgängig machen.` : "Du kannst jederzeit gehen. Wieder beitreten geht nur per Einladung oder Anfrage."}</p>
+      <p class="fb-profil-link"><button type="button" class="fb-knopf fb-gefahr-knopf" data-team-aktion="${t.istChef ? "team-aufloesen" : "team-verlassen"}">${t.istChef ? "Team auflösen" : "Team verlassen"}</button></p>
+    </section>`;
+    return `<div class="fb-raster">
+      <div class="fb-haupt-spalte">${kopf}${anfragen}${mitglieder}</div>
+      <aside class="fb-seiten-spalte">${einladen}${gefahr}</aside>
+    </div>`;
   }
 
   // Einladungslink geöffnet: Team anzeigen, Beitritt erst nach Klick

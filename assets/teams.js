@@ -10,25 +10,30 @@
   const farbe = (f) => `s-${FARBEN.includes(f) ? f : "rot"}`;
   $("year").textContent = new Date().getFullYear();
 
-  const leer = (titel, text) => `<section class="sheet"><div class="wrap"><div class="liga-leer"><h3>${esc(titel)}</h3><p>${esc(text)}</p><a class="hbtn" href="/teams">Alle Teams</a></div></div></section>`;
-  const held = (bild, kicker, titel, inhalt) => `<section class="fa-held fa-l-held"><div class="fa-held-bild" style="background-image:url('${esc(bild)}')" aria-hidden="true"></div><div class="wrap"><div class="fa-held-text"><div class="lbl liga-kicker">${esc(kicker)}</div>${titel}${inhalt}</div></div></section>`;
+  const leer = (titel, text) => `<section class="sheet fa-t-sheet"><div class="wrap"><div class="liga-leer"><h3>${esc(titel)}</h3><p>${esc(text)}</p><a class="hbtn" href="/teams">Alle Teams</a></div></div></section>`;
+  const held = (bild, kicker, titel, inhalt, extra = "") => `<section class="fa-held fa-l-held ${extra}"><div class="fa-held-bild" style="background-image:url('${esc(bild)}')" aria-hidden="true"></div><div class="wrap"><div class="fa-held-text"><div class="lbl liga-kicker">${esc(kicker)}</div>${titel}${inhalt}</div></div></section>`;
   const logoUrl = (t) => `api/liga?r=bild&k=team-${encodeURIComponent(t.id)}&v=${encodeURIComponent(t.logo)}`;
   const logo = (t, klasse) => (t.logo ? `<img class="fa-t-logo ${klasse || ""}" src="${esc(logoUrl(t))}" alt="Logo ${esc(t.name)}" loading="lazy">` : "");
   const initialen = (n) => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map((t) => t[0]).join("").toUpperCase();
 
+  const avatar = (m) => (m.bild && m.pid ? `<img class="fa-t-ava" src="${esc(K.avatarVon(m.pid, m.bild))}" alt="" width="34" height="34" loading="lazy">` : `<span class="fa-t-ava fa-t-ava-leer" aria-hidden="true">${esc(initialen(m.name))}</span>`);
+
   function teamKachel(t) {
-    const namen = t.mitglieder.slice(0, 6).map((m) => `<li>${m.nummer ? `<b>#${esc(m.nummer)}</b> ` : ""}${esc(m.name)}</li>`).join("") + (t.mitglieder.length > 6 ? `<li>+${t.mitglieder.length - 6} weitere</li>` : "");
+    const namen = t.mitglieder.slice(0, 6).map((m) => `<li>${avatar(m)}<span>${m.nummer ? `<b>#${esc(m.nummer)}</b> ` : ""}${esc(m.name)}</span></li>`).join("") + (t.mitglieder.length > 6 ? `<li class="fa-t-mehr">+${t.mitglieder.length - 6} weitere</li>` : "");
+    const tr = t.teamrennen || [];
+    const siege = tr.filter((r) => r.platz === 1).length;
+    const zahlen = [`${t.mitglieder.length} Fahrer`, tr.length ? `${tr.length} Teamrennen` : "", siege ? `${siege} ${siege === 1 ? "Sieg" : "Siege"}` : ""].filter(Boolean).join(" · ");
     return `<li><a class="fa-t-kachel ${farbe(t.farbe)}" href="/teams?id=${encodeURIComponent(t.id)}">
-      <div class="fa-t-kopf">${logo(t) || `<span class="fa-t-kz">${esc(t.kuerzel)}</span>`}<strong>${esc(t.name)}</strong></div>
-      <small class="lbl">${t.mitglieder.length} ${t.mitglieder.length === 1 ? "Fahrer" : "Fahrer"}</small>
+      <div class="fa-t-kopf">${logo(t) || `<span class="fa-t-kz">${esc(t.kuerzel)}</span>`}<div><strong>${esc(t.name)}</strong><small class="lbl">${esc(zahlen)}</small></div></div>
       <ul class="fa-t-namen">${namen}</ul>
+      <span class="fa-t-weiter lbl">Zum Team →</span>
     </a></li>`;
   }
 
   function zeigeAlle(teams) {
     const fahrer = teams.reduce((n, t) => n + t.mitglieder.length, 0);
-    main.innerHTML = `${held("img/hero.webp", "Darkline Simracing Series", "<h1>Teams</h1>", `<div class="fa-zahlen fa-l-zahlen"><div><b>${teams.length}</b><span>Teams</span></div><div><b>${fahrer}</b><span>Fahrer in Teams</span></div></div><p class="fa-l-satz">Eigenes Team gründen oder beitreten? Das geht im <a href="/fahrerbereich">Fahrerbereich</a>.</p>`)}
-      <section class="sheet"><div class="wrap">
+    main.innerHTML = `${held("img/hero.webp", "Darkline Simracing Series", "<h1>Teams</h1>", `<div class="fa-zahlen fa-l-zahlen"><div><b>${teams.length}</b><span>Teams</span></div><div><b>${fahrer}</b><span>Fahrer in Teams</span></div></div><div class="fa-t-aktion"><a class="hbtn" href="/fahrerbereich#team">Team gründen oder beitreten</a><span class="fa-l-satz">Im Fahrerbereich, mit deinem Discord-Login.</span></div>`, "fa-t-held")}
+      <section class="sheet fa-t-sheet"><div class="wrap">
         ${teams.length ? `<ul class="fa-t-liste">${teams.map(teamKachel).join("")}</ul>` : '<div class="liga-leer"><h3>Noch keine Teams</h3><p>Das erste Team gründest du im Fahrerbereich.</p><a class="hbtn" href="/fahrerbereich">Zum Fahrerbereich</a></div>'}
       </div></section>`;
   }
@@ -46,7 +51,7 @@
     if (!l.length) return "";
     const datum = (s) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(s));
     const zeilen = l.map((r) => `<tr><td class="umbruch">${esc(r.titel)}${r.vorlaeufig ? ' <span class="liga-vorlaeufig">Vorläufig</span>' : ""}</td><td>${esc(datum(r.start))}</td><td class="umbruch">${esc(r.fahrer.join(", "))}</td><td class="zahl">${r.dsq ? "DSQ" : r.platz ? `P${r.platz}` : "–"}</td></tr>`).join("");
-    return `<div class="doc-head" style="margin-top:28px"><h2 class="wide">Teamrennen</h2><div class="doc-meta lbl">${l.length} ${l.length === 1 ? "Rennen" : "Rennen"}</div></div>
+    return `<div class="doc-head fa-t-kopfzeile" style="margin-top:28px"><h2 class="wide">Teamrennen</h2><div class="doc-meta lbl">${l.length} ${l.length === 1 ? "Rennen" : "Rennen"}</div></div>
       <div class="liga-scroll k-ges" tabindex="0" role="region" aria-label="Teamrennen von ${esc(t.name)}"><table class="liga-tabelle"><thead><tr><th>Rennen</th><th>Datum</th><th>Fahrer</th><th class="zahl">Platz</th></tr></thead><tbody>${zeilen}</tbody></table></div>`;
   }
 
@@ -55,11 +60,11 @@
     const tr = t.teamrennen || [];
     const siege = tr.filter((r) => r.platz === 1).length;
     const zahlen = [[t.mitglieder.length, "Fahrer"], ...(tr.length ? [[tr.length, tr.length === 1 ? "Teamrennen" : "Teamrennen"], [siege, siege === 1 ? "Sieg" : "Siege"]] : [])];
-    main.innerHTML = `${held("img/hero.webp", "Team", `<div class="fa-identitaet ${farbe(t.farbe)}">${t.logo ? logo(t, "fa-t-logo-gross") : `<span class="fa-t-kz fa-t-gross">${esc(t.kuerzel)}</span>`}<div><h1>${esc(t.name)}</h1></div></div>`, `<div class="fa-zahlen fa-l-zahlen">${zahlen.map(([w, txt]) => `<div><b>${w}</b><span>${txt}</span></div>`).join("")}</div>`)}
-      <section class="sheet"><div class="wrap">
-        <div class="doc-head"><h2 class="wide">Fahrer</h2><div class="doc-meta lbl">${t.mitglieder.length} im Team</div></div>
-        <p class="fa-l-satz fa-t-hinweis">Die Zahlen auf den Kacheln sind die Einzelrennen der Fahrer. Für das Team zählen nur Rennen, die als Team gefahren wurden.</p>
+    main.innerHTML = `${held("img/hero.webp", "Team", `<div class="fa-identitaet ${farbe(t.farbe)}">${t.logo ? logo(t, "fa-t-logo-gross") : `<span class="fa-t-kz fa-t-gross">${esc(t.kuerzel)}</span>`}<div><h1>${esc(t.name)}</h1></div></div>`, `<div class="fa-zahlen fa-l-zahlen">${zahlen.map(([w, txt]) => `<div><b>${w}</b><span>${txt}</span></div>`).join("")}</div>`, `fa-t-held fa-t-detail ${farbe(t.farbe)}`)}
+      <section class="sheet fa-t-sheet"><div class="wrap">
+        <div class="doc-head fa-t-kopfzeile"><h2 class="wide">Fahrer</h2><div class="doc-meta lbl">${t.mitglieder.length} im Team</div></div>
         <ul class="fa-t-mitglieder ${farbe(t.farbe)}">${t.mitglieder.map(mitgliedKachel).join("")}</ul>
+        <p class="fa-t-hinweis">Die Zahlen auf den Kacheln sind die Einzelrennen der Fahrer. Für das Team zählen nur Rennen, die als Team gefahren wurden.</p>
         ${teamrennenBlock(t)}
         <p class="fa-l-satz" style="margin-top:18px"><a href="/teams">← Alle Teams</a></p>
       </div></section>`;
