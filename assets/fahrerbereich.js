@@ -22,11 +22,11 @@
 
   let stand = null;
   let beschaeftigt = false;
-  let profilOffen = false;
+  let profilOffen = false;  // false oder die Profilkarte im Bearbeiten: "alle", "nummer", "iracing", "oeffentlich"
   let briefingOffen = false;
   let hinweiseOffen = true; // Streckenhinweise sind kurz und wichtig, deshalb zuerst offen
   let starterOffen = false;
-  let ansicht = "rennen";  // "rennen" oder "reports"
+  let ansicht = "uebersicht"; // "uebersicht", "rennen", "team", "community", "reports", "sichtung", "profil"
   let reportEntwurf = {};
   let filter = null;       // "meine", "alle" oder eine Serienkennung
   let auswahl = null;      // Kennung des Rennens im großen Block
@@ -193,7 +193,7 @@
   }
 
   // Kurzfassung für die Seitenspalte
-  function feldPanel(r) {
+  function feldPanel(r, ausUebersicht) {
     const anzahl = r.plaetze ? `${r.starter.length}/${r.plaetze}` : String(r.starter.length);
     const anteil = r.plaetze ? Math.min(100, Math.round((r.starter.length / r.plaetze) * 100)) : 0;
     const frei = r.plaetze ? Math.max(0, r.plaetze - r.starter.length) : null;
@@ -211,7 +211,7 @@
       ${grafik}
       <p class="fb-feld-eigen ${r.ich ? r.ich.status : ""}">${esc(eigen)}</p>
       ${zeilen ? `<p class="fb-klein">${esc(zeilen)}</p>` : ""}
-      <p class="fb-profil-link"><button type="button" class="fb-link" data-starter-oeffnen="1">Ganze Liste anzeigen</button></p>
+      <p class="fb-profil-link">${ausUebersicht ? `<button type="button" class="fb-link" data-rennen-oeffnen="${esc(r.id)}" data-starter="1">Ganze Liste anzeigen</button>` : '<button type="button" class="fb-link" data-starter-oeffnen="1">Ganze Liste anzeigen</button>'}</p>
     </section>`;
   }
 
@@ -286,35 +286,93 @@
     ${zusatz || ""}<div class="liga-abschnitt-inhalt">${inhalt}</div>
   </div></section>`;
 
-  function profilForm() {
+  // Ein Formular für alle Profildaten. Beim Bearbeiten einer Karte sind nur deren Felder sichtbar,
+  // die übrigen bleiben versteckt im Formular und werden unverändert mitgeschickt.
+  function profilForm(bereich) {
     const p = stand.fahrer.profil || {};
+    const alle = bereich === "alle";
+    const zeig = (b) => (alle || bereich === b ? "" : " hidden");
     const wunsch = stand.fahrer.nummerWunsch;
-    const nummerHinweis = wunsch ? `Deine Änderung von #${esc(p.nummer)} auf #${esc(wunsch)} wartet auf die Rennleitung. Trage wieder ${esc(p.nummer)} ein, um sie zurückzuziehen.` : p.nummer ? "Trägst du eine andere Nummer ein, muss die Rennleitung sie bestätigen." : "Jede Startnummer gibt es nur einmal. Spätere Änderungen muss die Rennleitung bestätigen.";
+    const nummerHinweis = wunsch ? `Deine Änderung von #${esc(p.nummer)} auf #${esc(wunsch)} wartet auf die Rennleitung. Trage wieder ${esc(p.nummer)} ein, um sie zurückzuziehen.` : p.nummer ? "Trägst du eine andere Nummer ein, muss die Rennleitung sie bestätigen. Jede Nummer gibt es nur einmal." : "Jede Startnummer gibt es nur einmal. Spätere Änderungen muss die Rennleitung bestätigen.";
+    const fuss = {
+      alle: `Für die Registrierung brauchst du keine Season. Dein iRacing-Name erscheint in der Starterliste und, wenn du zustimmst, in der Fahrerübersicht. Startnummer, Land, Team, Link und Profilbild sieht jeder auf deinem öffentlichen Profil. iRacing-ID und iRating sieht nur die Rennleitung. Das iRating prüfen wir vor dem Saisonstart. Mehr dazu in der <a href="/datenschutz">Datenschutzerklärung</a>.`,
+      iracing: "iRacing-ID und iRating sieht nur die Rennleitung. Das iRating prüfen wir vor dem Saisonstart.",
+      oeffentlich: 'Das sieht jeder auf deinem öffentlichen Profil. Mehr dazu in der <a href="/datenschutz">Datenschutzerklärung</a>.',
+      nummer: "",
+    }[bereich] || "";
     return `<form class="fb-profil" id="fb-profil" novalidate>
-      <div class="fb-feld"><label for="p-name">iRacing-Name</label><input id="p-name" autocomplete="off" maxlength="40" value="${esc(p.iracingName || "")}" required></div>
-      <div class="fb-feld"><label for="p-cust">iRacing-ID</label><input id="p-cust" inputmode="numeric" autocomplete="off" maxlength="9" value="${esc(p.custId || "")}" required></div>
-      <div class="fb-feld"><label for="p-ir">Sports-Car-iRating</label><input id="p-ir" inputmode="numeric" autocomplete="off" maxlength="5" value="${esc(p.irating ?? "")}" required></div>
-      <div class="fb-feld"><label for="p-irf">Formula-iRating (freiwillig)</label><input id="p-irf" inputmode="numeric" autocomplete="off" maxlength="5" value="${esc(p.iratingFormula ?? "")}"><small class="fb-klein">Brauchst du für Formula-Serien und Formula-Community-Rennen mit iRating-Grenze.</small></div>
-      <div class="fb-feld"><label for="p-nr">Startnummer</label><input id="p-nr" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="1 bis 999" value="${esc(wunsch ?? p.nummer ?? "")}" required></div>
-      <p class="fb-klein">${nummerHinweis}</p>
-      <h4 class="fb-oeffentlich">Öffentlich auf deinem Profil, alles freiwillig</h4>
-      <div class="fb-feld"><label for="p-land">Land</label><select id="p-land"><option value="">Keine Angabe</option>${window.LigaFlaggen.LAENDER.map(([c, n]) => `<option value="${c}"${c === p.land ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
-      <div class="fb-feld"><label for="p-team">Club oder Sim-Team außerhalb der Liga</label><input id="p-team" autocomplete="off" maxlength="40" value="${esc(p.team || "")}">${stand.team ? `<small class="fb-klein">Wird nicht angezeigt, solange du im Team ${esc(stand.team.name)} bist.</small>` : ""}</div>
-      <div class="fb-feld"><label for="p-kanal">Twitch- oder YouTube-Link</label><input id="p-kanal" autocomplete="off" maxlength="150" placeholder="https://www.twitch.tv/…" value="${esc(p.kanal || "")}"></div>
-      <label class="fb-haken"><input type="checkbox" id="p-bild"${p.zeigeBild === false ? "" : " checked"}><span>Mein Discord-Profilbild auf dem Profil und der Fahrerkarte zeigen</span></label>
-      <label class="fb-haken"><input type="checkbox" id="p-uebersicht"${p.uebersicht === true ? " checked" : ""}><span>Mich mit iRacing-Name und Startnummer in der öffentlichen Fahrerübersicht zeigen, auch bevor ich ein Rennen gefahren bin</span></label>
+      <div class="fb-gruppe fb-gruppe-zwei"${zeig("iracing")}>
+        <div class="fb-feld"><label for="p-name">iRacing-Name</label><input id="p-name" autocomplete="off" maxlength="40" value="${esc(p.iracingName || "")}" required></div>
+        <div class="fb-feld"><label for="p-cust">iRacing-ID</label><input id="p-cust" inputmode="numeric" autocomplete="off" maxlength="9" value="${esc(p.custId || "")}" required></div>
+        <div class="fb-feld"><label for="p-ir">Sports-Car-iRating</label><input id="p-ir" inputmode="numeric" autocomplete="off" maxlength="5" value="${esc(p.irating ?? "")}" required></div>
+        <div class="fb-feld"><label for="p-irf">Formula-iRating (freiwillig)</label><input id="p-irf" inputmode="numeric" autocomplete="off" maxlength="5" value="${esc(p.iratingFormula ?? "")}"><small class="fb-klein">Brauchst du für Formula-Serien und Formula-Community-Rennen mit iRating-Grenze.</small></div>
+      </div>
+      <div class="fb-gruppe"${zeig("nummer")}>
+        <div class="fb-feld fb-feld-nummer"><label for="p-nr">Startnummer</label><input id="p-nr" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="1 bis 999" value="${esc(wunsch ?? p.nummer ?? "")}" required></div>
+        <p class="fb-klein">${nummerHinweis}</p>
+      </div>
+      <div class="fb-gruppe"${zeig("oeffentlich")}>
+        ${alle ? '<h4 class="fb-oeffentlich">Öffentlich auf deinem Profil, alles freiwillig</h4>' : ""}
+        <div class="fb-gruppe-zwei">
+          <div class="fb-feld"><label for="p-land">Land</label><select id="p-land"><option value="">Keine Angabe</option>${window.LigaFlaggen.LAENDER.map(([c, n]) => `<option value="${c}"${c === p.land ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
+          <div class="fb-feld"><label for="p-team">Club oder Sim-Team außerhalb der Liga</label><input id="p-team" autocomplete="off" maxlength="40" value="${esc(p.team || "")}">${stand.team ? `<small class="fb-klein">Wird nicht angezeigt, solange du im Team ${esc(stand.team.name)} bist.</small>` : ""}</div>
+        </div>
+        <div class="fb-feld"><label for="p-kanal">Twitch- oder YouTube-Link</label><input id="p-kanal" autocomplete="off" maxlength="150" placeholder="https://www.twitch.tv/…" value="${esc(p.kanal || "")}"></div>
+        <label class="fb-haken"><input type="checkbox" id="p-bild"${p.zeigeBild === false ? "" : " checked"}><span>Mein Discord-Profilbild auf dem Profil und der Fahrerkarte zeigen</span></label>
+        <label class="fb-haken"><input type="checkbox" id="p-uebersicht"${p.uebersicht === true ? " checked" : ""}><span>Mich mit iRacing-Name und Startnummer in der öffentlichen Fahrerübersicht zeigen, auch bevor ich ein Rennen gefahren bin</span></label>
+      </div>
       <div class="fb-profil-fuss">
-        <button type="submit" class="fb-knopf">${stand.fahrer.profil ? "Profil speichern" : "Registrieren"}</button>
+        <button type="submit" class="fb-knopf">${stand.fahrer.profil ? "Speichern" : "Registrieren"}</button>
         ${stand.fahrer.profil ? '<button type="button" class="fb-knopf zweit" id="p-abbrechen">Abbrechen</button>' : ""}
-        <p>Für die Registrierung brauchst du keine Season. Dein iRacing-Name erscheint in der Starterliste und, wenn du zustimmst, in der Fahrerübersicht. Startnummer, Land, Team, Link und Profilbild sieht jeder auf deinem öffentlichen Profil. iRacing-ID und iRating sieht nur die Rennleitung. Das iRating prüfen wir vor dem Saisonstart. Mehr dazu in der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+        ${fuss ? `<p>${fuss}</p>` : ""}
       </div>
     </form>`;
   }
 
+  // Profil in Karten: jede Karte hat ihren eigenen „Ändern“-Knopf und klappt nur sich selbst zum Formular auf.
+  function profilKarte(bereich, titel, inhalt, extra) {
+    const offen = profilOffen === bereich;
+    return `<section class="fb-panel fb-pkarte${offen ? " offen" : ""}${extra ? ` ${extra}` : ""}" id="pk-${bereich}">
+      <div class="fb-pkarte-kopf"><h3>${esc(titel)}</h3>${offen ? "" : `<button type="button" class="fb-knopf zweit fb-aendern" data-profil="${bereich}" aria-label="${esc(titel)} ändern"><i aria-hidden="true">✎</i> Ändern</button>`}</div>
+      ${offen ? profilForm(bereich) : inhalt}
+    </section>`;
+  }
+
   function profilAnsicht() {
-    const p = stand.fahrer.profil;
+    const f = stand.fahrer;
+    const p = f.profil;
+    if (!p) {
+      return `<div class="fb-raster">
+        <div class="fb-haupt-spalte"><section class="fb-panel fb-panel-wichtig"><h3>Als Fahrer registrieren</h3>${profilForm("alle")}</section></div>
+        <aside class="fb-seiten-spalte"><section class="fb-panel"><h3>Was du brauchst</h3><p class="fb-klein">Deinen iRacing-Namen, deine iRacing-ID (in iRacing unter Konto) und dein Sports-Car-iRating. Dazu eine Startnummer von 1 bis 999, die es in der Liga nur einmal gibt.</p><p class="fb-klein">Eine Season brauchst du dafür nicht. Deine Nummer bleibt auch ohne Season für dich reserviert.</p></section></aside>
+      </div>`;
+    }
     const bild = eigenesBild();
     const bildFehlt = p.zeigeBild === true && !bild;
+    const wunsch = f.nummerWunsch;
+    const zahl = (n) => (n == null || n === "" ? "–" : Number(n).toLocaleString("de-DE"));
+    const zeile = (t, w) => `<div><dt>${esc(t)}</dt><dd>${w}</dd></div>`;
+    const nummer = profilKarte("nummer", "Startnummer", `<p class="fb-pnummer">${p.nummer ? `#${esc(p.nummer)}` : "–"}</p>
+      <p class="fb-klein">${wunsch ? `Änderung auf <b>#${esc(wunsch)}</b> beantragt. Sie gilt, sobald die Rennleitung sie bestätigt.` : p.nummer ? "Deine Nummer steht auf deiner Fahrerkarte und in den Ergebnissen. Eine neue Nummer bestätigt die Rennleitung." : "Trag eine Startnummer ein, dann kannst du dich für Serien und Rennen anmelden."}</p>`, "fb-pkarte-nummer");
+    const iracing = profilKarte("iracing", "iRacing", `<dl class="fb-pdaten">${zeile("iRacing-Name", esc(p.iracingName))}${zeile("iRacing-ID", esc(p.custId))}${zeile("Sports-Car-iRating", esc(zahl(p.irating)))}${zeile("Formula-iRating", esc(zahl(p.iratingFormula)))}</dl>
+      <p class="fb-klein fb-privat"><i aria-hidden="true">🔒</i> ID und iRating sieht nur die Rennleitung. Den Namen sehen alle in der Starterliste.</p>`);
+    const club = stand.team ? "" : p.team || "";
+    const oeffentlichLink = (stand.meineKarten || []).some((k) => k.pid) || (p.uebersicht === true && f.pid) || stand.team;
+    const oeffentlich = profilKarte("oeffentlich", "Öffentliches Profil", `<dl class="fb-pdaten">${zeile("Land", p.land ? `${window.LigaKarte.flagge(p.land)}${esc(window.LigaFlaggen.name(p.land))}` : "Keine Angabe")}${zeile(stand.team ? "Liga-Team" : "Club oder Team", stand.team ? `<a href="/teams?id=${encodeURIComponent(stand.team.id)}">${esc(stand.team.name)}</a>` : esc(club || "Keine Angabe"))}${zeile("Kanal", p.kanal ? `<a href="${esc(p.kanal)}" target="_blank" rel="noopener noreferrer">${esc(p.kanal.replace(/^https?:\/\/(www\.)?/, ""))}</a>` : "Keiner")}${zeile("Profilbild", p.zeigeBild === false ? "Aus" : "An")}${zeile("Fahrerübersicht", p.uebersicht === true ? "Sichtbar" : "Nicht sichtbar")}</dl>
+      ${oeffentlichLink ? `<p class="fb-profil-link"><a class="fb-abmelden" href="/fahrer?id=${encodeURIComponent(f.pid)}">So sehen dich andere →</a></p>` : '<p class="fb-klein">Ein öffentliches Profil hast du nach deinem ersten Rennen, mit Haken für die Fahrerübersicht oder als Teammitglied.</p>'}
+      ${bildFehlt ? '<p class="fb-klein">Dein Discord-Bild ist noch nicht übernommen. Logge dich einmal aus und wieder ein, dann erscheint es hier. Ohne eigenes Bild bei Discord bleibt der Platz leer.</p>' : ""}`);
+    const verknuepfungen = `<section class="fb-panel fb-pkarte"><div class="fb-pkarte-kopf"><h3>Verknüpfungen</h3></div>
+      <ul class="fb-profil-status">
+        <li><span>Discord</span><b>${esc(f.name)}</b></li>
+        ${stand.g61 ? `<li><span>Garage-61-Team</span>${stand.g61.imTeam === true ? "<b>Mitglied</b>" : stand.g61.gemeldet ? "<b>Wartet auf Freigabe</b>" : g61Knopf("Beitreten")}</li>` : ""}
+      </ul></section>`;
+    return `<div class="fb-raster">
+      <div class="fb-haupt-spalte"><div class="fb-pkarten">${nummer}${iracing}${oeffentlich}${verknuepfungen}</div></div>
+      <aside class="fb-seiten-spalte"><section class="fb-panel"><h3>Deine Lizenz</h3>${lizenz(p, bild)}</section>${kalenderPanel()}</aside>
+    </div>`;
+  }
+
+  function lizenz(p, bild) {
     return `<div class="fb-lizenz">
         <div class="fb-lizenz-kopf"><img src="img/brand/dsrs-logo.png" alt="" width="654" height="165"><span>Fahrerlizenz</span></div>
         <div class="fb-lizenz-fahrer">${bild ? `<img class="fb-lizenz-bild" src="${esc(bild)}" alt="" width="52" height="52">` : ""}<strong>${p.nummer ? `<span class="fb-lizenz-nr">#${esc(p.nummer)}</span> ` : ""}${esc(p.iracingName)}</strong></div>
@@ -325,14 +383,7 @@
         })()}
         ${stand.team ? `<a class="fb-lizenz-team ${farbe(stand.team.farbe)}" href="/teams?id=${encodeURIComponent(stand.team.id)}">${teamZeichen(stand.team, 28)}<span>${esc(stand.team.name)}</span></a>` : ""}
         <dl><div><dt>iRacing-ID</dt><dd>${esc(p.custId)}</dd></div><div><dt>Sports-Car-iRating</dt><dd>${esc(Number(p.irating).toLocaleString("de-DE"))}</dd></div>${p.iratingFormula != null ? `<div><dt>Formula-iRating</dt><dd>${esc(Number(p.iratingFormula).toLocaleString("de-DE"))}</dd></div>` : ""}</dl>
-      </div>
-      <ul class="fb-profil-status">
-        <li><span>Fahrerübersicht</span><b>${p.uebersicht === true ? "Sichtbar" : "Nicht sichtbar"}</b></li>
-        ${stand.g61 ? `<li><span>Garage-61-Team</span>${stand.g61.imTeam === true ? "<b>Mitglied</b>" : stand.g61.gemeldet ? "<b>Wartet auf Freigabe</b>" : g61Knopf("Beitreten")}</li>` : ""}
-      </ul>
-      ${stand.fahrer.nummerWunsch ? `<p class="fb-klein">Änderung auf #${esc(stand.fahrer.nummerWunsch)} beantragt. Sie gilt, sobald die Rennleitung sie bestätigt.</p>` : ""}
-      ${bildFehlt ? '<p class="fb-klein">Dein Discord-Bild ist noch nicht übernommen. Logge dich einmal aus und wieder ein, dann erscheint es hier. Ohne eigenes Bild bei Discord bleibt der Platz leer.</p>' : ""}
-      <p class="fb-profil-link"><button type="button" class="fb-link" data-profil="1">Profil ändern</button></p>`;
+      </div>`;
   }
 
   /* ---------- Kopfbereich mit persönlicher Fahrerkarte ---------- */
@@ -369,26 +420,39 @@
     return "Du bist gerade für kein Rennen gemeldet. Such dir unten eine Serie oder ein Event aus.";
   }
 
+  // Schmale Kopfzeile: wer bin ich, welche Nummer, und gleich daneben der Weg ins Profil
   function kopfbereich(f, haupt) {
-    const name = f.profil ? f.profil.iracingName : f.name;
+    const p = f.profil;
+    const name = p ? p.iracingName : f.name;
     const karten = stand.meineKarten || [];
     const k = karten[Math.min(karteWahl, karten.length - 1)];
+    const bild = eigenesBild();
     const zahlen = [
       [stand.rennen.filter((r) => r.ich && r.status !== "abgesagt").length, "Rennen gemeldet"],
       [stand.serien.filter((s) => s.ich).length, "Serien"],
       ...(k ? [[`P${k.pos}`, k.klasse], [k.punkte, "Punkte"]] : []),
     ];
-    return `<section class="fb-held ${haupt ? farbe(haupt.serieFarbe) : "s-rot"}">
+    const kuerzel = String(name || "?").split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase();
+    const nummer = !p ? "" : p.nummer
+      ? `<button type="button" class="fb-kopf-nr" data-profil="nummer" aria-label="Startnummer ${esc(p.nummer)} ändern" title="Startnummer ändern">#${esc(p.nummer)}<i aria-hidden="true">✎</i></button>`
+      : '<button type="button" class="fb-kopf-nr leer" data-profil="nummer" title="Startnummer eintragen">#?<i aria-hidden="true">✎</i></button>';
+    const meta = [stand.team ? stand.team.name : p && p.team ? p.team : "", k ? `${k.serieName} · P${k.pos} ${k.klasse}` : ""].filter(Boolean).join(" · ");
+    return `<section class="fb-kopf ${haupt ? farbe(haupt.serieFarbe) : "s-rot"}">
       <div class="fb-held-bild" ${motiv(haupt ? rennBild(haupt) : "img/hero.webp")} aria-hidden="true"></div>
       <div class="wrap">
-        <div class="fb-held-text">
-          <div class="lbl liga-kicker">Fahrerbereich</div>
-          <h1>Hallo, <em>${esc(name)}</em></h1>
-          <p class="fb-held-satz">${esc(naechsterSchritt(f))}</p>
-          <div class="liga-fakten">${zahlen.map(([w, t]) => `<div><b>${esc(w)}</b><span>${esc(t)}</span></div>`).join("")}</div>
-          <div class="fb-held-fuss">${f.profil ? "" : '<button type="button" class="fb-knopf" data-profil="1">Jetzt registrieren</button>'}<span>Angemeldet als ${esc(f.name)}</span><button type="button" class="fb-knopf zweit" id="fb-logout">Ausloggen</button></div>
+        <div class="fb-kopf-fahrer">
+          ${bild ? `<img class="fb-kopf-avatar" src="${esc(bild)}" alt="" width="72" height="72">` : `<span class="fb-kopf-avatar leer" aria-hidden="true">${esc(kuerzel)}</span>`}
+          <div class="fb-kopf-name">
+            <div class="lbl liga-kicker">Fahrerbereich</div>
+            <h1>${nummer}<span>${esc(name)}</span></h1>
+            ${meta ? `<p>${esc(meta)}</p>` : ""}
+          </div>
         </div>
-        <div class="fb-held-karte">${kartenBereich(name)}</div>
+        <div class="liga-fakten fb-kopf-zahlen">${zahlen.map(([w, t]) => `<div><b>${esc(w)}</b><span>${esc(t)}</span></div>`).join("")}</div>
+        <div class="fb-kopf-aktion">
+          ${p ? `<button type="button" class="fb-knopf" data-ansicht="profil"><i aria-hidden="true">✎</i> Profil bearbeiten</button>` : '<button type="button" class="fb-knopf" data-profil="alle">Jetzt registrieren</button>'}
+          <span>Discord: ${esc(f.name)} · <button type="button" class="fb-abmelden" id="fb-logout">Ausloggen</button></span>
+        </div>
       </div>
     </section>`;
   }
@@ -430,12 +494,18 @@
     const offen = stand.reports.meine.filter((r) => r.kannEinspruch).length;
     const sichtungOffen = stand.sichtungOffen || 0;
     // Reiter mit offener Aufgabe leuchten und zeigen eine Zahl, bis sie erledigt ist.
-    const reiter = (id, text, zahl, hinweis) => `<button type="button" data-ansicht="${id}" aria-pressed="${ansicht === id}" class="${zahl && ansicht !== id ? "wichtig" : ""}"${zahl ? ` title="${esc(hinweis)}"` : ""}><span>${text}</span>${zahl ? `<em aria-label="${esc(hinweis)}">${zahl}</em>` : ""}</button>`;
+    // Offene Aufgaben zeigen eine kleine Zahl am Reiter, die Liste dazu steht in der Übersicht.
+    const reiter = (id, text, zahl, hinweis) => `<button type="button" data-ansicht="${id}" aria-pressed="${ansicht === id}"${zahl ? ` title="${esc(hinweis)}"` : ""}><span>${text}</span>${zahl ? `<em aria-label="${esc(hinweis)}">${zahl}</em>` : ""}</button>`;
     const p = stand.fahrer.profil;
     const profilOffen_ = !profilFertig() || typeof p.uebersicht !== "boolean" ? 1 : 0;
     const teamAnfragen = stand.team && stand.team.istChef ? (stand.team.anfragen || []).length : 0;
-    return `<div class="fb-ansicht" role="group" aria-label="Ansicht wählen">${reiter("rennen", "Rennen", 0)}${reiter("profil", "Profil", profilOffen_, !profilFertig() ? "Registrierung fehlt noch" : "Frage zur Fahrerübersicht offen")}${reiter("team", "Team", teamAnfragen, `${teamAnfragen} offene ${teamAnfragen === 1 ? "Anfrage" : "Anfragen"}`)}${reiter("community", "Veranstalten", 0)}${reiter("reports", "Reports", offen, `${offen} ${offen === 1 ? "Urteil" : "Urteile"} mit möglichem Einspruch`)}${(stand.sichtung || []).length ? reiter("sichtung", "Sichtung", sichtungOffen, `${sichtungOffen} ${sichtungOffen === 1 ? "Strecke" : "Strecken"} noch abzugeben`) : ""}</div>`;
+    // Veranstalten ist nur für Fahrer mit eigenem Antrag ein Reiter, alle anderen kommen über die Kachel in der Übersicht hin.
+    const antraege = (stand.community || {}).antraege || [];
+    const veranstalten = antraege.length || ansicht === "community";
+    const cAnfragen = communityAnfragen();
+    return `<div class="fb-ansicht" role="group" aria-label="Bereiche">${reiter("uebersicht", "Übersicht", 0)}${reiter("rennen", "Rennen", 0)}${reiter("team", "Team", teamAnfragen, `${teamAnfragen} offene ${teamAnfragen === 1 ? "Anfrage" : "Anfragen"}`)}${veranstalten ? reiter("community", "Veranstalten", cAnfragen, `${cAnfragen} offene Teilnahme-${cAnfragen === 1 ? "Anfrage" : "Anfragen"}`) : ""}${reiter("reports", "Reports", offen, `${offen} ${offen === 1 ? "Urteil" : "Urteile"} mit möglichem Einspruch`)}${(stand.sichtung || []).length ? reiter("sichtung", "Sichtung", sichtungOffen, `${sichtungOffen} ${sichtungOffen === 1 ? "Strecke" : "Strecken"} noch abzugeben`) : ""}${reiter("profil", "Profil", profilOffen_, !profilFertig() ? "Registrierung fehlt noch" : "Frage zur Fahrerübersicht offen")}</div>`;
   }
+  const communityAnfragen = () => ((stand.community || {}).antraege || []).reduce((n, a) => n + (a.bearbeitbar && a.zugang === "freigabe" ? (a.anfragen || []).length : 0), 0);
 
   /* ---------- Sichtung: nur die eigenen Werte, erst beim Öffnen aus Garage 61 geladen ---------- */
   const rundenzeit = (s) => (s > 0 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, "0").replace(".", ",")}` : "–");
@@ -546,7 +616,74 @@
     return `<div class="fb-filter" role="group" aria-label="Rennen filtern">${chips.map(([id, name]) => `<button type="button" data-filter="${esc(id)}" aria-pressed="${filter === id}">${esc(name)}</button>`).join("")}</div>`;
   }
 
+  /* ---------- Übersicht: Aufgaben, nächster Start, Kacheln ---------- */
+  // Alles, was der Fahrer noch tun sollte, als eine ruhige Liste statt verstreuter Kästen
+  function aufgaben(ersteSichtbar) {
+    const f = stand.fahrer;
+    const p = f.profil;
+    const liste = [];
+    const knopf = (attr, text, zweit) => `<button type="button" class="fb-knopf${zweit ? " zweit" : ""}" ${attr}>${esc(text)}</button>`;
+    if (!ersteSichtbar && !p) liste.push(["Registriere dich als Fahrer und sichere dir deine Startnummer. Eine Season brauchst du dafür nicht.", knopf('data-profil="alle"', "Jetzt registrieren")]);
+    if (!ersteSichtbar && p && !p.nummer) liste.push(["Trag eine Startnummer ein, dann kannst du dich für Serien und Rennen anmelden.", knopf('data-profil="nummer"', "Nummer eintragen")]);
+    const e = (p || {}).nummerEntscheid;
+    if (e) liste.push([`Startnummer: ${e.text}`, '<button type="button" class="fb-knopf zweit" id="fb-nummer-gelesen">Verstanden</button>']);
+    if (p && typeof p.uebersicht !== "boolean") liste.push([`Möchtest du in der <a href="/fahrer" target="_blank" rel="noopener">Fahrerübersicht</a> mit iRacing-Name${p.nummer ? ` und #${esc(p.nummer)}` : ""} erscheinen, auch bevor du ein Rennen gefahren bist?`, `${knopf('data-uebersicht="ja"', "Ja, zeig mich")}${knopf('data-uebersicht="nein"', "Nein, danke", true)}`, true]);
+    const einspruch = stand.reports.meine.filter((r) => r.kannEinspruch).length;
+    if (einspruch) liste.push([`${einspruch === 1 ? "Gegen ein Urteil kannst du" : `Gegen ${einspruch} Urteile kannst du`} noch Einspruch einlegen.`, knopf('data-ansicht="reports"', "Zu den Reports", true)]);
+    const sichtung = stand.sichtungOffen || 0;
+    if (sichtung && (stand.sichtung || []).length) liste.push([`Für die Sichtung ${sichtung === 1 ? "fehlt noch eine Strecke" : `fehlen noch ${sichtung} Strecken`}.`, knopf('data-ansicht="sichtung"', "Zur Sichtung", true)]);
+    const team = stand.team && stand.team.istChef ? (stand.team.anfragen || []).length : 0;
+    if (team) liste.push([`${team === 1 ? "Eine Anfrage wartet" : `${team} Anfragen warten`} auf deine Entscheidung als Teamchef.`, knopf('data-ansicht="team"', "Zum Team", true)]);
+    const c = communityAnfragen();
+    if (c) liste.push([`${c === 1 ? "Ein Fahrer möchte" : `${c} Fahrer möchten`} bei deinem Community-Rennen mitfahren.`, knopf('data-ansicht="community"', "Anfragen ansehen", true)]);
+    stand.rennen.filter((r) => r.ich && r.konflikt && r.konflikt.length && r.status !== "abgesagt").slice(0, 1).forEach((r) => liste.push([`${esc(r.titel)} überschneidet sich mit ${esc(r.konflikt.join(", "))}.`, knopf(`data-rennen-oeffnen="${esc(r.id)}"`, "Ansehen", true)]));
+    if (!liste.length) return "";
+    // Texte sind schon maskiert, weil manche einen Link enthalten
+    return `<section class="fb-aufgaben"><h3>Zu erledigen <span>${liste.length}</span></h3><ul>${liste.map(([t, k]) => `<li><p>${t}</p><div class="fb-aufgabe-aktion">${k}</div></li>`).join("")}</ul></section>`;
+  }
+
+  // Der nächste eigene Start, kompakt. Anmelden und alle Details gibt es im Reiter „Rennen“.
+  const startRennen = () => stand.rennen.find((x) => x.ich && x.status !== "abgesagt") || stand.rennen.find((x) => x.status !== "abgesagt");
+  function naechsterStart() {
+    const r = startRennen();
+    if (!r) return `<section class="fb-panel fb-start-leer"><h3>Dein nächster Start</h3><p class="fb-klein">${esc(naechsterSchritt(stand.fahrer))}</p><p class="fb-profil-link"><button type="button" class="fb-knopf zweit" data-ansicht="rennen">Alle Rennen und Serien</button></p></section>`;
+    return `<article class="fb-haupt fb-start ${farbe(r.serieFarbe)}${r.serieTyp === "event" ? " ist-event" : ""}">
+      <div class="fb-haupt-bild" ${motiv(rennBild(r))} aria-hidden="true"></div>
+      <div class="fb-haupt-kopf">
+        <div><div class="lbl fb-haupt-kicker">${r.ich ? "Dein nächster Start" : "Nächstes Rennen"}</div><div class="fb-tags">${serienTag(r)}${statusChip(r)}</div><h2 class="fb-titel">${esc(r.titel)}</h2><p class="fb-unter">${esc([r.strecke, datum(r.start), uhr(r.start)].filter(Boolean).join(" · "))}</p></div>
+        <div class="fb-haupt-rechts"><div class="fb-countdown" data-start="${esc(r.start)}" aria-hidden="true"></div></div>
+      </div>
+      ${r.ich ? ablauf(r) : ""}
+      <div class="fb-aktion"><button type="button" class="fb-knopf" data-rennen-oeffnen="${esc(r.id)}">${r.ich ? "Renninfos und Briefing" : r.offen && !r.anmeldungZu ? "Zur Anmeldung" : "Zum Rennen"}</button><p>${esc(belegung(r))}</p></div>
+    </article>`;
+  }
+
+  function kacheln() {
+    const meine = stand.serien.filter((s) => s.ich);
+    const offen = stand.serien.filter((s) => !s.ich && s.status !== "beendet" && s.anmeldungOffen).length;
+    const serien = `<section class="fb-kachel"><h3>Meine Serien</h3>${meine.length ? `<ul>${meine.map((s) => `<li class="${farbe(s.farbe)}"><a href="/liga?serie=${encodeURIComponent(s.id)}">${esc(s.name)}</a><small>${s.warteliste ? `Warteliste · Platz ${esc(s.warteliste)}` : "Dabei"}${s.fahrzeugklasse ? ` · ${esc(s.fahrzeugklasse)}` : ""}</small></li>`).join("")}</ul>` : '<p class="fb-klein">Du fährst noch in keiner Season.</p>'}${offen ? `<p class="fb-klein">${offen} ${offen === 1 ? "Serie hat" : "Serien haben"} die Anmeldung offen.</p>` : ""}<button type="button" class="fb-abmelden" data-ansicht="rennen">Serien und Anmeldung →</button></section>`;
+    const erstes = startRennen();
+    const eigene = stand.rennen.filter((r) => r.ich && r !== erstes && r.status !== "abgesagt");
+    const termine = (eigene.length ? eigene : stand.rennen.filter((r) => r !== erstes && r.status !== "abgesagt")).slice(0, 3);
+    const kommend = `<section class="fb-kachel"><h3>${eigene.length ? "Deine weiteren Rennen" : "Weitere Termine"}</h3>${termine.length ? `<ul>${termine.map((r) => `<li class="${farbe(r.serieFarbe)}"><button type="button" class="fb-waehle" data-rennen-oeffnen="${esc(r.id)}">${esc(r.titel)}</button><small>${esc(`${zeitFormat({ weekday: "short", day: "2-digit", month: "2-digit" }).format(new Date(r.start))} · ${uhr(r.start)}`)}</small></li>`).join("")}</ul>` : '<p class="fb-klein">Gerade keine weiteren Termine.</p>'}<button type="button" class="fb-abmelden" data-ansicht="rennen">Alle Rennen →</button></section>`;
+    const antraege = (stand.community || {}).antraege || [];
+    const letzter = antraege[0];
+    const community = `<section class="fb-kachel fb-kachel-community"><h3>Community-Rennen</h3><p class="fb-klein">${letzter ? `Dein letzter Antrag: ${esc(letzter.titel)}.` : "Du hast eine Idee für ein Rennen? Schlag es vor, du hostest selbst und Darkline gibt es frei."}</p><button type="button" class="fb-knopf zweit" data-ansicht="community">${letzter ? "Meine Veranstaltungen" : "＋ Eigenes Rennen vorschlagen"}</button></section>`;
+    return `<div class="fb-kacheln">${serien}${kommend}${community}</div>`;
+  }
+
+  function fahrerkartePanel(name) {
+    return `<section class="fb-panel fb-karte-panel"><h3>Deine Fahrerkarte</h3><div class="fb-held-karte">${kartenBereich(name)}</div></section>`;
+  }
+
+  // Auf dem Handy ist die Reiterleiste wischbar: Der aktive Reiter soll dabei sichtbar bleiben.
   function zeichne() {
+    zeichneInhalt();
+    const b = main.querySelector(".fb-ansicht [aria-pressed=\"true\"]");
+    if (b && b.parentElement.scrollWidth > b.parentElement.clientWidth) b.parentElement.scrollLeft = b.offsetLeft - 16;
+  }
+
+  function zeichneInhalt() {
     if (!stand.angemeldet) return zeigeLogin();
     const f = stand.fahrer;
     // Ein gewählter Serienfilter ohne Rennen (etwa nach Ende der Serie) fällt auf „Alle“ zurück.
@@ -555,8 +692,6 @@
     const sichtbar = stand.rennen.filter((r) => filter === "alle" || (filter === "meine" ? r.ich : r.serie === filter));
     const haupt = sichtbar.find((r) => r.id === auswahl) || sichtbar[0];
     const rest = sichtbar.filter((r) => r !== haupt);
-    const profilNoetig = !f.profil || profilOffen;
-    const profilPanel = `<section class="fb-panel${f.profil ? "" : " fb-panel-wichtig"}"><h3>${!f.profil ? "Als Fahrer registrieren" :profilOffen ? "Profil ändern" : "Dein Profil"}</h3>${profilNoetig ? profilForm() : profilAnsicht()}</section>`;
     const box = main.querySelector(".fb-briefing-box");
     if (box) briefingOffen = box.open;
     const hinweiseBox = main.querySelector(".fb-hinweise-box");
@@ -565,17 +700,23 @@
     if (starterBox) starterOffen = starterBox.open;
     const leerText = filter === "meine" ? "Du bist noch für kein Rennen gemeldet. Melde dich rechts für eine Serie an oder schau unter „Alle“." : "Hier ist gerade kein Rennen geplant. Neue Termine erscheinen hier und im Discord.";
     const kopf = kopfbereich(f, haupt);
-    const rahmen = (inhalt) => `${kopf}<section class="sheet"><div class="wrap"><div class="fb-leiste">${ansichtWahl()}</div><p class="fb-meldung" id="fb-meldung" role="alert" hidden></p>${inhalt}</div></section>`;
+    const rahmen = (inhalt) => `${kopf}<section class="sheet"><div class="wrap"><nav class="fb-leiste">${ansichtWahl()}</nav><p class="fb-meldung" id="fb-meldung" role="alert" hidden></p>${inhalt}</div></section>`;
     if (ansicht === "reports" || ansicht === "sichtung") {
       main.innerHTML = rahmen(ansicht === "reports" ? reportsAnsicht() : sichtungAnsicht());
       return;
     }
-    // Profil: alles, was man einmal einrichtet. Team: eigenes Team oder gründen/beitreten, in voller Breite.
-    if (ansicht === "profil") {
-      main.innerHTML = rahmen(`${uebersichtFrage()}${nummerEntscheidPanel()}<div class="fb-raster">
-        <div class="fb-haupt-spalte">${profilPanel}</div>
-        <aside class="fb-seiten-spalte">${kalenderPanel()}${f.profil ? `<section class="fb-panel"><h3>Öffentlich</h3><p class="fb-klein">So sehen dich andere: in der <a href="/fahrer">Fahrerübersicht</a>${stand.team ? ` und auf der <a href="/teams?id=${encodeURIComponent(stand.team.id)}">Teamseite</a>` : ""}.</p>${(stand.meineKarten || []).some((k) => k.pid) || (f.profil.uebersicht === true && f.pid) || stand.team ? `<p class="fb-profil-link"><a class="fb-link" href="/fahrer?id=${encodeURIComponent(f.pid)}">Dein öffentliches Profil</a></p>` : '<p class="fb-klein">Ein öffentliches Profil hast du nach deinem ersten Rennen, mit Haken für die Fahrerübersicht oder als Teammitglied.</p>'}</section>` : ""}</aside>
+    if (ansicht === "uebersicht") {
+      const erste = erstePanel();
+      main.innerHTML = rahmen(`${einladungPanel()}${erste}${aufgaben(!!erste)}${renntagPanel()}<div class="fb-raster">
+        <div class="fb-haupt-spalte">${naechsterStart()}${kacheln()}</div>
+        <aside class="fb-seiten-spalte">${fahrerkartePanel(f.profil ? f.profil.iracingName : f.name)}${(() => { const r = stand.rennen.find((x) => x.ich && x.status !== "abgesagt"); return r ? feldPanel(r, true) : ""; })()}${kalenderPanel()}</aside>
       </div>`);
+      uhrwerk();
+      return;
+    }
+    // Profil: alles, was man einmal einrichtet, in einzelnen Karten. Team: eigenes Team oder gründen/beitreten.
+    if (ansicht === "profil") {
+      main.innerHTML = rahmen(profilAnsicht());
       return;
     }
     if (ansicht === "team") {
@@ -593,22 +734,16 @@
       </div>`);
       return;
     }
-    main.innerHTML = `${kopf}<section class="sheet"><div class="wrap">
-      <div class="fb-leiste">${ansichtWahl()}${filterChips()}</div>
-      <p class="fb-meldung" id="fb-meldung" role="alert" hidden></p>
-      ${einladungPanel()}
-      ${erstePanel()}
-      ${uebersichtFrage()}
+    main.innerHTML = rahmen(`
+      <div class="fb-unterleiste">${filterChips()}<button type="button" class="fb-abmelden" data-ansicht="community">＋ Eigenes Rennen vorschlagen</button></div>
       ${renntagPanel()}
-      ${nummerEntscheidPanel()}
       <div class="fb-raster">
         <div class="fb-haupt-spalte">
           ${haupt ? hauptRennen(haupt) : `<p class="fb-leer">${esc(leerText)}</p>`}
           ${rest.length ? `<h3 class="fb-zwischen">Weitere Rennen</h3><ol class="fb-termine">${rest.map((r) => weiteresRennen(r, new Set(rest.map((x) => x.serie)).size > 1)).join("")}</ol>` : ""}
         </div>
         <aside class="fb-seiten-spalte">${serienPanel()}${haupt ? feldPanel(haupt) : ""}</aside>
-      </div>
-    </div></section>`;
+      </div>`);
     uhrwerk();
   }
 
@@ -887,24 +1022,6 @@
     </section>`;
   }
 
-  // Einmalige Frage für Profile von vor der Fahrerübersicht: Dort fehlt die Entscheidung noch ganz.
-  function uebersichtFrage() {
-    const p = stand.fahrer.profil;
-    if (!p || typeof p.uebersicht === "boolean") return "";
-    return `<section class="fb-panel fb-panel-wichtig"><h3>Neu: die Fahrerübersicht</h3>
-      <p>Unter <a href="/fahrer" target="_blank" rel="noopener">/fahrer</a> zeigen wir alle Fahrer der Liga. Möchtest du dort mit iRacing-Name${p.nummer ? ` und Startnummer #${esc(p.nummer)}` : ""} erscheinen, auch bevor du ein Rennen gefahren bist?</p>
-      <div class="fb-kalender"><button type="button" class="fb-knopf" data-uebersicht="ja">Ja, zeig mich</button><button type="button" class="fb-knopf zweit" data-uebersicht="nein">Nein, danke</button></div>
-      <p class="fb-klein">Ändern kannst du das jederzeit unter „Profil ändern“. Nach deinem ersten gewerteten Rennen stehst du ohnehin in den Tabellen und damit auch in der Übersicht.</p>
-    </section>`;
-  }
-
-  // Bleibt stehen, bis der Fahrer die Entscheidung der Rennleitung wegklickt.
-  function nummerEntscheidPanel() {
-    const e = (stand.fahrer.profil || {}).nummerEntscheid;
-    if (!e) return "";
-    return `<section class="fb-panel fb-panel-wichtig"><h3>Startnummer</h3><p>${esc(e.text)}</p><p class="fb-profil-link"><button type="button" class="fb-link" id="fb-nummer-gelesen">Verstanden</button></p></section>`;
-  }
-
   function meldung(text, gut) {
     const el = $("fb-meldung");
     if (el) { el.textContent = text || ""; el.hidden = !text; el.classList.toggle("gut", !!gut); if (text) el.scrollIntoView({ block: "center" }); }
@@ -1031,12 +1148,30 @@
     if (b.dataset.filter) { filter = b.dataset.filter; auswahl = null; return zeichne(); }
     if (b.dataset.karteWahl !== undefined) { karteWahl = Number(b.dataset.karteWahl); return zeichne(); }
     if (b.dataset.waehle) { auswahl = b.dataset.waehle; zeichne(); return main.querySelector(".fb-haupt").scrollIntoView({ block: "start" }); }
+    if (b.dataset.rennenOeffnen) {
+      const r = stand.rennen.find((x) => x.id === b.dataset.rennenOeffnen);
+      ansicht = "rennen";
+      filter = r && r.ich && filter === "meine" ? "meine" : "alle";
+      auswahl = b.dataset.rennenOeffnen;
+      if (b.dataset.starter) starterOffen = true;
+      zeichne();
+      const ziel = main.querySelector(b.dataset.starter ? ".fb-starter-box" : ".fb-haupt");
+      if (ziel) ziel.scrollIntoView({ block: "start" });
+      return;
+    }
+    // Profilkarte öffnen. „1“ kommt von älteren Knöpfen: Registrierung oder fehlende Nummer.
     if (b.dataset.profil) {
-      profilOffen = true;
+      const p = stand.fahrer.profil;
+      const wahl = b.dataset.profil === "1" ? (!p ? "alle" : !p.nummer ? "nummer" : false) : b.dataset.profil;
+      profilOffen = !p ? "alle" : wahl;
       ansicht = "profil";
       zeichne();
       const form = $("fb-profil");
-      if (form) form.scrollIntoView({ block: "center" });
+      if (form) {
+        form.scrollIntoView({ block: "center" });
+        const erstes = form.querySelector(".fb-gruppe:not([hidden]) input, .fb-gruppe:not([hidden]) select");
+        if (erstes) erstes.focus({ preventScroll: true });
+      }
       return;
     }
     if (b.dataset.aktion === "anmelden") {
@@ -1177,7 +1312,17 @@
     }
     if (e.target.id !== "fb-profil") return;
     e.preventDefault();
-    sende({ aktion: "profil", profil: { iracingName: $("p-name").value, custId: $("p-cust").value, irating: $("p-ir").value, iratingFormula: $("p-irf").value, nummer: $("p-nr").value, land: $("p-land").value, team: $("p-team").value, kanal: $("p-kanal").value, zeigeBild: $("p-bild").checked, uebersicht: $("p-uebersicht").checked } });
+    const neu = !stand.fahrer.profil;
+    const alteNummer = (stand.fahrer.profil || {}).nummer;
+    const nummerVorher = stand.fahrer.nummerWunsch;
+    sende({ aktion: "profil", profil: { iracingName: $("p-name").value, custId: $("p-cust").value, irating: $("p-ir").value, iratingFormula: $("p-irf").value, nummer: $("p-nr").value, land: $("p-land").value, team: $("p-team").value, kanal: $("p-kanal").value, zeigeBild: $("p-bild").checked, uebersicht: $("p-uebersicht").checked } })
+      .then((ok) => {
+        if (!ok) return;
+        const f = stand.fahrer;
+        if (neu) return meldung(`Willkommen in der Liga! Deine Startnummer #${(f.profil || {}).nummer} ist für dich reserviert.`, true);
+        if (f.nummerWunsch && f.nummerWunsch !== nummerVorher) return meldung(`Deine neue Startnummer #${f.nummerWunsch} wartet auf die Bestätigung der Rennleitung. Bis dahin fährst du mit #${alteNummer}.`, true);
+        meldung("Profil gespeichert.", true);
+      });
   });
 
   // Countdown zum gewählten Rennen

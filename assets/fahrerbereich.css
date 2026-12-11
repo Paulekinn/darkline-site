@@ -40,23 +40,112 @@
 .fb-meldung[hidden]{display:none}
 .fb-meldung.gut{background:color-mix(in srgb,var(--liga-gruen) 15%,var(--paper));border-left-color:var(--liga-gruen)}
 
-/* Rennen oder Reports, daneben die Filter */
-.fb-leiste{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 20px;padding-bottom:12px;border-bottom:2px solid var(--ink)}
-.fb-ansicht{display:flex;flex-wrap:wrap;gap:6px}
-.fb-ansicht button{all:unset;cursor:pointer;position:relative;display:inline-flex;align-items:center;gap:9px;padding:11px 20px;background:var(--paper);border:1px solid rgba(255,255,255,.22);color:var(--ink);font:900 .9rem/1 var(--f-wide);font-variation-settings:"wdth" 114;text-transform:uppercase;transform:skewX(-10deg);transition:border-color .2s,background .2s}
-.fb-ansicht button:hover{border-color:var(--red);background:rgba(211,18,27,.14)}
-.fb-ansicht button[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
-.fb-ansicht em{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:var(--red);color:#fff;font:700 .72rem/1 var(--f-mono);font-style:normal;transform:skewX(10deg)}
-.fb-ansicht button[aria-pressed="true"] em{background:#fff;color:var(--red)}
-/* Offene Aufgabe: der Reiter leuchtet ruhig auf und ab */
-.fb-ansicht button.wichtig{border-color:var(--red);animation:fb-glow 2.4s ease-in-out infinite}
-@keyframes fb-glow{0%,100%{box-shadow:0 0 0 rgba(211,18,27,0);background:var(--paper)}50%{box-shadow:0 0 18px 2px rgba(211,18,27,.65);background:rgba(211,18,27,.22)}}
-@media (prefers-reduced-motion:reduce){.fb-ansicht button.wichtig{animation:none;box-shadow:0 0 12px 1px rgba(211,18,27,.55)}}
-.fb-ansicht button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* Kopfzeile: Fahrer, Startnummer, Zahlen und der Weg ins Profil */
+.fb-kopf{position:relative;isolation:isolate;overflow:hidden;background:var(--monitor);border-bottom:3px solid var(--s)}
+.fb-kopf .fb-held-bild{opacity:.4}
+.fb-kopf::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(96deg,var(--monitor) 30%,color-mix(in srgb,var(--monitor) 70%,transparent) 65%,color-mix(in srgb,var(--monitor) 80%,transparent))}
+.fb-kopf>.wrap{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px 36px;align-items:center;padding-block:clamp(18px,2.4vw,28px)}
+.fb-kopf-fahrer{display:flex;align-items:center;gap:16px;min-width:0}
+.fb-kopf-avatar{flex:none;width:72px;height:72px;object-fit:cover;clip-path:polygon(12% 0,100% 0,88% 100%,0 100%);background:var(--paper)}
+.fb-kopf-avatar.leer{display:grid;place-items:center;background:color-mix(in srgb,var(--s) 26%,var(--paper));color:var(--ink);font:900 1.3rem/1 var(--f-wide)}
+.fb-kopf-name{display:grid;gap:5px;min-width:0}
+.fb-kopf h1{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0;font:900 clamp(1.6rem,3.6vw,2.6rem)/1 var(--f-wide);font-variation-settings:"wdth" 118;text-transform:uppercase;overflow-wrap:anywhere}
+.fb-kopf h1>span{transform:skewX(-8deg);transform-origin:left bottom;min-width:0}
+.fb-kopf-name p{margin:0;font:500 .74rem/1.3 var(--f-mono);color:#c4cbc8}
+/* Die Startnummer ist selbst ein Knopf: ein Klick öffnet die Nummernänderung */
+.fb-kopf-nr{all:unset;cursor:pointer;position:relative;display:inline-flex;align-items:center;gap:6px;padding:2px 12px 4px;background:var(--s);color:#fff;font:inherit;transform:skewX(-8deg);transition:filter .15s}
+.fb-kopf-nr i{font:normal 700 .9rem/1 var(--f-mono);opacity:.75;transform:skewX(8deg)}
+.fb-kopf-nr:hover{filter:brightness(1.15)}
+.fb-kopf-nr:hover i{opacity:1}
+.fb-kopf-nr:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.fb-kopf-nr.leer{background:none;box-shadow:inset 0 0 0 2px var(--s);color:var(--s)}
+.fb-kopf-zahlen{margin:0}
+.fb-kopf-zahlen b{font-size:clamp(1.2rem,2vw,1.6rem)}
+.fb-kopf-aktion{display:grid;gap:8px;justify-items:end}
+.fb-kopf-aktion span{font:500 .68rem/1.3 var(--f-mono);color:var(--muted)}
+.fb-kopf-aktion .fb-abmelden{font-size:.68rem;padding:0}
+.fb-kopf-aktion .fb-knopf i{font-style:normal;margin-right:2px}
+@media (max-width:1060px){
+  .fb-kopf>.wrap{grid-template-columns:minmax(0,1fr) auto}
+  .fb-kopf-zahlen{grid-column:1/-1;grid-row:2}
+}
+@media (max-width:640px){
+  .fb-kopf>.wrap{grid-template-columns:minmax(0,1fr)}
+  .fb-kopf-zahlen{grid-row:auto;display:grid;grid-template-columns:repeat(4,auto);justify-content:start;gap:6px 18px}
+  .fb-kopf-zahlen span{font-size:.56rem;letter-spacing:.06em}
+  .fb-kopf-aktion{justify-items:start}
+  .fb-kopf-avatar{width:56px;height:56px}
+}
+
+/* Reiterleiste: flach, Unterstrich für den aktiven Bereich */
+.fb-leiste{display:block;border-bottom:1px solid var(--rule)}
+.fb-ansicht{display:flex;flex-wrap:wrap;gap:2px}
+.fb-ansicht button{all:unset;cursor:pointer;position:relative;display:inline-flex;align-items:center;gap:8px;padding:13px 16px 12px;color:var(--muted);font:800 .82rem/1 var(--f-wide);font-variation-settings:"wdth" 112;text-transform:uppercase;letter-spacing:.02em;transition:color .15s}
+.fb-ansicht button::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:3px;background:transparent;transform:skewX(-20deg)}
+.fb-ansicht button:hover{color:var(--ink)}
+.fb-ansicht button[aria-pressed="true"]{color:var(--ink)}
+.fb-ansicht button[aria-pressed="true"]::after{background:var(--red)}
+.fb-ansicht em{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--red);color:#fff;font:700 .66rem/1 var(--f-mono);font-style:normal}
+.fb-ansicht button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 @media (max-width:700px){
-  .fb-ansicht{flex-wrap:nowrap;width:100%;overflow-x:auto;padding:4px 8px;margin:-4px -8px;scrollbar-width:none}
+  .fb-ansicht{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-4px}
   .fb-ansicht::-webkit-scrollbar{display:none}
-  .fb-ansicht button{flex:none;padding:10px 14px;font-size:.8rem}
+  .fb-ansicht button{flex:none;padding:12px 12px 11px;font-size:.74rem}
+}
+.fb-unterleiste{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;margin-top:14px}
+
+/* Zu erledigen */
+.fb-aufgaben{margin-top:14px;padding:12px 15px;background:var(--paper);border-left:4px solid var(--red)}
+.fb-aufgaben h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:900 .86rem/1.1 var(--f-wide);font-variation-settings:"wdth" 116;text-transform:uppercase}
+.fb-aufgaben h3 span{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--red);color:#fff;font:700 .66rem/1 var(--f-mono)}
+.fb-aufgaben ul{display:grid;margin:0;padding:0;list-style:none}
+.fb-aufgaben li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:9px 0;border-top:1px solid var(--rule)}
+.fb-aufgaben li:first-child{border-top:0}
+.fb-aufgaben p{flex:1 1 300px;margin:0;font-size:.9rem;line-height:1.4}
+.fb-aufgaben p a{color:var(--ink)}
+.fb-aufgabe-aktion{display:flex;flex-wrap:wrap;gap:6px}
+.fb-aufgabe-aktion .fb-knopf{padding:8px 14px;font-size:.68rem}
+
+/* Übersicht: nächster Start kompakt, darunter Kacheln */
+.fb-start .fb-titel{font-size:clamp(1.4rem,3vw,2.1rem)}
+.fb-start .fb-countdown span{min-width:54px;padding:8px 5px}
+.fb-start .fb-countdown b{font-size:1.4rem}
+.fb-kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.fb-kachel{display:flex;flex-direction:column;gap:8px;padding:13px 14px;background:var(--paper);border-top:3px solid #3a4144;min-width:0}
+.fb-kachel h3{margin:0;font:900 .82rem/1.1 var(--f-wide);font-variation-settings:"wdth" 116;text-transform:uppercase}
+.fb-kachel ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.fb-kachel li{display:grid;gap:2px;padding-left:9px;border-left:3px solid var(--s)}
+.fb-kachel li a,.fb-kachel li .fb-waehle{font-size:.9rem;font-weight:800;line-height:1.2;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.fb-kachel li a:hover{color:var(--s)}
+.fb-kachel li small{font:.66rem/1.3 var(--f-mono);color:var(--muted)}
+.fb-kachel>.fb-abmelden{align-self:flex-start;margin-top:auto;text-decoration:none;padding:2px 0}
+.fb-kachel>.fb-abmelden:hover{text-decoration:underline}
+.fb-kachel-community{border:1px dashed #3a4144;border-top:3px solid var(--liga-gelb)}
+.fb-kachel-community .fb-knopf{align-self:flex-start;margin-top:auto;padding:9px 14px;font-size:.68rem}
+.fb-karte-panel .fb-held-karte{display:grid;gap:7px}
+
+/* Profil in Karten */
+.fb-pkarten{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fb-pkarte{align-content:start}
+.fb-pkarte.offen{grid-column:1/-1;outline:1px solid var(--red);outline-offset:-1px}
+.fb-pkarte-kopf{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:30px}
+.fb-aendern{padding:7px 12px;font-size:.66rem}
+.fb-aendern i{font-style:normal}
+.fb-pnummer{margin:0;font:900 clamp(2.6rem,6vw,3.6rem)/1 var(--f-wide);font-variation-settings:"wdth" 118;color:var(--liga-gold,var(--red));transform:skewX(-8deg);transform-origin:left bottom}
+.fb-pkarte-nummer{border-top-color:var(--liga-gold,var(--red))}
+.fb-pdaten{display:grid;gap:7px;margin:0}
+.fb-pdaten div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-bottom:6px;border-bottom:1px solid var(--rule)}
+.fb-pdaten div:last-child{border-bottom:0;padding-bottom:0}
+.fb-pdaten dt{font:500 .6rem/1.2 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fb-pdaten dd{margin:0;font:600 .86rem/1.25 var(--f-mono);text-align:right;overflow-wrap:anywhere;min-width:0}
+.fb-pdaten dd a{color:var(--ink)}
+.fb-privat i{font-style:normal}
+.fb-gruppe{display:grid;gap:9px}
+.fb-gruppe[hidden]{display:none}
+.fb-gruppe-zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;align-items:start}
+.fb-feld-nummer input{max-width:160px;font-size:1.3rem}
+@media (max-width:640px){
+  .fb-pkarten,.fb-gruppe-zwei{grid-template-columns:minmax(0,1fr)}
 }
 
 /* Reports */
