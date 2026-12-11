@@ -6,7 +6,7 @@ const BASIS = "https://darklineperformance.de";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Gleiche Bildauswahl wie auf der Ligaseite, damit Vorschau und Karte zusammenpassen.
 // Banner je Art der Season, wie in assets/liga-karte.js (BANNER dort und hier gleich halten).
-const BANNER = ["allgemein", "multiclass"];
+const BANNER = ["allgemein", "multiclass", "gt3", "gt4", "prototypen", "formula", "event"];
 const bannerArt = (s) => {
   if (s.typ === "event") return "event";
   if (s.kategorie === "Formula") return "formula";

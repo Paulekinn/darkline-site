@@ -11,7 +11,7 @@
   // Gewählte Farbe, sonst automatisch: oberste Klasse rot, unterste grün, dazwischen gelb
   const klassenFarbe = (k) => (k.gesamt || k.offen ? "k-ges" : k.farbe && klassenFarbwert(k.farbe) ? `k-f-${k.farbe}` : k.max == null ? "k-pro" : k.min === 0 ? "k-am" : "k-mid");
   // Banner je Art der Season (img/liga/banner-<art>.webp). In BANNER steht, welche Dateien es schon gibt; fehlt eine, nimmt die Seite „allgemein“.
-  const BANNER = ["allgemein", "multiclass"];
+  const BANNER = ["allgemein", "multiclass", "gt3", "gt4", "prototypen", "formula", "event"];
   const bannerArt = (s) => {
     if (!s) return "allgemein";
     if (s.typ === "event") return "event";
