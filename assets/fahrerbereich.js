@@ -433,9 +433,8 @@
       ...(k ? [[`P${k.pos}`, k.klasse], [k.punkte, "Punkte"]] : []),
     ];
     const kuerzel = String(name || "?").split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase();
-    const nummer = !p ? "" : p.nummer
-      ? `<button type="button" class="fb-kopf-nr" data-profil="nummer" aria-label="Startnummer ${esc(p.nummer)} ändern" title="Startnummer ändern">#${esc(p.nummer)}<i aria-hidden="true">✎</i></button>`
-      : '<button type="button" class="fb-kopf-nr leer" data-profil="nummer" title="Startnummer eintragen">#?<i aria-hidden="true">✎</i></button>';
+    // Nur Anzeige. Geändert wird die Nummer im Profil, dort steht sie an erster Stelle.
+    const nummer = p && p.nummer ? `<span class="fb-kopf-nr">#${esc(p.nummer)}</span>` : "";
     const meta = [stand.team ? stand.team.name : p && p.team ? p.team : "", k ? `${k.serieName} · P${k.pos} ${k.klasse}` : ""].filter(Boolean).join(" · ");
     return `<section class="fb-kopf ${haupt ? farbe(haupt.serieFarbe) : "s-rot"}">
       <div class="fb-held-bild" ${motiv(haupt ? rennBild(haupt) : "img/hero.webp")} aria-hidden="true"></div>

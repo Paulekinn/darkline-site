@@ -52,13 +52,8 @@
 .fb-kopf h1{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0;font:900 clamp(1.6rem,3.6vw,2.6rem)/1 var(--f-wide);font-variation-settings:"wdth" 118;text-transform:uppercase;overflow-wrap:anywhere}
 .fb-kopf h1>span{transform:skewX(-8deg);transform-origin:left bottom;min-width:0}
 .fb-kopf-name p{margin:0;font:500 .74rem/1.3 var(--f-mono);color:#c4cbc8}
-/* Die Startnummer ist selbst ein Knopf: ein Klick öffnet die Nummernänderung */
-.fb-kopf-nr{all:unset;cursor:pointer;position:relative;display:inline-flex;align-items:center;gap:6px;padding:2px 12px 4px;background:var(--s);color:#fff;font:inherit;transform:skewX(-8deg);transition:filter .15s}
-.fb-kopf-nr i{font:normal 700 .9rem/1 var(--f-mono);opacity:.75;transform:skewX(8deg)}
-.fb-kopf-nr:hover{filter:brightness(1.15)}
-.fb-kopf-nr:hover i{opacity:1}
-.fb-kopf-nr:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-.fb-kopf-nr.leer{background:none;box-shadow:inset 0 0 0 2px var(--s);color:var(--s)}
+/* Startnummer als Schild vor dem Namen */
+.fb-kopf-nr{display:inline-block;padding:2px 12px 4px;background:var(--s);color:#fff;transform:skewX(-8deg)}
 .fb-kopf-zahlen{margin:0}
 .fb-kopf-zahlen b{font-size:clamp(1.2rem,2vw,1.6rem)}
 .fb-kopf-aktion{display:grid;gap:8px;justify-items:end}
