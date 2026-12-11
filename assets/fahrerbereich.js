@@ -4,6 +4,9 @@
   const API = "api/liga?r=fahrer";
   const $ = (id) => document.getElementById(id);
   const main = $("fb-main");
+  // Vorschau (/fahrerbereich?vorschau): Beispieldaten statt Login, nichts wird gespeichert.
+  const VORSCHAU = new URLSearchParams(location.search).has("vorschau");
+  const VORSCHAU_TEXT = "Das ist die Vorschau mit Beispieldaten, hier wird nichts gespeichert. Melde dich mit Discord an, um selbst mitzufahren.";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const zeitFormat = (o) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", ...o });
   const datum = (s) => zeitFormat({ weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(s));
@@ -509,6 +512,7 @@
   const spanne = (w, e) => `${String(w[0]).replace(".", ",")}${w[1] !== w[0] ? `–${String(w[1]).replace(".", ",")}` : ""} ${e}`;
   const messText = (b) => (b ? ` · Gemessen: ${[b.strecke && `Strecke ${spanne(b.strecke, "°C")}`, b.luft && `Luft ${spanne(b.luft, "°C")}`, b.gummiStart ? `Track State beim Start ${spanne(b.gummiStart, "%")}` : b.gummi && `Track State ${spanne(b.gummi, "%")}`, b.tank && `Tank beim Start ${spanne(b.tank, "l")}`].filter(Boolean).join(", ")}` : "");
   async function sichtungLaden() {
+    if (VORSCHAU) { sichtungDaten = { laedt: false, liste: [] }; return zeichne(); }
     sichtungDaten = { laedt: true, liste: sichtungDaten ? sichtungDaten.liste : null };
     zeichne();
     try {
@@ -1051,6 +1055,7 @@
   }
 
   async function sende(daten) {
+    if (VORSCHAU) { vorschauHinweis(); return false; }
     if (beschaeftigt) return;
     beschaeftigt = true;
     main.querySelectorAll("button").forEach((b) => { b.disabled = true; });
@@ -1078,6 +1083,7 @@
   // Klick auf „Team beitreten“: Die Rennleitung bekommt eine Meldung im Discord und kann die Anfrage in Garage 61 freigeben.
   main.addEventListener("click", (e) => {
     const a = e.target.closest("a[data-team-beitritt]");
+    if (VORSCHAU) return;
     if (a) fetch(API, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: "sichtung-team", serie: a.dataset.teamBeitritt }) }).catch(() => {});
     // Dasselbe aus dem Profil, ohne Season. Der Link öffnet sich im neuen Tab, hier gilt der Beitritt danach als gemeldet.
     const g = e.target.closest("a[data-g61-beitritt]");
@@ -1090,7 +1096,7 @@
   main.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || beschaeftigt) return;
-    if (b.id === "fb-logout") return sende({ aktion: "logout" }).then(() => location.reload());
+    if (b.id === "fb-logout") { if (VORSCHAU) { location.href = "/fahrerbereich"; return; } return sende({ aktion: "logout" }).then(() => location.reload()); }
     if (b.dataset.kopieren) {
       const melden = (t) => { const alt = b.textContent; b.textContent = t; setTimeout(() => { b.textContent = alt; }, 1500); };
       navigator.clipboard.writeText(b.dataset.kopieren).then(() => melden("Kopiert"), () => melden("Nicht möglich"));
@@ -1391,8 +1397,49 @@
     ansicht = "rennen"; filter = "alle"; auswahl = rennenAusLink;
   }
 
-  fetch(API, { cache: "no-store" })
-    .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
-    .then((d) => { stand = d; rennenOeffnen(); zeichne(); if (d.angemeldet) einladungLaden(); })
+  // Vorschau: Beispieldaten laden und alle Termine um die Tage seit der Aufnahme verschieben, damit „nächstes Rennen“ immer stimmt.
+  function vorschauLaden() {
+    return fetch("assets/fahrerbereich-vorschau.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then((j) => {
+      const tage = Math.round((Date.now() - Date.parse(j._bezug)) / 864e5);
+      const schieben = (w) => {
+        if (Array.isArray(w)) return w.map(schieben);
+        if (w && typeof w === "object") return Object.fromEntries(Object.entries(w).map(([k, v]) => [k, schieben(v)]));
+        if (typeof w === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(w)) return new Date(Date.parse(w) + tage * 864e5).toISOString();
+        if (typeof w === "string" && /^\d{4}-\d{2}-\d{2}$/.test(w)) return new Date(Date.parse(`${w}T12:00:00Z`) + tage * 864e5).toISOString().slice(0, 10);
+        return w;
+      };
+      return schieben(j.stand);
+    });
+  }
+  // Kurzer Hinweis unten am Rand, ohne die Seite zu verschieben
+  let hinweisUhr = 0;
+  function vorschauHinweis() {
+    let t = document.querySelector(".fb-vorschau-hinweis");
+    if (!t) { t = document.createElement("div"); t.className = "fb-vorschau-hinweis"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+    t.innerHTML = `${esc(VORSCHAU_TEXT)} <a href="/api/discord-login?ziel=liga">Jetzt anmelden →</a>`;
+    t.classList.add("an");
+    clearTimeout(hinweisUhr);
+    hinweisUhr = setTimeout(() => t.classList.remove("an"), 4500);
+  }
+  function vorschauRahmen() {
+    const balken = document.createElement("div");
+    balken.className = "fb-vorschau";
+    balken.innerHTML = '<span><b>Vorschau</b> So sieht dein Fahrerbereich aus, mit Beispieldaten. Hier wird nichts gespeichert.</span><a class="fb-knopf" href="/api/discord-login?ziel=liga">Mit Discord anmelden</a>';
+    main.parentNode.insertBefore(balken, main);
+    // Rückfragen wie „Wirklich abmelden?“ führen zu nichts: gleich den Hinweis zeigen.
+    window.confirm = () => { vorschauHinweis(); return false; };
+    window.prompt = () => { vorschauHinweis(); return null; };
+    // Links auf Beispiel-Seasons, -Fahrer und -Teams gibt es live nicht: statt ins Leere zu führen, kurz erklären.
+    main.addEventListener("click", (e) => {
+      const a = e.target.closest("a[href]");
+      if (!a) return;
+      const h = a.getAttribute("href");
+      if (/^\/(liga|fahrer|teams|fahrerbereich)\b.*[?&](serie|id|rennen|team)=/.test(h) || a.matches("[data-g61-beitritt],[data-team-beitritt]")) { e.preventDefault(); e.stopPropagation(); vorschauHinweis(); }
+    }, true);
+  }
+
+  if (VORSCHAU) vorschauRahmen();
+  (VORSCHAU ? vorschauLaden() : fetch(API, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(); return r.json(); }))
+    .then((d) => { stand = d; rennenOeffnen(); zeichne(); if (d.angemeldet && !VORSCHAU) einladungLaden(); })
     .catch(() => { main.innerHTML = abschnitt("Fahrerbereich", "Darkline Simracing Series", '<p class="fb-leer">Der Fahrerbereich ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.</p>'); });
 })();

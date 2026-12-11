@@ -1096,6 +1096,8 @@
   const kennung = new URLSearchParams(location.search).get("serie");
   Promise.all([lade(`api/liga?r=oeffentlich${kennung ? `&serie=${encodeURIComponent(kennung)}` : ""}`), lade("api/liga?r=fahrer")]).then(([daten, fahrer]) => {
     fahrerStand = fahrer;
+    // Wer noch nicht eingeloggt ist, bekommt auf der Übersicht den Link zur Vorschau des Fahrerbereichs.
+    if ($("liga-vorschau")) $("liga-vorschau").hidden = !!kennung || !!(fahrer && fahrer.angemeldet);
     fahrerProfile = (daten && daten.fahrerprofile) || {};
     anmeldeZahlen = (daten && daten.angemeldet) || {};
     mitErgebnis = daten && Array.isArray(daten.mitErgebnis) ? daten.mitErgebnis : null;
