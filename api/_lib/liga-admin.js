@@ -77,10 +77,29 @@ async function serienDetails(kat, id) {
     return { pid, nummer: p ? p.nummer ?? "" : "", land: p ? p.land || "" : "", team: p ? p.team || "" : "", bild: (pid && oeffentlich[pid] && oeffentlich[pid].bild) || "", discordId: d, name: eintrag.name, mitglied: mitglieder.some((e) => e.discordId === d), warteliste: warten.get(d) || 0, fahrzeugklasse: eintrag.fahrzeugklasse, custId: p ? p.custId : "", iratingAngabe: p ? A.iratingFuer(p, serie.kategorie) ?? (serie.kategorie === "Formula" ? null : p.irating) : null, iratingErgebnis: p && ausErgebnis.has(p.custId) ? ausErgebnis.get(p.custId) : null, klasseAuto: auto, klasseFest: p ? privat.einstufung[p.custId] || "" : "", modell: (fahrzeuge.get(d) || {}).modell || "", wechsel: ((fahrzeuge.get(d) || {}).wechsel || []).length };
   }).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const opt = { jetzt: Date.now(), schlussMinuten: 60, discordId: "", serien: { [id]: serie }, mitIds: true };
+  // Geplante Rennen der Season (auch vergangene) mit Startzeit in UTC: für Titel und fehlende Ergebnisse
+  const plan = kat.rennen.filter((r) => r.serie === id && r.status !== "abgesagt" && r.datum).map((r) => ({ id: r.id, titel: r.titel || "", strecke: r.strecke || "", ms: A.berlinNachUtc(r.datum, r.startzeit) })).filter((r) => r.ms !== null);
+  const naechstesGeplant = (start) => { const t = new Date(start).getTime(); return plan.map((r) => ({ r, ab: Math.abs(r.ms - t) })).filter((x) => x.ab <= 12 * 3600e3).sort((a, b) => a.ab - b.ab).map((x) => x.r)[0] || null; };
+  const zugeordnet = new Set(ergebnisse.map((e) => (naechstesGeplant(e.start) || {}).id).filter(Boolean));
+  // Ein Ergebnis fehlt, sobald ein geplantes Rennen seit drei Stunden begonnen hat.
+  const fehlend = plan.filter((r) => r.ms + 3 * 3600e3 < Date.now() && !zugeordnet.has(r.id)).sort((a, b) => a.ms - b.ms).map((r) => ({ id: r.id, titel: r.titel, strecke: r.strecke, start: new Date(r.ms).toISOString() }));
+  // Punkte und Status je Fahrer und Rennen aus der Tabelle, zum Ansehen eines Ergebnisses im Cockpit
+  const punkteJe = new Map();
+  try {
+    const wertung = D.wertungsErgebnisse(ergebnisse, kat.rennen, id);
+    if (wertung.length) {
+      const t = berechneTabelle(wertung, serie, privat);
+      t.rennen.forEach((r) => { const m = new Map(); (r.ergebnisse || []).forEach((g) => (g.zeilen || g.fahrer || []).forEach((z) => m.set(z.name, { punkte: (z.wertung || z.gesamt || {}).punkte ?? null, status: (z.wertung || z.gesamt || {}).status || "", strafe: z.strafe || 0 }))); punkteJe.set(String(r.start), m); });
+    }
+  } catch (e) { /* Ohne Tabelle zeigt die Ansicht nur Platz, Runden und Incidents. */ }
   return {
-    serie: id, fahrer,
+    serie: id, fahrer, fehlend,
     rennen: A.baueRennen(kat.rennen.filter((r) => r.serie === id), alle, opt).map(({ id: rid, titel, start, status, plaetze, starter, warteliste }) => ({ id: rid, titel, start, status, plaetze, starter, warteliste })),
-    ergebnisse: ergebnisse.map((e) => ({ id: e.id, start: e.start, strecke: e.strecke, variante: e.variante, verkuerzt: !!e.verkuerzt, sichtung: D.istSichtung(e, kat.rennen, id), stand: R.ergebnisStand(e.start, standCtx), fahrer: e.fahrer.map((f) => ({ cust: f.cust, name: f.name })) })).sort((a, b) => String(a.start).localeCompare(String(b.start))),
+    ergebnisse: ergebnisse.map((e) => {
+      const p = punkteJe.get(String(e.start)) || new Map();
+      return { id: e.id, start: e.start, strecke: e.strecke, variante: e.variante, titel: (naechstesGeplant(e.start) || {}).titel || "", verkuerzt: !!e.verkuerzt, sichtung: D.istSichtung(e, kat.rennen, id), stand: R.ergebnisStand(e.start, standCtx),
+        fahrer: e.fahrer.map((f) => ({ cust: f.cust, name: f.name, gesamt: f.gesamt, start: f.start, runden: f.runden, incidents: f.incidents, besteRunde: f.besteRunde, gast: !!f.gast, ...(p.get(f.name) || {}) })) };
+    }).sort((a, b) => String(a.start).localeCompare(String(b.start))),
     strafen: [
       ...privat.strafen.map((s) => ({ ...s, typ: "punkte" })),
       ...(privat.zeitstrafen || []).map((s) => ({ ...s, typ: "zeit" })),
@@ -769,7 +788,10 @@ const aktionen = {
     const sichtung = D.istSichtung(neu, kat.rennen, b.serie);
     const wertung = D.wertungsErgebnisse([...bisher, neu], kat.rennen, b.serie);
     const { warnungen, ...tabelle } = wertung.length ? berechneTabelle(wertung, serie, await D.privatLesen(b.serie)) : { warnungen: [], klassen: [], gesamt: [], rennen: [] };
-    return { sichtung, warnungen, tabelle, ersetzt: bisher.length !== vorhanden.length, fremde, fehlend, gaeste: neu.fahrer.filter((f) => f.gast).map((f) => f.name), rennen: { id: neu.id, strecke: neu.strecke, start: neu.start, gesamt: eingelesen.fahrer.length, gewertet: neu.fahrer.length } };
+    const t = new Date(neu.start).getTime();
+    const geplant = kat.rennen.filter((r) => r.serie === b.serie && r.status !== "abgesagt" && r.datum).map((r) => ({ titel: r.titel || "", strecke: r.strecke || "", ms: A.berlinNachUtc(r.datum, r.startzeit) })).filter((r) => r.ms !== null && Math.abs(r.ms - t) <= 12 * 3600e3).sort((x, y) => Math.abs(x.ms - t) - Math.abs(y.ms - t))[0];
+    const planRennen = geplant ? { titel: geplant.titel, strecke: geplant.strecke, start: new Date(geplant.ms).toISOString() } : null;
+    return { sichtung, warnungen, tabelle, planRennen, ersetzt: bisher.length !== vorhanden.length, fremde, fehlend, gaeste: neu.fahrer.filter((f) => f.gast).map((f) => f.name), rennen: { id: neu.id, strecke: neu.strecke, start: neu.start, gesamt: eingelesen.fahrer.length, gewertet: neu.fahrer.length } };
   },
   async "ergebnis-veroeffentlichen"(b, kat) {
     const serie = serieFinden(kat, b.serie);

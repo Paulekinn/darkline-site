@@ -82,7 +82,42 @@
   let sichtung = null;    // Stand der Sichtung aus Garage 61: { serie, laedt, daten }, erst beim Öffnen des Menüpunkts geladen
   let sichtungForm = null; // Einrichtung der Sichtung, solange sie offen ist: { serie, werte, vorher }
   let communityOffen = null; // Community-Antrag, dessen Freigabe-Auswahl gerade aufgeklappt ist
+  let ergebnisOffen = null; // eingelesenes Ergebnis, das gerade aufgeklappt angezeigt wird
   let cockpitFilter = "alle"; // Filter im Cockpit-Eingang „Zu entscheiden“: alle, reports, anfragen, community
+
+  async function dateiEinlesen(file) {
+    setzeMeldung("");
+    try {
+      datei = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
+    } catch (err) {
+      setzeMeldung("Das ist keine gültige JSON-Datei.", true);
+      return zeichne();
+    }
+    zugelassen = [];
+    return vorschauRechnen();
+  }
+
+  // Offene „…“-Menüs schließen, sobald daneben oder auf einen Menüpunkt geklickt wird.
+  document.addEventListener("click", (e) => {
+    document.querySelectorAll("details.a-menue[open]").forEach((m) => { if (!m.contains(e.target) || e.target.closest(".a-menue-liste button")) m.open = false; });
+  });
+
+  // Ergebnisdatei per Ziehen und Ablegen
+  ["dragenter", "dragover"].forEach((art) => document.addEventListener(art, (e) => {
+    const ab = e.target.closest && e.target.closest("#a-ablage");
+    if (!ab) return;
+    e.preventDefault();
+    ab.classList.add("ziel");
+  }));
+  document.addEventListener("dragleave", (e) => { const ab = e.target.closest && e.target.closest("#a-ablage"); if (ab && !ab.contains(e.relatedTarget)) ab.classList.remove("ziel"); });
+  document.addEventListener("drop", (e) => {
+    const ab = e.target.closest && e.target.closest("#a-ablage");
+    if (!ab) return;
+    e.preventDefault();
+    ab.classList.remove("ziel");
+    const file = e.dataTransfer && e.dataTransfer.files[0];
+    if (file) dateiEinlesen(file);
+  });
 
   async function vorschauRechnen() {
     const a = await sende({ aktion: "ergebnis-vorschau", serie: serieId, datei, zugelassen });
@@ -98,7 +133,9 @@
     if (!r.ok) throw new Error();
     d = await r.json();
     if (d.angemeldet && (!serieId || !d.serien.some((s) => s.id === serieId)) && d.serien.length) {
-      serieId = d.serien[0].id;
+      const jetzt = new Date().toISOString().slice(0, 10);
+      const juengstes = [...(d.rennen || [])].filter((r) => r.status !== "abgesagt" && r.datum && String(r.datum) <= jetzt && d.serien.some((s) => s.id === r.serie)).sort((a, b) => `${b.datum} ${b.startzeit || ""}`.localeCompare(`${a.datum} ${a.startzeit || ""}`))[0];
+      serieId = juengstes ? juengstes.serie : d.serien[0].id;
       return lade();
     }
   }
@@ -1425,6 +1462,7 @@
     const keiner = v.rennen.gewertet === 0 ? '<p class="a-meldung fehler">Keiner der Fahrer in dieser Datei ist für diese Serie gemeldet. Prüfe, ob Serie und Datei zusammenpassen.</p>' : "";
     return `<section class="a-karte"><div class="a-kartenkopf"><h2>Vorschau: ${esc(v.rennen.strecke)}</h2><span class="a-chip">${v.rennen.gewertet} von ${v.rennen.gesamt} Fahrern gewertet · ${esc(zeit(v.rennen.start))}</span></div>
       ${keiner}
+      ${v.planRennen ? `<p class="a-meldung">Passt zum geplanten Rennen <b>${esc(v.planRennen.titel || v.planRennen.strecke)}</b> am ${esc(zeit(v.planRennen.start))}.</p>` : '<p class="a-meldung fehler">Zu diesem Zeitpunkt ist in dieser Season kein Rennen geplant. Prüfe, ob Season und Datei zusammenpassen.</p>'}
       ${v.sichtung ? '<p class="a-meldung">Das ist ein Sichtungsrennen: Es zählt nicht für die Tabelle. Die Rundenzeiten erscheinen nach dem Veröffentlichen im Reiter „Fahrer“ als Klassenvorschlag.</p>' : ""}
       ${v.ersetzt ? '<p class="a-meldung fehler">Dieses Rennen ist schon eingelesen und würde ersetzt.</p>' : ""}
       ${v.gaeste && v.gaeste.length ? `<p class="a-hinweis">Als Gast ohne Punkte: ${esc(v.gaeste.join(", "))}</p>` : ""}
@@ -1439,31 +1477,54 @@
     if (!d.serien.length) return '<section class="a-karte"><p class="a-leer">Leg zuerst eine Serie an.</p></section>';
     const det = d.details;
     const lesen = istSteward();
-    const ergebnisse = det.ergebnisse.map((e) => `<tr><td>${esc(zeit(e.start))}</td><td class="umbruch">${esc([e.strecke, e.variante].filter(Boolean).join(" · "))}</td><td class="rechts">${e.fahrer.length}</td><td>${e.sichtung ? '<span class="a-chip hell" title="Zählt nicht für die Tabelle">Sichtung</span> ' : ""}${e.stand === "vorlaeufig" ? '<span class="a-chip gelb">Vorläufig</span>' : '<span class="a-chip gruen">Endgültig</span>'}${e.verkuerzt ? ' <span class="a-chip rot">Verkürzt</span>' : ""}</td><td class="rechts">${lesen ? `<a class="a-knopf zweit klein" href="/liga?serie=${encodeURIComponent(serieId)}" target="_blank" rel="noopener">Tabelle</a>` : `<div class="a-leiste a-rechtsbuendig"><button type="button" class="a-knopf zweit klein" data-ergebnis-distanz="${esc(e.id)}" data-wert="${e.verkuerzt ? "" : "1"}">${e.verkuerzt ? "Volle Distanz" : "Unter 75 % Distanz"}</button>${e.stand === "vorlaeufig" ? `<button type="button" class="a-knopf zweit klein" data-ergebnis-endgueltig="${esc(e.id)}">Endgültig freigeben</button>` : ""}<button type="button" class="a-knopf zweit klein" data-bericht-posten="${esc(e.id)}">In Discord posten</button><button type="button" class="a-knopf gefahr klein" data-ergebnis-loeschen="${esc(e.id)}">Löschen</button></div>`}</td></tr>`).join("");
+    const istEvent = (serieVon(serieId) || {}).typ === "event";
+    const titelVon = (e) => e.titel || [e.strecke, e.variante].filter(Boolean).join(" · ");
+    const standChips = (e) => `${e.sichtung ? '<span class="a-chip hell" title="Zählt nicht für die Tabelle">Sichtung</span>' : ""}${e.stand === "vorlaeufig" ? '<span class="a-chip gelb" title="Wird 72 Stunden nach Rennende automatisch endgültig">Vorläufig</span>' : '<span class="a-chip gruen">Endgültig</span>'}${e.verkuerzt ? '<span class="a-chip rot" title="Unter 75 % der Distanz: anteilige Punkte">Verkürzt</span>' : ""}`;
+    const menue = (e) => `<details class="a-menue"><summary class="a-knopf zweit klein" aria-label="Weitere Aktionen">…</summary><div class="a-menue-liste">
+        <button type="button" data-ergebnis-distanz="${esc(e.id)}" data-wert="${e.verkuerzt ? "" : "1"}">${e.verkuerzt ? "Wieder volle Distanz werten" : "Verkürzt werten (unter 75 %, anteilige Punkte)"}</button>
+        <button type="button" data-bericht-posten="${esc(e.id)}">Rennbericht in Discord posten</button>
+        <button type="button" class="gefahr" data-ergebnis-loeschen="${esc(e.id)}" data-titel="${esc(titelVon(e))}">Ergebnis löschen</button></div></details>`;
+    const ansicht = (e) => {
+      const strafenHier = det.strafen.filter((x) => x.rennen === e.id);
+      const zeilen = [...e.fahrer].sort((a, b) => (a.gesamt || 999) - (b.gesamt || 999)).map((f) => {
+        const st = strafenHier.filter((x) => String(x.cust) === String(f.cust)).map((x) => (x.typ === "zeit" ? `+${x.sekunden} s` : x.typ === "dsq" ? "DSQ" : `−${x.punkte} P.`));
+        return `<tr><td class="rechts">${f.gesamt ? `P${f.gesamt}` : "–"}</td><td class="umbruch">${esc(f.name)}${f.gast ? ' <span class="a-chip hell">Gast</span>' : ""}</td><td class="rechts a-nur-breit-zelle">${f.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${f.runden ?? "–"}</td><td class="rechts">${f.incidents ?? "–"}</td><td class="rechts">${f.punkte ?? "–"}${f.status && f.status !== "OK" ? ` <small>${esc(f.status)}</small>` : ""}</td><td>${st.length ? `<span class="a-chip rot">${esc(st.join(", "))}</span>` : ""}</td></tr>`;
+      }).join("");
+      return `<div class="a-erg-ansicht"><div class="a-scroll"><table><thead><tr><th class="rechts">Ziel</th><th>Fahrer</th><th class="rechts a-nur-breit-zelle">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Inc.</th><th class="rechts">Punkte</th><th>Strafe</th></tr></thead><tbody>${zeilen}</tbody></table></div><a class="a-knopf zweit klein" href="/liga?serie=${encodeURIComponent(serieId)}" target="_blank" rel="noopener">Öffentliche Tabelle ↗</a></div>`;
+    };
+    const fehlendHtml = (det.fehlend || []).map((r) => `<li class="a-erg a-erg-fehlt"><div class="a-erg-kopf"><div class="a-erg-text"><b>${esc(r.titel || r.strecke)}</b><small>${esc(zeit(r.start))}</small></div><span class="a-chip rot">Ergebnis fehlt</span>${lesen ? "" : '<button type="button" class="a-knopf klein" data-datei-waehlen="1">Ergebnis einlesen</button>'}</div></li>`).join("");
+    const ergebnisse = [...det.ergebnisse].reverse().map((e) => {
+      const offen = ergebnisOffen === e.id;
+      const haupt = !lesen && e.stand === "vorlaeufig" ? `<button type="button" class="a-knopf klein" data-ergebnis-endgueltig="${esc(e.id)}">Endgültig freigeben</button>` : "";
+      return `<li class="a-erg${offen ? " offen" : ""}"><div class="a-erg-kopf"><div class="a-erg-text"><b>${esc(titelVon(e))}</b><small>${esc([zeit(e.start), e.titel ? [e.strecke, e.variante].filter(Boolean).join(" · ") : "", `${e.fahrer.length} Fahrer`].filter(Boolean).join(" · "))}</small></div><div class="a-erg-chips">${standChips(e)}</div><div class="a-leiste a-erg-aktionen"><button type="button" class="a-knopf zweit klein" data-ergebnis-ansehen="${esc(e.id)}" aria-expanded="${offen}">${offen ? "Schließen" : "Ansehen"}</button>${haupt}${lesen ? "" : menue(e)}</div></div>${offen ? ansicht(e) : ""}</li>`;
+    }).join("");
+    const rennenListe = fehlendHtml || ergebnisse ? `<ul class="a-erg-liste">${fehlendHtml}${ergebnisse}</ul>` : '<p class="a-leer">Noch kein Ergebnis eingelesen.</p>';
     const strafen = det.strafen.map((s) => {
       const e = det.ergebnisse.find((x) => x.id === s.rennen);
       const wert = s.typ === "zeit" ? `+${s.sekunden} s` : s.typ === "dsq" ? "DSQ" : `−${s.punkte}`;
       const aktion = s.reportId ? '<span class="a-chip">aus Report</span>' : lesen ? "" : `<button type="button" class="a-knopf gefahr klein" data-strafe-loeschen="${esc(s.id)}">Löschen</button>`;
-      return `<tr><td>${esc(s.name)}</td><td class="umbruch">${esc(e ? e.strecke : s.rennen)}</td><td class="rechts">${esc(wert)}</td><td class="umbruch">${esc(s.grund || "")}</td><td class="rechts">${aktion}</td></tr>`;
+      return `<tr><td>${esc(s.name)}</td><td class="umbruch">${e ? esc(titelVon(e)) : '<span class="a-chip hell" title="Das Ergebnis dieses Rennens wurde gelöscht. Die Strafe zählt erst wieder, wenn es neu eingelesen ist.">Ergebnis gelöscht</span>'}</td><td class="rechts">${esc(wert)}</td><td class="umbruch">${esc(s.grund || "")}</td><td class="rechts">${aktion}</td></tr>`;
     }).join("");
-    const strafForm = det.ergebnisse.length && (serieVon(serieId) || {}).typ !== "event" ? `<form class="a-felder" id="f-strafe" novalidate>
-        ${feld("Rennen", `<select name="rennen" id="s-rennen">${det.ergebnisse.map((e) => `<option value="${esc(e.id)}">${esc(e.strecke)} · ${esc(zeit(e.start))}</option>`).join("")}</select>`)}
-        ${feld("Fahrer", `<select name="cust" id="s-fahrer">${fahrerOptionen(det.ergebnisse[0])}</select>`)}
-        ${feld("Strafpunkte", '<input name="punkte" type="number" min="1">')}
-        ${feld("Grund (nur intern)", '<input name="grund" maxlength="200">')}
+    const juengstes = det.ergebnisse[det.ergebnisse.length - 1];
+    const artOptionen = [...(istEvent ? [] : [["punkte", "Strafpunkte"]]), ["zeit", "Zeitstrafe"], ["dsq", "Disqualifikation"]];
+    const strafForm = det.ergebnisse.length ? `${istEvent ? '<p class="a-hinweis">Bei Events zählt nur die Platzierung, deshalb gibt es hier keine Strafpunkte. Zeitstrafen und Disqualifikationen verändern das Ergebnis.</p>' : ""}<form class="a-felder" id="f-strafe" novalidate>
+        ${feld("Rennen", `<select name="rennen" id="s-rennen">${[...det.ergebnisse].reverse().map((e) => `<option value="${esc(e.id)}">${esc(titelVon(e))} · ${esc(datumKurz(e.start))}</option>`).join("")}</select>`)}
+        ${feld("Fahrer", `<select name="cust" id="s-fahrer">${fahrerOptionen(juengstes)}</select>`)}
+        ${feld("Art", `<select name="art" id="s-art">${artOptionen.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`)}
+        <div class="a-feld" id="s-wert"${artOptionen[0][0] === "dsq" ? " hidden" : ""}><label>${artOptionen[0][0] === "zeit" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1"></div>
+        ${feld("Grund (nur intern, bei DSQ Pflicht)", '<input name="grund" maxlength="200">')}
         <div class="a-feld" style="align-self:end"><button type="submit" class="a-knopf">Strafe eintragen</button></div>
       </form>` : '<p class="a-leer">Strafen sind möglich, sobald ein Ergebnis eingelesen ist.</p>';
     if (lesen) {
-      return `<section class="a-karte"><div class="a-kartenkopf"><h2>Eingelesene Rennen</h2>${serienAuswahl()}</div>${ergebnisse ? `<div class="a-scroll"><table><thead><tr><th>Start</th><th>Strecke</th><th class="rechts">Fahrer</th><th>Stand</th><th></th></tr></thead><tbody>${ergebnisse}</tbody></table></div>` : '<p class="a-leer">Noch kein Ergebnis eingelesen.</p>'}</section>
-      <section class="a-karte"><h2>Strafen</h2>${strafen ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Rennen</th><th class="rechts">Punkte</th><th>Grund</th><th></th></tr></thead><tbody>${strafen}</tbody></table></div>` : '<p class="a-leer">Keine Strafen in dieser Serie.</p>'}</section>`;
+      return `<section class="a-karte"><div class="a-kartenkopf"><h2>Rennen und Ergebnisse</h2>${serienAuswahl()}</div>${rennenListe}</section>
+      <section class="a-karte"><h2>Strafen</h2>${strafen ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Rennen</th><th class="rechts">Strafe</th><th>Grund</th><th></th></tr></thead><tbody>${strafen}</tbody></table></div>` : '<p class="a-leer">Keine Strafen in dieser Serie.</p>'}</section>`;
     }
     return `<section class="a-karte"><div class="a-kartenkopf"><h2>Ergebnis einlesen</h2>${serienAuswahl()}</div>
-      <p class="a-hinweis">In iRacing das Ergebnis öffnen, „Export Results“ wählen und die JSON-Datei hier auswählen. Veröffentlicht wird erst nach deiner Prüfung.</p>
-      <div class="a-feld"><label for="a-datei">Ergebnisdatei (JSON)</label><input type="file" id="a-datei" accept=".json,application/json"></div>
+      <label class="a-ablage" for="a-datei" id="a-ablage"><b>JSON-Datei hierher ziehen</b><span>oder klicken und auswählen</span><small>In iRacing das Ergebnis öffnen und „Export Results“ wählen. Veröffentlicht wird erst nach deiner Prüfung.</small><input type="file" id="a-datei" accept=".json,application/json"></label>
     </section>
     ${vorschauHtml()}
-    <section class="a-karte"><h2>Eingelesene Rennen</h2>${ergebnisse ? `<div class="a-scroll"><table><thead><tr><th>Start</th><th>Strecke</th><th class="rechts">Fahrer</th><th>Stand</th><th></th></tr></thead><tbody>${ergebnisse}</tbody></table></div>` : '<p class="a-leer">Noch kein Ergebnis eingelesen.</p>'}</section>
-    <section class="a-karte"><h2>Strafen</h2>${strafForm}${strafen ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Rennen</th><th class="rechts">Punkte</th><th>Grund</th><th></th></tr></thead><tbody>${strafen}</tbody></table></div>` : ""}</section>
+    <section class="a-karte"><div class="a-kartenkopf"><h2>Rennen und Ergebnisse</h2>${(det.fehlend || []).length ? `<span class="a-chip rot">${det.fehlend.length} fehlt</span>` : ""}</div>${rennenListe}</section>
+    <section class="a-karte"><h2>Strafen</h2>${strafForm}${strafen ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Rennen</th><th class="rechts">Strafe</th><th>Grund</th><th></th></tr></thead><tbody>${strafen}</tbody></table></div>` : ""}</section>
     ${communityErgebnisseKarte()}`;
   }
   const fahrerOptionen = (e, gewaehlt) => e.fahrer.map((f) => `<option value="${esc(f.cust)}"${f.cust === gewaehlt ? " selected" : ""}>${esc(f.name)}</option>`).join("");
@@ -2193,7 +2254,9 @@
       return aktion({ aktion: "ergebnis-endgueltig", serie: serieId, id: b.dataset.ergebnisEndgueltig }, "Ergebnis ist endgültig.");
     }
     if (b.dataset.pruefungErledigt) return aktion({ aktion: "pruefung-erledigt", serie: b.dataset.serie, id: b.dataset.pruefungErledigt }, "Als erledigt markiert.");
-    if (b.dataset.ergebnisLoeschen && window.confirm("Dieses Ergebnis wirklich löschen? Die Tabelle wird neu berechnet.")) return aktion({ aktion: "ergebnis-loeschen", serie: serieId, id: b.dataset.ergebnisLoeschen }, "Ergebnis gelöscht.");
+    if (b.dataset.ergebnisAnsehen) { ergebnisOffen = ergebnisOffen === b.dataset.ergebnisAnsehen ? null : b.dataset.ergebnisAnsehen; return zeichne(); }
+    if (b.dataset.dateiWaehlen) { const ab = document.getElementById("a-ablage"); ab.scrollIntoView({ behavior: "instant", block: "center" }); return document.getElementById("a-datei").click(); }
+    if (b.dataset.ergebnisLoeschen && window.confirm(`Ergebnis „${b.dataset.titel || ""}“ wirklich löschen? Punkte und Strafen dieses Rennens fallen aus der Tabelle, sie wird neu berechnet. Das lässt sich nur durch erneutes Einlesen der Datei rückgängig machen.`)) return aktion({ aktion: "ergebnis-loeschen", serie: serieId, id: b.dataset.ergebnisLoeschen }, "Ergebnis gelöscht.");
     if (b.dataset.strafeLoeschen && window.confirm("Diese Strafe wirklich löschen?")) return aktion({ aktion: "strafe-loeschen", serie: serieId, id: b.dataset.strafeLoeschen }, "Strafe gelöscht.");
   });
 
@@ -2307,7 +2370,8 @@
       const a = await aktion({ aktion: "saison-planen", serie: planer.serie, rennen }, `${rennen.length} ${rennen.length === 1 ? "Rennen" : "Rennen"} angelegt.`);
       if (a) { planer = null; zeichne(); }
     } else if (f.id === "f-strafe") {
-      aktion({ aktion: "strafe-hinzufuegen", serie: serieId, ...w }, "Strafe eingetragen, die Tabelle ist aktualisiert.");
+      const wert = Number(w.wert) || undefined;
+      aktion({ aktion: "strafe-hinzufuegen", serie: serieId, rennen: w.rennen, cust: w.cust, art: w.art, grund: w.grund, name: (f.elements.cust.selectedOptions[0] || {}).textContent, punkte: w.art === "punkte" ? wert : undefined, sekunden: w.art === "zeit" ? wert : undefined }, "Strafe eingetragen, die Tabelle ist aktualisiert.");
     }
   });
 
@@ -2315,7 +2379,7 @@
     const t = e.target;
     if (t.name === "fk") plaetzeNeu(t.form);
     if (t.id === "a-serie") {
-      serieId = t.value; vorschau = null; datei = null; zugelassen = []; sichtungForm = null; setzeMeldung("");
+      serieId = t.value; vorschau = null; datei = null; zugelassen = []; sichtungForm = null; ergebnisOffen = null; setzeMeldung("");
       await lade().catch(() => setzeMeldung("Die Daten konnten nicht geladen werden.", true));
       return zeichne();
     }
@@ -2389,6 +2453,12 @@
       document.getElementById("u-fahrer").innerHTML = er ? fahrerOptionen(er, r.gegen.cust) : "";
       return;
     }
+    if (t.id === "s-art") {
+      const box = document.getElementById("s-wert");
+      box.hidden = t.value === "dsq";
+      box.querySelector("label").textContent = t.value === "zeit" ? "Sekunden" : "Strafpunkte";
+      return;
+    }
     if (t.id === "s-rennen") {
       const er = d.details.ergebnisse.find((x) => x.id === t.value);
       document.getElementById("s-fahrer").innerHTML = er ? fahrerOptionen(er) : "";
@@ -2399,17 +2469,7 @@
       return aktion({ aktion: "fahrzeug-setzen", serie: serieId, discordId: t.dataset.fahrzeugVon, modell: t.value }, "Fahrzeug gespeichert.");
     }
     if (t.dataset.einstufung !== undefined) return aktion({ aktion: "einstufung-setzen", serie: serieId, cust: t.dataset.einstufung, klasse: t.value }, "Klasse gespeichert.");
-    if (t.id === "a-datei" && t.files[0]) {
-      setzeMeldung("");
-      try {
-        datei = JSON.parse((await t.files[0].text()).replace(/^﻿/, ""));
-      } catch (err) {
-        setzeMeldung("Das ist keine gültige JSON-Datei.", true);
-        return zeichne();
-      }
-      zugelassen = [];
-      return vorschauRechnen();
-    }
+    if (t.id === "a-datei" && t.files[0]) return dateiEinlesen(t.files[0]);
     if (t.dataset.gast !== undefined) {
       zugelassen = t.checked ? [...zugelassen, t.dataset.gast] : zugelassen.filter((c) => c !== t.dataset.gast);
       return vorschauRechnen();

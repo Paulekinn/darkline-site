@@ -483,3 +483,37 @@ details.a-mehr[open]{display:grid;gap:4px}
   .a-report-spalte{display:contents}
   .a-report-raster>.a-report-spalte>#f-notiz{order:9}
 }
+
+/* Ergebnisse: Liste mit fehlenden Rennen, Ansicht, Menü, Ablagefläche */
+.a-erg-liste{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.a-erg{background:var(--a-flaeche2);border-left:3px solid var(--a-linie)}
+.a-erg.offen{border-left-color:var(--a-rot,#ff4a54)}
+.a-erg-fehlt{border-left-color:#ff4a54;background:rgba(255,74,84,.07)}
+.a-erg-kopf{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 14px;align-items:center;padding:9px 12px}
+.a-erg-fehlt .a-erg-kopf{grid-template-columns:minmax(0,1fr) auto auto}
+.a-erg-text{display:grid;gap:2px;min-width:0}
+.a-erg-text b{font-size:.93rem}
+.a-erg-text small{color:var(--a-leise);font-size:.78rem;overflow-wrap:anywhere}
+.a-erg-chips{display:flex;flex-wrap:wrap;gap:5px}
+.a-erg-aktionen{justify-content:flex-end;flex-wrap:nowrap}
+.a-erg-ansicht{display:grid;gap:8px;justify-items:start;padding:0 12px 12px}
+.a-erg-ansicht .a-scroll{width:100%}
+.a-erg-ansicht td small{color:var(--a-leise)}
+.a-menue{position:relative}
+.a-menue>summary{list-style:none;cursor:pointer;min-width:34px;text-align:center}
+.a-menue>summary::-webkit-details-marker{display:none}
+.a-menue-liste{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:grid;min-width:260px;padding:4px;background:var(--a-seite);border:1px solid var(--a-linie);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.a-menue-liste button{all:unset;cursor:pointer;padding:9px 10px;font-size:.86rem;color:var(--a-text)}
+.a-menue-liste button:hover,.a-menue-liste button:focus-visible{background:var(--a-flaeche2)}
+.a-menue-liste button.gefahr{color:#ff6b73}
+.a-ablage{position:relative;display:grid;gap:4px;justify-items:center;padding:22px 16px;text-align:center;border:2px dashed var(--a-linie);background:var(--a-flaeche2);cursor:pointer;transition:border-color .15s,background .15s}
+.a-ablage:hover,.a-ablage.ziel{border-color:#ff4a54;background:rgba(255,74,84,.06)}
+.a-ablage b{font-size:.95rem}
+.a-ablage span{font-size:.84rem;color:var(--a-text)}
+.a-ablage small{max-width:520px;color:var(--a-leise);font-size:.78rem}
+.a-ablage input{position:absolute;inset:0;opacity:0;cursor:pointer}
+@media (max-width:760px){
+  .a-erg-kopf,.a-erg-fehlt .a-erg-kopf{grid-template-columns:minmax(0,1fr)}
+  .a-erg-aktionen{justify-content:flex-start;flex-wrap:wrap}
+  .a-menue-liste{left:0;right:auto;min-width:240px}
+}
