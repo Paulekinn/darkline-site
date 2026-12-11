@@ -10,7 +10,11 @@
 //   /login?als=steward  Steward im Cockpit
 //   /login?als=leitung  Rennleitung im Cockpit
 // Alle Namen und Ergebnisse sind erfunden.
+//
+// Online läuft dieselbe Demo als eigenes Vercel-Projekt (Ordner demo/), getrennt von der echten Liga.
+// Dort braucht es den geheimen Link …/?zugang=<DEMO_ZUGANG>; danach merkt sich der Browser den Zugang.
 const http = require("http");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const WURZEL = path.join(__dirname, "..");
@@ -259,7 +263,34 @@ async function fuellen() {
 /* ---------- Server ---------- */
 const TYPEN = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ico": "image/x-icon", ".jpg": "image/jpeg" };
 
-fuellen().then(() => http.createServer(async (req, res) => {
+/* ---------- Zugang: online nur mit geheimem Link, lokal ohne Schlüssel offen ---------- */
+const ZUGANG = process.env.DEMO_ZUGANG || "";
+const ZUGANG_KEKS = ZUGANG ? crypto.createHash("sha256").update(`darkline-demo:${ZUGANG}`).digest("hex").slice(0, 40) : "";
+const gleich = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+function zugangOk(req, res) {
+  if (!ZUGANG && !process.env.VERCEL) return true;
+  const u = new URL(req.url, "http://demo");
+  const gegeben = u.searchParams.get("zugang");
+  if (ZUGANG && gegeben && gleich(gegeben, ZUGANG)) {
+    u.searchParams.delete("zugang");
+    res.writeHead(302, { "Set-Cookie": `dpm_demo=${ZUGANG_KEKS}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${180 * 864e2}`, Location: u.pathname + u.search, "Cache-Control": "no-store" });
+    res.end();
+    return false;
+  }
+  const keks = /(?:^|;\s*)dpm_demo=([^;]+)/.exec(req.headers.cookie || "");
+  if (ZUGANG && keks && gleich(keks[1], ZUGANG_KEKS)) return true;
+  res.writeHead(403, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Kein Zugang</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d0e;color:#e8ece9;font:16px/1.5 system-ui,sans-serif;padding:16px;text-align:center}p{color:#9aa5a0;max-width:40ch}</style>
+<main><h1>Kein Zugang</h1><p>Diese Demo ist nur über einen persönlichen Link erreichbar.</p></main></html>`);
+  return false;
+}
+
+const bereit = fuellen();
+async function bearbeite(req, res) {
+  await bereit;
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  if (!zugangOk(req, res)) return;
   const u = new URL(req.url, `http://localhost:${PORT}`);
   if (u.pathname === "/login") {
     const als = u.searchParams.get("als");
@@ -325,10 +356,14 @@ fetch("/api/liga?r=teams").then((r) => r.json()).then((d) => { const t = (d.team
   }
   if (u.pathname === "/logout") { res.writeHead(302, { "Set-Cookie": ["dpm_liga=; Path=/; Max-Age=0", "dpm_liga_admin=; Path=/; Max-Age=0"], Location: "/liga" }); return res.end(); }
   if (u.pathname === "/api/liga") {
+    // Auf Vercel hat die Laufzeit den Inhalt schon gelesen (req.body), lokal lesen wir ihn selbst
+    const setze = (k, v) => Object.defineProperty(req, k, { value: v, writable: true, configurable: true, enumerable: true });
+    const schon = process.env.VERCEL ? req.body : undefined;
     let body = "";
-    for await (const c of req) body += c;
-    req.query = Object.fromEntries(u.searchParams);
-    try { req.body = body ? JSON.parse(body) : {}; } catch (e) { req.body = body; }
+    if (schon === undefined) for await (const c of req) body += c;
+    setze("query", Object.fromEntries(u.searchParams));
+    if (schon !== undefined) setze("body", schon);
+    else { try { setze("body", body ? JSON.parse(body) : {}); } catch (e) { setze("body", body); } }
     req.headers.origin = req.headers.origin || `http://${req.headers.host}`;
     res.status = (c) => { res.statusCode = c; return res; };
     res.json = (d) => { if (!res.getHeader("Content-Type")) res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(d)); return res; };
@@ -340,7 +375,9 @@ fetch("/api/liga?r=teams").then((r) => r.json()).then((d) => { const t = (d.team
     const ziel = JSON.parse(fs.readFileSync(path.join(WURZEL, "content", "settings.json"), "utf8"))[u.pathname.slice(1)];
     res.writeHead(302, { Location: ziel }); return res.end();
   }
-  let p = u.pathname;
+  let p = decodeURIComponent(u.pathname);
+  // Quelltext und Werkzeuge nie als Datei ausliefern
+  if (/^\/(api|scripts|demo|admin)(\/|$)|\/\./.test(p)) { res.statusCode = 404; return res.end("404"); }
   if (!path.extname(p)) p += ".html";
   const datei = path.join(WURZEL, p);
   if (!datei.startsWith(WURZEL) || !fs.existsSync(datei)) { res.statusCode = 404; return res.end("404"); }
@@ -348,5 +385,10 @@ fetch("/api/liga?r=teams").then((r) => r.json()).then((d) => { const t = (d.team
   // Nichts zwischenspeichern: Nach einer Änderung an CSS oder JS soll ein normales Neuladen reichen.
   res.setHeader("Cache-Control", "no-store");
   fs.createReadStream(datei).pipe(res);
-}).listen(PORT, () => console.log(`Liga-Demo bereit: http://localhost:${PORT}/  (Übersicht) · Anmelden: /login?als=anna|ben|carla|neu|steward|leitung`)))
-  .catch((e) => { console.error("Testdaten konnten nicht angelegt werden:", e); process.exit(1); });
+}
+
+module.exports = bearbeite;
+if (require.main === module) {
+  bereit.then(() => http.createServer(bearbeite).listen(PORT, () => console.log(`Liga-Demo bereit: http://localhost:${PORT}/  (Übersicht) · Anmelden: /login?als=anna|ben|carla|neu|steward|leitung`)))
+    .catch((e) => { console.error("Testdaten konnten nicht angelegt werden:", e); process.exit(1); });
+}
