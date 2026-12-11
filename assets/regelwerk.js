@@ -21,28 +21,93 @@
     if (b.art === "bild") return `<figure><img src="${esc(b.src)}" alt="${esc(b.alt)}" loading="lazy"><figcaption>${esc(b.text)}</figcaption></figure>`;
     return `<p>${formatiere(b.text)}</p>`;
   }
+  // Reiner Text eines Unterpunkts für die Suche
+  const blockText = (b) => (b.art === "tabelle" ? [...b.kopf, ...b.zeilen.flat()] : b.items || [b.text, b.alt]).filter(Boolean).join(" ").replace(/\*\*/g, "");
 
-  function reglement() {
+  /* ---------- Reglement: Verzeichnis mit Unterpunkten, Links auf jede Regel, Suche ---------- */
+  let suche = "";
+  let teile = [];
+  function reglementTeile() {
     const r = window.LigaReglementFormat.zuAnzeige(reglementDaten || window.LigaReglement);
-    // Im Dokument kommen 6.4 und 6.5 doppelt vor, die Anker werden deshalb durchgezählt.
-    let lauf = 0;
-    const teile = r.abschnitte.map((h) => ({ ...h, unter: h.unter.map((u) => ({ ...u, anker: `rw-${++lauf}` })) }));
-    const verzeichnis = teile.map((h) => `<li><button type="button" data-ziel="rw-h${h.nr}">${esc(h.nr)}. ${esc(h.titel)}</button></li>`).join("");
-    const text = teile.map((h) => `<section class="rw-haupt" id="rw-h${h.nr}"><h2 class="wide">${esc(h.nr)}. ${esc(h.titel)}</h2>${h.unter.map((u) => `<article><h3>${esc(u.nr)} ${esc(u.titel)}</h3>${u.bloecke.map(block).join("")}</article>`).join("")}</section>`).join("");
-    return `<div class="rw-kopfzeile"><span class="lbl">${esc(r.titel)} · Version ${esc(r.version)} · Stand ${esc(r.stand)}</span>${pdfLink("reglement")}</div>
-      <div class="rw-raster"><nav class="rw-toc" aria-label="Inhaltsverzeichnis"><ol>${verzeichnis}</ol></nav><div class="rw-text">${text}</div></div>`;
+    // Im Dokument kommen 6.4 und 6.5 doppelt vor: der zweite Anker bekommt ein Suffix.
+    const vergeben = new Set();
+    const anker = (nr) => { let a = `r-${nr}`; for (let i = 2; vergeben.has(a); i++) a = `r-${nr}-${i}`; vergeben.add(a); return a; };
+    teile = r.abschnitte.map((h) => ({ ...h, anker: anker(h.nr), unter: h.unter.map((u) => ({ ...u, anker: anker(u.nr), text: `${u.nr} ${u.titel} ${u.bloecke.map(blockText).join(" ")}`.toLowerCase() })) }));
+    return r;
   }
 
+  function reglementText() {
+    const q = suche.trim().toLowerCase();
+    let treffer = 0;
+    const html = teile.map((h) => {
+      const unter = q ? h.unter.filter((u) => u.text.includes(q)) : h.unter;
+      treffer += unter.length;
+      if (!unter.length) return "";
+      return `<section class="rw-haupt" id="${h.anker}"><h2 class="wide">${esc(h.nr)}. ${esc(h.titel)}</h2>${unter.map((u) => `<article id="${u.anker}"><h3>${esc(u.nr)} ${esc(u.titel)}<a class="rw-anker" href="/regelwerk#${u.anker}" data-anker="${u.anker}" title="Link auf diese Regel kopieren" aria-label="Link auf ${esc(u.nr)} kopieren">#</a></h3>${u.bloecke.map(block).join("")}</article>`).join("")}</section>`;
+    }).join("");
+    const info = q ? (treffer ? `<p class="rw-treffer">${treffer} ${treffer === 1 ? "Regel enthält" : "Regeln enthalten"} „${esc(suche.trim())}“</p>` : `<p class="rw-treffer">Keine Regel enthält „${esc(suche.trim())}“.</p>`) : "";
+    return info + html;
+  }
+
+  function reglement() {
+    const r = reglementTeile();
+    const verzeichnis = teile.map((h) => `<li data-kapitel="${h.anker}"><button type="button" data-ziel="${h.anker}">${esc(h.nr)}. ${esc(h.titel)}</button><ol>${h.unter.map((u) => `<li><button type="button" data-ziel="${u.anker}">${esc(u.nr)} ${esc(u.titel)}</button></li>`).join("")}</ol></li>`).join("");
+    const sprung = `<select class="rw-sprung" id="rw-sprung" aria-label="Zu einem Kapitel springen"><option value="">Kapitel springen …</option>${teile.map((h) => `<optgroup label="${esc(h.nr)}. ${esc(h.titel)}">${h.unter.map((u) => `<option value="${u.anker}">${esc(u.nr)} ${esc(u.titel)}</option>`).join("")}</optgroup>`).join("")}</select>`;
+    return `<div class="rw-kopfzeile"><span class="lbl">${esc(r.titel)} · Version ${esc(r.version)} · Stand ${esc(r.stand)}</span>${pdfLink("reglement")}</div>
+      <div class="rw-werkzeug"><input type="search" id="rw-suche" class="rw-suche" placeholder="Im Reglement suchen, z. B. Safety Car" aria-label="Im Reglement suchen" autocomplete="off" value="${esc(suche)}">${sprung}</div>
+      <div class="rw-raster"><nav class="rw-toc" aria-label="Inhaltsverzeichnis"><ol>${verzeichnis}</ol></nav><div class="rw-text" id="rw-text">${reglementText()}</div></div>`;
+  }
+
+  // Treffer im Text markieren, ohne das HTML zu zerlegen
+  function markieren() {
+    const q = suche.trim();
+    const text = document.getElementById("rw-text");
+    if (!q || !text) return;
+    const muster = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    const lauf = document.createTreeWalker(text, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement.closest(".rw-anker, .rw-treffer") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    const knoten = [];
+    while (lauf.nextNode()) if (muster.test(lauf.currentNode.nodeValue)) knoten.push(lauf.currentNode);
+    knoten.forEach((n) => {
+      const teil = document.createElement("span");
+      teil.innerHTML = esc(n.nodeValue).replace(new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), (m) => `<mark>${m}</mark>`);
+      n.replaceWith(...teil.childNodes);
+    });
+  }
+
+  // Aktuelles Kapitel im Verzeichnis hervorheben
+  function aktuellesKapitel() {
+    if (teil !== "reglement") return;
+    const artikel = [...document.querySelectorAll(".rw-text article")];
+    let aktiv = artikel[0];
+    for (const a of artikel) { if (a.getBoundingClientRect().top < 170) aktiv = a; else break; }
+    if (!aktiv) return;
+    const kapitel = aktiv.closest(".rw-haupt").id;
+    document.querySelectorAll(".rw-toc li[data-kapitel]").forEach((li) => li.classList.toggle("aktiv", li.dataset.kapitel === kapitel));
+    document.querySelectorAll(".rw-toc ol ol button").forEach((b) => (b.dataset.ziel === aktiv.id ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current")));
+  }
+
+  /* ---------- Strafenkatalog ---------- */
   const LEGENDE = [["TN", "Teilnehmer"], ["S&H", "Stop-and-Hold-Strafe"], ["S&G", "Stop-and-Go-Strafe"], ["BS", "Boxengassenstart"], ["DT", "Drive-Through-Strafe"], ["DQ", "Disqualifikation"], ["S/W-Flagge", "Schwarz-Weiße Flagge"], ["RT", "Reaktionszeit (Response Time)"], ["SC", "Safety Car"], ["FCY", "Full Course Yellow"]];
+  const ABK = Object.fromEntries(LEGENDE.map(([a, b]) => [esc(a), b]));
+  // Abkürzungen direkt im Text erklären (Maus: Tooltip, Handy: antippen)
+  const abk = (t) => esc(t).replace(/S&amp;H|S&amp;G|S\/W-Flagge|\b(?:TN|BS|DT|DQ|RT|SC|FCY)\b/g, (m) => `<abbr title="${esc(ABK[m])}" tabindex="0">${m}</abbr>`);
 
   function strafen(k) {
-    const zeilen = k.eintraege.map((x) => `<tr class="${x.vergehen ? "start" : ""}"><td class="rw-nr">${esc(x.nr)}</td><td>${x.vergehen ? `<b>${esc(x.vergehen)}</b>` : ""}</td><td>${esc(x.erklaerung)}</td><td class="rw-strafe">${esc(x.min || "–")}</td><td class="rw-strafe">${esc(x.max || "–")}</td><td>${esc(x.hinweis || "")}</td><td>${esc(x.kommentar || "")}</td></tr>`).join("");
+    const zeilen = k.eintraege.map((x) => `<tr class="${x.vergehen ? "start" : ""}"><td class="rw-nr">${esc(x.nr)}</td><td>${x.vergehen ? `<b>${abk(x.vergehen)}</b>` : ""}</td><td>${abk(x.erklaerung)}</td><td class="rw-strafe">${abk(x.min || "–")}</td><td class="rw-strafe">${abk(x.max || "–")}</td><td>${abk(x.hinweis || "")}</td><td>${abk(x.kommentar || "")}</td></tr>`).join("");
+    // Handy: eine Karte je Eintrag, das Vergehen gilt auch für die folgenden Zeilen ohne eigenes Vergehen
+    let vergehen = "";
+    const karten = k.eintraege.map((x) => {
+      if (x.vergehen) vergehen = x.vergehen;
+      const feld = (titel, wert) => (wert ? `<div><dt>${titel}</dt><dd>${abk(wert)}</dd></div>` : "");
+      return `<article class="rw-strafkarte${x.vergehen ? " start" : ""}"><header><span class="rw-nr">${esc(x.nr)}</span><b>${abk(vergehen)}</b></header>${x.erklaerung ? `<p>${abk(x.erklaerung)}</p>` : ""}<dl class="rw-strafmass">${feld("Mindeststrafe", x.min || "–")}${feld("Höchststrafe", x.max || "–")}</dl>${x.hinweis || x.kommentar ? `<dl class="rw-strafinfo">${feld("Hinweis", x.hinweis)}${feld("Kommentar", x.kommentar)}</dl>` : ""}</article>`;
+    }).join("");
     return `<div class="rw-kopfzeile"><span class="lbl">Anhang A · Aktueller Stand ${esc(deDatum(k.stand))}</span>${pdfLink("strafen")}</div>
-      <p class="rw-hinweis">Strafmaße und Punkte kann die Rennleitung anpassen. Maßgeblich ist der hier gezeigte aktuelle Stand, bereits gesprochene Urteile bleiben unverändert.</p>
+      <p class="rw-hinweis">Strafmaße und Punkte kann die Rennleitung anpassen. Maßgeblich ist der hier gezeigte aktuelle Stand, bereits gesprochene Urteile bleiben unverändert. Abkürzungen wie <abbr title="Drive-Through-Strafe" tabindex="0">DT</abbr> erklären sich beim Antippen.</p>
       <h2 class="wide rw-unter">Vergehen und Strafrahmen</h2>
-      <div class="rw-scroll"><table class="rw-katalog"><thead><tr><th>Nr</th><th>Vergehen</th><th>Erklärung</th><th>Mindeststrafe</th><th>Höchststrafe</th><th>Hinweis</th><th>Kommentar</th></tr></thead><tbody>${zeilen}</tbody></table></div>
+      <div class="rw-scroll rw-nur-breit"><table class="rw-katalog"><thead><tr><th>Nr</th><th>Vergehen</th><th>Erklärung</th><th>Mindeststrafe</th><th>Höchststrafe</th><th>Hinweis</th><th>Kommentar</th></tr></thead><tbody>${zeilen}</tbody></table></div>
+      <div class="rw-strafkarten">${karten}</div>
       <div class="rw-zwei">
-        <div><h2 class="wide rw-unter">Strafpunkte</h2><div class="rw-scroll"><table><thead><tr><th>Strafe</th><th class="rw-zahl">Punkte</th></tr></thead><tbody>${k.strafpunkte.map((p) => `<tr><td>${esc(p.strafe)}</td><td class="rw-zahl">${esc(p.punkte)}</td></tr>`).join("")}</tbody></table></div></div>
+        <div><h2 class="wide rw-unter">Strafpunkte</h2><div class="rw-scroll"><table><thead><tr><th>Strafe</th><th class="rw-zahl">Punkte</th></tr></thead><tbody>${k.strafpunkte.map((p) => `<tr><td>${abk(p.strafe)}</td><td class="rw-zahl">${esc(p.punkte)}</td></tr>`).join("")}</tbody></table></div></div>
         <div><h2 class="wide rw-unter">Legende</h2><div class="rw-scroll"><table><thead><tr><th>Abkürzung</th><th>Bedeutung</th></tr></thead><tbody>${LEGENDE.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div></div>
       </div>`;
   }
@@ -67,12 +132,26 @@
 
   let katalog = null;
   let reglementDaten = null;
+  // Ein Link wie /regelwerk#r-5.10 öffnet das Reglement an dieser Regel
+  const zielAusLink = /^#r-/.test(location.hash) ? decodeURIComponent(location.hash.slice(1)) : "";
   let teil = new URLSearchParams(location.search).get("teil");
-  if (!PDF[teil]) teil = "reglement";
+  if (!PDF[teil] || zielAusLink) teil = "reglement";
+
+  function springen(id, sanft) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ block: "start", behavior: sanft && !window.matchMedia("(prefers-reduced-motion:reduce)").matches ? "smooth" : "auto" });
+    // Bilder oberhalb laden beim Scrollen nach und schieben das Ziel weg: am Ende einmal nachkorrigieren
+    const soll = () => parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+    let ruhe = 0;
+    const pruefen = () => { clearTimeout(ruhe); ruhe = setTimeout(() => { window.removeEventListener("scroll", pruefen); if (Math.abs(el.getBoundingClientRect().top - soll()) > 12) el.scrollIntoView({ block: "start", behavior: "instant" }); }, 160); };
+    window.addEventListener("scroll", pruefen, { passive: true });
+    pruefen();
+  }
 
   function zeige() {
     knoepfe.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.teil === teil)));
-    if (teil === "reglement") inhalt.innerHTML = reglement();
+    if (teil === "reglement") { inhalt.innerHTML = reglement(); markieren(); aktuellesKapitel(); }
     else if (teil === "flaggen") inhalt.innerHTML = flaggen();
     else inhalt.innerHTML = katalog ? strafen(katalog) : '<p class="rw-hinweis">Der Strafenkatalog wird geladen …</p>';
   }
@@ -83,11 +162,55 @@
     history.replaceState(null, "", `${location.pathname}?teil=${teil}`);
     zeige();
   }));
-  inhalt.addEventListener("click", (e) => {
+  inhalt.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-ziel]");
-    if (b) document.getElementById(b.dataset.ziel).scrollIntoView({ block: "start" });
+    if (b) return springen(b.dataset.ziel, true);
+    const a = e.target.closest("[data-anker]");
+    if (a) {
+      e.preventDefault();
+      const url = `${location.origin}/regelwerk#${a.dataset.anker}`;
+      history.replaceState(null, "", `/regelwerk#${a.dataset.anker}`);
+      try { await navigator.clipboard.writeText(url); a.classList.add("kopiert"); a.textContent = "✓"; setTimeout(() => { a.classList.remove("kopiert"); a.textContent = "#"; }, 1600); } catch (err) { springen(a.dataset.anker); }
+      return;
+    }
+    // Abkürzung antippen: Erklärung ein- und ausblenden (für Touch, dort gibt es keinen Tooltip)
+    const k = e.target.closest("abbr");
+    document.querySelectorAll("abbr.offen").forEach((x) => x !== k && x.classList.remove("offen"));
+    if (k) k.classList.toggle("offen");
+  });
+  inhalt.addEventListener("change", (e) => { if (e.target.id === "rw-sprung" && e.target.value) { springen(e.target.value, true); e.target.value = ""; } });
+  let suchUhr = 0;
+  inhalt.addEventListener("input", (e) => {
+    if (e.target.id !== "rw-suche") return;
+    suche = e.target.value;
+    clearTimeout(suchUhr);
+    suchUhr = setTimeout(() => { document.getElementById("rw-text").innerHTML = reglementText(); markieren(); aktuellesKapitel(); }, 180);
   });
 
+  // „Nach oben“ erscheint erst nach etwas Scrollen
+  const hoch = document.createElement("button");
+  hoch.type = "button";
+  hoch.className = "rw-hoch";
+  hoch.setAttribute("aria-label", "Nach oben");
+  hoch.textContent = "↑";
+  hoch.addEventListener("click", () => document.getElementById("rw-inhalt").scrollIntoView({ block: "start" }));
+  document.body.appendChild(hoch);
+  let rahmen = 0;
+  window.addEventListener("scroll", () => {
+    if (rahmen) return;
+    rahmen = requestAnimationFrame(() => { rahmen = 0; hoch.classList.toggle("sichtbar", scrollY > 900); aktuellesKapitel(); });
+  }, { passive: true });
+
+  // Die Werkzeugleiste klebt auf dem Handy direkt unter dem (ebenfalls klebenden) Seitenkopf
+  const kopf = document.querySelector(".bar");
+  const obenMessen = () => document.documentElement.style.setProperty("--rw-oben", `${kopf && /sticky|fixed/.test(getComputedStyle(kopf).position) ? Math.round(kopf.getBoundingClientRect().height) : 0}px`);
+  obenMessen();
+  window.addEventListener("resize", obenMessen);
+
   zeige();
-  fetch("api/liga?r=regeln", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { katalog = d.katalog; reglementDaten = d.reglement; if (teil === "strafen" || (teil === "reglement" && reglementDaten)) zeige(); }).catch(() => { if (teil === "strafen") inhalt.innerHTML = '<p class="rw-hinweis">Der Strafenkatalog ist gerade nicht erreichbar.</p>'; });
+  if (zielAusLink) springen(zielAusLink);
+  fetch("api/liga?r=regeln", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => {
+    katalog = d.katalog; reglementDaten = d.reglement;
+    if (teil === "strafen" || (teil === "reglement" && reglementDaten)) { zeige(); if (zielAusLink) springen(zielAusLink); }
+  }).catch(() => { if (teil === "strafen") inhalt.innerHTML = '<p class="rw-hinweis">Der Strafenkatalog ist gerade nicht erreichbar.</p>'; });
 })();
