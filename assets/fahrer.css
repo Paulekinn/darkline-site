@@ -7,7 +7,10 @@
 .fa-identitaet{display:flex;align-items:center;gap:18px;min-width:0;max-width:100%}
 .fa-identitaet>div{min-width:0}
 .fa-avatar{flex:none;width:clamp(84px,10vw,124px);height:auto;aspect-ratio:1;object-fit:cover;clip-path:polygon(12% 0,100% 0,88% 100%,0 100%);background:var(--paper)}
-.fa-nummer{font:900 clamp(1.4rem,2.8vw,2.1rem)/1 var(--f-wide);font-variation-settings:"wdth" 112;color:var(--red);transform:skewX(-8deg);transform-origin:left bottom}
+.fa-nummer{flex:none;display:inline-block;padding:4px 12px 6px;background:var(--red);color:#fff;font:900 clamp(1.6rem,4vw,3rem)/1 var(--f-wide);font-variation-settings:"wdth" 112;transform:skewX(-8deg)}
+.fa-name{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.fa-name h1{margin:0}
+.fa-avatar-leer{display:grid;place-items:center;color:var(--red);font:900 clamp(1.4rem,3vw,2.2rem)/1 var(--f-wide)}
 .fa-held h1{margin:4px 0 0;font:900 clamp(2rem,5.2vw,4rem)/1 var(--f-wide);font-variation-settings:"wdth" 116;text-transform:uppercase;transform:skewX(-8deg);transform-origin:left bottom;overflow-wrap:anywhere}
 .fa-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:600 .9rem/1.2 var(--f-mono);color:#d6dcd9}
 .fa-land{display:inline-flex;align-items:center;gap:7px}
@@ -109,3 +112,33 @@
 .fa-erfolge a{font-weight:700;color:var(--ink);text-underline-offset:3px}
 .fa-erfolge small{flex:1 1 100%;font:.72rem/1.2 var(--f-mono);color:var(--muted)}
 .fa-t-sheet{padding-top:clamp(22px,3vw,36px)}
+
+/* Fahrerprofil: kompakte Abschnitte und Form */
+.fa-p-sheet{padding-block:clamp(26px,3.4vw,42px)}
+.fa-p-sheet+.fa-p-sheet{padding-top:0}
+.fa-kopfzeile{padding-bottom:10px;border-bottom-width:2px;margin-bottom:14px}
+.fa-kopfzeile h2{font-size:clamp(1.4rem,2.6vw,2rem)}
+.fa-kopfzeile p{font-size:.84rem}
+.fa-erfolge li{padding:9px 12px}
+.fa-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px}
+.fa-form ol{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
+.fa-form li{display:grid;place-items:center;width:30px;height:30px;background:var(--paper);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);color:var(--ink);font:900 .8rem/1 var(--f-wide);transform:skewX(-8deg)}
+.fa-form li.p1{background:var(--liga-gold);color:#111;box-shadow:none}
+.fa-form li.p2{background:var(--liga-silber);color:#111;box-shadow:none}
+.fa-form li.p3{background:var(--liga-bronze);color:#111;box-shadow:none}
+.fa-form li.aus{color:var(--liga-rot);box-shadow:inset 0 0 0 1px var(--liga-rot)}
+.fa-form small{font:.72rem/1.2 var(--f-mono);color:var(--muted)}
+/* Fahrerübersicht: Zahlen in den Kacheln */
+.fa-l-zahlen-k{display:flex;flex-wrap:wrap;gap:4px 12px;font:.74rem/1.2 var(--f-mono);color:var(--muted)}
+.fa-l-zahlen-k b{font:900 .9rem/1 var(--f-wide);color:var(--ink)}
+.fa-l-zahlen-k .sieg b{color:var(--liga-gold)}
+.fa-l-zahlen-k .podium b{color:var(--liga-silber)}
+.fa-l-neu{font-style:italic;opacity:.75}
+@media (max-width:620px){
+  .fa-l-leiste{gap:8px 10px}
+  .fa-l-suche{flex:1 1 100%;max-width:none}
+  .fa-l-sort{flex:1}
+  .fa-l-sort button{flex:1;padding:9px 6px}
+  .fa-name{gap:6px 12px}
+  .fa-avatar-leer{display:none}
+}

@@ -13,6 +13,21 @@
   const teilenLink = (k) => `/liga?serie=${encodeURIComponent(k.serie)}#fahrer/${encodeURIComponent(k.klasseId)}/${encodeURIComponent(k.name)}`;
   const karteHtml = (k, profil) => `<div class="fa-karte"><div class="liga-fk ${K.klassenFarbe(k)} ${K.rang(k.karte.rating)}">${K.inhalt({ ...k, profil })}</div><a class="liga-mini zweit" href="${esc(teilenLink(k))}">Bild und Link zum Teilen</a></div>`;
 
+  const initialen = (n) => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map((t) => t[0]).join("").toUpperCase();
+  const kopfzeile = (titel, meta, extra = "") => `<div class="doc-head fa-kopfzeile"><h2 class="wide">${titel}</h2><div class="doc-meta lbl">${meta}</div>${extra}</div>`;
+  // Aussagekräftigste Karte zuerst: Seasons vor Events, dann die mit den meisten Rennen
+  const kartenOrdnen = (l) => [...l].sort((a, b) => Number(a.serieTyp === "event") - Number(b.serieTyp === "event") || (b.karte.rennen || 0) - (a.karte.rennen || 0));
+
+  // Form: die letzten Rennen als Kästchen, älteste links
+  function formkurve(verlauf) {
+    const l = [...verlauf].sort((a, b) => new Date(a.start) - new Date(b.start)).slice(-10);
+    if (l.length < 2) return "";
+    return `<div class="fa-form" aria-label="Form der letzten ${l.length} Rennen"><span class="lbl">Form</span><ol>${l.map((r) => {
+      const ok = r.status === "OK";
+      return `<li class="${ok ? podium(r.platz) : "aus"}" title="${esc(`${r.strecke || `Rennen ${r.nr}`} · ${r.serieName} · ${ok ? `P${r.platz}` : r.status}`)}">${ok ? r.platz : "A"}</li>`;
+    }).join("")}</ol><small>Letzte ${l.length} Rennen, neuestes rechts</small></div>`;
+  }
+
   const kanalName = (url) => (/twitch\.tv/.test(url) ? "Twitch" : "YouTube");
 
   function zeileVerlauf(r) {
@@ -35,22 +50,37 @@
     const datum = (s) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(s));
     const zahlen = [[c.starts, c.starts === 1 ? "Start" : "Starts"], [c.siege, c.siege === 1 ? "Sieg" : "Siege"], [c.podien, c.podien === 1 ? "Podium" : "Podien"]];
     const zeilen = c.rennen.map((r) => `<tr><td class="umbruch">${esc(r.titel)}${r.vorlaeufig ? ' <span class="liga-vorlaeufig">Vorläufig</span>' : ""}</td><td>${esc(datum(r.start))}</td><td class="umbruch">${esc(r.strecke)}</td><td class="umbruch">${esc(r.team || "–")}</td><td class="zahl">${r.dsq ? "DSQ" : r.platz ? `P${r.platz}` : "–"}</td></tr>`).join("");
-    return `<section class="sheet"><div class="wrap">
-      <div class="doc-head"><h2 class="wide">Community-Rennen</h2><div class="doc-meta lbl">${zahlen.map(([w, t]) => `${w} ${t}`).join(" · ")}</div><p>Eigene Rennen unserer Fahrer. Sie zählen nicht für die Seasons und die Fahrerkarte.</p></div>
+    return `<section class="sheet fa-p-sheet"><div class="wrap">
+      ${kopfzeile("Community-Rennen", zahlen.map(([w, t]) => `${w} ${t}`).join(" · "), "<p>Eigene Rennen unserer Fahrer. Sie zählen nicht für die Seasons und die Fahrerkarte.</p>")}
       <div class="liga-abschnitt-inhalt"><div class="liga-scroll k-ges" tabindex="0" role="region" aria-label="Community-Rennen"><table class="liga-tabelle">
         <thead><tr><th>Rennen</th><th>Datum</th><th>Strecke</th><th>Team</th><th class="zahl">Platz</th></tr></thead><tbody>${zeilen}</tbody>
       </table></div></div>
     </div></section>`;
   }
 
+  // Erfolge als Abzeichen und weitere Karten in einem Abschnitt
+  function erfolgeUndKarten(d, p) {
+    const erfolge = d.erfolge || [];
+    const weitere = d.karten.slice(1);
+    if (!erfolge.length && !weitere.length) return "";
+    const titel = erfolge.length && weitere.length ? "Erfolge und Karten" : erfolge.length ? "Event-Erfolge" : "Weitere Serien";
+    const meta = [erfolge.length ? `${erfolge.length} ${erfolge.length === 1 ? "Podium" : "Podien"}` : "", weitere.length ? `${weitere.length} ${weitere.length === 1 ? "weitere Wertung" : "weitere Wertungen"}` : ""].filter(Boolean).join(" · ");
+    return `<section class="sheet fa-p-sheet"><div class="wrap">
+      ${kopfzeile(titel, meta)}
+      ${erfolge.length ? `<ul class="fa-erfolge">${erfolge.map((e) => `<li class="${podium(e.platz)}"><b>${e.platz === 1 ? "Sieger" : `P${e.platz}`}</b><a href="/liga?serie=${encodeURIComponent(e.serie)}">${esc(e.titel)}</a>${e.klasse ? `<small>${esc(e.klasse)}</small>` : ""}</li>`).join("")}</ul>` : ""}
+      ${weitere.length ? `<div class="fa-karten">${weitere.map((k) => karteHtml(k, p)).join("")}</div>` : ""}
+    </div></section>`;
+  }
+
   function zeige(d) {
     const p = d.profil || {};
+    d.karten = kartenOrdnen(d.karten || []);
     const haupt = d.karten[0];
     const kopfbild = haupt ? K.bildVon(haupt.serie, haupt.bildVersion) : "img/hero.webp";
     document.title = `${d.name} · Darkline Simracing Series`;
     const b = d.bilanz;
     const zahlen = [[b.starts, "Starts"], [b.siege, "Siege"], [b.podien, "Podien"], [b.poles, "Poles"], [b.schnellste, "Schnellste Runden"], [b.ausfaelle, "Ausfälle"]];
-    const land = p.land ? `${K.flagge(p.land)}<span>${esc(F.name(p.land))}</span>` : "";
+    const land = F.name(p.land) ? `${K.flagge(p.land)}<span>${esc(F.name(p.land))}</span>` : "";
     const teamLogo = d.team && d.team.logo ? `<img class="fa-t-logo fa-t-logo-klein" src="api/liga?r=bild&k=team-${encodeURIComponent(d.team.id)}&v=${encodeURIComponent(d.team.logo)}" alt="">` : "";
     // Mit Logo steht nur das Logo neben dem Namen, ohne Logo das Kürzel
     const ligaTeam = d.team ? `<a class="fa-team-link s-${esc(d.team.farbe)}" href="/teams?id=${encodeURIComponent(d.team.id)}">${teamLogo || `<span class="fa-l-team">${esc(d.team.kuerzel)}</span>`}${esc(d.team.name)}</a>` : "";
@@ -63,8 +93,8 @@
           <div class="fa-held-text">
             <div class="lbl liga-kicker">Fahrerprofil</div>
             <div class="fa-identitaet">
-              ${p.bild ? `<img class="fa-avatar" src="${esc(K.avatarVon(d.pid, p.bild))}" alt="" width="120" height="120">` : ""}
-              <div>${p.nummer ? `<div class="fa-nummer">#${esc(p.nummer)}</div>` : ""}<h1>${esc(d.name)}</h1></div>
+              ${p.bild ? `<img class="fa-avatar" src="${esc(K.avatarVon(d.pid, p.bild))}" alt="" width="120" height="120">` : `<span class="fa-avatar fa-avatar-leer" aria-hidden="true">${esc(initialen(d.name))}</span>`}
+              <div class="fa-name">${p.nummer ? `<span class="fa-nummer">#${esc(p.nummer)}</span>` : ""}<h1>${esc(d.name)}</h1></div>
             </div>
             ${meta ? `<div class="fa-meta">${meta}</div>` : ""}
             <div class="fa-zahlen">${zahlen.map(([w, t]) => `<div><b>${w}</b><span>${t}</span></div>`).join("")}</div>
@@ -73,12 +103,12 @@
           ${haupt ? karteHtml(haupt, p) : ""}
         </div>
       </section>
-      ${haupt ? "" : d.community && d.community.starts ? '<section class="sheet"><div class="wrap"><p class="fa-l-satz">Noch kein Liga-Rennen. Die Fahrerkarte entsteht mit dem ersten gewerteten Rennen in einer Season oder einem Event.</p></div></section>' : ohneRennen}
-      ${(d.erfolge || []).length ? `<section class="sheet"><div class="wrap"><div class="doc-head"><h2 class="wide">Event-Erfolge</h2><div class="doc-meta lbl">${d.erfolge.length} ${d.erfolge.length === 1 ? "Podium" : "Podien"}</div></div><ul class="fa-erfolge">${d.erfolge.map((e) => `<li class="${podium(e.platz)}"><b>${e.platz === 1 ? "Sieger" : `P${e.platz}`}</b><a href="/liga?serie=${encodeURIComponent(e.serie)}">${esc(e.titel)}</a>${e.klasse ? `<small>${esc(e.klasse)}</small>` : ""}</li>`).join("")}</ul></div></section>` : ""}
+      ${haupt ? "" : d.community && d.community.starts ? '<section class="sheet fa-p-sheet"><div class="wrap"><p class="fa-l-satz">Noch kein Liga-Rennen. Die Fahrerkarte entsteht mit dem ersten gewerteten Rennen in einer Season oder einem Event.</p></div></section>' : ohneRennen}
+      ${erfolgeUndKarten(d, p)}
       ${communityBlock(d.community)}
-      ${d.karten.length > 1 ? `<section class="sheet"><div class="wrap"><div class="doc-head"><h2 class="wide">Weitere Serien</h2><div class="doc-meta lbl">${d.karten.length} Wertungen</div></div><div class="fa-karten">${d.karten.slice(1).map((k) => karteHtml(k, p)).join("")}</div></div></section>` : ""}
-      ${haupt ? `<section class="sheet"><div class="wrap">
-        <div class="doc-head"><h2 class="wide">Ergebnisse</h2><div class="doc-meta lbl">${b.starts} ${b.starts === 1 ? "Rennen" : "Rennen"}</div></div>
+      ${haupt ? `<section class="sheet fa-p-sheet"><div class="wrap">
+        ${kopfzeile("Ergebnisse", `${b.starts} ${b.starts === 1 ? "Rennen" : "Rennen"}`)}
+        ${formkurve(d.verlauf)}
         <div class="liga-abschnitt-inhalt"><div class="liga-scroll k-ges" tabindex="0" role="region" aria-label="Ergebnisse von ${esc(d.name)}"><table class="liga-tabelle">
           <thead><tr><th>Rennen</th><th>Datum</th><th>Serie</th><th>Klasse</th><th class="zahl">Punkte</th></tr></thead>
           <tbody>${d.verlauf.map(zeileVerlauf).join("")}</tbody>
@@ -101,16 +131,17 @@
   };
 
   function fahrerKachel(f) {
-    const bild = f.bild ? `<img class="fa-l-bild" src="${esc(K.avatarVon(f.pid, f.bild))}" alt="" width="64" height="64" loading="lazy">` : `<span class="fa-l-bild fa-l-ohne" aria-hidden="true">${esc(f.name.split(/\s+/).filter(Boolean).slice(0, 2).map((t) => t[0]).join("").toUpperCase())}</span>`;
-    const herkunft = [f.land ? `${K.flagge(f.land)}<span>${esc(F.name(f.land))}</span>` : "", f.ligaTeam ? `<span class="fa-l-team s-${esc(f.ligaTeam.farbe)}">${esc(f.ligaTeam.kuerzel)}</span><span>${esc(f.ligaTeam.name)}</span>` : f.team ? `<span>${esc(f.team)}</span>` : ""].filter(Boolean).join('<span aria-hidden="true">·</span>');
-    const bilanz = f.starts ? `${f.starts} ${f.starts === 1 ? "Start" : "Starts"}${f.siege ? ` · ${f.siege} ${f.siege === 1 ? "Sieg" : "Siege"}` : ""}${f.podien ? ` · ${f.podien} ${f.podien === 1 ? "Podium" : "Podien"}` : ""}` : "Noch kein Rennen";
+    const bild = f.bild ? `<img class="fa-l-bild" src="${esc(K.avatarVon(f.pid, f.bild))}" alt="" width="64" height="64" loading="lazy">` : `<span class="fa-l-bild fa-l-ohne" aria-hidden="true">${esc(initialen(f.name))}</span>`;
+    const herkunft = [F.name(f.land) ? `${K.flagge(f.land)}<span>${esc(F.name(f.land))}</span>` : "", f.ligaTeam ? `<span class="fa-l-team s-${esc(f.ligaTeam.farbe)}">${esc(f.ligaTeam.kuerzel)}</span><span>${esc(f.ligaTeam.name)}</span>` : f.team ? `<span>${esc(f.team)}</span>` : ""].filter(Boolean).join('<span aria-hidden="true">·</span>');
+    const zahl = (w, t, klasse = "") => `<span class="${klasse}"><b>${w}</b> ${t}</span>`;
+    const bilanz = f.starts ? [zahl(f.starts, f.starts === 1 ? "Start" : "Starts"), f.siege ? zahl(f.siege, f.siege === 1 ? "Sieg" : "Siege", "sieg") : "", f.podien ? zahl(f.podien, f.podien === 1 ? "Podium" : "Podien", "podium") : ""].join("") : "";
     const serien = f.serien.map((s) => `<span class="fa-l-serie s-${esc(s.farbe)}">${esc(s.name)}</span>`).join("");
     return `<li><a class="fa-l-kachel" href="/fahrer?id=${encodeURIComponent(f.pid)}">
       ${bild}
       <div class="fa-l-text">
         <strong>${f.nummer ? `<em>#${esc(f.nummer)}</em> ` : ""}${esc(f.name)}</strong>
         ${herkunft ? `<small class="fa-land">${herkunft}</small>` : ""}
-        <small class="fa-l-bilanz">${esc(bilanz)}</small>
+        ${bilanz ? `<div class="fa-l-zahlen-k">${bilanz}</div>` : '<small class="fa-l-bilanz fa-l-neu">Noch kein Rennen</small>'}
         ${serien ? `<div class="fa-l-serien">${serien}</div>` : ""}
       </div>
     </a></li>`;
@@ -127,16 +158,16 @@
   function zeigeListe(d) {
     alle = (d && d.fahrer) || [];
     const aktiv = alle.filter((f) => f.serien.length).length;
-    main.innerHTML = `<section class="fa-held fa-l-held">
+    main.innerHTML = `<section class="fa-held fa-l-held fa-t-held">
         <div class="fa-held-bild" style="background-image:url('img/hero.webp')" aria-hidden="true"></div>
         <div class="wrap"><div class="fa-held-text">
           <div class="lbl liga-kicker">Darkline Simracing Series</div>
           <h1>Unsere Fahrer</h1>
           <div class="fa-zahlen fa-l-zahlen"><div><b>${alle.length}</b><span>Fahrer</span></div><div><b>${aktiv}</b><span>In laufenden Serien</span></div></div>
-          <p class="fa-l-satz">Selbst dabei sein? <a href="/fahrerbereich">Im Fahrerbereich registrieren</a> und Startnummer sichern.</p>
+          <div class="fa-t-aktion"><a class="hbtn" href="/fahrerbereich">Im Fahrerbereich registrieren</a><span class="fa-l-satz">Selbst dabei sein? Startnummer sichern und mitfahren.</span></div>
         </div></div>
       </section>
-      <section class="sheet"><div class="wrap">
+      <section class="sheet fa-t-sheet"><div class="wrap">
         <div class="fa-l-leiste">
           <input type="search" id="fa-l-suche" class="fa-l-suche" placeholder="Name, Startnummer oder Team" aria-label="Fahrer suchen" autocomplete="off">
           <div class="fa-l-sort" role="group" aria-label="Sortieren">${[["nummer", "Nummer"], ["name", "Name"], ["starts", "Starts"]].map(([k, t]) => `<button type="button" data-sort="${k}">${t}</button>`).join("")}</div>
