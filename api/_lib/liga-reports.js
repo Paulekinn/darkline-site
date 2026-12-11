@@ -138,8 +138,14 @@ function rennKontext(report, ergebnisse) {
   const start = new Date(report.start).getTime();
   const passend = ergebnisse.map((e) => ({ e, ab: Math.abs(new Date(e.start).getTime() - start) })).filter((x) => x.ab <= 12 * 3600e3).sort((a, b) => a.ab - b.ab)[0];
   if (!passend) return null;
-  const zeile = (p) => { const f = passend.e.fahrer.find((x) => x.cust === String(p.cust || "")); return f ? { name: f.name, start: f.start, ziel: f.gesamt, runden: f.runden, incidents: f.incidents, besteRunde: f.besteRunde } : null; };
-  return { ergebnis: passend.e.id, von: zeile(report.von), gegen: zeile(report.gegen) };
+  const daten = (f) => ({ name: f.name, start: f.start, ziel: f.gesamt, runden: f.runden, incidents: f.incidents, besteRunde: f.besteRunde });
+  const finde = (p) => passend.e.fahrer.find((x) => x.cust === String(p.cust || ""));
+  const zeile = (p) => { const f = finde(p); return f ? daten(f) : null; };
+  // Umfeld: Melder, Gemeldeter und die Fahrer direkt vor und hinter beiden, nach Zielposition sortiert.
+  const kern = [finde(report.von), finde(report.gegen)].filter(Boolean);
+  const plaetze = new Set(kern.flatMap((f) => [f.gesamt - 1, f.gesamt, f.gesamt + 1]));
+  const umfeld = passend.e.fahrer.filter((f) => plaetze.has(f.gesamt)).sort((a, b) => a.gesamt - b.gesamt).map((f) => ({ ...daten(f), rolle: f.cust === String(report.von.cust || "") ? "melder" : f.cust === String(report.gegen.cust || "") ? "gemeldet" : "" }));
+  return { ergebnis: passend.e.id, von: zeile(report.von), gegen: zeile(report.gegen), umfeld };
 }
 
 // Rennen, für die ein Fahrer gerade einen Vorfall melden darf: selbst gestartet und innerhalb der Frist.

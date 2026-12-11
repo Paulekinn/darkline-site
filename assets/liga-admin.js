@@ -1482,8 +1482,10 @@
     // Im Bereich Reports zählt, was beim Öffnen neu war, sonst der zuletzt gesehene Stand.
     const grenze = tab === "reports" && neuSeit !== null ? neuSeit : gesehenLesen();
     const neu = braucht(r) && String(r.erstellt) > grenze;
+    const tage = Math.floor((Date.now() - new Date(r.erstellt).getTime()) / 864e5);
+    const alter = braucht(r) ? `<span class="a-chip${tage >= 3 ? " rot" : ""}" title="Eingang ${esc(zeit(r.erstellt))}">${tage < 1 ? "seit heute" : tage === 1 ? "seit 1 Tag" : `seit ${tage} Tagen`}</span>` : "";
     return `<button type="button" class="a-fall ${serienFarbe(r.serie)}${einspruchOffen(r) ? " einspruch" : ""}" data-report="${esc(r.id)}">
-      <span class="a-fall-kopf">${neu ? '<span class="a-chip neu">Neu</span>' : ""}${reportChip(r)}<time>${esc(zeit(r.erstellt))}</time></span>
+      <span class="a-fall-kopf">${neu ? '<span class="a-chip neu">Neu</span>' : ""}${reportChip(r)}${alter}<time>${esc(zeit(r.erstellt))}</time></span>
       <b>${esc(r.von.name)} <span>meldet</span> ${esc(r.gegen.name)}</b>
       <small>${esc([r.serieName, r.rennenTitel, vorfallOrt(r)].filter(Boolean).join(" · "))}</small>
     </button>`;
@@ -1493,9 +1495,14 @@
     const sortiert = [...d.reports].sort((a, b) => String(b.erstellt).localeCompare(String(a.erstellt)));
     const offen = sortiert.filter(braucht).sort((a, b) => Number(einspruchOffen(b)) - Number(einspruchOffen(a)));
     const erledigt = sortiert.filter((r) => !braucht(r));
-    const zeilen = erledigt.map((r) => `<tr><td>${esc(zeit(r.erstellt))}</td><td>${esc(r.serieName)}</td><td class="umbruch">${esc(r.rennenTitel)}</td><td class="umbruch">${esc(r.von.name)} → ${esc(r.gegen.name)}</td><td>${reportChip(r)}</td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-report="${esc(r.id)}">Öffnen</button></td></tr>`).join("");
+    const suchText = (r) => esc(`${r.von.name} ${r.gegen.name} ${r.rennenTitel} ${r.serieName}`.toLowerCase());
+    const zeilen = erledigt.map((r) => `<tr data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><td>${esc(zeit(r.erstellt))}</td><td>${esc(r.serieName)}</td><td class="umbruch">${esc(r.rennenTitel)}</td><td class="umbruch">${esc(r.von.name)} → ${esc(r.gegen.name)}</td><td>${reportChip(r)}</td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-report="${esc(r.id)}">Öffnen</button></td></tr>`).join("");
     return `<section class="a-karte ${offen.length ? "a-karte-alarm" : ""}"><div class="a-kartenkopf"><h2>Zu entscheiden</h2><span class="a-chip ${offen.length ? "rot" : "gruen"}">${offen.length} offen</span></div>${offen.length ? `<div class="a-liste">${offen.map(reportZeile).join("")}</div>` : '<p class="a-leer">Alles entschieden, aktuell liegt kein Report vor.</p>'}</section>
-      ${erledigt.length ? `<section class="a-karte"><h2>Entschieden</h2><div class="a-scroll"><table><thead><tr><th>Eingang</th><th>Serie</th><th>Rennen</th><th>Melder → Gemeldet</th><th>Status</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div></section>` : ""}`;
+      ${erledigt.length ? `<section class="a-karte" id="a-entschieden"><div class="a-kartenkopf"><h2>Entschieden</h2><span class="a-chip" id="a-entschieden-zahl">${erledigt.length}</span></div>
+        <div class="a-filter"><input type="search" id="r-suche" placeholder="Fahrer oder Rennen suchen" aria-label="Entschiedene Reports durchsuchen">${new Set(erledigt.map((r) => r.serie)).size > 1 ? `<select id="r-serie" aria-label="Season filtern"><option value="">Alle Seasons</option>${[...new Map(erledigt.map((r) => [r.serie, r.serieName])).entries()].map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join("")}</select>` : ""}</div>
+        <div class="a-liste a-nur-handy">${erledigt.map((r) => `<button type="button" class="a-fall klein ${serienFarbe(r.serie)}" data-report="${esc(r.id)}" data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><span class="a-fall-kopf">${reportChip(r)}<time>${esc(datumKurz(r.erstellt))}</time></span><b>${esc(r.von.name)} <span>→</span> ${esc(r.gegen.name)}</b><small>${esc([r.serieName, r.rennenTitel, r.urteil ? urteilKurz(r.urteil) : ""].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>
+        <p class="a-leer" id="r-keine" hidden>Kein Report passt zur Suche.</p>
+        <div class="a-scroll a-nur-breit"><table><thead><tr><th>Eingang</th><th>Serie</th><th>Rennen</th><th>Melder → Gemeldet</th><th>Status</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div></section>` : ""}`;
   }
 
   // Vorlagen aus dem Strafenkatalog. Folgezeilen übernehmen den Namen des Vergehens von der Zeile darüber.
@@ -1597,7 +1604,7 @@
     const e = s.eigene || {};
     const form = r.urteil ? "" : `<form id="f-stimme" class="a-felder" novalidate>
         ${feld("Deine Stimme", `<select name="art">${urteileFuer(r).map(([v, t]) => `<option value="${v}"${v === (e.art || "kein-vergehen") ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
-        ${feld("Punkte oder Sekunden", `<input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}">`)}
+        <div class="a-feld" data-stimme-wert${e.art === "strafpunkte" || e.art === "zeitstrafe" ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
         ${feld("Kurze Notiz", `<input name="notiz" maxlength="300" value="${esc(e.notiz || "")}">`, true)}
         <div><button type="submit" class="a-knopf zweit klein">${s.eigene ? "Stimme ändern" : "Stimme abgeben"}</button></div>
       </form>`;
@@ -1607,6 +1614,11 @@
   function rennKontextHtml(r) {
     const k = r.kontext;
     if (!k || (!k.von && !k.gegen)) return "";
+    if (k.umfeld && k.umfeld.length) {
+      const rolle = { melder: "Melder", gemeldet: "Gemeldet" };
+      const zeilen = k.umfeld.map((f) => `<tr class="${f.rolle ? `a-rolle-${f.rolle}` : "a-umfeld"}"><td class="rechts">P${f.ziel}</td><td class="umbruch">${esc(f.name)}${f.rolle ? ` <span class="a-chip${f.rolle === "gemeldet" ? " rot" : ""}">${rolle[f.rolle]}</span>` : ""}</td><td class="rechts">${f.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${f.runden}</td><td class="rechts">${f.incidents}</td></tr>`).join("");
+      return `<div class="a-kontext"><span class="a-beschriftung">Ergebnis rund um die Beteiligten</span><div class="a-scroll"><table><thead><tr><th class="rechts">Ziel</th><th>Fahrer</th><th class="rechts">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Inc.</th></tr></thead><tbody>${zeilen}</tbody></table></div></div>`;
+    }
     const zeile = (rolle, f) => (f ? `<tr><td>${esc(rolle)}</td><td class="umbruch">${esc(f.name)}</td><td class="rechts">${f.start ?? "–"}</td><td class="rechts">${f.ziel}</td><td class="rechts">${f.runden}</td><td class="rechts">${f.incidents}</td></tr>` : "");
     return `<div class="a-scroll"><table><thead><tr><th></th><th>Fahrer</th><th class="rechts">Start</th><th class="rechts">Ziel</th><th class="rechts">Runden</th><th class="rechts">Incidents</th></tr></thead><tbody>${zeile("Melder", k.von)}${zeile("Gemeldet", k.gegen)}</tbody></table></div>`;
   }
@@ -1638,19 +1650,58 @@
     </form>`;
   }
 
+  // Bisherige Urteile gegen einen Fahrer in derselben Season, aus den entschiedenen Reports.
+  function vorgeschichte(r, p) {
+    if (!p || !p.cust) return "";
+    const urteile = d.reports.filter((x) => x.id !== r.id && x.serie === r.serie && x.urteil && String(x.urteil.cust || x.gegen.cust) === String(p.cust) && x.urteil.art !== "kein-vergehen").map((x) => x.urteil);
+    const zahl = (art) => urteile.filter((u) => u.art === art).length;
+    const punkte = urteile.reduce((n, u) => n + (u.art === "strafpunkte" ? Number(u.punkte) || 0 : 0), 0);
+    const teile = [zahl("verwarnung") && `${zahl("verwarnung")} Verwarnung${zahl("verwarnung") > 1 ? "en" : ""}`, punkte && `${punkte} Strafpunkte`, zahl("zeitstrafe") && `${zahl("zeitstrafe")} Zeitstrafe${zahl("zeitstrafe") > 1 ? "n" : ""}`, zahl("dsq") && `${zahl("dsq")} DSQ`].filter(Boolean);
+    const konto = (d.strafkonten || []).find((k) => String(k.cust) === String(p.cust) && k.serie === r.serie);
+    return `<li><b>${esc(p.name)}</b><span>${teile.length ? esc(teile.join(", ")) : "bisher ohne Urteil"}${konto ? ` · <em>Strafkonto ${konto.punkte}/${konto.grenze}</em>` : ""}</span></li>`;
+  }
+
+  // YouTube- und Twitch-Links lassen sich direkt abspielen. Geladen wird erst auf Klick.
+  function clipEinbettung(url) {
+    let u;
+    try { u = new URL(url); } catch (e) { return ""; }
+    const host = u.hostname.replace(/^www\.|^m\./, "");
+    const sek = (t) => { if (!t) return 0; if (/^\d+$/.test(t)) return Number(t); const m = /(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/.exec(t); return m ? (Number(m[1]) || 0) * 3600 + (Number(m[2]) || 0) * 60 + (Number(m[3]) || 0) : 0; };
+    let id = "";
+    if (host === "youtu.be") id = u.pathname.slice(1);
+    else if (host.endsWith("youtube.com")) id = u.searchParams.get("v") || (/^\/(?:shorts|embed|live)\/([\w-]+)/.exec(u.pathname) || [])[1] || "";
+    if (id && /^[\w-]{6,}$/.test(id)) { const t = sek(u.searchParams.get("t") || u.searchParams.get("start")); return `https://www.youtube-nocookie.com/embed/${id}${t ? `?start=${t}` : ""}`; }
+    const eltern = `parent=${encodeURIComponent(location.hostname)}`;
+    const clipId = host === "clips.twitch.tv" ? u.pathname.slice(1) : host.endsWith("twitch.tv") ? (/\/clip\/([\w-]+)/.exec(u.pathname) || [])[1] : "";
+    if (clipId) return `https://clips.twitch.tv/embed?clip=${encodeURIComponent(clipId)}&${eltern}`;
+    const video = host.endsWith("twitch.tv") && (/^\/videos\/(\d+)/.exec(u.pathname) || [])[1];
+    if (video) return `https://player.twitch.tv/?video=${video}&${eltern}&autoplay=false${u.searchParams.get("t") ? `&time=${encodeURIComponent(u.searchParams.get("t"))}` : ""}`;
+    return "";
+  }
+
+  const naechsterOffener = (r) => {
+    const offen = [...d.reports].filter((x) => braucht(x) && x.id !== r.id && !x.ichBeteiligt).sort((a, b) => Number(einspruchOffen(b)) - Number(einspruchOffen(a)) || String(a.erstellt).localeCompare(String(b.erstellt)));
+    return offen[0] || null;
+  };
+
   function reportDetail(r) {
     const entwurf = notizEntwurf && notizEntwurf.id === r.id ? notizEntwurf : null;
-    const clip =r.clip ? `<p><a href="${esc(r.clip)}" target="_blank" rel="noopener noreferrer">Clip ansehen ↗</a></p>` : "";
+    const einbettung = r.clip ? clipEinbettung(r.clip) : "";
+    const clip = r.clip ? `<div class="a-clip">${einbettung ? `<div class="a-clip-rahmen" data-clip-rahmen><button type="button" class="a-knopf zweit" data-clip-laden="${esc(einbettung)}">▶ Clip hier abspielen</button><small>Lädt den Player von ${einbettung.includes("youtube") ? "YouTube" : "Twitch"}.</small></div>` : ""}<a href="${esc(r.clip)}" target="_blank" rel="noopener noreferrer">Clip in neuem Tab öffnen ↗</a></div>` : "";
+    const naechster = naechsterOffener(r);
+    const weiter = naechster ? `<button type="button" class="a-knopf zweit klein" data-report="${esc(naechster.id)}" title="${esc(`${naechster.von.name} meldet ${naechster.gegen.name}`)}">Nächster offener →</button>` : "";
+    const historie = `<div class="a-vorgeschichte"><span class="a-beschriftung">Bisher in dieser Season</span><ul>${vorgeschichte(r, r.gegen)}${vorgeschichte(r, r.von)}</ul></div>`;
     const einsprueche = r.einsprueche.map((e) => `<div class="a-einspruch"><b>Einspruch von ${esc(e.name)} · ${esc(zeit(e.zeit))}</b><p>${esc(e.text)}</p></div>`).join("");
     const urteil = r.urteil ? `<p class="a-hinweis">Aktuelles Urteil: ${esc(urteilKurz(r.urteil))} · von ${esc(r.urteil.von)} · ${esc(zeit(r.urteil.zeit))}</p>` : "";
     const status = !r.urteil && !r.ichBeteiligt ? `<button type="button" class="a-knopf zweit klein" data-report-status="${r.status === "pruefung" ? "offen" : "pruefung"}">${r.status === "pruefung" ? "Zurück auf offen" : "In Prüfung nehmen"}</button>` : "";
     const notizen = r.ichBeteiligt ? "" : `<form id="f-notiz" class="a-karte" novalidate><h2>Interne Notizen</h2><textarea name="notizen" maxlength="5000" aria-label="Interne Notizen">${esc(entwurf ? entwurf.text : r.notizen)}</textarea>${entwurf && entwurf.konflikt ? `<p class="a-hinweis">Neuer Stand von jemand anderem:</p><pre class="a-notiz-stand">${esc(r.notizen || "(leer)")}</pre>` : ""}<div><button type="submit" class="a-knopf zweit">Notizen speichern</button></div></form>`;
-    return `<section class="a-karte"><div class="a-kartenkopf"><div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-report-zurueck="1">Zurück</button><h2>${esc(r.rennenTitel)}</h2>${reportChip(r)}</div>${status}</div>
+    const fertig = r.urteil && naechster ? `<div class="a-weiter"><span>Entschieden. ${((n) => (n === 1 ? "Noch 1 Report ist offen." : `Noch ${n} Reports sind offen.`))(d.reports.filter((x) => braucht(x) && !x.ichBeteiligt).length)}</span><button type="button" class="a-knopf" data-report="${esc(naechster.id)}">Nächster offener Report →</button></div>` : "";
+    const fall = `<section class="a-karte"><div class="a-kartenkopf"><div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-report-zurueck="1">Zurück</button><h2>${esc(r.rennenTitel)}</h2>${reportChip(r)}</div><div class="a-leiste">${status}${weiter}</div></div>
       <p class="a-hinweis">${esc(r.serieName)} · Eingang ${esc(zeit(r.erstellt))}</p>
       <p><b>${esc(r.von.name)}</b> meldet <b>${esc(r.gegen.name)}</b> · ${esc(vorfallOrt(r))}</p>
       <div class="a-leiste"><span class="a-beschriftung">Akte</span>${akteKnopf(r.von.name, r.von.cust, r.von.discordId).replace(">Akte<", `>${esc(r.von.name)}<`)}${akteKnopf(r.gegen.name, r.gegen.cust, r.gegen.discordId).replace(">Akte<", `>${esc(r.gegen.name)}<`)}</div>
-      <p class="a-text">${esc(r.beschreibung)}</p>${clip}${rennKontextHtml(r)}${urteil}${einsprueche}</section>
-      ${abstimmung(r)}${urteilForm(r)}${notizen}`;
+      <p class="a-text">${esc(r.beschreibung)}</p>${clip}${rennKontextHtml(r)}${historie}${urteil}${einsprueche}</section>`;
+    return `${fertig}<div class="a-report-raster"><div class="a-report-spalte">${fall}${notizen}</div><div class="a-report-spalte">${abstimmung(r)}${urteilForm(r)}</div></div>`;
   }
 
   function reportsTab() {
@@ -1677,7 +1728,7 @@
 
   function alarmHtml() {
     const offene = d.reports.filter(braucht).length;
-    if (!offene || (tab === "reports" && !reportId) || (tab === "cockpit" && !akte)) return '<div id="a-alarm" hidden></div>';
+    if (!offene || tab === "reports" || (tab === "cockpit" && !akte)) return '<div id="a-alarm" hidden></div>';
     const einsprueche = d.reports.filter(einspruchOffen).length;
     const neu = tab === "reports" ? 0 : d.reports.filter((r) => braucht(r) && String(r.erstellt) > gesehenLesen()).length;
     const teile = [`${offene} ${offene === 1 ? "offener Report" : "offene Reports"}`, einsprueche ? `${einsprueche} ${einsprueche === 1 ? "Einspruch" : "Einsprüche"}` : "", neu ? `${neu} neu` : ""].filter(Boolean).join(" · ");
@@ -1756,6 +1807,31 @@
   app.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#f-serie")) setTimeout(serienCheck, 0); });
   // Rennen-Formular: Checkliste bei jeder Eingabe neu prüfen (auch wenn spätere Handler früh aussteigen)
   app.addEventListener("input", (e) => { if (e.target.closest && e.target.closest("#f-rennen")) rennenCheck(); });
+  // Entschiedene Reports filtern, ohne neu zu zeichnen (sonst springt der Fokus aus dem Suchfeld).
+  function reportFilter() {
+    const q = ((document.getElementById("r-suche") || {}).value || "").trim().toLowerCase();
+    const serie = (document.getElementById("r-serie") || {}).value || "";
+    let treffer = 0;
+    app.querySelectorAll("#a-entschieden [data-r-suche]").forEach((el) => {
+      const passt = (!q || el.dataset.rSuche.includes(q)) && (!serie || el.dataset.rSerie === serie);
+      el.hidden = !passt;
+      if (passt && el.tagName === "TR") treffer++;
+    });
+    const zahl = document.getElementById("a-entschieden-zahl");
+    if (zahl) zahl.textContent = treffer;
+    document.getElementById("r-keine").hidden = treffer > 0;
+  }
+  app.addEventListener("input", (e) => { if (e.target.id === "r-suche") reportFilter(); });
+  app.addEventListener("change", (e) => {
+    if (e.target.id === "r-serie") return reportFilter();
+    // Stimme: Feld für Punkte oder Sekunden nur, wenn die Stimme eines braucht.
+    if (e.target.name === "art" && e.target.form && e.target.form.id === "f-stimme") {
+      const feldW = e.target.form.querySelector("[data-stimme-wert]");
+      const v = e.target.value;
+      feldW.hidden = v !== "strafpunkte" && v !== "zeitstrafe";
+      feldW.querySelector("label").textContent = v === "zeitstrafe" ? "Sekunden" : "Strafpunkte";
+    }
+  });
   app.addEventListener("change", (e) => {
     // „Datum steht noch nicht fest“ sperrt das Datumsfeld
     if (e.target.name === "terminOffen" && e.target.form) { const d = e.target.form.elements.datum; d.disabled = e.target.checked; if (e.target.checked) d.value = ""; }
@@ -1869,7 +1945,14 @@
       tab = "reports"; reportId = r.id; setzeMeldung("");
       // Für die Strafe werden die Ergebnisse der passenden Serie gebraucht.
       if (serieId !== r.serie) { serieId = r.serie; await lade().catch(() => setzeMeldung("Die Daten konnten nicht geladen werden.", true)); }
-      return zeichne();
+      zeichne();
+      return window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    if (b.dataset.clipLaden) {
+      const rahmen = b.closest("[data-clip-rahmen]");
+      rahmen.innerHTML = `<iframe src="${esc(b.dataset.clipLaden)}" title="Clip zum Vorfall" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+      rahmen.classList.add("geladen");
+      return;
     }
     if (b.dataset.reportZurueck) { reportId = null; setzeMeldung(""); return zeichne(); }
     if (b.dataset.reportStatus) return aktion({ aktion: "report-status", id: reportId, status: b.dataset.reportStatus }, "Status geändert.");
@@ -2281,12 +2364,18 @@
       if (!k) return;
       const f = t.form;
       // Bei Strafen, die sich nicht abbilden lassen, darf keine Entscheidung der vorherigen Vorlage stehen bleiben.
-      const v = vorlageAus(k) || { art: "kein-vergehen" };
-      f.elements.art.value = v.art;
+      const v = vorlageAus(k);
+      f.elements.art.value = v ? v.art : "kein-vergehen";
       f.elements.punkte.value = "";
-      f.elements.sekunden.value = v.sekunden || "";
+      f.elements.sekunden.value = (v && v.sekunden) || "";
       f.elements.art.dispatchEvent(new Event("change", { bubbles: true }));
-      f.elements.begruendung.value = `${k.nr} ${k.gruppe}: ${k.erklaerung}.`;
+      if (!v) {
+        document.getElementById("u-aehnlich").insertAdjacentHTML("afterbegin", '<span class="a-hinweis">Diese Strafe lässt sich nicht automatisch eintragen: Entscheidung und Wert bitte selbst wählen.</span>');
+      }
+      // Eigene Begründung bleibt stehen. Ersetzt wird nur ein leeres Feld oder der Text einer früheren Vorlage.
+      const b = f.elements.begruendung;
+      const vorlageText = `${k.nr} ${k.gruppe}: ${k.erklaerung}.`;
+      if (!b.value.trim() || b.dataset.vorlage === b.value) { b.value = vorlageText; b.dataset.vorlage = vorlageText; }
       return;
     }
     if (t.id === "u-art") {

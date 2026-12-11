@@ -449,3 +449,37 @@ details.a-mehr[open]{display:grid;gap:4px}
   .a-termin-kurz{grid-template-columns:44px minmax(0,1fr)}
   .a-termin-kurz>.a-knopf{grid-column:2;justify-self:start}
 }
+
+/* Reports: zwei Spalten, Ergebnis-Umfeld, Vorgeschichte, Clip, Suche */
+.a-report-raster{display:grid;gap:16px;align-items:start}
+.a-report-spalte{display:grid;gap:16px;min-width:0}
+@media (min-width:1180px){.a-report-raster{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.a-kontext{display:grid;gap:6px}
+.a-kontext tr.a-umfeld td{color:var(--a-leise)}
+.a-kontext tr.a-rolle-gemeldet td{background:rgba(255,74,84,.08)}
+.a-kontext tr.a-rolle-melder td{background:rgba(255,255,255,.04)}
+.a-vorgeschichte{display:grid;gap:6px}
+.a-vorgeschichte ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.a-vorgeschichte li{display:flex;flex-wrap:wrap;gap:4px 10px;padding:7px 10px;background:var(--a-flaeche2);font-size:.86rem}
+.a-vorgeschichte li span{color:var(--a-leise)}
+.a-vorgeschichte em{font-style:normal;color:#ffb020}
+.a-clip{display:grid;gap:6px;justify-items:start}
+.a-clip-rahmen{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.a-clip-rahmen small{color:var(--a-leise);font-size:.76rem}
+.a-clip-rahmen.geladen{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.a-clip-rahmen iframe{width:100%;height:100%;border:0;display:block}
+.a-weiter{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--a-flaeche);border-left:3px solid #3fd277}
+.a-filter{display:flex;flex-wrap:wrap;gap:8px}
+.a-filter input{flex:1 1 220px}
+.a-filter select{flex:0 1 220px}
+.a-nur-handy{display:none}
+.a-fall.klein{padding-block:9px}
+@media (max-width:760px){
+  .a-nur-handy{display:grid}
+  .a-nur-breit,.a-nur-breit-zelle{display:none}
+}
+/* Einspaltig: Fall, Abstimmung, Entscheidung, dann die Notizen */
+@media (max-width:1179px){
+  .a-report-spalte{display:contents}
+  .a-report-raster>.a-report-spalte>#f-notiz{order:9}
+}
