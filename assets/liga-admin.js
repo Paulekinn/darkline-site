@@ -1024,10 +1024,22 @@
     const r = await fetch(`${API}&akte=1&cust=${encodeURIComponent(cust)}&discord=${encodeURIComponent(discord)}`, { cache: "no-store" }).catch(() => null);
     const daten = r && r.ok ? await r.json() : null;
     if (!daten) { setzeMeldung("Die Akte konnte nicht geladen werden.", true); return zeichne(); }
-    akte = { name, cust, discord, daten, bearbeiten: false, werte: null };
+    akte = { name, cust, discord, daten, bearbeiten: false, werte: null, massnahme: null };
     tab = "fahrer"; reportId = null;
     zeichne();
     window.scrollTo(0, 0);
+  }
+  // Maßnahme aus der Akte: ausführen, dann die Akte neu laden. Die Fahrerliste wird beim nächsten Öffnen frisch geholt.
+  async function akteAktion(daten, erfolg) {
+    const stand = akte;
+    const a = await aktion(daten, erfolg);
+    if (!a || !stand) return a;
+    const hinweis = meldung;
+    alleFahrer = null;
+    await akteLaden(stand.name, stand.cust, stand.discord);
+    meldung = hinweis;
+    zeichne();
+    return a;
   }
   // Aus dem Cockpit geöffnet: In der Akte gibt es dann „Zurück zum Cockpit“, um direkt weiter zu entscheiden.
   let akteAusCockpit = false;
@@ -1052,14 +1064,62 @@
     </form>`;
   }
 
+  // Maßnahmen der Rennleitung: Strafe ohne Report, aus einer Season nehmen, sperren, Profil löschen
+  const datumDe = (iso) => String(iso || "").split("-").reverse().join(".");
+  function akteMassnahmen() {
+    if (istSteward()) return "";
+    const { sperre, seasons = [], rennen = [], profil } = akte.daten;
+    const m = akte.massnahme;
+    const knopf = (art, text, extra = "") => `<button type="button" class="a-knopf ${m === art ? "" : "zweit "}klein" data-akte-massnahme="${art}" ${extra}>${text}</button>`;
+    const knoepfe = [
+      rennen.length ? knopf("strafe", "Strafe eintragen") : "",
+      seasons.length ? knopf("season", "Aus Season entfernen") : "",
+      akte.discord && !sperre ? knopf("sperre", "Sperren") : "",
+      profil ? '<button type="button" class="a-knopf gefahr klein" data-akte-loeschen="1">Profil löschen</button>' : "",
+    ].join("");
+    const sperrBox = sperre ? `<div class="a-sperre"><div><b>Gesperrt ${sperre.bis ? `bis einschließlich ${esc(datumDe(sperre.bis))}` : "bis auf Weiteres"}</b><small>${esc(sperre.grund)}${sperre.von ? ` · von ${esc(sperre.von)}` : ""}, seit ${esc(zeit(sperre.seit))}</small></div><button type="button" class="a-knopf zweit klein" data-akte-entsperren="1">Sperre aufheben</button></div>` : "";
+    let formular = "";
+    if (m === "strafe") {
+      formular = `<form id="f-akte-strafe" class="a-abschnitt" novalidate><h3>Strafe eintragen</h3>
+        <div class="a-felder">
+          ${feld("Rennen", `<select name="rennen">${rennen.map((r) => `<option value="${esc(r.serie)}|${esc(r.id)}">${esc(r.serieName)} · ${esc(r.strecke)} · ${esc(zeit(r.start))}</option>`).join("")}</select>`, true)}
+          ${feld("Strafe", auswahl("art", "punkte", [["punkte", "Strafpunkte"], ["zeit", "Zeitstrafe"], ["dsq", "Disqualifikation"]]))}
+          ${feld("Punkte oder Sekunden", '<input name="menge" type="number" min="1" max="3600" placeholder="bei DSQ leer">')}
+          ${feld("Grund (nur intern)", '<input name="grund" maxlength="200">', true)}
+        </div>
+        <p class="a-hinweis">Die Tabelle wird sofort neu berechnet. Bei Events gibt es keine Strafpunkte. Wieder löschen kannst du die Strafe hier in der Akte oder unter „Ergebnisse“.</p>
+        <div class="a-leiste"><button type="submit" class="a-knopf">Strafe eintragen</button><button type="button" class="a-knopf zweit" data-akte-massnahme="">Abbrechen</button></div>
+      </form>`;
+    } else if (m === "season") {
+      formular = `<form id="f-akte-season" class="a-abschnitt" novalidate><h3>Aus Season entfernen</h3>
+        <div class="a-felder">${feld("Season", `<select name="serie">${seasons.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}${x.status === "beendet" ? " (beendet)" : ""}</option>`).join("")}</select>`, true)}</div>
+        <p class="a-hinweis">Der Fahrer verliert die Season und alle Meldungen für ihre Rennen. Der Nächste auf der Warteliste wird benachrichtigt. Gefahrene Ergebnisse bleiben in der Tabelle.</p>
+        <div class="a-leiste"><button type="submit" class="a-knopf gefahr">Aus Season entfernen</button><button type="button" class="a-knopf zweit" data-akte-massnahme="">Abbrechen</button></div>
+      </form>`;
+    } else if (m === "sperre") {
+      formular = `<form id="f-akte-sperre" class="a-abschnitt" novalidate><h3>Fahrer sperren</h3>
+        <div class="a-felder">
+          ${feld("Grund (sieht der Fahrer)", '<input name="grund" maxlength="300" required>', true)}
+          ${feld("Gesperrt bis einschließlich", '<input name="bis" type="date">')}
+        </div>
+        <p class="a-hinweis">Leer lassen heißt: bis auf Weiteres. Der Fahrer kann sich nicht mehr zu Seasons, Rennen oder Community-Rennen anmelden und bekommt eine Direktnachricht. Bestehende Anmeldungen bleiben, nimm ihn bei Bedarf aus der Season. Die Sperre gilt auch, wenn das Profil gelöscht wird.</p>
+        <div class="a-leiste"><button type="submit" class="a-knopf gefahr">Sperren</button><button type="button" class="a-knopf zweit" data-akte-massnahme="">Abbrechen</button></div>
+      </form>`;
+    }
+    if (!knoepfe && !sperrBox) return "";
+    return `${sperrBox}${knoepfe ? `<div class="a-leiste a-massnahmen"><span class="a-massnahmen-titel">Maßnahmen</span>${knoepfe}</div>` : ""}${formular}`;
+  }
+
   function akteHtml() {
     if (!akte) return "";
     const { faelle, strafen, summen: s } = akte.daten;
     const zahl_ = (w, t, art) => `<div class="a-kennzahl ${w && art ? art : ""}"><b>${w}</b><span>${t}</span></div>`;
     const fall = (f) => `<button type="button" class="a-fall" data-report="${esc(f.id)}"><span class="a-fall-kopf"><span class="a-chip ${f.rolle === "gemeldet" ? "rot" : ""}">${f.rolle === "gemeldet" ? "Gemeldet" : "Hat gemeldet"}</span>${f.urteil ? `<span class="a-chip">${esc(urteilKurz(f.urteil))}</span>` : '<span class="a-chip gelb">Offen</span>'}<time>${esc(zeit(f.erstellt))}</time></span><b>${esc(f.von)} <span>meldet</span> ${esc(f.gegen)}</b><small>${esc([f.serieName, f.rennenTitel].filter(Boolean).join(" · "))}</small></button>`;
-    const strafeZeile = (x) => `<tr><td>${esc(x.serieName)}</td><td class="rechts">${esc(x.typ === "zeit" ? `+${x.sekunden} s` : x.typ === "dsq" ? "DSQ" : `−${x.punkte}`)}</td><td class="umbruch">${esc(x.grund)}</td><td>${x.ausReport ? '<span class="a-chip">aus Report</span>' : ""}</td></tr>`;
+    const strafeZeile = (x) => `<tr><td>${esc(x.serieName)}</td><td class="rechts">${esc(x.typ === "zeit" ? `+${x.sekunden} s` : x.typ === "dsq" ? "DSQ" : `−${x.punkte}`)}</td><td class="umbruch">${esc(x.grund)}</td><td class="rechts">${x.ausReport ? '<span class="a-chip">aus Report</span>' : istSteward() || !x.id ? "" : `<button type="button" class="a-knopf gefahr klein" data-akte-strafe-weg="${esc(x.id)}" data-serie="${esc(x.serie)}">Löschen</button>`}</td></tr>`;
     return `<section class="a-karte a-form"><div class="a-kartenkopf"><h2>Akte: ${esc(akte.name)}</h2><div class="a-leiste">${akte.daten.profil && !akte.bearbeiten && !istSteward() ? '<button type="button" class="a-knopf klein" data-akte-bearbeiten="auf">Profil bearbeiten</button>' : ""}${akteAusCockpit ? '<button type="button" class="a-knopf klein" data-akte-cockpit="1">Zurück zum Cockpit</button>' : ""}<button type="button" class="a-knopf zweit klein" data-akte-zu="1">Schließen</button></div></div>
       ${akte.bearbeiten ? akteProfilForm() : ""}
+      ${akte.daten.profil ? "" : '<p class="a-hinweis">Kein Fahrerprofil (nie registriert oder gelöscht). Reports und Strafen bleiben erhalten.</p>'}
+      ${akteMassnahmen()}
       <div class="a-kennzahlen">${zahl_(s.gemeldet, "Gemeldet worden", "warnung")}${zahl_(s.selbstGemeldet, "Selbst gemeldet")}${zahl_(s.verwarnungen, "Verwarnungen", "warnung")}${zahl_(s.strafpunkte, "Strafpunkte", "alarm")}${zahl_(s.zeitstrafen, "Zeitstrafen", "alarm")}${zahl_(s.disqualifikationen, "Disqualifikationen", "alarm")}</div>
       ${faelle.length ? `<h3>Fälle</h3><div class="a-liste">${faelle.map(fall).join("")}</div>` : '<p class="a-leer">Keine Reports zu diesem Fahrer.</p>'}
       ${strafen.length ? `<h3>Strafen</h3><div class="a-scroll"><table><thead><tr><th>Serie</th><th class="rechts">Strafe</th><th>Grund</th><th></th></tr></thead><tbody>${strafen.map(strafeZeile).join("")}</tbody></table></div>` : ""}
@@ -1234,7 +1294,7 @@
     const g61 = { team: '<span class="a-chip gruen">Im Team</span>', gemeldet: '<span class="a-chip gelb">Wartet auf Freigabe</span>', unbekannt: '<span class="a-chip">?</span>' }[f.g61] || '<span class="a-chip">–</span>';
     const discord = f.discord.rolle ? `<span class="a-chip gruen" title="${esc(f.discord.name ? `Servername: ${f.discord.name}` : "Servername noch nicht gesetzt")}">${f.discord.fahrerRolle ? "Fahrer" : "Interessent"}${f.discord.name ? " · Name" : ""}</span>` : '<span class="a-chip gelb">Offen</span>';
     return `<tr data-suche="${esc(`${f.name} ${f.custId} ${f.team || ""} ${f.nummer || ""} ${f.serien.map((s) => s.name).join(" ")}`.toLowerCase())}">
-      <td><div class="a-fahrer">${bild}<div>${akteName(f.name, f.custId, f.discordId, `<b>${f.nummer ? `<span class="a-nr">#${esc(f.nummer)}</span> ` : ""}${window.LigaKarte.flagge(f.land)}${esc(f.name)}</b>`)}${f.team ? `<small>${esc(f.team)}</small>` : ""}${f.nummerWunsch ? `<small>Nummernwunsch #${esc(f.nummerWunsch)}</small>` : ""}</div></div></td>
+      <td><div class="a-fahrer">${bild}<div>${akteName(f.name, f.custId, f.discordId, `<b>${f.nummer ? `<span class="a-nr">#${esc(f.nummer)}</span> ` : ""}${window.LigaKarte.flagge(f.land)}${esc(f.name)}</b>`)}${f.team ? `<small>${esc(f.team)}</small>` : ""}${f.nummerWunsch ? `<small>Nummernwunsch #${esc(f.nummerWunsch)}</small>` : ""}${f.gesperrt ? ' <span class="a-chip rot">Gesperrt</span>' : ""}</div></div></td>
       <td>${esc(f.custId) || "–"}</td>
       <td class="rechts">${zahl(f.irating)}</td>
       <td>${serien}</td>
@@ -1714,7 +1774,22 @@
     if (b.dataset.alleFilter) { alleFilter = alleFilter === b.dataset.alleFilter && b.classList.contains("a-kennzahl") ? "alle" : b.dataset.alleFilter; return zeichne(); }
     if (b.dataset.akteZu) { akte = null; akteAusCockpit = false; return zeichne(); }
     if (b.dataset.akteCockpit) { akte = null; akteAusCockpit = false; tab = "cockpit"; zeichne(); return window.scrollTo(0, 0); }
-    if (b.dataset.akteBearbeiten) { akte.bearbeiten = b.dataset.akteBearbeiten === "auf"; akte.werte = null; setzeMeldung(""); return zeichne(); }
+    if (b.dataset.akteBearbeiten) { akte.bearbeiten = b.dataset.akteBearbeiten === "auf"; akte.werte = null; akte.massnahme = null; setzeMeldung(""); return zeichne(); }
+    if (b.dataset.akteMassnahme !== undefined) { akte.massnahme = akte.massnahme === b.dataset.akteMassnahme ? null : b.dataset.akteMassnahme || null; akte.bearbeiten = false; setzeMeldung(""); return zeichne(); }
+    if (b.dataset.akteEntsperren) {
+      if (!window.confirm(`Sperre von ${akte.name} aufheben? Der Fahrer bekommt eine Direktnachricht.`)) return;
+      return akteAktion({ aktion: "fahrer-entsperren", discordId: akte.discord, name: akte.name }, "Sperre aufgehoben.");
+    }
+    if (b.dataset.akteStrafeWeg) {
+      if (!window.confirm("Diese Strafe wirklich löschen? Die Tabelle wird neu berechnet.")) return;
+      return akteAktion({ aktion: "strafe-loeschen", serie: b.dataset.serie, id: b.dataset.akteStrafeWeg }, "Strafe gelöscht, die Tabelle ist aktualisiert.");
+    }
+    if (b.dataset.akteLoeschen) {
+      const name = akte.name;
+      if (!window.confirm(`Profil von ${name} endgültig löschen?\n\nWeg sind: Fahrerprofil, Startnummer, alle Season- und Rennanmeldungen, offene Anfragen und die Teammitgliedschaft. Gefahrene Ergebnisse, Strafen, Reports und eine Sperre bleiben.\n\nDas lässt sich nicht rückgängig machen.`)) return;
+      if (window.prompt(`Zur Sicherheit: Tippe den Namen ${name} ein.`, "") !== name) { setzeMeldung("Nicht gelöscht: Der Name stimmte nicht.", true); return zeichne(); }
+      return akteAktion({ aktion: "fahrer-loeschen", discordId: akte.discord, name }, "Profil gelöscht.");
+    }
     if (b.dataset.ergebnisImport) {
       serieId = b.dataset.ergebnisImport; tab = "ergebnisse"; form = null; vorschau = null; datei = null; zugelassen = []; setzeMeldung("");
       await lade().catch(() => setzeMeldung("Die Daten konnten nicht geladen werden.", true));
@@ -2016,6 +2091,21 @@
     if (f.id === "a-team-form") {
       if (await aktion({ aktion: "team-admin-bearbeiten", team: f.dataset.team, ...w }, "Team gespeichert.")) { teamEdit = null; teamsDaten = null; zeichne(); }
       return;
+    }
+    if (f.id === "f-akte-strafe") {
+      const [serie, rennen] = String(w.rennen || "").split("|");
+      const r = (akte.daten.rennen || []).find((x) => x.serie === serie && x.id === rennen);
+      if (w.art === "dsq" && !window.confirm(`${akte.name} in diesem Rennen disqualifizieren? Das Ergebnis wird gestrichen.`)) return;
+      return akteAktion({ aktion: "strafe-hinzufuegen", serie, rennen, cust: akte.daten.profil ? akte.daten.profil.custId : akte.cust, art: w.art, punkte: w.art === "punkte" ? Number(w.menge) : undefined, sekunden: w.art === "zeit" ? Number(w.menge) : undefined, grund: w.grund, name: akte.name, strecke: r ? r.strecke : "" }, "Strafe eingetragen, die Tabelle ist aktualisiert.");
+    }
+    if (f.id === "f-akte-season") {
+      const x = (akte.daten.seasons || []).find((y) => y.id === w.serie);
+      if (!x || !window.confirm(`${akte.name} aus ${x.name} und allen Rennen dieser Season entfernen?`)) return;
+      return akteAktion({ aktion: "fahrer-aus-serie", serie: x.id, discordId: akte.discord }, "Aus der Season entfernt.");
+    }
+    if (f.id === "f-akte-sperre") {
+      if (!window.confirm(`${akte.name} ${w.bis ? `bis einschließlich ${datumDe(w.bis)}` : "bis auf Weiteres"} sperren? Der Fahrer bekommt eine Direktnachricht.`)) return;
+      return akteAktion({ aktion: "fahrer-sperren", discordId: akte.discord, name: akte.name, grund: w.grund, bis: w.bis }, "Fahrer gesperrt.");
     }
     if (f.id === "f-akte-profil") {
       const { bildEntfernen, ...profil } = w;

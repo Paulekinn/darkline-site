@@ -617,6 +617,8 @@
     const p = f.profil;
     const liste = [];
     const knopf = (attr, text, zweit) => `<button type="button" class="fb-knopf${zweit ? " zweit" : ""}" ${attr}>${esc(text)}</button>`;
+    // Gesperrt: steht ganz oben, Anmeldungen lehnt der Server ab
+    if (stand.sperre) liste.push([`<b>Gesperrt.</b> ${esc(stand.sperre.text)}`, '<a class="fb-knopf zweit" href="/discord" target="_blank" rel="noopener">Rennleitung im Discord</a>']);
     if (!ersteSichtbar && !p) liste.push(["Registriere dich als Fahrer und sichere dir deine Startnummer. Eine Season brauchst du dafür nicht.", knopf('data-profil="alle"', "Jetzt registrieren")]);
     if (!ersteSichtbar && p && !p.nummer) liste.push(["Trag eine Startnummer ein, dann kannst du dich für Serien und Rennen anmelden.", knopf('data-profil="nummer"', "Nummer eintragen")]);
     const e = (p || {}).nummerEntscheid;

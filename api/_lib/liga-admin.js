@@ -19,6 +19,7 @@ const Gaeste = require("./liga-gaeste");
 const DiscordEvents = require("./discord-events");
 const Teams = require("./liga-teams");
 const Community = require("./liga-community");
+const Sperren = require("./liga-sperren");
 // Aktionen, nach denen sich Liga-Termine in Discord ändern können
 // Community-Rennen erscheinen nur mit „Darkline Sponsored“ in Discord. Der Abgleich prüft das selbst.
 const TERMIN_AKTIONEN = new Set(["serie-speichern", "serie-loeschen", "rennen-speichern", "rennen-loeschen", "rennen-verschieben", "rennen-duplizieren", "saison-planen", "community-entscheiden", "community-aenderung-entscheiden", "community-absagen", "community-banner-weg"]);
@@ -91,9 +92,9 @@ async function serienDetails(kat, id) {
 // Alle registrierten Fahrer, unabhängig von Seasons: Profil, Seasons, Fahrerübersicht, Garage 61 und Discord-Stand
 async function alleFahrer(kat) {
   const { blobInhalte } = require("./blob");
-  const [profile, alle, oeffentlich, wuensche, mitglieder] = await Promise.all([
+  const [profile, alle, oeffentlich, wuensche, mitglieder, sperren] = await Promise.all([
     blobInhalte("liga/fahrer/"), eintraege(), P.oeffentlicheProfile(), P.wuenscheLesen().catch(() => []),
-    Sichtung.teamMitglieder().catch(() => null),
+    Sichtung.teamMitglieder().catch(() => null), Sperren.alle().catch(() => new Map()),
   ]);
   const serienName = new Map(kat.serien.map((x) => [x.id, x]));
   const imTeam = (name) => (mitglieder ? mitglieder.some((m) => Sichtung.namensKern(m.name) === Sichtung.namensKern(name)) : null);
@@ -115,6 +116,7 @@ async function alleFahrer(kat) {
       g61: imTeam(p.iracingName) === true ? "team" : p.g61Anfrage ? "gemeldet" : imTeam(p.iracingName) === null ? "unbekannt" : "",
       discord: { rolle: !!dc.i, fahrerRolle: !!dc.f, name: dc.n || "" },
       nummerWunsch: (wuensche.find((w) => w.discordId === discordId) || {}).nach || null,
+      gesperrt: sperren.has(discordId),
       serien,
     };
   }).filter(Boolean).sort((a, b) => (Number(a.nummer) || 1000) - (Number(b.nummer) || 1000) || a.name.localeCompare(b.name, "de"));
@@ -178,7 +180,10 @@ async function protokollText(b, kat) {
     "passwort-setzen": () => `Passwort für alle kommenden Rennen gesetzt: ${serie(b.serie)}`,
     "ergebnis-veroeffentlichen": () => `Ergebnis veröffentlicht in ${serie(b.serie)}`,
     "ergebnis-loeschen": () => `Ergebnis gelöscht in ${serie(b.serie)}`,
-    "strafe-hinzufuegen": () => `Strafe eingetragen in ${serie(b.serie)}: ${b.punkte} Punkte`,
+    "strafe-hinzufuegen": () => `Strafe eingetragen in ${serie(b.serie)}: ${b.art === "zeit" ? `${b.sekunden} Sekunden Zeitstrafe` : b.art === "dsq" ? "Disqualifikation" : `${b.punkte} Strafpunkte`}${b.name ? `, ${b.name}` : ""}`,
+    "fahrer-sperren": () => `Fahrer gesperrt: ${b.name || b.discordId}, ${b.bis ? `bis ${String(b.bis).split("-").reverse().join(".")}` : "bis auf Weiteres"}`,
+    "fahrer-entsperren": () => `Sperre aufgehoben: ${b.name || b.discordId}`,
+    "fahrer-loeschen": () => `Fahrerprofil gelöscht: ${b.name || b.discordId}`,
     "strafe-loeschen": () => `Strafe gelöscht in ${serie(b.serie)}`,
     "einstufung-setzen": () => `Einstufung geändert in ${serie(b.serie)}`,
     "fahrer-aus-serie": () => `Fahrer aus Serie entfernt: ${serie(b.serie)}`,
@@ -835,26 +840,35 @@ const aktionen = {
     await neuBerechnen(kat, b.serie);
     return {};
   },
+  // Strafe ohne Report: Strafpunkte (Standard), Zeitstrafe oder Disqualifikation für ein Rennen
   async "strafe-hinzufuegen"(b, kat) {
     serieFinden(kat, b.serie);
-    keinePunkteBeiEvents(kat, b.serie, "strafpunkte");
+    const art = ["zeit", "dsq"].includes(b.art) ? b.art : "punkte";
+    if (art === "punkte") keinePunkteBeiEvents(kat, b.serie, "strafpunkte");
     const punkte = Number(b.punkte);
-    if (!Number.isInteger(punkte) || punkte < 1 || punkte > 1000) throw new Hinweis("Bitte gib die Strafpunkte als ganze Zahl an.");
+    const sekunden = Number(b.sekunden);
+    if (art === "punkte" && (!Number.isInteger(punkte) || punkte < 1 || punkte > 1000)) throw new Hinweis("Bitte gib die Strafpunkte als ganze Zahl an.");
+    if (art === "zeit" && (!Number.isInteger(sekunden) || sekunden < 1 || sekunden > 3600)) throw new Hinweis("Bitte gib die Zeitstrafe in ganzen Sekunden an.");
     const ergebnis = (await D.ergebnisseLesen(b.serie)).find((e) => e.id === String(b.rennen));
     const fahrer = ergebnis && ergebnis.fahrer.find((f) => f.cust === String(b.cust));
     if (!fahrer) throw new Hinweis("Bitte wähle Rennen und Fahrer aus.");
-    const strafe = { id: `${Date.now()}`, rennen: ergebnis.id, cust: fahrer.cust, name: fahrer.name, punkte, grund: String(b.grund || "").trim().slice(0, 200) };
-    await D.privatAendern(b.serie, (privat) => ({ ...privat, strafen: [...privat.strafen, strafe] }));
+    const grund = String(b.grund || "").trim().slice(0, 200);
+    if (art === "dsq" && !grund) throw new Hinweis("Bitte gib einen Grund für die Disqualifikation an.");
+    const strafe = { id: `${Date.now()}`, rennen: ergebnis.id, cust: fahrer.cust, name: fahrer.name, grund };
+    await D.privatAendern(b.serie, (privat) => (art === "zeit" ? { ...privat, zeitstrafen: [...(privat.zeitstrafen || []), { ...strafe, sekunden }] }
+      : art === "dsq" ? { ...privat, disqualifikationen: [...(privat.disqualifikationen || []), strafe] }
+        : { ...privat, strafen: [...privat.strafen, { ...strafe, punkte }] }));
     await neuBerechnen(kat, b.serie);
     return {};
   },
   async "strafe-loeschen"(b, kat) {
     serieFinden(kat, b.serie);
     await D.privatAendern(b.serie, (privat) => {
-      const alle = [...privat.strafen, ...(privat.disqualifikationen || [])];
+      const alle = [...privat.strafen, ...(privat.zeitstrafen || []), ...(privat.disqualifikationen || [])];
       if (alle.some((s) => s.id === String(b.id) && s.reportId)) throw new Hinweis("Diese Strafe gehört zu einem Report. Bitte ändere dort das Urteil.");
       // Auch eine gestrichene Wertung (etwa wegen eines nicht gemeldeten Fahrzeugs) lässt sich so zurücknehmen.
-      return { ...privat, strafen: privat.strafen.filter((s) => s.id !== String(b.id)), disqualifikationen: (privat.disqualifikationen || []).filter((s) => s.id !== String(b.id)) };
+      const ohne = (l) => (l || []).filter((s) => s.id !== String(b.id));
+      return { ...privat, strafen: ohne(privat.strafen), zeitstrafen: ohne(privat.zeitstrafen), disqualifikationen: ohne(privat.disqualifikationen) };
     });
     await neuBerechnen(kat, b.serie);
     return {};
@@ -1001,6 +1015,46 @@ const aktionen = {
     if (alle.some((e) => e.typ === "serie" && e.discordId === String(b.discordId) && kat.rennen.some((r) => r.id === b.rennen && r.serie === e.serieId))) await blobPut(A.abmeldungPfad(b.rennen, String(b.discordId)), "1", "text/plain");
     return {};
   },
+  // Sperre für neue Anmeldungen. Bestehende Anmeldungen bleiben, die Rennleitung nimmt den Fahrer bei Bedarf selbst heraus.
+  async "fahrer-sperren"(b, kat, s) {
+    const discordId = D.brauchtId(String(b.discordId || ""));
+    const sperre = await Sperren.setzen(discordId, b, s && s.name);
+    await Dc.nachricht(discordId, Sperren.sperrText(sperre)).catch(() => {});
+    return {};
+  },
+  async "fahrer-entsperren"(b) {
+    const discordId = D.brauchtId(String(b.discordId || ""));
+    await Sperren.aufheben(discordId);
+    await Dc.nachricht(discordId, Sperren.aufhebText()).catch(() => {});
+    return {};
+  },
+  // Profil ganz löschen: Meldungen, Anfragen, Team, Startnummer, öffentliches und privates Profil.
+  // Gefahrene Ergebnisse, Strafen und Reports bleiben mit dem iRacing-Namen, damit sich alte Wertungen nicht ändern. Eine Sperre bleibt ebenfalls.
+  async "fahrer-loeschen"(b, kat) {
+    const discordId = D.brauchtId(String(b.discordId || ""));
+    const text = await blobGet(A.profilPfad(discordId));
+    const profil = text ? JSON.parse(text) : null;
+    const alle = await eintraege();
+    const weg = alle.filter((e) => e.discordId === discordId);
+    if (!profil && !weg.length) throw new Hinweis("Zu diesem Fahrer gibt es nichts mehr zu löschen.");
+    if (weg.length) await blobDelete(weg.map((e) => e.pfad));
+    const rest = alle.filter((e) => !weg.includes(e));
+    for (const serie of kat.serien) {
+      if (weg.some((e) => e.typ === "serie" && e.serieId === serie.id)) await A.nachrueckerMelden(serie, alle, rest).catch((e) => console.warn("Nachrücker:", e.message));
+      await F.loeschen(serie.id, discordId).catch(() => {});
+    }
+    for (const serieId of await Anfragen.eigene(kat.serien, discordId).catch(() => new Set())) await Anfragen.loeschen(serieId, discordId).catch(() => {});
+    for (const rennenId of await Gaeste.eigeneAnfragen(discordId).catch(() => new Set())) await Gaeste.anfrageLoeschen(discordId, rennenId).catch(() => {});
+    // Team: verlassen, als letztes Mitglied wird das Team gelöscht
+    const team = Teams.teamVon(await Teams.alle(true).catch(() => []), discordId);
+    if (team) await ((team.mitglieder || []).length > 1 ? Teams.adminEntfernen(team.id, discordId) : Teams.adminLoeschen(team.id)).catch((e) => console.warn("Liga: Team beim Löschen:", e.message));
+    // Discord-Rollen der Seasons abnehmen, solange das Profil den Discord-Stand noch kennt
+    if (profil) await Dc.abgleichen(discordId, profil, rest, kat.serien, { sofort: true }).catch(() => {});
+    await P.profilLoeschen(discordId).catch((e) => console.warn("Liga: öffentliches Profil:", e.message));
+    await P.wunschLoeschen(discordId).catch(() => {});
+    await blobDelete([A.profilPfad(discordId)]);
+    return {};
+  },
 };
 
 function gleicheHerkunft(req) {
@@ -1030,12 +1084,21 @@ module.exports = async (req, res) => {
       return res.status(200).json({ angemeldet: true, teams });
     }
     if ((req.query || {}).akte) {
-      const privatJeSerie = await Promise.all(kat.serien.map(async (x) => ({ serieName: x.name, privat: await D.privatLesen(x.id) })));
+      const privatJeSerie = await Promise.all(kat.serien.map(async (x) => ({ serie: x.id, serieName: x.name, privat: await D.privatLesen(x.id) })));
       const discordId = String(req.query.discord || "");
       const text = D.istId(discordId) ? await blobGet(A.profilPfad(discordId)) : null;
       const p = text ? JSON.parse(text) : null;
       const profil = p ? { iracingName: p.iracingName, custId: p.custId, irating: p.irating, iratingFormula: p.iratingFormula ?? null, nummer: p.nummer ?? "", land: p.land || "", team: p.team || "", kanal: p.kanal || "", hatBild: !!((await P.angabenVon(fahrerKennung(p.custId)).catch(() => null)) || {}).bild } : null;
-      return res.status(200).json({ ...R.fahrerAkte(await R.alleReports(true), privatJeSerie, { cust: String(req.query.cust || (p && p.custId) || ""), discordId }), profil });
+      const cust = String(req.query.cust || (p && p.custId) || "");
+      // Für die Maßnahmen in der Akte: Sperre, Seasons des Fahrers und Rennen, in denen er ein Ergebnis hat
+      const [sperre, alle, ergebnisseJe] = await Promise.all([
+        D.istId(discordId) ? Sperren.lesen(discordId).catch(() => null) : null,
+        D.istId(discordId) ? eintraege() : [],
+        cust ? Promise.all(kat.serien.map(async (x) => [x, await D.ergebnisseLesen(x.id).catch(() => [])])) : [],
+      ]);
+      const seasons = kat.serien.filter((x) => alle.some((e) => e.discordId === discordId && e.typ === "serie" && e.serieId === x.id)).map((x) => ({ id: x.id, name: x.name, status: x.status || "" }));
+      const rennen = ergebnisseJe.flatMap(([x, liste]) => liste.filter((e) => e.fahrer.some((f) => f.cust === cust)).map((e) => ({ serie: x.id, serieName: x.name, event: x.typ === "event", id: e.id, strecke: e.strecke, start: e.start }))).sort((a, b) => String(b.start).localeCompare(String(a.start)));
+      return res.status(200).json({ ...R.fahrerAkte(await R.alleReports(true), privatJeSerie, { cust, discordId }), profil, sperre, seasons, rennen });
     }
     const details = D.istId((req.query || {}).serie) && kat.serien.some((x) => x.id === req.query.serie) ? await serienDetails(kat, req.query.serie) : null;
     const alleReports = await R.alleReports(true);

@@ -145,6 +145,15 @@ async function speichern(s, profil, extras) {
   cache = { bis: 0, wert: null };
 }
 
+// Öffentliches Profil eines Fahrers ganz entfernen, samt gespeichertem Profilbild (Löschen durch die Rennleitung)
+async function profilLoeschen(discordId) {
+  const besitzer = besitzerVon({ id: discordId });
+  const eigene = (await alleProfile(true)).filter((p) => p.o === besitzer);
+  if (eigene.length) await blobDelete(eigene.map((p) => p.pfad));
+  for (const p of eigene) if (p.b) await D.bildLoeschen(`fahrer-${p.pid}`).catch(() => {});
+  cache = { bis: 0, wert: null };
+}
+
 async function angabenVon(pid) {
   return oeffentlich((await alleProfile(false)).find((p) => p.pid === pid));
 }
@@ -256,4 +265,4 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
-Object.assign(module.exports, { liste, fahrerListe, bilanzJePid, bildNachziehen, bildVeraltet, oeffentlicheProfile, speichern, angabenVon, fahrerAkte, leseProfil, profilPfad, oeffentlich, avatarUrl, pruefeKonflikte, wunschLesen, wuenscheLesen, wunschLoeschen, wunschSetzen, istBeantragt, nummerEntscheid });
+Object.assign(module.exports, { profilLoeschen, liste, fahrerListe, bilanzJePid, bildNachziehen, bildVeraltet, oeffentlicheProfile, speichern, angabenVon, fahrerAkte, leseProfil, profilPfad, oeffentlich, avatarUrl, pruefeKonflikte, wunschLesen, wuenscheLesen, wunschLoeschen, wunschSetzen, istBeantragt, nummerEntscheid });

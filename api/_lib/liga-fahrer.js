@@ -14,6 +14,9 @@ const Anfragen = require("./liga-anfragen");
 const Gaeste = require("./liga-gaeste");
 const Teams = require("./liga-teams");
 const Community = require("./liga-community");
+const Sperren = require("./liga-sperren");
+// Was ein gesperrter Fahrer nicht mehr darf: sich zu Seasons, Rennen und Community-Rennen anmelden oder selbst eines beantragen
+const SPERR_AKTIONEN = new Set(["anmelden", "gast-anfragen", "serie-anmelden", "serie-anfragen", "community-beantragen", "community-teilnahme-anfragen"]);
 const COMMUNITY_AKTIONEN = new Set(["community-beantragen", "community-zurueck", "community-banner", "community-banner-weg", "community-teilnahme-anfragen", "community-teilnahme-zurueck", "community-teilnahme-entscheiden", "community-bearbeiten", "community-aenderung", "community-aenderung-zurueck", "community-absagen", "community-ergebnis", "community-ergebnis-loeschen"]);
 // Aktionen des Veranstalters, die ein Discord-Event eines gesponserten Rennens ändern
 const COMMUNITY_DISCORD = new Set(["community-absagen", "community-bearbeiten", "community-banner", "community-banner-weg"]);
@@ -85,7 +88,7 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
   // Fahrzeug je Season mit Fahrzeugwahl, in der der Fahrer gemeldet ist
   const mitWahl = kat.serien.filter((x) => (x.modelle || []).length && x.status !== "beendet" && alle.some((e) => e.typ === "serie" && e.serieId === x.id && e.discordId === s.id));
   // Die Abfragen hängen nicht voneinander ab und laufen deshalb gleichzeitig.
-  const [oeffentlich, wunsch, tabellen, reports, fahrzeuge, sichtungOffen, anfragen, imTeam, teams, community, gastAnfragen] = await Promise.all([
+  const [oeffentlich, wunsch, tabellen, reports, fahrzeuge, sichtungOffen, anfragen, imTeam, teams, community, gastAnfragen, sperre] = await Promise.all([
     pid ? P.angabenVon(pid).catch(() => null) : null,
     P.wunschLesen(s.id).catch(() => null),
     profil ? laufendeTabellen(kat) : null,
@@ -99,6 +102,7 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     Teams.alle(frisch).catch(() => []),
     Community.alle(frisch).catch(() => []),
     Gaeste.eigeneAnfragen(s.id).catch(() => new Set()),
+    Sperren.lesen(s.id).catch(() => null),
   ]);
   const meinTeam = Teams.teamVon(teams, s.id);
   // Rennliste mit Community-Rennen. Intern mit Discord-IDs gebaut, damit Teamrennen das Teamkürzel zeigen können, ausgeliefert ohne.
@@ -118,6 +122,7 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     sichtungOffen,
     fahrzeuge: Object.fromEntries(fahrzeuge.filter(([, f]) => f)),
     angemeldet: true,
+    sperre: sperre ? { grund: sperre.grund, bis: sperre.bis || "", text: Sperren.hinweisText(sperre) } : null,
     kalender: `/liga-kalender/${kalenderSchluessel(s.id)}`,
     fahrer: { name: s.name, profil, pid, oeffentlich, nummerWunsch: (wunsch || {}).nach || null },
     g61: { link: Sichtung.teamLink(), imTeam, gemeldet: !!(profil && profil.g61Anfrage) },
@@ -379,6 +384,10 @@ module.exports = async (req, res) => {
   }
   if (!s) return res.status(401).json({ error: "Bitte melde dich erneut an." });
 
+  if (SPERR_AKTIONEN.has(body.aktion)) {
+    const sperre = await Sperren.lesen(s.id);
+    if (sperre) throw new Hinweis(Sperren.hinweisText(sperre));
+  }
   const [profilVorher, alleVorher, kat] = await Promise.all([profilLesen(s.id), eintraege(true), D.katalog(false)]);
   let profil = profilVorher;
   let alle = alleVorher;

@@ -301,11 +301,11 @@ function webhooksTesten(wer, beispiele = {}) {
 function fahrerAkte(reports, privatJeSerie, { cust, discordId }) {
   const ist = (p) => (!!cust && String(p.cust || "") === cust) || (!!discordId && p.discordId === discordId);
   const faelle = reports.filter((r) => ist(r.von) || ist(r.gegen)).map((r) => ({ id: r.id, rolle: ist(r.gegen) ? "gemeldet" : "melder", rennenTitel: r.rennenTitel, serieName: r.serieName, erstellt: r.erstellt, von: r.von.name, gegen: r.gegen.name, status: r.status, urteil: r.urteil ? { art: r.urteil.art, punkte: r.urteil.punkte, sekunden: r.urteil.sekunden } : null }));
-  const strafen = !cust ? [] : privatJeSerie.flatMap(({ serieName, privat }) => [
+  const strafen = !cust ? [] : privatJeSerie.flatMap(({ serie, serieName, privat }) => [
     ...(privat.strafen || []).map((s) => ({ ...s, typ: "punkte" })),
     ...(privat.zeitstrafen || []).map((s) => ({ ...s, typ: "zeit" })),
     ...(privat.disqualifikationen || []).map((s) => ({ ...s, typ: "dsq" })),
-  ].filter((s) => String(s.cust) === cust).map((s) => ({ serieName, typ: s.typ, punkte: s.punkte, sekunden: s.sekunden, grund: s.grund || "", ausReport: !!s.reportId })));
+  ].filter((s) => String(s.cust) === cust).map((s) => ({ id: s.id, serie, serieName, typ: s.typ, punkte: s.punkte, sekunden: s.sekunden, grund: s.grund || "", ausReport: !!s.reportId })));
   const gegen = faelle.filter((f) => f.rolle === "gemeldet");
   return {
     faelle, strafen,

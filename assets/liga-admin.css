@@ -418,3 +418,10 @@ details.a-karte>summary{margin-top:0}
 .a-plaetze span{font-size:.8rem;font-weight:700;letter-spacing:.04em}
 .a-plaetze input{width:80px}
 .a-datum.offen small{font-size:.5rem;text-align:center;line-height:1.1}
+
+/* Fahrer-Akte: Maßnahmen der Rennleitung und laufende Sperre */
+.a-massnahmen{align-items:center;padding:10px 0 2px;border-top:1px solid var(--a-linie)}
+.a-massnahmen-titel{margin-right:4px;font:800 .66rem/1 var(--a-breit);letter-spacing:.08em;text-transform:uppercase;color:var(--a-leise)}
+.a-sperre{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;background:color-mix(in srgb,var(--a-rot) 16%,transparent);border-left:4px solid var(--a-rot)}
+.a-sperre b{display:block;color:var(--a-text)}
+.a-sperre small{display:block;margin-top:2px;font-size:.8rem;color:var(--a-leise)}
