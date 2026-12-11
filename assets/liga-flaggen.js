@@ -10,7 +10,9 @@
   const MENGE = new Set(CODES);
   const namen = new Intl.DisplayNames(["de"], { type: "region" });
   const gueltig = (code) => MENGE.has(code);
-  const name = (code) => (gueltig(code) ? namen.of(code) : "");
+  // Gebräuchliche Kurznamen statt der amtlichen (sonst steht die USA unter „Vereinigte Staaten“)
+  const KURZ = { US: "USA", GB: "Großbritannien" };
+  const name = (code) => (gueltig(code) ? KURZ[code] || namen.of(code) : "");
   // Die häufigsten Länder zuerst, danach alle alphabetisch
   const OBEN = ["DE", "AT", "CH"];
   const LAENDER = [...OBEN, ...CODES.filter((c) => !OBEN.includes(c)).sort((a, b) => name(a).localeCompare(name(b), "de"))].map((c) => [c, name(c)]);
