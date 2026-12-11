@@ -72,3 +72,8 @@
 .liga-status-chip.s-laeuft::before{animation:liga-status-puls 2s ease-in-out infinite}
 @keyframes liga-status-puls{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--st) 55%,transparent)}50%{box-shadow:0 0 0 5px transparent}}
 @media (prefers-reduced-motion:reduce){.liga-status-chip::before{animation:none!important}}
+
+/* Abmelden und Anfrage zurückziehen als rot getönter Chip, wie im Fahrerbereich */
+.liga-abmelden{display:inline-flex;align-items:center;padding:7px 12px;border-radius:999px;background:color-mix(in srgb,#ff7a80 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#ff7a80 45%,transparent);color:#ff7a80;font:600 .76rem/1 var(--f-wide);text-decoration:none;transition:background .15s}
+.liga-abmelden:hover{background:color-mix(in srgb,#ff7a80 22%,transparent);color:#ff9a9f}
+.liga-abmelden:focus-visible{outline:2px solid #ff7a80;outline-offset:2px}
