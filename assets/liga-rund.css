@@ -82,3 +82,9 @@
 .liga-vorschau-link{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,#ffb020 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#ffb020 40%,transparent);color:#ffcf73;font:600 .82rem/1.2 var(--f-wide);text-decoration:none}
 .liga-vorschau-link:hover{background:color-mix(in srgb,#ffb020 22%,transparent);color:#ffe0a3}
 .liga-vorschau-link[hidden]{display:none}
+
+/* Fahrerkarte: Klasse und „?“ zur Erklärung oben rechts; Abzeichen mit Tooltip */
+.liga-fk-ecke{display:inline-flex;align-items:center;gap:6px}
+.liga-fk-hilfe{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);color:var(--ink);font:800 .72rem/1 var(--f-wide);text-decoration:none}
+.liga-fk-hilfe:hover{background:rgba(255,255,255,.18)}
+.liga-fk-abzeichen span[title],.liga-fk-rating[title],.liga-fk-klasse[title]{cursor:help}

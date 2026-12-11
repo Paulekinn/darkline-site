@@ -674,7 +674,7 @@
 
   // Mit Wertung die Fahrerkarte, vorher die Lizenz. Eine leere Karte mit Strichen wirkte kaputt.
   function fahrerkartePanel() {
-    if ((stand.meineKarten || []).length) return `<section class="fb-panel fb-karte-panel"><h3>Deine Fahrerkarte</h3><div class="fb-held-karte">${kartenBereich()}</div></section>`;
+    if ((stand.meineKarten || []).length) return `<section class="fb-panel fb-karte-panel"><h3>Deine Fahrerkarte <a class="fb-karte-hilfe" href="/regelwerk?teil=karte" title="Was bedeutet die Fahrerkarte?" aria-label="Erklärung der Fahrerkarte">?</a></h3><div class="fb-held-karte">${kartenBereich()}</div></section>`;
     const p = stand.fahrer.profil;
     if (!p) return "";
     return `<section class="fb-panel"><h3>Deine Lizenz</h3>${lizenz(p, eigenesBild())}<p class="fb-klein">Nach deinem ersten gewerteten Rennen bekommst du hier deine Fahrerkarte mit Rating und Werten.</p></section>`;

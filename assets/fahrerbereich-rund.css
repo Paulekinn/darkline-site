@@ -75,3 +75,7 @@
 .fb-vorschau-hinweis.an{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 .fb-vorschau-hinweis a{color:#ffb020;font-weight:700;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.fb-vorschau-hinweis{transition:none}}
+
+/* „?“ neben „Deine Fahrerkarte“ */
+.fb-karte-hilfe{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:6px;vertical-align:2px;border-radius:50%;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);color:var(--ink);font:800 .72rem/1 var(--f-wide);text-decoration:none;text-transform:none}
+.fb-karte-hilfe:hover{background:rgba(255,255,255,.18)}

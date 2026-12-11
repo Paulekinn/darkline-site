@@ -31,18 +31,29 @@
   const werte = (c) => `<div class="liga-fk-werte">${WERTE.map(([label, feld, art]) => { const w = c[feld] ?? null; return `<div class="w-${art}"><span>${label}</span><span class="liga-fk-balken"><i style="width:${w === null ? 0 : w}%"></i></span><b>${w === null ? "–" : w}</b></div>`; }).join("")}</div>`;
   const formKasten = (r) => (!r ? '<i class="leer" title="Nicht gefahren">–</i>' : r.status !== "OK" ? `<i class="aus" title="${esc(r.status)}">${esc(r.status)}</i>` : `<i class="${podium(r.platz)}" title="Platz ${r.platz}">${r.platz}</i>`);
 
-  // d: name, serie, serieName, bildVersion, klasse, pos, punkte, rennenGesamt, rennen, karte, pid, profil
+  // Kurze Erklärung je Abzeichen (Tooltip); ausführlich im Regelwerk unter „Fahrerkarte“
+  const ABZEICHEN_INFO = {
+    hattrick: "Sieg, Pole-Position und schnellste Runde im selben Rennen",
+    siege: "Mindestens 3 Siege hintereinander",
+    podest: "Mindestens 3 Podestplätze hintereinander",
+    sauber: "Rennen ohne einen einzigen Incident (ab 2)",
+    comeback: "In einem Rennen mindestens 5 Plätze aufgeholt",
+    ziel: "Jedes Rennen der Season gefahren und gewertet (ab 3 Rennen)",
+  };
+  const HILFE = "/regelwerk?teil=karte";
+
+  // d: name, serie, serieName, bildVersion, klasse, pos, punkte, rennenGesamt, rennen, karte, pid, profil, hilfe (Link „?“ zur Erklärung, nur wenn die Karte selbst kein Link ist)
   function inhalt(d) {
     const c = d.karte;
     const p = d.profil || {};
     const hinweis = c.rating !== null ? "Darkline Rating" : d.rennenGesamt < 3 ? "Einzelwertung" : "Noch in Wertung";
     const avatar = p.bild && d.pid ? `<img class="liga-fk-avatar" src="${esc(avatarVon(d.pid, p.bild))}" alt="" width="48" height="48">` : "";
     return `<div class="liga-fk-bild" style="background-image:url('${esc(bildVon(d.serie, d.bildVersion, d.serieInfo))}')" aria-hidden="true"></div>
-      <div class="liga-fk-kopf"><div class="liga-fk-rating"><b>${c.rating === null ? "–" : c.rating}</b><span>${esc(hinweis)}</span></div><span class="liga-fk-klasse">${esc(d.klasse)}</span></div>
+      <div class="liga-fk-kopf"><div class="liga-fk-rating" title="${c.rating !== null ? "Gesamtwert aus Speed, Sauberkeit, Racecraft und Konstanz" : "Das Darkline Rating erscheint ab 3 gefahrenen Rennen"}"><b>${c.rating === null ? "–" : c.rating}</b><span>${esc(hinweis)}</span></div><span class="liga-fk-ecke"><span class="liga-fk-klasse" title="iRating-Klasse in dieser Wertung">${esc(d.klasse)}</span>${d.hilfe ? `<a class="liga-fk-hilfe" href="${HILFE}" title="Was bedeutet die Fahrerkarte?" aria-label="Erklärung der Fahrerkarte">?</a>` : ""}</span></div>
       <div class="liga-fk-fahrer">${avatar}<div class="liga-fk-name"><strong>${p.nummer ? `<span class="liga-fk-nummer">#${esc(p.nummer)}</span> ` : ""}${esc(d.name)}</strong><small>${flagge(p.land)}${esc(d.serieName)} · P${d.pos}${d.serieTyp === "event" ? "" : ` · ${d.punkte} Punkte`}</small></div></div>
       ${werte(c)}
       <div class="liga-fk-form" aria-label="Ergebnisse der letzten Rennen">${d.rennen.slice(-6).map(formKasten).join("")}</div>
-      ${c.abzeichen.length ? `<div class="liga-fk-abzeichen">${c.abzeichen.map((a) => `<span class="a-${esc(a.art)}">${esc(a.text)}</span>`).join("")}</div>` : ""}`;
+      ${c.abzeichen.length ? `<div class="liga-fk-abzeichen">${c.abzeichen.map((a) => `<span class="a-${esc(a.art)}"${ABZEICHEN_INFO[a.art] ? ` title="${esc(ABZEICHEN_INFO[a.art])}"` : ""}>${esc(a.text)}</span>`).join("")}</div>` : ""}`;
   }
 
   // Farben der Fahrzeugklassen an einer Stelle, unbekannte Klassen bekommen immer dieselbe Farbe aus der Reihe.
@@ -61,5 +72,5 @@
     return `<span class="liga-kat kat-${k.toLowerCase().replace(/_/g, "-")}${klein ? " klein" : ""}">${KATEGORIEN[k]}</span>`;
   };
 
-  window.LigaKarte = { WERTE, rang, klassenFarbe, KATEGORIEN, kategorieBadge, KLASSEN_FARBEN, klassenFarbwert, fahrzeugFarbe, bildVon, banner, bannerArt, avatarVon, flagge, werte, inhalt };
+  window.LigaKarte = { HILFE, ABZEICHEN_INFO, WERTE, rang, klassenFarbe, KATEGORIEN, kategorieBadge, KLASSEN_FARBEN, klassenFarbwert, fahrzeugFarbe, bildVon, banner, bannerArt, avatarVon, flagge, werte, inhalt };
 })();

@@ -142,12 +142,45 @@
       <p class="rw-hinweis"><b>B.10 Missachtung von Flaggensignalen.</b> Die Missachtung von Flaggensignalen stellt einen Verstoß gegen das Reglement dar. Verstöße werden durch die Rennleitung entsprechend der Art und Schwere des Vergehens geahndet.</p>`;
   }
 
+  // Erklärung der Fahrerkarte: was in Rating, Werte und Abzeichen einfließt (ohne genaue Formeln)
+  const KARTE_WERTE = [
+    ["Speed", "35 %", "Wie nah deine beste Runde an der schnellsten Runde des Rennens liegt."],
+    ["Sauberkeit", "25 %", "Incidents pro gefahrener Runde. Strafpunkte, Zeitstrafen und Disqualifikationen der Rennleitung kosten zusätzlich."],
+    ["Racecraft", "25 %", "Wie viele Plätze du vom Start bis ins Ziel gewinnst und wie weit vorne du ankommst."],
+    ["Konstanz", "15 %", "Wie gleichmäßig deine Zielplätze sind, ab 2 Rennen. Ein Ausfall zählt wie der letzte Platz."],
+  ];
+  const KARTE_ABZEICHEN = [
+    ["hattrick", "Hattrick", "Sieg, Pole-Position und schnellste Runde im selben Rennen. Bei mehreren steht die Anzahl davor, z. B. „2× Hattrick“."],
+    ["siege", "Siege in Folge", "Mindestens 3 Siege hintereinander. Ein ausgelassenes Rennen beendet die Serie."],
+    ["podest", "Podest in Folge", "Mindestens 3 Podestplätze hintereinander. Erscheint nur, wenn die Serie länger ist als die Siegesserie."],
+    ["sauber", "× sauber", "Gewertete Rennen ohne einen einzigen Incident, ab 2 solchen Rennen."],
+    ["comeback", "Comeback +X", "In einem Rennen mindestens 5 Plätze aufgeholt. Die Zahl zeigt das beste Rennen."],
+    ["ziel", "Immer im Ziel", "Jedes Rennen der Season gefahren und gewertet, ab 3 Rennen."],
+  ];
+  function karte() {
+    return `<div class="rw-kopfzeile"><span class="lbl">Erklärung · gilt für alle Seasons und Events</span></div>
+      <p class="rw-hinweis">Jeder Fahrer bekommt je Season oder Event eine Fahrerkarte. Sie wird nach jedem gewerteten Rennen automatisch neu berechnet und zeigt, wie jemand fährt, nicht nur wo er ankommt. Entscheidungen der Rennleitung fließen mit ein.</p>
+      <h2 class="wide rw-unter">Darkline Rating</h2>
+      <p class="rw-text-k">Die große Zahl oben links ist das Darkline Rating von 0 bis 99. Es fasst die vier Werte der Karte gewichtet zusammen und erscheint ab <b>3 gefahrenen Rennen</b>. Vorher steht dort „Noch in Wertung“, bei Events mit weniger als 3 Rennen „Einzelwertung“.</p>
+      <div class="rw-scroll"><table><thead><tr><th>Wert</th><th class="rw-zahl">Anteil</th><th>Was einfließt</th></tr></thead><tbody>${KARTE_WERTE.map(([w, a, t]) => `<tr><td><b>${esc(w)}</b></td><td class="rw-zahl">${esc(a)}</td><td>${esc(t)}</td></tr>`).join("")}</tbody></table></div>
+      <h2 class="wide rw-unter">Auf der Karte</h2>
+      <dl class="rw-karte-liste">
+        <div><dt>Klasse (z. B. PRO)</dt><dd>Deine iRating-Klasse in dieser Season. Gewertet wird innerhalb der Klasse.</dd></div>
+        <div><dt>Serie · Platz · Punkte</dt><dd>Wo du in der Wertung deiner Klasse stehst. Bei Events zählt nur die Platzierung.</dd></div>
+        <div><dt>Werte mit Balken</dt><dd>Speed, Sauberkeit, Racecraft und Konstanz von 0 bis 99. „–“ heißt: dafür gibt es noch zu wenige Daten.</dd></div>
+        <div><dt>Formreihe</dt><dd>Deine letzten Rennen, neuestes rechts. Gold, Silber und Bronze für das Podium, „–“ für nicht gestartet, DNF oder DSQ für nicht gewertet.</dd></div>
+        <div><dt>Rahmen und Glanz</dt><dd>Je höher das Rating, desto auffälliger die Karte.</dd></div>
+      </dl>
+      <h2 class="wide rw-unter">Abzeichen</h2>
+      <div class="rw-abzeichen">${KARTE_ABZEICHEN.map(([art, titel, text]) => `<article><span class="rw-abz a-${art}">${esc(titel)}</span><p>${esc(text)}</p></article>`).join("")}</div>`;
+  }
+
   let katalog = null;
   let reglementDaten = null;
   // Ein Link wie /regelwerk#r-5.10 öffnet das Reglement an dieser Regel
   const zielAusLink = /^#r-/.test(location.hash) ? decodeURIComponent(location.hash.slice(1)) : "";
   let teil = new URLSearchParams(location.search).get("teil");
-  if (!PDF[teil] || zielAusLink) teil = "reglement";
+  if ((!PDF[teil] && teil !== "karte") || zielAusLink) teil = "reglement";
 
   function springen(id, sanft) {
     const el = document.getElementById(id);
@@ -165,6 +198,7 @@
     knoepfe.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.teil === teil)));
     if (teil === "reglement") { inhalt.innerHTML = reglement(); markieren(); aktuellesKapitel(); }
     else if (teil === "flaggen") inhalt.innerHTML = flaggen();
+    else if (teil === "karte") inhalt.innerHTML = karte();
     else inhalt.innerHTML = katalog ? strafen(katalog) : '<p class="rw-hinweis">Der Strafenkatalog wird geladen …</p>';
   }
 

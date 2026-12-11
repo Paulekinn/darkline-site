@@ -107,7 +107,7 @@
 
   /* ---------- Fahrerkarten ---------- */
   const { WERTE, rang } = window.LigaKarte;
-  const fahrerkarte = (k, f, s, d) => window.LigaKarte.inhalt({ name: f.name, serie: s.id, serieName: s.name, bildVersion: s.bildVersion, klasse: k.name, pos: f.pos, punkte: f.punkte, rennenGesamt: d.rennenGesamt, rennen: f.rennen, karte: f.karte, pid: f.pid, profil: f.pid ? fahrerProfile[f.pid] : null });
+  const fahrerkarte = (k, f, s, d, hilfe) => window.LigaKarte.inhalt({ hilfe, name: f.name, serie: s.id, serieName: s.name, bildVersion: s.bildVersion, klasse: k.name, pos: f.pos, punkte: f.punkte, rennenGesamt: d.rennenGesamt, rennen: f.rennen, karte: f.karte, pid: f.pid, profil: f.pid ? fahrerProfile[f.pid] : null });
 
   function fahrerkartenAbschnitt(gruppen, s, d) {
     const alle = gruppen.flatMap((k) => k.fahrer.filter((f) => f.karte).map((f) => ({ k, f })));
@@ -119,7 +119,7 @@
         ? `<a class="${klasse}" href="/fahrer?id=${encodeURIComponent(f.pid)}" aria-label="Fahrerprofil von ${esc(f.name)} öffnen">${fahrerkarte(k, f, s, d)}</a>`
         : `<button type="button" class="${klasse}" data-karte-k="${esc(k.id)}" data-karte-f="${f.pos}" aria-label="Fahrerkarte von ${esc(f.name)} öffnen">${fahrerkarte(k, f, s, d)}</button>`;
     }).join("");
-    return abschnitt("Fahrerkarten", `Top ${gezeigt.length} von ${alle.length}`, "Nach jedem Rennen automatisch neu berechnet. Ein Klick auf einen Namen in der Tabelle öffnet das Profil jedes Fahrers.", `<div class="liga-fk-raster">${karten}</div>`);
+    return abschnitt("Fahrerkarten", `Top ${gezeigt.length} von ${alle.length}`, "Nach jedem Rennen automatisch neu berechnet. Ein Klick auf einen Namen in der Tabelle öffnet das Profil jedes Fahrers.", `<div class="liga-fk-raster">${karten}</div><p class="liga-legende"><a href="/regelwerk?teil=karte">Was bedeuten Rating, Werte und Abzeichen? →</a></p>`);
   }
 
   /* ---------- Fahrerkarte als Bild zum Posten in Discord und sozialen Medien ---------- */
@@ -285,7 +285,7 @@
       geoeffnet = { k, f };
       const c = f.karte;
       const inc = f.incidentsProRunde === null ? "–" : f.incidentsProRunde.toLocaleString("de-DE", { minimumFractionDigits: 2 });
-      dialog.innerHTML = `<div class="liga-fk ${farbe(k)} ${rang(c.rating)} gross">${fahrerkarte(k, f, s, d)}</div>
+      dialog.innerHTML = `<div class="liga-fk ${farbe(k)} ${rang(c.rating)} gross">${fahrerkarte(k, f, s, d, true)}</div>
         <dl class="liga-fk-zahlen">
           <div><dt>Rennen</dt><dd>${c.rennen}</dd></div><div><dt>Siege</dt><dd>${f.siege}</dd></div><div><dt>Podien</dt><dd>${c.podien}</dd></div>
           <div><dt>Ausfälle</dt><dd>${c.ausfaelle}</dd></div><div><dt>Inc/Runde</dt><dd>${inc}</dd></div><div><dt>Strafpunkte</dt><dd>${f.strafpunkte}</dd></div>

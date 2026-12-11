@@ -55,3 +55,20 @@
 .rw-flaggen article{border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .rw-flagge{border-radius:8px}
 .rw-haupt figcaption{font-family:var(--f-wide)}
+
+/* Reiter Fahrerkarte */
+.rw-text-k{margin:0 0 12px;max-width:80ch;line-height:1.6;color:#d8ddda}
+.rw-karte-liste{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+.rw-karte-liste>div{padding:13px 15px;border-radius:14px;background:var(--paper);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.rw-karte-liste dt{margin-bottom:4px;font:800 .92rem/1.25 var(--f-wide);color:var(--ink)}
+.rw-karte-liste dd{margin:0;font-size:.9rem;line-height:1.5;color:#d8ddda}
+.rw-abzeichen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.rw-abzeichen article{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start;padding:14px;border-radius:14px;background:var(--paper);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.rw-abzeichen p{margin:0;font-size:.9rem;line-height:1.5;color:#d8ddda}
+.rw-abz{--a:var(--liga-gold);justify-self:start;padding:4px 9px;border-radius:7px;border:1px solid var(--a);color:var(--a);font:700 .78rem/1.2 var(--f-wide);white-space:nowrap}
+.rw-abz.a-sauber,.rw-abz.a-ziel{--a:var(--liga-gruen)}
+.rw-abz.a-comeback{--a:var(--liga-blau)}
+@media (max-width:900px){
+  .rw-karte-liste,.rw-abzeichen{grid-template-columns:minmax(0,1fr)}
+  .rw-abzeichen article{grid-template-columns:minmax(0,1fr);gap:8px}
+}
