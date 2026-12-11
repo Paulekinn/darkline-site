@@ -305,10 +305,6 @@
 .liga-privat h3{margin:0 0 6px;font:900 .9rem/1.1 var(--f-wide);text-transform:uppercase;color:#f2c94c}
 .liga-privat p{margin:4px 0 0}
 /* Vorschau einer Serie vor dem ersten Ergebnis */
-.liga-vorschau{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin:0}
-.liga-vorschau>div{padding:14px 16px;background:var(--scan);box-shadow:inset 3px 0 0 var(--red)}
-.liga-vorschau dt{font:500 .62rem/1.2 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:#aeb6b3}
-.liga-vorschau dd{margin:6px 0 0;font-weight:700}
 .liga-modelle{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
 .liga-modelle li{padding:7px 11px;box-shadow:inset 0 0 0 1px #3a4144;font-size:.86rem}
 .liga-sichtung{display:grid;gap:14px;padding:18px;background:var(--scan)}
@@ -691,8 +687,6 @@ a.liga-stream:hover em{color:#ff5a61}
 .liga-plaetze.gross .liga-plaetze-zeile{font-size:.74rem;grid-template-columns:minmax(44px,auto) 1fr auto}
 .liga-plaetze.gross .liga-plaetze-spur{height:9px}
 .liga-dabei.warten{background:color-mix(in srgb,var(--liga-gelb,#ffb020) 14%,#07090a);box-shadow:inset 0 0 0 1.5px var(--liga-gelb,#ffb020);color:var(--liga-gelb,#ffb020)}
-.liga-vorschau > div:has(.liga-plaetze.gross){grid-column:span 2}
-@media (max-width:640px){.liga-vorschau > div:has(.liga-plaetze.gross){grid-column:1/-1}}
 /* Rennen ohne Datum: „Termin folgt“ */
 .liga-termin-datum.offen small{font-size:.5rem;line-height:1.1;text-align:center}
 
@@ -744,3 +738,73 @@ a.liga-stream:hover em{color:#ff5a61}
   .liga-schritte-leiste .liga-schritte{gap:6px}
   .liga-schritte-leiste .liga-schritte p{display:none}
 }
+
+/* Season-Vorschau: eine Karte mit Startfeld links und Eckdaten rechts (Werte aus den Cockpit-Einstellungen) */
+.liga-season{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);background:var(--scan);box-shadow:inset 3px 0 0 var(--red)}
+.liga-season-feld{padding:18px 22px}
+.liga-season-eck{padding:18px 22px;border-left:1px solid rgba(255,255,255,.07);display:grid;align-content:start;gap:14px}
+.liga-season-klassen{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px}
+.liga-multiclass{padding:3px 8px;border:1px solid rgba(255,255,255,.28);font:700 .64rem/1.3 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:#e8ecea}
+.liga-season-zahl{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:0 0 10px}
+.liga-season-zahl b{font:900 2.2rem/1 var(--f-wide);font-variant-numeric:tabular-nums}
+.liga-season-zahl span{font:.74rem/1.3 var(--f-mono);color:#aeb6b3}
+.liga-season-balken{display:flex;height:9px;background:rgba(255,255,255,.1);margin-bottom:14px;max-width:420px}
+.liga-season-balken i{display:block;height:100%;background:var(--k)}
+.liga-season-feld .liga-plaetze.gross{margin-top:0}
+.liga-season-eck ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.liga-season-eck li{display:flex;align-items:center;gap:10px;font-weight:700;font-size:.9rem;line-height:1.3}
+.liga-season-eck li::before{content:"";flex:none;width:7px;height:7px;background:var(--red);transform:rotate(45deg)}
+.liga-season-fahrer{display:grid;gap:6px}
+.liga-season-fahrer>span:first-child{font:500 .62rem/1.2 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:#aeb6b3}
+
+/* Kalender der Season-Vorschau: große Rennkarten */
+.liga-rk-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
+.liga-rk{display:flex;flex-direction:column;background:var(--paper);min-width:0}
+.liga-rk-bild{position:relative;height:96px;background:#0b0e0f;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.liga-rk-bild img{max-width:78%;max-height:80px;object-fit:contain;opacity:.9}
+.liga-rk-nr{position:absolute;left:12px;bottom:6px;font:900 2.1rem/1 var(--f-wide);color:rgba(255,255,255,.2);font-variant-numeric:tabular-nums}
+.liga-rk:not(.mit-bild) .liga-rk-bild{height:68px}
+.liga-rk:not(.mit-bild) .liga-rk-nr{position:static;font-size:2.6rem;color:rgba(255,255,255,.14)}
+.liga-rk-streifen{display:flex;height:4px}
+.liga-rk-streifen i{flex:1;background:var(--k)}
+.liga-rk-text{display:grid;gap:5px;padding:12px 14px 14px;flex:1;align-content:start}
+.liga-rk-text h3{margin:0;font-size:1rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.liga-rk-strecke{display:flex;align-items:center;gap:7px;margin:0;font:.7rem/1.35 var(--f-mono);color:var(--muted)}
+.liga-rk-strecke .liga-flagge{flex:none;width:18px;height:auto}
+.liga-rk-extra{margin:0;font:.68rem/1.35 var(--f-mono);color:#cfd6d3}
+.liga-rk-fuss{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px}
+.liga-rk-termin{padding:3px 8px;background:rgba(255,255,255,.08);font:700 .66rem/1.3 var(--f-mono);text-transform:uppercase;color:#e8ecea}
+.liga-rk-termin.offen{background:color-mix(in srgb,var(--liga-gelb) 16%,#07090a);color:var(--liga-gelb)}
+.liga-rk-tag{font:700 .62rem/1.3 var(--f-mono);text-transform:uppercase;color:var(--liga-lila)}
+.liga-rk-klassen{margin-left:auto;font:.66rem/1.3 var(--f-mono);color:var(--muted)}
+@media (max-width:760px){
+  .liga-season{grid-template-columns:minmax(0,1fr)}
+  .liga-season-feld,.liga-season-eck{padding:16px 16px}
+  .liga-season-eck{border-left:0;border-top:1px solid rgba(255,255,255,.07)}
+  .liga-rk:not(.mit-bild) .liga-rk-bild{height:auto;justify-content:flex-start;padding:10px 14px 0}
+  .liga-rk:not(.mit-bild) .liga-rk-nr{font-size:1.7rem}
+}
+
+/* Season-Vorschau und Rennkarten: runder und ruhiger als die übrigen Blöcke (Ecken, weiche Chips, normale Schrift statt Mono-Großbuchstaben) */
+.liga-season{border-radius:14px;box-shadow:none;border:1px solid rgba(255,255,255,.08);overflow:hidden}
+.liga-season-eck{border-left-color:rgba(255,255,255,.08)}
+.liga-season .liga-klassenchip,.liga-rk .liga-klassenchip{border-left:0;border-radius:7px;padding:4px 10px;background:color-mix(in srgb,var(--k) 16%,transparent);font:600 .78rem/1.2 var(--f-wide);text-transform:none;letter-spacing:0}
+.liga-multiclass{border-radius:7px;padding:4px 10px;border-color:rgba(255,255,255,.22);font:600 .78rem/1.2 var(--f-wide);text-transform:none;letter-spacing:0}
+.liga-season-zahl b{font:700 2rem/1 var(--f-wide)}
+.liga-season-zahl span{font:500 .9rem/1.3 var(--f-wide);color:#aeb6b3}
+.liga-season-balken{height:10px;border-radius:5px;overflow:hidden}
+.liga-season .liga-plaetze-zeile{font:600 .82rem/1 var(--f-wide);letter-spacing:0;text-transform:none}
+.liga-season .liga-plaetze-spur{height:7px;border-radius:4px}
+.liga-season .liga-plaetze-spur i{border-radius:4px}
+.liga-season .liga-plaetze-zahl{font-weight:500;color:#aeb6b3}
+.liga-season-eck li{font-weight:500;font-size:.92rem}
+.liga-season-eck li::before{width:6px;height:6px;border-radius:50%;transform:none}
+.liga-season-fahrer>span:first-child{font:500 .8rem/1.2 var(--f-wide);letter-spacing:0;text-transform:none}
+.liga-rk{border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+.liga-rk-nr{font-weight:700}
+.liga-rk-text h3{font-weight:700}
+.liga-rk-strecke,.liga-rk-extra,.liga-rk-klassen{font:500 .8rem/1.4 var(--f-wide)}
+.liga-rk-termin{border-radius:7px;padding:4px 10px;font:600 .76rem/1.2 var(--f-wide);text-transform:none}
+.liga-rk-tag{font:600 .76rem/1.2 var(--f-wide);text-transform:none}
+.liga-rk-strecke .liga-flagge{border-radius:2px}
+.liga-modelle li{border-radius:7px}

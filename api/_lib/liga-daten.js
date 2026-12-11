@@ -415,10 +415,13 @@ async function katalogVoll(frisch) {
   if (!frisch && katalogCache.wert && katalogCache.bis > Date.now()) return katalogCache.wert;
   const [serienRoh, rennenRoh, eigeneStrecken, importiert, einstellungen] = await Promise.all([ordner(`${WURZEL}serien/`), ordner(`${WURZEL}rennen/`), ordner(`${WURZEL}strecken/`), leseJson(STRECKEN_IMPORT), leseJson(`${WURZEL}einstellungen.json`)]);
   const strecken = streckenZusammen(eigeneStrecken, importiert || []);
-  // Streckenkarte direkt am Rennen, damit jede Ansicht sie ohne weiteren Abruf zeigen kann
+  // Streckenkarte und Eckdaten der Strecke (Land, Variante, Länge aus dem Cockpit) direkt am Rennen,
+  // damit jede Ansicht sie ohne weiteren Abruf zeigen kann
   const rennen = hinweiseAnhaengen(rennenRoh.map((r) => {
     const s = r.streckeId && strecken.find((x) => x.id === r.streckeId);
-    return s && s.kartenVersion ? { ...r, streckenBild: { k: `strecke-${s.id}`, v: s.kartenVersion } } : r;
+    if (!s) return r;
+    const info = { land: s.land || "", variante: s.variante || "", laengeKm: s.laengeKm || null };
+    return { ...r, streckenInfo: info, ...(s.kartenVersion ? { streckenBild: { k: `strecke-${s.id}`, v: s.kartenVersion } } : {}) };
   }), strecken);
   // Reihenfolge aus dem Cockpit (Einstellung „serienReihenfolge“); Serien, die dort fehlen, folgen in bisheriger Reihenfolge.
   const reihe = Array.isArray((einstellungen || {}).serienReihenfolge) ? einstellungen.serienReihenfolge : [];

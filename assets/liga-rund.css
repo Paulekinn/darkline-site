@@ -1,0 +1,63 @@
+/* Ligaseite im runden Stil: abgerundete Karten mit feinem Rahmen, weiche Chips und die normale Schrift für kleine
+   Beschriftungen statt Mono-Großbuchstaben. Große Überschriften, Zahlen in Tabellen und die roten Knöpfe bleiben.
+   Wird nur von liga.html geladen, nach liga.css. Fahrerbereich und Cockpit bleiben unberührt. */
+:root{--r-karte:14px;--r-chip:7px;--r-knopf:9px;--rahmen:1px solid rgba(255,255,255,.08)}
+
+/* Karten und Flächen */
+.liga-poster,.liga-feature,.liga-termin,.liga-schritte li,.liga-karte,.liga-rennkarte,.liga-regel-klasse,.liga-leer,
+.liga-sichtung,.liga-privat,.liga-bericht,.liga-fk,.liga-ausgabe,.liga-archiv-zeile,.liga-scroll,.liga-kachel,
+.liga-vorlaeufig-hinweis,.liga-sichtung-strecken li{border-radius:var(--r-karte);overflow:hidden}
+.liga-termin,.liga-schritte li,.liga-rennkarte,.liga-ausgabe,.liga-archiv-zeile,.liga-sichtung,.liga-privat{border:var(--rahmen)}
+.liga-kachel,.liga-sichtung-strecken li,.liga-vorlaeufig-hinweis{border-radius:10px}
+.liga-feature{border-radius:var(--r-karte)}
+
+/* Farbige Randbalken werden zu feinen Rahmen in der Akzentfarbe, die Farbe bleibt als Fläche */
+.liga-regel-klasse{border-left:0;border:1px solid color-mix(in srgb,var(--k) 45%,transparent)}
+.liga-bericht{border-left:0;border:1px solid color-mix(in srgb,var(--s,var(--red)) 40%,transparent)}
+.liga-archiv-zeile{border-left:var(--rahmen);box-shadow:inset 4px 0 0 var(--s)}
+.liga-privat{box-shadow:none;border-color:color-mix(in srgb,#f2c94c 40%,transparent)}
+.liga-sichtung.laeuft{box-shadow:none;border-color:color-mix(in srgb,#2fbf71 45%,transparent)}
+.liga-ausgabe{border-top:var(--rahmen);box-shadow:inset 0 3px 0 var(--liga-gold)}
+.liga-scroll{border:var(--rahmen);border-bottom:var(--rahmen)}
+.liga-termin-datum{border-radius:0}
+.liga-countdown span{border-radius:10px}
+.liga-punktetafel div{border-radius:8px}
+
+/* Knöpfe: rund statt schräg */
+.liga-mini,.liga-melden,.liga-dabei,.liga-zu{border-radius:var(--r-knopf);transform:none}
+.liga-tabs button{border-radius:10px;border-bottom:0;box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--k) 45%,transparent)}
+.liga-ansicht button,.liga-bericht-wahl button{border-radius:8px;transform:none}
+
+/* Abzeichen und Chips */
+.liga-art{border-radius:var(--r-chip);transform:none}
+.liga-kat,.liga-pill,.liga-klassenchip,.liga-vorlaeufig,.liga-feature-dabei,.liga-pill-stream,.liga-fk-klasse,.liga-bericht-klasse{border-radius:var(--r-chip)}
+.liga-kat,.liga-pill,.liga-vorlaeufig,.liga-feature-dabei{font-family:var(--f-wide);font-weight:600;font-size:.74rem;letter-spacing:0;text-transform:none;padding:4px 9px}
+.liga-klassenchip{border-left:0;padding:4px 10px;background:color-mix(in srgb,var(--k) 16%,transparent);font:600 .78rem/1.2 var(--f-wide);text-transform:none;letter-spacing:0}
+.liga-fk-klasse{transform:none}
+
+/* Kleine Beschriftungen: normale Schrift statt Mono-Großbuchstaben */
+.liga-fakten span,.liga-band-titel,.liga-poster-daten dt,.liga-countdown small,.liga-kachel span,.liga-fk-rating span,
+.liga-fk-zahlen dt,.liga-ausgabe h3,.liga-folgt,.liga-ausgaben.breit details summary,.liga-feature p.liga-feature-serie{
+  font-family:var(--f-wide);font-weight:500;letter-spacing:0;text-transform:none}
+.liga-fakten span,.liga-band-titel,.liga-folgt{font-size:.82rem}
+.liga-poster-daten dt,.liga-kachel span,.liga-fk-rating span,.liga-fk-zahlen dt,.liga-countdown small{font-size:.74rem}
+.liga-ausgabe h3,.liga-feature p.liga-feature-serie{font-size:.8rem;font-weight:600}
+.liga-termin-datum small{font:600 .7rem/1 var(--f-wide);text-transform:none}
+.liga-termin-text small,.liga-rk-strecke{font-family:var(--f-wide);font-size:.78rem}
+.liga-tabelle th{font-family:var(--f-wide);font-size:.76rem;letter-spacing:0;text-transform:none}
+.liga-tabs button small{font-family:var(--f-wide)}
+.liga-plaetze-zeile{font:600 .78rem/1 var(--f-wide);letter-spacing:0;text-transform:none}
+.liga-plaetze-spur,.liga-plaetze-spur i{border-radius:4px}
+.liga-feature p.liga-feature-ablauf{font-family:var(--f-wide);font-size:.8rem;letter-spacing:0}
+/* Kurzinfo rechts neben den Abschnittsüberschriften („4 aktiv“, „Alle Serien“) */
+#liga-main .doc-meta{font-family:var(--f-wide);font-weight:500;font-size:.82rem;letter-spacing:0;text-transform:none}
+/* Weitere kleine Texte der Serienseite: Namen, Strecken, Hinweise in der normalen Schrift */
+.liga-karte-name small,.liga-legende,.liga-strecke small,.liga-sieger,.liga-tk-status,.liga-tk-weitere,.liga-bericht h3 small,
+.liga-bericht-podium,.liga-fk-name small,.liga-fk-hinweis,.liga-renninfo,.liga-rk-strecke{font-family:var(--f-wide);letter-spacing:0}
+.liga-bericht h3 small{font-weight:500}
+.liga-fk-abzeichen span{border-radius:6px;font-family:var(--f-wide);text-transform:none;letter-spacing:0}
+.liga-fk-form i{border-radius:5px}
+.liga-regel-klasse span{font-family:var(--f-wide)}
+#liga-main .lbl,.liga-feature .lbl{font-family:var(--f-wide);font-weight:500;letter-spacing:0;text-transform:none;font-size:.8rem}
+/* Große Knöpfe im Seitenkopf („Zum Fahrerbereich“, „Discord beitreten“) */
+#liga-main .hbtn,#fa-main .hbtn{border-radius:var(--r-knopf)}

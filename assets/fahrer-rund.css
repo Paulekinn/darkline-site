@@ -1,0 +1,33 @@
+/* Fahrer- und Teamseiten im runden Stil, passend zur Ligaseite (liga-rund.css): runde Karten mit feinem Rahmen,
+   weiche Chips, runde Bilder und die normale Schrift für kleine Beschriftungen. Große Überschriften bleiben.
+   Wird von fahrer.html und teams.html nach fahrer.css geladen. */
+
+/* Kacheln und Listen */
+.fa-l-kachel,.fa-t-kachel,.fa-erfolge li{border-radius:var(--r-karte);border:var(--rahmen);overflow:hidden}
+.fa-l-kachel{border-left:var(--rahmen);box-shadow:inset 4px 0 0 var(--red)}
+.fa-t-mitglieder .fa-l-kachel{box-shadow:inset 4px 0 0 var(--s)}
+.fa-erfolge li{border-left:var(--rahmen);box-shadow:inset 4px 0 0 var(--scan)}
+.fa-erfolge li.p1{box-shadow:inset 4px 0 0 var(--liga-gold)}
+.fa-erfolge li.p2{box-shadow:inset 4px 0 0 var(--liga-silber)}
+.fa-erfolge li.p3{box-shadow:inset 4px 0 0 var(--liga-bronze)}
+
+/* Bilder: abgerundet statt schräg geschnitten */
+.fa-avatar,.fa-l-bild,.fa-t-ava{clip-path:none;border-radius:12px}
+.fa-t-ava{border-radius:9px}
+.fa-avatar{border-radius:var(--r-karte)}
+
+/* Suche und Sortierung */
+.fa-l-suche{border-radius:var(--r-knopf)}
+.fa-l-sort button{border-radius:8px;font-family:var(--f-wide);text-transform:none;letter-spacing:0;font-size:.82rem}
+
+/* Abzeichen: Startnummer, Teamkürzel, Serie */
+.fa-nummer,.fa-l-team,.fa-t-kz{border-radius:var(--r-chip);transform:none}
+.fa-nummer{border-radius:10px}
+.fa-l-serie{border-radius:6px;border-color:color-mix(in srgb,var(--s) 55%,transparent);background:color-mix(in srgb,var(--s) 12%,transparent);font-family:var(--f-wide);text-transform:none;letter-spacing:0;font-size:.72rem;padding:3px 8px}
+.fa-form li{border-radius:8px}
+
+/* Kleine Beschriftungen in der normalen Schrift */
+.fa-meta,.fa-zahlen span,.fa-l-text small,.fa-t-namen,.fa-erfolge small,.fa-form small,.fa-l-zahlen-k{font-family:var(--f-wide);letter-spacing:0;text-transform:none}
+.fa-zahlen span{font-size:.78rem;font-weight:500}
+.fa-meta{font-weight:500}
+#fa-main .doc-meta,#fa-main .lbl{font-family:var(--f-wide);font-weight:500;font-size:.82rem;letter-spacing:0;text-transform:none}

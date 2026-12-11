@@ -544,19 +544,38 @@
     const klassen = s.ohneKlassen ? "" : (s.klassen || []).map((k) => `<span class="liga-klassenchip ${farbe(k)}">${esc(k.name)}</span>`).join("");
     const fzKlassen = (s.fahrzeugklassen || []).map((k) => `<span class="liga-klassenchip" style="--k:${window.LigaKarte.fahrzeugFarbe(k)}">${esc(k)}</span>`).join("");
     const anmeldung = s.status === "geplant" ? (s.aufAnfrage ? "Folgt, nur auf Anfrage" : "Folgt") : s.status === "beendet" ? "Beendet" : s.anmeldungOffen === false ? "Geschlossen" : s.aufAnfrage ? "Auf Anfrage" : "Offen";
-    const daten = [
-      ["Anmeldung", esc(anmeldung)],
-      ["Umfang", esc(event ? "Einzelrennen" : `${s.rennenGesamt} Rennen${s.gewerteteRennen < s.rennenGesamt ? `, beste ${s.gewerteteRennen} zählen` : ""}`)],
-      angemeldetText(s.id, true) ? ["Angemeldet", esc(angemeldetText(s.id, true))] : null,
-      plaetzeHtml(s) ? ["Plätze je Klasse", plaetzeHtml(s, true)] : null,
-      fzKlassen ? [(s.fahrzeugklassen || []).length > 1 ? "Fahrzeugklassen" : "Fahrzeugklasse", `<span class="liga-poster-klassen">${fzKlassen}</span>`] : null,
-      klassen ? ["Fahrerklassen", `<span class="liga-poster-klassen">${klassen}</span>`] : null,
+    // Kalender: alle eingetragenen Rennen der Serie, auch ohne Datum
+    const eigene = rennen.filter((r) => r.serie === s.id && r.status !== "abgesagt").sort((a, b) => `${a.datum || "9"} ${a.startzeit || ""}`.localeCompare(`${b.datum || "9"} ${b.startzeit || ""}`));
+    // Eckdaten, die für alle Rennen gleich eingestellt sind, stehen einmal oben. Weicht ein Rennen ab, steht der Wert nur auf den Rennkarten.
+    const gemeinsam = (f) => { const w = [...new Set(eigene.map(f))]; return w.length === 1 ? w[0] : ""; };
+    const start = gemeinsam((r) => r.startzeit || "");
+    const ablauf = gemeinsam(ablaufText);
+    const wetter = gemeinsam((r) => r.wetter || "");
+    const multi = (s.fahrzeugklassen || []).length > 1;
+    const eckdaten = [
+      ["flag", event ? "Einzelrennen" : `${s.rennenGesamt} Rennen${s.gewerteteRennen < s.rennenGesamt ? `, beste ${s.gewerteteRennen} zählen` : ""}`],
+      start ? ["uhr", `Start ${start} Uhr`] : null,
+      ablauf ? ["stopp", ablauf] : null,
+      wetter ? ["wetter", wetter] : null,
+      // „Offen“ zeigt schon der Status über der Karte, alles andere (auf Anfrage, geschlossen …) steht hier.
+      anmeldung !== "Offen" ? ["schloss", `Anmeldung: ${anmeldung}`] : null,
     ].filter(Boolean);
+    const kopf = `${multi ? '<span class="liga-multiclass" title="Mehrere Fahrzeugklassen fahren gemeinsam, gewertet wird je Klasse">Multiclass</span>' : ""}${fzKlassen}`;
+    const karte = `<div class="liga-season">
+      <div class="liga-season-feld">
+        ${kopf ? `<div class="liga-season-klassen">${kopf}</div>` : ""}
+        ${startfeldHtml(s, eigene)}
+      </div>
+      <div class="liga-season-eck">
+        <ul>${eckdaten.map(([icon, t]) => `<li class="i-${icon}">${esc(t)}</li>`).join("")}</ul>
+        ${klassen ? `<div class="liga-season-fahrer"><span>Fahrerklassen</span><span class="liga-poster-klassen">${klassen}</span></div>` : ""}
+      </div>
+    </div>`;
     // Gilt die automatische Liste einer Fahrzeugklasse, reicht die Klasse: welche Autos dazugehören, gibt iRacing vor.
     // Nur eine von Hand eingeschränkte Auswahl wird aufgelistet.
     const modelle = (s.modelle || []).length && !(s.modelleKlassen || []).length ? `<h3 class="liga-regel-titel">Fahrzeuge zur Wahl (${s.modelle.length})</h3><ul class="liga-modelle">${s.modelle.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "";
     const privat = s.aufAnfrage ? `<div class="liga-privat"><h3>Private Season</h3><p>Die Teilnahme ist nur nach Freigabe durch die Rennleitung möglich. Stelle eine Beitrittsanfrage, du bekommst die Entscheidung per Discord-Nachricht.</p>${s.voraussetzungen ? `<p><b>Voraussetzungen:</b> ${esc(s.voraussetzungen)}</p>` : ""}</div>` : "";
-    einfuegen(abschnitt(event ? "Das Event" : "Die Season", STATUS[s.status] || "", "", `<dl class="liga-vorschau">${daten.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join("")}</dl>${privat}${modelle}`));
+    einfuegen(abschnitt(event ? "Das Event" : "Die Season", STATUS[s.status] || "", "", `${karte}${privat}${modelle}`));
 
     // Sichtung: Zeitraum und Strecken sind öffentlich, die Werte der Fahrer nicht.
     if (s.einstufungArt === "sichtung" && !s.ohneKlassen && s.sichtungVon && (s.sichtungStrecken || []).length) {
@@ -571,10 +590,8 @@
       </div>`));
     }
 
-    // Kalender: alle eingetragenen Rennen der Serie, auch ohne Datum
-    const eigene = rennen.filter((r) => r.serie === s.id && r.status !== "abgesagt").sort((a, b) => `${a.datum || "9"} ${a.startzeit || ""}`.localeCompare(`${b.datum || "9"} ${b.startzeit || ""}`));
     einfuegen(abschnitt(event ? "Termin" : "Kalender", eigene.length ? `${eigene.length} ${eigene.length === 1 ? "Termin" : "Termine"}` : "Termine folgen", "", eigene.length
-      ? `<div class="liga-termine">${eigene.map((r) => terminZeile(r, s)).join("")}</div>`
+      ? `<div class="liga-rk-liste">${eigene.map((r, i) => rennKarte(r, s, i, { start, ablauf, wetter })).join("")}</div>`
       : `<p class="liga-hinweis">Die Termine werden hier und im Discord angekündigt.</p>`));
 
     if (s.status === "laeuft") einfuegen(abschnitt("Ergebnisse", "In Vorbereitung", "", '<p class="liga-hinweis">Nach dem ersten Rennen stehen hier Tabellen, Rennberichte und Fahrerkarten.</p>'));
@@ -694,6 +711,66 @@
           // Geplante Serien haben noch keine Tabelle: der Link zur Serie wird der Hauptknopf.
           ? `<a class="liga-melden zweit" href="${serienLink(s)}">${s.typ === "event" ? "Infos" : "Details"}</a>${serienAktion(s)}`
           : `${serienAktion(s)}<a class="liga-mini zweit" href="${serienLink(s)}">${s.typ === "event" ? "Infos" : hatErgebnis(s) ? "Tabelle" : "Details"}</a>`}</div>
+      </div>
+    </article>`;
+  }
+
+  const ablaufText = (r) => [r.training && `Training ${r.training}`, r.qualifying && `Quali ${r.qualifying}`, r.renndauer && `Rennen ${r.renndauer}`].filter(Boolean).join(" · ");
+  const kmText = (km) => (km ? `${(+km).toFixed(1).replace(".", ",")} km` : "");
+
+  // Startfeld der Season-Vorschau: belegte Plätze groß, darunter ein Balken je Fahrzeugklasse (Grenzen aus dem Cockpit).
+  // Ohne Klassengrenzen zählt die Startplatz-Zahl der Rennen, ohne beides nur die Zahl der Anmeldungen.
+  function startfeldHtml(s, eigene) {
+    const z = anmeldeZahlen[s.id] || {};
+    const grenzen = s.klassenPlaetze || {};
+    const fz = s.fahrzeugklassen || [];
+    const begrenzt = fz.filter((k) => grenzen[k] > 0);
+    const alleBegrenzt = fz.length > 0 && begrenzt.length === fz.length;
+    const plaetzeRennen = Math.max(0, ...eigene.map((r) => +r.plaetze || 0));
+    const gesamt = alleBegrenzt ? begrenzt.reduce((t, k) => t + grenzen[k], 0) : plaetzeRennen;
+    const belegung = z.belegung || {};
+    const belegt = Object.keys(belegung).length ? Object.values(belegung).reduce((t, b) => t + (b.belegt || 0), 0) : z.gesamt || 0;
+    const warten = Object.values(belegung).reduce((t, b) => t + (b.warteliste || 0), 0);
+    const vorAnmeldung = s.status === "geplant";
+    const zahl = vorAnmeldung
+      ? (gesamt ? `<b>${gesamt}</b><span>Startplätze</span>` : "")
+      : `<b>${belegt}</b><span>${gesamt ? `von ${gesamt} Plätzen belegt` : "Fahrer angemeldet"}${warten ? ` · ${warten} auf der Warteliste` : ""}</span>`;
+    // Gesamtbalken in Klassenfarben, nur wenn jede Klasse eine Grenze hat (sonst fehlt die Summe)
+    const balken = !vorAnmeldung && alleBegrenzt && fz.length > 1
+      ? `<div class="liga-season-balken" aria-hidden="true">${begrenzt.map((k) => `<i style="--k:${window.LigaKarte.fahrzeugFarbe(k)};width:${Math.min(100, ((belegung[k] || {}).belegt || 0) / gesamt * 100)}%"></i>`).join("")}</div>`
+      : "";
+    return `${zahl ? `<p class="liga-season-zahl">${zahl}</p>` : ""}${balken}${plaetzeHtml(s, true)}`;
+  }
+
+  // Rennkarte im Kalender der Season-Vorschau: Streckenbild, Strecke mit Land und Länge, Termin und Klassen.
+  // gemeinsam: Werte, die schon oben in der Season-Karte stehen und hier nur bei Abweichung erscheinen.
+  function rennKarte(r, s, i, gemeinsam) {
+    const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(r.datum || "");
+    const tag = d ? `${WOCHENTAGE[new Date(Date.UTC(+d[1], +d[2] - 1, +d[3])).getUTCDay()]} ${d[3]}.${d[2]}.` : "";
+    const zeit = r.startzeit && r.startzeit !== gemeinsam.start ? `${r.startzeit} Uhr` : "";
+    const termin = d ? [tag, zeit].filter(Boolean).join(" · ") : `Termin folgt${zeit ? ` · ${zeit}` : ""}`;
+    const info = r.streckenInfo || {};
+    const name = String(r.strecke || "").split(" · ")[0];
+    const variante = info.variante || String(r.strecke || "").split(" · ").slice(1).join(" · ");
+    const flagge = info.land && window.LigaFlaggen ? window.LigaKarte.flagge(info.land) : "";
+    // Den Streckennamen nur nennen, wenn er nicht schon im Titel steht („Runde 1 · Spa-Francorchamps“)
+    const imTitel = name.split(/\s+/).some((w) => w.length > 4 && String(r.titel || "").toLowerCase().includes(w.toLowerCase()));
+    const zeile = [imTitel ? "" : name, info.land && window.LigaFlaggen ? window.LigaFlaggen.name(info.land) : "", variante, kmText(info.laengeKm)].filter(Boolean).map(esc).join(" · ");
+    // Fahrzeuge: eigene Angabe am Rennen geht vor, sonst gelten die Klassen der Season
+    const fz = s.fahrzeugklassen || [];
+    const eigeneFz = String(r.fahrzeuge || "").trim();
+    const klassen = eigeneFz ? fz.filter((k) => eigeneFz.toLowerCase().includes(k.toLowerCase())) : fz;
+    // Nummer aus dem Titel („Runde 2 · …“), damit sie auch stimmt, wenn ein Rennen ohne Termin ans Ende rutscht
+    const nr = +((/^(?:runde|rennen|lauf|round|race)\s*(\d{1,2})\b/i.exec(String(r.titel || "")) || [])[1] || 0) || i + 1;
+    const extra = [ablaufText(r) !== gemeinsam.ablauf ? ablaufText(r) : "", r.wetter && r.wetter !== gemeinsam.wetter ? r.wetter : ""].filter(Boolean);
+    return `<article class="liga-rk${r.streckenBild ? " mit-bild" : ""}">
+      <div class="liga-rk-bild">${r.streckenBild ? `<img src="api/liga?r=bild&k=${encodeURIComponent(r.streckenBild.k)}&v=${encodeURIComponent(r.streckenBild.v)}" alt="Streckenkarte ${esc(name)}" loading="lazy">` : ""}<span class="liga-rk-nr" aria-hidden="true">${String(nr).padStart(2, "0")}</span></div>
+      ${klassen.length ? `<div class="liga-rk-streifen" aria-hidden="true">${klassen.map((k) => `<i style="--k:${window.LigaKarte.fahrzeugFarbe(k)}"></i>`).join("")}</div>` : ""}
+      <div class="liga-rk-text">
+        <h3>${esc(r.titel || name)}</h3>
+        ${zeile ? `<p class="liga-rk-strecke">${flagge}<span>${zeile}</span></p>` : ""}
+        ${extra.length ? `<p class="liga-rk-extra">${extra.map(esc).join(" · ")}</p>` : ""}
+        <div class="liga-rk-fuss"><span class="liga-rk-termin${d ? "" : " offen"}">${esc(termin)}</span>${r.sichtung ? '<span class="liga-rk-tag">Sichtung</span>' : ""}<span class="liga-rk-klassen">${esc(eigeneFz || klassen.join(" · "))}</span></div>
       </div>
     </article>`;
   }
