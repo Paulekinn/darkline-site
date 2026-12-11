@@ -624,6 +624,16 @@ a.liga-stream:hover em{color:#ff5a61}
 .liga-stream.suche a.liga-suche-knopf:focus-visible{outline:2px solid #c9a8ff;outline-offset:2px}
 @media (max-width:640px){.liga-stream em,.liga-stream.suche a{margin-left:0}}
 @media (prefers-reduced-motion:reduce){.liga-stream.live i{animation:none}}
+/* Handy: Liga-Navigation in einer wischbaren Zeile statt drei umgebrochenen, der Broadcaster-Aufruf ohne Begleitsatz.
+   Die Aufklappmenüs bleiben bedienbar, weil ihre Liste am Handy fest positioniert ist und nicht abgeschnitten wird. */
+@media (max-width:640px){
+  .bar nav.liga-nav .wrap{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .bar nav.liga-nav .wrap::-webkit-scrollbar{display:none}
+  .bar nav.liga-nav a.liga-nav-regeln{margin-right:0}
+  .liga-stream.suche .wrap{padding-block:7px;gap:6px 10px}
+  .liga-stream.suche .wrap>span:not(.liga-suche-tag){display:none}
+  .liga-stream.suche a.liga-suche-knopf{padding:5px 10px;font-size:.66rem}
+}
 .liga-kopf .photo{-webkit-mask-image:linear-gradient(180deg,#000 62%,transparent);mask-image:linear-gradient(180deg,#000 62%,transparent)}
 
 /* Kopfbereich in Bewegung: Das Titelbild blendet ein, beim Laden gleiten die Inhalte nacheinander herein.

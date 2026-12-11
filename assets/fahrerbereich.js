@@ -255,6 +255,7 @@
         <dl class="fb-fakten">${fakt("Training", r.training)}${fakt("Qualifying", r.qualifying)}${fakt("Rennen", r.renndauer)}${fakt("Wetter", r.wetter)}</dl>
       </div>
       <ul class="fb-renntag-liste">${RENNTAG_LISTE.map(([k, t]) => `<li><label><input type="checkbox" data-haken="${k}" data-rennen="${esc(r.id)}"${haken[k] ? " checked" : ""}> ${esc(t)}</label></li>`).join("")}</ul>
+      <p class="fb-profil-link"><button type="button" class="fb-knopf zweit" data-rennen-oeffnen="${esc(r.id)}">Briefing und Starterliste</button></p>
     </section>`;
   }
 
@@ -368,7 +369,7 @@
       </ul></section>`;
     return `<div class="fb-raster">
       <div class="fb-haupt-spalte"><div class="fb-pkarten">${nummer}${iracing}${oeffentlich}${verknuepfungen}</div></div>
-      <aside class="fb-seiten-spalte"><section class="fb-panel"><h3>Deine Lizenz</h3>${lizenz(p, bild)}</section>${kalenderPanel()}</aside>
+      <aside class="fb-seiten-spalte">${kalenderPanel()}</aside>
     </div>`;
   }
 
@@ -391,22 +392,15 @@
     const o = stand.fahrer.oeffentlich;
     return o && o.bild && stand.fahrer.pid ? window.LigaKarte.avatarVon(stand.fahrer.pid, o.bild) : "";
   }
-  const { rang, klassenFarbe, werte: wertZeilen } = window.LigaKarte;
+  const { rang, klassenFarbe } = window.LigaKarte;
 
   function meineKarte(k) {
     const ziel = k.pid ? `/fahrer?id=${encodeURIComponent(k.pid)}` : `/liga?serie=${encodeURIComponent(k.serie)}#fahrer/${encodeURIComponent(k.klasseId)}/${encodeURIComponent(k.name)}`;
     return `<a class="liga-fk ${klassenFarbe(k)} ${rang(k.karte.rating)}" href="${esc(ziel)}" aria-label="Dein Fahrerprofil in ${esc(k.serieName)} öffnen">${window.LigaKarte.inhalt({ ...k, profil: stand.fahrer.oeffentlich })}</a>`;
   }
 
-  function kartenBereich(name) {
+  function kartenBereich() {
     const karten = stand.meineKarten || [];
-    if (!karten.length) {
-      return `<div class="liga-fk r-offen fb-platzhalter">
-        <div class="liga-fk-kopf"><div class="liga-fk-rating"><b>–</b><span>Noch keine Wertung</span></div></div>
-        <div class="liga-fk-fahrer">${eigenesBild() ? `<img class="liga-fk-avatar" src="${esc(eigenesBild())}" alt="" width="48" height="48">` : ""}<div class="liga-fk-name"><strong>${esc(name)}</strong><small>Deine Fahrerkarte entsteht nach deinem ersten gewerteten Rennen.</small></div></div>
-        ${wertZeilen({})}
-      </div>`;
-    }
     const k = karten[Math.min(karteWahl, karten.length - 1)];
     const wahl = karten.length > 1 ? `<div class="fb-karten-wahl" role="group" aria-label="Serie der Fahrerkarte wählen">${karten.map((x, i) => `<button type="button" data-karte-wahl="${i}" aria-pressed="${x === k}">${esc(x.serieName)}</button>`).join("")}</div>` : "";
     return `${meineKarte(k)}${wahl}`;
@@ -468,9 +462,9 @@
           ${einladungsCode ? '<p class="fb-meldung gut">Du wurdest in ein Team eingeladen. Melde dich an, dann kannst du beitreten.</p>' : ""}
           <ul class="fb-vorteile">
             <li><b>Registrieren</b><span>Startnummer sichern, auch ohne Season</span></li>
-            <li><b>Rennen</b><span>Alle Termine deiner Serien auf einen Blick</span></li>
+            <li><b>Übersicht</b><span>Nächster Start und offene Aufgaben auf einen Blick</span></li>
             <li><b>Anmeldung</b><span>Für Serien und einzelne Rennen mit einem Klick</span></li>
-            <li><b>Fahrerkarte</b><span>Dein Rating, deine Werte, deine Abzeichen</span></li>
+            <li><b>Profil</b><span>Nummer, iRacing-Daten und Fahrerkarte an einem Ort</span></li>
           </ul>
           <div class="fb-held-fuss"><a class="fb-knopf" href="/api/discord-login?ziel=liga">Mit Discord anmelden</a><span>Dafür musst du auf unserem <a href="/discord">Discord-Server</a> sein.</span></div>
         </div>
@@ -671,8 +665,12 @@
     return `<div class="fb-kacheln">${serien}${kommend}${community}</div>`;
   }
 
-  function fahrerkartePanel(name) {
-    return `<section class="fb-panel fb-karte-panel"><h3>Deine Fahrerkarte</h3><div class="fb-held-karte">${kartenBereich(name)}</div></section>`;
+  // Mit Wertung die Fahrerkarte, vorher die Lizenz. Eine leere Karte mit Strichen wirkte kaputt.
+  function fahrerkartePanel() {
+    if ((stand.meineKarten || []).length) return `<section class="fb-panel fb-karte-panel"><h3>Deine Fahrerkarte</h3><div class="fb-held-karte">${kartenBereich()}</div></section>`;
+    const p = stand.fahrer.profil;
+    if (!p) return "";
+    return `<section class="fb-panel"><h3>Deine Lizenz</h3>${lizenz(p, eigenesBild())}<p class="fb-klein">Nach deinem ersten gewerteten Rennen bekommst du hier deine Fahrerkarte mit Rating und Werten.</p></section>`;
   }
 
   // Auf dem Handy ist die Reiterleiste wischbar: Der aktive Reiter soll dabei sichtbar bleiben.
@@ -706,9 +704,11 @@
     }
     if (ansicht === "uebersicht") {
       const erste = erstePanel();
-      main.innerHTML = rahmen(`${einladungPanel()}${erste}${aufgaben(!!erste)}${renntagPanel()}<div class="fb-raster">
-        <div class="fb-haupt-spalte">${naechsterStart()}${kacheln()}</div>
-        <aside class="fb-seiten-spalte">${fahrerkartePanel(f.profil ? f.profil.iracingName : f.name)}${(() => { const r = stand.rennen.find((x) => x.ich && x.status !== "abgesagt"); return r ? feldPanel(r, true) : ""; })()}${kalenderPanel()}</aside>
+      // Am Renntag steht der Renntag-Kasten an der Stelle des nächsten Starts, nicht zusätzlich.
+      const renntag = renntagPanel();
+      main.innerHTML = rahmen(`${einladungPanel()}${erste}${aufgaben(!!erste)}<div class="fb-raster">
+        <div class="fb-haupt-spalte">${renntag || naechsterStart()}${kacheln()}</div>
+        <aside class="fb-seiten-spalte">${fahrerkartePanel()}${(() => { const r = stand.rennen.find((x) => x.ich && x.status !== "abgesagt"); return r ? feldPanel(r, true) : ""; })()}${kalenderPanel()}</aside>
       </div>`);
       uhrwerk();
       return;
@@ -735,7 +735,6 @@
     }
     main.innerHTML = rahmen(`
       <div class="fb-unterleiste">${filterChips()}<button type="button" class="fb-abmelden" data-ansicht="community">＋ Eigenes Rennen vorschlagen</button></div>
-      ${renntagPanel()}
       <div class="fb-raster">
         <div class="fb-haupt-spalte">
           ${haupt ? hauptRennen(haupt) : `<p class="fb-leer">${esc(leerText)}</p>`}
@@ -1011,12 +1010,14 @@
       : stand.g61.gemeldet ? ["warte", "Gemeldet. Die Rennleitung gibt dich in Garage 61 frei."]
       : ["", registriert ? `Dort sehen wir deine Runden, etwa für die Sichtung. Die Rennleitung gibt den Beitritt frei. Dein Name in Garage 61 muss zu deinem Profil passen: ${stand.fahrer.profil.iracingName}.` : "Geht nach der Registrierung."];
     const inSeason = stand.serien.some((s) => s.ich);
-    const schritt = (klasse, titel, text, knopf) => `<li class="${klasse}"><b>${esc(titel)}</b><span>${esc(text)}</span>${knopf || ""}</li>`;
-    return `<section class="fb-panel fb-panel-wichtig fb-erste"><h3>Deine ersten Schritte</h3>
-      <ol class="fb-schritte">
-        ${schritt(registriert ? "fertig" : "", "Als Fahrer registrieren", registriert ? `Erledigt. Deine Startnummer: #${stand.fahrer.profil.nummer}.` : "iRacing-Name, iRacing-ID und deine Startnummer. Jede Nummer gibt es nur einmal.", registriert ? "" : '<button type="button" class="fb-knopf fb-team-knopf" data-profil="1">Profil anlegen</button>')}
-        ${schritt(g61[0], "Garage-61-Team beitreten", g61[1], registriert && !g61[0] ? g61Knopf("Team beitreten") : "")}
-        ${schritt(inSeason ? "fertig" : "frei", "Season oder Event wählen", inSeason ? "Du bist in einer Season gemeldet." : "Freiwillig und jederzeit. Deine Startnummer bleibt auch ohne Season reserviert.")}
+    // Ruhige Liste wie „Zu erledigen“: Haken für erledigt, Uhr für wartend, Nummer für offen
+    const schritt = (klasse, nr, titel, text, knopf) => `<li class="${klasse}"><i aria-hidden="true">${klasse === "fertig" ? "✓" : klasse === "warte" ? "…" : nr}</i><p><b>${esc(titel)}</b><span>${esc(text)}</span></p>${knopf ? `<div class="fb-aufgabe-aktion">${knopf}</div>` : ""}</li>`;
+    const erledigt = [registriert, g61[0] === "fertig", inSeason].filter(Boolean).length;
+    return `<section class="fb-aufgaben fb-erste"><h3>Deine ersten Schritte <span>${erledigt}/3</span></h3>
+      <ol>
+        ${schritt(registriert ? "fertig" : "", 1, "Als Fahrer registrieren", registriert ? `Erledigt. Deine Startnummer: #${stand.fahrer.profil.nummer}.` : "iRacing-Name, iRacing-ID und deine Startnummer. Jede Nummer gibt es nur einmal.", registriert ? "" : '<button type="button" class="fb-knopf" data-profil="1">Profil anlegen</button>')}
+        ${schritt(g61[0], 2, "Garage-61-Team beitreten", g61[1], registriert && !g61[0] ? g61Knopf("Team beitreten") : "")}
+        ${schritt(inSeason ? "fertig" : "frei", 3, "Season oder Event wählen", inSeason ? "Du bist in einer Season gemeldet." : "Freiwillig und jederzeit. Deine Startnummer bleibt auch ohne Season reserviert.", inSeason ? "" : '<button type="button" class="fb-knopf zweit" data-ansicht="rennen">Serien ansehen</button>')}
       </ol>
     </section>`;
   }

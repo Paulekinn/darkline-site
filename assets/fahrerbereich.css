@@ -20,8 +20,6 @@
 .fb-karten-wahl button:hover{color:var(--ink)}
 .fb-karten-wahl button[aria-pressed="true"]{background:var(--ink);color:var(--black)}
 .fb-karten-wahl button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.fb-platzhalter{outline:1px dashed #3a4144;outline-offset:-1px;background:color-mix(in srgb,var(--paper) 88%,transparent)}
-.fb-platzhalter .liga-fk-name small{line-height:1.4}
 
 /* Login */
 .fb-held-login>.wrap{grid-template-columns:minmax(0,760px);padding-block:clamp(30px,5vw,60px)}
@@ -33,9 +31,10 @@
 .fb-vorteile span{font-size:.84rem;line-height:1.35;color:#c4cbc8}
 .fb-held-login .fb-knopf{padding:14px 22px;font-size:.86rem}
 
-.fb-link{all:unset;cursor:pointer;font:500 .68rem/1 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+/* Nebenaktion als unterstrichener Text, gleich aussehend wie .fb-abmelden: klar als klickbar erkennbar */
+.fb-link{all:unset;cursor:pointer;padding:4px 0;font:600 .76rem/1.2 var(--f-mono);color:#c4cbc8;text-decoration:underline;text-underline-offset:3px}
 .fb-link:hover{color:var(--ink)}
-.fb-link:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+.fb-link:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .fb-meldung{margin:12px 0 0;padding:10px 14px;font-size:.92rem;background:color-mix(in srgb,var(--liga-rot) 16%,var(--paper));border-left:4px solid var(--liga-rot)}
 .fb-meldung[hidden]{display:none}
 .fb-meldung.gut{background:color-mix(in srgb,var(--liga-gruen) 15%,var(--paper));border-left-color:var(--liga-gruen)}
@@ -99,7 +98,22 @@
 .fb-aufgaben p{flex:1 1 300px;margin:0;font-size:.9rem;line-height:1.4}
 .fb-aufgaben p a{color:var(--ink)}
 .fb-aufgabe-aktion{display:flex;flex-wrap:wrap;gap:6px}
-.fb-aufgabe-aktion .fb-knopf{padding:8px 14px;font-size:.68rem}
+.fb-aufgabe-aktion .fb-knopf{padding:8px 14px;font-size:.68rem;text-decoration:none}
+/* Erste Schritte in derselben Form, mit Status-Marke vorne */
+.fb-erste ol{display:grid;margin:0;padding:0;list-style:none}
+.fb-erste li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:9px 0;border-top:1px solid var(--rule)}
+.fb-erste li:first-child{border-top:0}
+.fb-erste li>i{flex:none;display:grid;place-items:center;width:24px;height:24px;background:var(--red);color:#fff;font:900 .78rem/1 var(--f-wide);font-style:normal;transform:skewX(-8deg)}
+.fb-erste li.fertig>i{background:var(--liga-gruen);color:#07140c}
+.fb-erste li.warte>i{background:var(--liga-gelb);color:#1a1204}
+.fb-erste li.frei>i{background:#2a2f33;color:var(--ink)}
+.fb-erste li p{flex:1 1 260px;display:grid;gap:2px}
+.fb-erste li b{font-weight:800}
+.fb-erste li span{font-size:.84rem;color:var(--muted)}
+.fb-erste li.fertig b{color:var(--muted)}
+.fb-haupt-spalte .fb-renntag{margin-top:0}
+.fb-haupt-spalte .fb-renntag-reihe:not(.ohne-zugang){grid-template-columns:repeat(2,minmax(0,1fr))}
+.fb-haupt-spalte .fb-renntag-reihe .fb-fakten{grid-column:1/-1}
 
 /* Übersicht: nächster Start kompakt, darunter Kacheln */
 .fb-start .fb-titel{font-size:clamp(1.4rem,3vw,2.1rem)}
@@ -163,10 +177,6 @@
 .fb-schritte b{font:900 .9rem/1.2 var(--f-wide);font-variation-settings:"wdth" 108;text-transform:uppercase}
 .fb-schritte span{font-size:.84rem;line-height:1.45;color:var(--muted)}
 .fb-schritte .fb-team-knopf{align-self:flex-start;margin-top:auto;padding:8px 14px;font-size:.7rem;white-space:nowrap;text-decoration:none}
-.fb-schritte li:first-child{border-color:rgba(211,18,27,.6);box-shadow:0 0 16px rgba(211,18,27,.25)}
-/* Erste Schritte: erledigt grün mit Haken, wartend gelb, freiwillig ruhig */
-.fb-erste .fb-schritte{margin-bottom:4px}
-.fb-erste .fb-schritte li:first-child:not(.fertig){border-color:rgba(211,18,27,.6)}
 .fb-schritte li.fertig{border-color:rgba(255,255,255,.12);border-top-color:#2fbf71;box-shadow:none}
 .fb-schritte li.fertig::before{content:"✓";background:#2fbf71}
 .fb-schritte li.warte{border-color:rgba(255,255,255,.12);border-top-color:#e8b923;box-shadow:none}
@@ -298,9 +308,9 @@
 .fb-ablauf li{display:flex;align-items:center;gap:8px;min-width:0;padding:9px 10px;background:color-mix(in srgb,var(--black) 74%,transparent);font:600 .68rem/1.15 var(--f-mono);color:var(--muted)}
 .fb-ablauf i{flex:none;width:11px;height:11px;border-radius:50%;background:#2a2f33;box-shadow:inset 0 0 0 1px #3a4144}
 .fb-ablauf .on{color:var(--ink)}
-.fb-ablauf .on i{background:var(--liga-gruen);box-shadow:0 0 10px rgba(63,210,119,.75)}
+.fb-ablauf .on i{background:var(--liga-gruen);box-shadow:none}
 .fb-ablauf .warte{color:var(--liga-gelb)}
-.fb-ablauf .warte i{background:var(--liga-gelb);box-shadow:0 0 10px rgba(255,176,32,.75)}
+.fb-ablauf .warte i{background:var(--liga-gelb);box-shadow:none}
 .fb-ablauf span{min-width:0;overflow-wrap:anywhere}
 
 .fb-aktion{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
@@ -340,7 +350,7 @@
 .fb-startfeld{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}
 .fb-startfeld i{height:13px;background:#22272a;transform:skewX(-14deg)}
 .fb-startfeld i.voll{background:var(--s)}
-.fb-startfeld i.ich{background:var(--liga-gruen);box-shadow:0 0 9px rgba(63,210,119,.8)}
+.fb-startfeld i.ich{background:var(--liga-gruen)}
 .fb-balken{height:7px;background:#22272a;transform:skewX(-12deg)}
 .fb-balken i{display:block;height:100%;background:var(--liga-gruen)}
 .fb-feld-eigen{margin:0;font-size:.9rem;font-weight:700}
@@ -414,7 +424,9 @@ a.fb-link{text-decoration:none}
 .fb-abmelden:hover{color:var(--ink)}
 .fb-abmelden:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .fb-abmelden[disabled]{cursor:progress;opacity:.55}
-.fb-serie-aktion .fb-knopf.fb-melden{padding:10px 14px;font-size:.72rem}
+/* In der Serienliste nur Rahmenknöpfe: Rot bleibt dem ausgewählten Rennen vorbehalten */
+.fb-serie-aktion .fb-knopf.fb-melden{padding:8px 12px;font-size:.66rem;font-weight:800;background:none;box-shadow:inset 0 0 0 1.5px var(--red);color:var(--ink)}
+.fb-serie-aktion .fb-knopf.fb-melden:hover{background:rgba(211,18,27,.18)}
 .fb-serie-aktion .fb-dabei,.fb-serie-aktion .fb-zu{padding:8px 10px;font-size:.66rem}
 
 /* Weitere Rennen als ruhige Terminliste */
