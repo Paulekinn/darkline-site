@@ -80,7 +80,7 @@
   const kachel = (art, titel, name, wert) => `<div class="liga-kachel ${art}"><span>${esc(titel)}</span><b>${esc(name)}</b><small>${esc(wert)}</small></div>`;
 
   const VORLAEUFIG = '<span class="liga-vorlaeufig">Vorläufig</span>';
-  const vorlaeufigHinweis = (text) => `<p class="liga-vorlaeufig-hinweis"><b>Vorläufiges Ergebnis</b>${esc(text)}</p>`;
+  const vorlaeufigHinweis = (text) => `<p class="liga-vorlaeufig-hinweis"><b>Vorläufig</b>${esc(text)}</p>`;
 
   function berichtHtml(r, s) {
     const mehrere = r.bericht.length > 1;
@@ -356,12 +356,12 @@
 
   /* ---------- Tabelle ---------- */
   function zelle(r) {
-    if (!r) return '<td class="zahl liga-leerzelle">–</td>';
+    if (!r) return '<td class="zahl liga-leerzelle nur-breit">–</td>';
     const strafe = (r.zeitstrafe ? `<span class="liga-tag minus">+${r.zeitstrafe}s</span>` : "") + (r.strafe ? `<span class="liga-tag minus">−${r.strafe}</span>` : "");
     const gestrichen = r.gestrichen ? " gestrichen" : "";
-    if (r.status !== "OK") return `<td class="zahl liga-rennen${gestrichen}"><b><span class="liga-tag aus">${esc(r.status)}</span></b><small>${strafe}</small></td>`;
+    if (r.status !== "OK") return `<td class="zahl liga-rennen nur-breit${gestrichen}"><b><span class="liga-tag aus">${esc(r.status)}</span></b><small>${strafe}</small></td>`;
     const tags = (r.pole ? '<span class="liga-tag pp">PP</span>' : "") + (r.schnellsteRunde ? '<span class="liga-tag sr">SR</span>' : "");
-    return `<td class="zahl liga-rennen ${podium(r.platz)}${gestrichen}"><b>${r.punkte}</b><small>P${r.platz}${tags}${strafe}</small></td>`;
+    return `<td class="zahl liga-rennen nur-breit ${podium(r.platz)}${gestrichen}"><b>${r.punkte}</b><small>P${r.platz}${tags}${strafe}</small></td>`;
   }
 
   // Öffentliche Zusatzangaben je anonymer Kennung
@@ -440,17 +440,17 @@
       return `<tr>
         <td><span class="liga-fahrer"><span class="liga-pos ${w.status === "OK" ? podium(w.platz) : ""}"><b>${w.status === "OK" ? w.platz : "–"}</b></span>${z.gast ? esc(z.name) : fahrerLink(z.klasse, z.klassenPos, z.name, z.pid)}</span></td>
         ${k.gesamt ? `<td>${klassenChip(z.klasse, k, d)}</td>` : ""}
-        <td class="zahl">${startRang.has(z) ? startRang.get(z) : "–"}</td>
-        <td class="zahl">${gewinn(z)}</td>
+        <td class="zahl nur-breit">${startRang.has(z) ? startRang.get(z) : "–"}</td>
+        <td class="zahl nur-breit">${gewinn(z)}</td>
         <td class="zahl">${esc(abstand(z))}</td>
-        <td class="zahl">${z.runden}</td>
-        <td class="zahl${z.besteRunde === bestzeit ? " liga-bestzeit" : ""}">${z.besteRunde === null ? "–" : rundenzeit(z.besteRunde)}</td>
-        <td class="zahl">${z.incidents}x</td>
+        <td class="zahl nur-breit">${z.runden}</td>
+        <td class="zahl nur-breit${z.besteRunde === bestzeit ? " liga-bestzeit" : ""}">${z.besteRunde === null ? "–" : rundenzeit(z.besteRunde)}</td>
+        <td class="zahl nur-breit">${z.incidents}x</td>
         <td class="zahl liga-rennen">${punkte(z)}</td>
       </tr>`;
     }).join("");
     return `<div class="liga-scroll ${farbe(k)}" tabindex="0" role="region" aria-label="Ergebnis ${esc(k.name)}, Rennen ${r.nr}"><table class="liga-tabelle">
-      <thead><tr><th>Fahrer</th>${k.gesamt ? "<th>Klasse</th>" : ""}<th class="zahl">Start</th><th class="zahl">+/−</th><th class="zahl">Abstand</th><th class="zahl">Runden</th><th class="zahl">Beste Runde</th><th class="zahl">Inc</th><th class="zahl">${d.istEvent ? "Info" : "Punkte"}</th></tr></thead>
+      <thead><tr><th>Fahrer</th>${k.gesamt ? "<th>Klasse</th>" : ""}<th class="zahl nur-breit">Start</th><th class="zahl nur-breit">+/−</th><th class="zahl">Abstand</th><th class="zahl nur-breit">Runden</th><th class="zahl nur-breit">Beste Runde</th><th class="zahl nur-breit">Inc</th><th class="zahl">${d.istEvent ? "Info" : "Punkte"}</th></tr></thead>
       <tbody>${reihen}</tbody>
     </table></div>`;
   }
@@ -458,17 +458,17 @@
   function tabelle(k, d) {
     if (!k.fahrer.length) return `<div class="liga-scroll ${farbe(k)}"><p class="liga-hinweis">In dieser Klasse ist noch niemand gewertet.</p></div>`;
     const maximal = Math.max(1, ...k.fahrer.map((f) => f.punkte));
-    const kopfzeile = d.rennen.map((r) => `<th class="zahl" title="${esc([r.strecke, r.variante].filter(Boolean).join(" · "))}">R${r.nr}<small>${esc(datum(r.start))}</small></th>`).join("");
+    const kopfzeile = d.rennen.map((r) => `<th class="zahl nur-breit" title="${esc([r.strecke, r.variante].filter(Boolean).join(" · "))}">R${r.nr}<small>${esc(datum(r.start))}</small></th>`).join("");
     const zeilen = k.fahrer.map((f) => `<tr>
       <td><span class="liga-fahrer"><span class="liga-pos ${podium(f.pos)}"><b>${f.pos}</b></span>${k.gesamt ? fahrerLink(f.klasse.id, f.klassenPos, f.name, f.pid) : f.karte ? fahrerLink(k.id, f.pos, f.name, f.pid) : esc(f.name)}</span></td>
       ${k.gesamt ? `<td>${klassenChip(f.klasse.id, k, d)}</td>` : ""}      ${f.rennen.map(zelle).join("")}
-      <td class="zahl">${f.siege}</td>
-      <td class="zahl">${f.incidentsProRunde === null ? "–" : f.incidentsProRunde.toLocaleString("de-DE", { minimumFractionDigits: 2 })}</td>
-      <td class="zahl ${f.strafpunkte ? "liga-strafe" : "liga-leerzelle"}">${f.strafpunkte ? "−" + f.strafpunkte : "–"}</td>
+      <td class="zahl nur-breit">${f.siege}</td>
+      <td class="zahl nur-breit">${f.incidentsProRunde === null ? "–" : f.incidentsProRunde.toLocaleString("de-DE", { minimumFractionDigits: 2 })}</td>
+      <td class="zahl nur-breit ${f.strafpunkte ? "liga-strafe" : "liga-leerzelle"}">${f.strafpunkte ? "−" + f.strafpunkte : "–"}</td>
       <td class="zahl liga-punkte"><b>${f.punkte}</b><span class="liga-balken"><i style="width:${Math.max(0, Math.round((f.punkte / maximal) * 100))}%"></i></span></td>
     </tr>`).join("");
     return `<div class="liga-scroll ${farbe(k)}" tabindex="0" role="region" aria-label="Tabelle ${esc(k.name)}"><table class="liga-tabelle">
-      <thead><tr><th>Fahrer</th>${k.gesamt ? "<th>Klasse</th>" : ""}${kopfzeile}<th class="zahl">Siege</th><th class="zahl">Inc/Runde</th><th class="zahl">Strafe</th><th class="zahl">Punkte</th></tr></thead>
+      <thead><tr><th>Fahrer</th>${k.gesamt ? "<th>Klasse</th>" : ""}${kopfzeile}<th class="zahl nur-breit">Siege</th><th class="zahl nur-breit">Inc/Runde</th><th class="zahl nur-breit">Strafe</th><th class="zahl">Punkte</th></tr></thead>
       <tbody>${zeilen}</tbody>
     </table></div>`;
   }
@@ -613,7 +613,7 @@
   const streamBand = (s) => {
     if (!s.uebertragung) return "";
     const p = plattform(s);
-    return `<a class="liga-band ${p}" href="${esc(s.uebertragung)}" target="_blank" rel="noopener" title="Die Rennen dieser Serie werden übertragen">${plattformLogo(p)}${p === "youtube" ? "YouTube" : "Twitch"}</a>`;
+    return `<a class="liga-streamband ${p}" href="${esc(s.uebertragung)}" target="_blank" rel="noopener" title="Die Rennen dieser Serie werden übertragen">${plattformLogo(p)}${p === "youtube" ? "YouTube" : "Twitch"}</a>`;
   };
   // Private Season: Teilnahme nur nach Freigabe durch die Rennleitung
   const privatPill = (s) => (s.aufAnfrage ? '<span class="liga-pill liga-pill-privat" title="Teilnahme nur nach Freigabe durch die Rennleitung"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z"/></svg>Privat · Auf Anfrage</span>' : "");
@@ -778,7 +778,7 @@
   }
   const communityErgebnisAbschnitt = (liste) => (liste && liste.length ? einfuegen(abschnitt("Community-Ergebnisse", "Letzte Rennen", "Ergebnisse der Community-Rennen. Sie zählen nicht für die Seasons. Bei Stewarding durch Darkline bleibt ein Ergebnis bis zum Ende der Protestfrist vorläufig.", `<div class="liga-ausgaben breit">${liste.map(communityErgebnisKarte).join("")}</div>`, "community-ergebnisse")) : null);
 
-  const communityAbschnitt = (community) => (community.length ? einfuegen(abschnitt("Community-Rennen", "Von Fahrern veranstaltet", "Eigene Rennen unserer Fahrer, außerhalb der Seasons. Du willst selbst eins veranstalten? Im Fahrerbereich unter „Veranstalten“.", `<div class="liga-poster-raster">${community.map(communityKarte).join("")}</div>`, "community")) : null);
+  const communityAbschnitt = (community) => (community.length ? einfuegen(abschnitt("Community-Rennen", "Von Fahrern veranstaltet", "Eigene Rennen unserer Fahrer, außerhalb der Seasons. Du willst selbst eins veranstalten? Im Fahrerbereich unter „Veranstalten“.", `<div class="liga-poster-raster kompakt">${community.map(communityKarte).join("")}</div>`, "community")) : null);
 
   // Lichter im Titelbild glimmen lassen (Aussehen in liga.css): Die hellsten Punkte im Bild sind bei Nachtbildern
   // Scheinwerfer und Flutlicht. Gesucht wird auf einer verkleinerten Kopie, gesetzt wird in Bildkoordinaten, damit die
@@ -877,19 +877,22 @@
     const liste = (l) => `<div class="liga-poster-raster">${l.map((s) => serienKarte(s, rennen)).join("")}</div>`;
     const ligen = aktiv.filter((s) => s.typ !== "event");
     const events = aktiv.filter((s) => s.typ === "event");
-    if (ligen.length) einfuegen(abschnitt("Ligen", imBetrieb(ligen) ? `${imBetrieb(ligen)} aktiv` : "In Planung", "", liste(ligen)));
-    if (events.length) einfuegen(abschnitt("Events", `${events.length} ${events.length === 1 ? "Termin" : "Termine"}`, "", liste(events)));
-    communityAbschnitt(community);
-    communityErgebnisAbschnitt(communityErgebnisse);
-    if (!aktiv.length) einfuegen(abschnitt("Ligen und Events", "In Planung", "", '<p class="liga-hinweis">Neue Serien werden hier und im Discord angekündigt.</p>'));
-    const weitere = termine.slice(1, 7);
-    if (weitere.length) einfuegen(abschnitt("Weitere Termine", "Alle Serien", "", `<div class="liga-termine">${weitere.map((x) => terminZeile(x.r, x.s)).join("")}</div>`));
-    einfuegen(abschnitt("So bist du dabei", "In drei Schritten", "", `<ol class="liga-schritte">
+    // Für Neue zuerst: wie man mitmacht. Wer schon als Fahrer registriert ist, braucht das nicht mehr.
+    const registriert = !!(fahrerStand && fahrerStand.angemeldet && fahrerStand.fahrer && fahrerStand.fahrer.profil);
+    if (!registriert) einfuegen(`<section class="sheet liga-schritte-leiste"><div class="wrap"><ol class="liga-schritte">
       <li><b>1</b><div><h3>Mit Discord anmelden</h3><p>Du brauchst nur ein Konto auf unserem Discord-Server.</p></div></li>
       <li><b>2</b><div><h3>Profil ausfüllen</h3><p>iRacing-Name, iRacing-ID und iRating, einmal und fertig.</p></div></li>
       <li><b>3</b><div><h3>Serie wählen</h3><p>Anmelden und in deiner Klasse gegen Fahrer auf deinem Niveau antreten.</p></div></li>
-    </ol>`));
-    if (archiv.length) einfuegen(abschnitt("Archiv", `${archiv.length} beendet`, "", liste(archiv)));
+    </ol></div></section>`);
+    if (ligen.length) einfuegen(abschnitt("Ligen", imBetrieb(ligen) ? `${imBetrieb(ligen)} aktiv` : "In Planung", "", liste(ligen)));
+    const weitere = termine.slice(1, 7);
+    if (weitere.length) einfuegen(abschnitt("Weitere Termine", "Alle Serien", "", `<div class="liga-termine">${weitere.map((x) => terminZeile(x.r, x.s)).join("")}</div>`));
+    if (events.length) einfuegen(abschnitt("Events", `${events.length} ${events.length === 1 ? "Termin" : "Termine"}`, "", liste(events)));
+    if (!aktiv.length) einfuegen(abschnitt("Ligen und Events", "In Planung", "", '<p class="liga-hinweis">Neue Serien werden hier und im Discord angekündigt.</p>'));
+    communityAbschnitt(community);
+    communityErgebnisAbschnitt(communityErgebnisse);
+    // Archiv als schmale Zeilen statt großer Bildkarten
+    if (archiv.length) einfuegen(abschnitt("Archiv", `${archiv.length} beendet`, "", `<div class="liga-archiv">${archiv.map((s) => `<a class="liga-archiv-zeile ${farbeSerie(s)}" href="${serienLink(s)}"><span class="liga-badges">${artBadge(s.typ, true)}${katBadge(s.kategorie, true)}</span><b>${esc(s.name)}</b><small>${esc([s.saison, s.typ === "event" ? "Einzelrennen" : `${s.rennenGesamt} Rennen`].filter(Boolean).join(" · "))}</small><span class="liga-archiv-pfeil" aria-hidden="true">→</span></a>`).join("")}</div>`));
   }
 
   document.addEventListener("click", async (e) => {
@@ -943,21 +946,30 @@
     });
     const rennenMitErgebnis = d.rennen.filter((r) => Array.isArray(r.ergebnisse) && r.ergebnisse.length);
     const ansichtWahl = d.rennenGesamt > 1 && rennenMitErgebnis.length ? `<div class="liga-ansicht" role="group" aria-label="Saison oder einzelnes Rennen"><button type="button" data-ansicht="saison" aria-pressed="true">Saison</button>${rennenMitErgebnis.map((r) => `<button type="button" data-ansicht="${r.nr}" aria-pressed="false" title="${esc(r.strecke)}">R${r.nr}</button>`).join("")}</div>` : "";
-    einfuegen(abschnitt(d.istEvent ? "Ergebnis" : "Tabelle", d.saison, "", `${ansichtWahl}<div class="liga-tabs" role="tablist" aria-label="Wertung wählen">${alleReiter.map((k) => `<button type="button" class="${farbe(k)}" role="tab" id="tab-${esc(k.id)}" data-k="${esc(k.id)}" aria-controls="liga-tabelle" aria-selected="false">${esc(k.name)}</button>`).join("")}</div>
+    const tabelleHtml = abschnitt(d.istEvent ? "Ergebnis" : "Tabelle", d.saison, "", `${ansichtWahl}<div class="liga-tabs" role="tablist" aria-label="Wertung wählen">${alleReiter.map((k) => `<button type="button" class="${farbe(k)}" role="tab" id="tab-${esc(k.id)}" data-k="${esc(k.id)}" aria-controls="liga-tabelle" aria-selected="false">${esc(k.name)}</button>`).join("")}</div>
       <div id="liga-tabelle" role="tabpanel"></div>
-      <p class="liga-legende" id="liga-legende"><span><b style="color:var(--liga-gold)">Gold</b>, <b style="color:var(--liga-silber)">Silber</b>, <b style="color:var(--liga-bronze)">Bronze</b> = Podium</span><span><b class="liga-tag pp">PP</b> = Pole</span><span><b class="liga-tag sr">SR</b> = schnellste Runde</span><span><b class="liga-tag aus">DNF</b> = nicht gewertet</span><span><b class="liga-tag aus">DSQ</b> = disqualifiziert</span><span>Durchgestrichen = Streichergebnis</span></p>`, "liga-tabelle-bereich"));
+      <button type="button" class="liga-spalten" id="liga-spalten" aria-pressed="false">Alle Spalten zeigen</button>
+      <p class="liga-legende" id="liga-legende"><span><b style="color:var(--liga-gold)">Gold</b>, <b style="color:var(--liga-silber)">Silber</b>, <b style="color:var(--liga-bronze)">Bronze</b> = Podium</span><span><b class="liga-tag pp">PP</b> = Pole</span><span><b class="liga-tag sr">SR</b> = schnellste Runde</span><span><b class="liga-tag aus">DNF</b> = nicht gewertet</span><span><b class="liga-tag aus">DSQ</b> = disqualifiziert</span><span>Durchgestrichen = Streichergebnis</span></p>`, "liga-tabelle-bereich");
 
     // Letztes Rennen zuerst, ältere Berichte über die Rennnummern
     const berichte = d.rennen.filter((r) => Array.isArray(r.bericht) && r.bericht.length);
     if (berichte.length) {
       const letzter = berichte[berichte.length - 1];
       const wahl = berichte.length > 1 ? `<div class="liga-bericht-wahl" role="group" aria-label="Rennen wählen">${berichte.map((r) => `<button type="button" data-bericht="${r.nr}" aria-pressed="${r === letzter}" title="${esc(r.strecke)}">R${r.nr}</button>`).join("")}</div>` : "";
+      // Der Rennbericht beantwortet die erste Frage (wer hat zuletzt gewonnen) und steht deshalb vor der Tabelle.
       einfuegen(abschnitt("Rennbericht", `Aus Rennen ${letzter.nr}`, "", `${wahl}<div id="liga-bericht">${berichtHtml(letzter, regeln)}</div>`));
       document.querySelectorAll("[data-bericht]").forEach((b) => b.addEventListener("click", () => {
         document.querySelectorAll("[data-bericht]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
         $("liga-bericht").innerHTML = berichtHtml(berichte.find((r) => String(r.nr) === b.dataset.bericht), regeln);
       }));
     }
+
+    einfuegen(tabelleHtml);
+    $("liga-spalten").addEventListener("click", (e) => {
+      const an = $("liga-tabelle-bereich").classList.toggle("alle-spalten");
+      e.currentTarget.setAttribute("aria-pressed", String(an));
+      e.currentTarget.textContent = an ? "Kompakte Ansicht" : "Alle Spalten zeigen";
+    });
 
     const titelLaeuft = d.rennenGesamt > 1 && d.restRennen > 0;
     const spitzeTitel = titelLaeuft ? "Titelkampf" : d.rennenGesamt > 1 && d.restRennen === 0 ? "Endstand" : "Die Spitze";
@@ -1017,6 +1029,8 @@
     document.querySelector(".liga-kicker").innerHTML = `${artBadge(s.typ)}${katBadge(s.kategorie)}${privatPill(s)}${streamBadge(s)}`;
     $("liga-saison").textContent = [s.saison, s.beschreibung].filter(Boolean).join(" · ");
     $("liga-cta").innerHTML = `${serienAktion(s)}<a class="liga-mini zweit" href="/liga">Alle Serien</a>`;
+    const naechstes = s.status !== "beendet" && offeneRennen(rennen.filter((r) => r.serie === s.id))[0];
+    if (naechstes) $("liga-cta").insertAdjacentHTML("beforebegin", `<p class="liga-naechstes"><span class="lbl">Nächstes Rennen</span><b>${esc(naechstes.titel || naechstes.strecke)}</b><span>${esc(terminText(naechstes).replace(/^ · /, ""))}${naechstes.startzeit ? " Uhr" : ""}${naechstes.strecke && naechstes.titel && !naechstes.titel.includes(naechstes.strecke) ? ` · ${esc(naechstes.strecke)}` : ""}</span></p>`);
     const d = daten.tabelle;
     if (d && Array.isArray(d.rennen) && d.rennen.length && Array.isArray(d.klassen)) zeige(d, s);
     else vorschau(s, rennen);

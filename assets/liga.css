@@ -594,12 +594,12 @@ a.liga-fk:focus-visible{background:color-mix(in srgb,var(--rang) 34%,var(--paper
 .liga-pill-stream:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .liga-kicker .liga-pill-stream{margin-left:8px;vertical-align:middle}
 /* Auf der Serienkarte als schräges Band über der Ecke oben rechts, die Karte schneidet die Enden ab */
-.liga-band{position:absolute;top:24px;right:-48px;z-index:3;width:200px;padding:7px 0 6px;transform:rotate(45deg);text-align:center;background:#9146ff;color:#fff;font:800 .66rem/1 var(--f-wide);font-variation-settings:"wdth" 112;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;box-shadow:0 3px 12px rgba(0,0,0,.5)}
-.liga-band{display:flex;align-items:center;justify-content:center;gap:7px}
-.liga-band .liga-plattform{width:13px;height:13px}
-.liga-band.youtube{background:#e0002b}
-.liga-band:hover{filter:brightness(1.15)}
-.liga-band:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.liga-streamband{position:absolute;top:24px;right:-48px;z-index:3;width:200px;padding:7px 0 6px;transform:rotate(45deg);text-align:center;background:#9146ff;color:#fff;font:800 .66rem/1 var(--f-wide);font-variation-settings:"wdth" 112;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;box-shadow:0 3px 12px rgba(0,0,0,.5)}
+.liga-streamband{display:flex;align-items:center;justify-content:center;gap:7px}
+.liga-streamband .liga-plattform{width:13px;height:13px}
+.liga-streamband.youtube{background:#e0002b}
+.liga-streamband:hover{filter:brightness(1.15)}
+.liga-streamband:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 /* Streifen über dem Inhalt: Übertragung am Renntag oder Aufruf für Broadcaster */
 .liga-stream{display:block;position:relative;z-index:2;border-bottom:1px solid var(--scan);background:linear-gradient(90deg,rgba(211,18,27,.16),rgba(21,25,28,.55) 65%);color:var(--ink);text-decoration:none;font-size:.9rem}
 .liga-stream .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding-block:10px}
@@ -695,3 +695,52 @@ a.liga-stream:hover em{color:#ff5a61}
 @media (max-width:640px){.liga-vorschau > div:has(.liga-plaetze.gross){grid-column:1/-1}}
 /* Rennen ohne Datum: „Termin folgt“ */
 .liga-termin-datum.offen small{font-size:.5rem;line-height:1.1;text-align:center}
+
+/* Ligaseite: kompaktere Abschnitte wie auf den übrigen Ligaseiten */
+#liga-main>.sheet{padding-block:clamp(26px,3.4vw,44px)}
+#liga-main>.sheet+.sheet{padding-top:0}
+#liga-main>.sheet .doc-head{padding-bottom:10px;border-bottom-width:2px;margin-bottom:14px}
+#liga-main>.sheet .doc-head h2,#liga-main .liga-block .doc-head h2{font-size:clamp(1.4rem,2.6vw,2rem)}
+/* So bist du dabei: schmale Leiste direkt unter dem Kopf */
+.liga-schritte-leiste .liga-schritte li{padding:11px 14px;gap:12px}
+.liga-schritte-leiste .liga-schritte li>b{font-size:1.9rem}
+.liga-schritte-leiste .liga-schritte h3{font-size:.86rem}
+.liga-schritte-leiste .liga-schritte p{font-size:.78rem}
+/* Serienkarten: Rahmenknöpfe, Rot bleibt dem nächsten Rennen im Kopf */
+.liga-poster .liga-melden:not(.zweit){background:none;box-shadow:inset 0 0 0 1.5px var(--red);color:var(--ink);padding-block:11px;font-size:.82rem}
+.liga-poster .liga-melden:not(.zweit):hover{background:var(--red);color:#fff}
+/* Community-Rennen kompakter: weniger Bild, weniger Höhe */
+.liga-poster-raster.kompakt{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.liga-poster-raster.kompakt .liga-poster{min-height:0}
+.liga-poster-raster.kompakt .liga-poster-bild{inset:0 0 0 55%;opacity:.55}
+.liga-poster-raster.kompakt .liga-poster h3{font-size:clamp(1.15rem,2vw,1.5rem)}
+.liga-poster-raster.kompakt .liga-poster p{font-size:.82rem}
+.liga-poster-raster.kompakt .liga-poster-daten{gap:4px 16px}
+.liga-poster-raster.kompakt .liga-poster-daten dd{font-size:.78rem}
+.liga-poster-raster.kompakt .liga-poster::after{display:none}
+/* Archiv als Zeilen */
+.liga-archiv{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:8px}
+.liga-archiv-zeile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px;background:var(--paper);border-left:3px solid var(--s);color:var(--ink);text-decoration:none;transition:background .15s}
+.liga-archiv-zeile:hover{background:#171b1d}
+.liga-archiv-zeile .liga-badges{grid-column:1}
+.liga-archiv-zeile b{grid-column:1;font:900 1rem/1.15 var(--f-wide);text-transform:uppercase}
+.liga-archiv-zeile small{grid-column:1;font:.72rem/1.2 var(--f-mono);color:var(--muted)}
+.liga-archiv-pfeil{grid-column:2;grid-row:1/span 3;align-self:center;color:var(--s);font-weight:700}
+/* Serienkopf: nächstes Rennen */
+.liga-naechstes{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 0;font-size:.9rem;color:#c4cbc8}
+.liga-naechstes b{font:800 1rem/1.2 var(--f-wide);text-transform:uppercase;color:var(--ink)}
+/* Vorläufig: kleines Etikett statt großem Kasten */
+.liga-vorlaeufig-hinweis{padding:6px 10px;margin-bottom:8px;font-size:.78rem;border-left-width:3px}
+.liga-vorlaeufig-hinweis b{font-size:.7rem}
+/* Tabelle: Schalter für alle Spalten nur auf dem Handy */
+.liga-spalten{display:none}
+@media (max-width:640px){
+  #liga-tabelle-bereich:not(.alle-spalten) .liga-tabelle .nur-breit{display:none}
+  #liga-tabelle-bereich:not(.alle-spalten) .liga-punkte .liga-balken{display:none}
+  #liga-tabelle-bereich:not(.alle-spalten) .liga-punkte{min-width:0}
+  #liga-tabelle-bereich:not(.alle-spalten) .liga-tabelle th,#liga-tabelle-bereich:not(.alle-spalten) .liga-tabelle td{padding-inline:7px}
+  #liga-tabelle-bereich:not(.alle-spalten) .liga-fahrer{gap:6px}
+  .liga-spalten{all:unset;box-sizing:border-box;display:block;margin:8px 0 0;cursor:pointer;font:600 .76rem/1.2 var(--f-mono);color:#c4cbc8;text-decoration:underline;text-underline-offset:3px}
+  .liga-schritte-leiste .liga-schritte{gap:6px}
+  .liga-schritte-leiste .liga-schritte p{display:none}
+}
