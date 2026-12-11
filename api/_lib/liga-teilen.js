@@ -5,8 +5,20 @@ const D = require("./liga-daten");
 const BASIS = "https://darklineperformance.de";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // Gleiche Bildauswahl wie auf der Ligaseite, damit Vorschau und Karte zusammenpassen.
-const LIVERYS = ["porsche", "ferrari", "bmw", "amg", "ford"];
-const livery = (id) => LIVERYS[[...String(id)].reduce((t, c) => t + c.charCodeAt(0), 0) % LIVERYS.length];
+// Banner je Art der Season, wie in assets/liga-karte.js (BANNER dort und hier gleich halten).
+const BANNER = ["allgemein"];
+const bannerArt = (s) => {
+  if (s.typ === "event") return "event";
+  if (s.kategorie === "Formula") return "formula";
+  const klassen = [...new Set((s.fahrzeugklassen || []).map((k) => String(typeof k === "string" ? k : (k && (k.name || k.klasse)) || "").toUpperCase().trim()).filter(Boolean))];
+  if (klassen.length > 1) return "multiclass";
+  const k = klassen[0] || "";
+  if (/^(GT3|GTD)/.test(k)) return "gt3";
+  if (/^GT4/.test(k)) return "gt4";
+  if (/^(GTP|LMP|LMDH|LMH|HYPER|DPI)/.test(k)) return "prototypen";
+  return "allgemein";
+};
+const banner = (s) => { const art = bannerArt(s); return `img/liga/banner-${BANNER.includes(art) ? art : "allgemein"}.webp`; };
 const rangFarbe = (w) => (w === null ? "#8a9390" : w >= 85 ? "#ffd966" : w >= 70 ? "#cdd5da" : "#e09a62");
 const WERTE = [["Speed", "speed"], ["Sauberkeit", "sauberkeit"], ["Racecraft", "racecraft"], ["Konstanz", "konstanz"]];
 
@@ -20,7 +32,7 @@ function baueSeite(serie, gruppe, fahrer) {
     werte,
     c.abzeichen.map((a) => a.text).join(" · "),
   ].filter(Boolean).join("\n");
-  const bild = serie.bildVersion ? `${BASIS}/api/liga?r=bild&k=${encodeURIComponent(`serie-${serie.id}`)}&v=${encodeURIComponent(serie.bildVersion)}` : `${BASIS}/img/cars/${livery(serie.id)}.webp`;
+  const bild = serie.bildVersion ? `${BASIS}/api/liga?r=bild&k=${encodeURIComponent(`serie-${serie.id}`)}&v=${encodeURIComponent(serie.bildVersion)}` : `${BASIS}/${banner(serie)}`;
   return `<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <title>${esc(titel)}</title>

@@ -95,7 +95,7 @@ a.a-knopf{text-decoration:none}
 
 /* Cockpit */
 .a-held{position:relative;isolation:isolate;overflow:hidden;padding:clamp(20px,3vw,34px) clamp(18px,3vw,30px);background:var(--a-flaeche);border-bottom:3px solid var(--a-rot)}
-.a-held-bild{position:absolute;inset:0;z-index:-2;background:url("/img/hero.webp") center 45%/cover;opacity:.5}
+.a-held-bild{position:absolute;inset:0;z-index:-2;background:url("/img/liga/banner-allgemein.webp") center 45%/cover;opacity:.5}
 .a-held::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(95deg,var(--a-grund) 24%,color-mix(in srgb,var(--a-grund) 40%,transparent))}
 .a-kicker{font:600 .7rem/1 var(--a-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--a-gelb)}
 .a-held h1{margin:8px 0 6px;font:900 clamp(1.8rem,4.2vw,3.1rem)/1 var(--a-breit);font-variation-settings:"wdth" 118;text-transform:uppercase;transform:skewX(-8deg);transform-origin:left bottom;overflow-wrap:anywhere}
@@ -329,7 +329,7 @@ details.a-rennen summary:focus-visible{outline:2px solid var(--a-text);outline-o
 .a-bild-fehler{color:var(--a-rot-hell)}
 
 /* Login */
-.a-login{position:relative;display:grid;place-content:center;min-height:100vh;padding:24px;background:linear-gradient(0deg,rgba(9,11,13,.72),rgba(9,11,13,.72)),url("/img/hero.webp") center/cover}
+.a-login{position:relative;display:grid;place-content:center;min-height:100vh;padding:24px;background:linear-gradient(0deg,rgba(9,11,13,.72),rgba(9,11,13,.72)),url("/img/liga/banner-allgemein.webp") center/cover}
 .a-login-logo{display:block;width:min(100%,320px);height:auto}
 .a-login-karte{display:grid;gap:14px;justify-items:start;width:min(100%,430px);padding:28px;background:color-mix(in srgb,var(--a-flaeche) 92%,transparent);border-top:4px solid var(--a-rot)}
 .a-login-karte h1{margin:0;font:900 1.7rem/1.1 var(--a-breit);font-variation-settings:"wdth" 116;text-transform:uppercase}

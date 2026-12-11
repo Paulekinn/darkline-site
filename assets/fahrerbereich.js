@@ -37,13 +37,13 @@
   $("year").textContent = new Date().getFullYear();
 
   // Gleiche Motive wie auf der Ligaseite
-  const { bildVon } = window.LigaKarte;
+  const { bildVon, banner } = window.LigaKarte;
   const serieVon = (id) => stand.serien.find((s) => s.id === id);
   const rennBild = (r) => {
     // Community-Rennen: eigener Banner des Veranstalters, sonst ein Livery-Bild
     if (r.community && r.community.banner) return `api/liga?r=bild&k=community-${encodeURIComponent(r.community.id)}&v=${encodeURIComponent(r.community.banner)}`;
     const s = serieVon(r.serie);
-    return r.serie ? bildVon(r.serie, s && s.bildVersion) : "img/hero.webp";
+    return r.serie ? bildVon(r.serie, s && s.bildVersion, s) : banner(null);
   };
   const motiv = (src) => `style="background-image:url('${esc(src)}')"`;
 
@@ -278,7 +278,7 @@
       else if (s.anmeldungOffen && profilFertig()) aktion = `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen, s.belegung)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Jetzt anmelden</button>`;
       else if (!s.anmeldungOffen) aktion = s.status === "geplant" ? FOLGT : GESCHLOSSEN;
       const info = [s.aufAnfrage && !s.ich ? `Privat${s.voraussetzungen ? `: ${s.voraussetzungen}` : ""}` : "", s.ich ? `${s.warteliste ? `Warteliste Platz ${s.warteliste}` : "Dabei"}${s.fahrzeugklasse ? ` · ${s.fahrzeugklasse}` : ""}` : "", s.einstufungDurchRennleitung ? "Einstufung durch Rennleitung" : s.formulaIratingFehlt ? "Formula-iRating im Profil fehlt" : s.klasse].filter(Boolean).join(" · ");
-      return `<li class="${farbe(s.farbe)}${s.ich ? " dabei" : ""}"><span class="fb-serie-bild" ${motiv(bildVon(s.id, s.bildVersion))} aria-hidden="true"></span><div>${artBadge(s.typ)} ${katBadge(s.kategorie)} <a href="/liga?serie=${encodeURIComponent(s.id)}">${esc(s.name)}</a>${info ? `<small>${esc(info)}</small>` : ""}</div><div class="fb-serie-aktion">${aktion}</div>${s.ich ? fahrzeugZeile(s) : ""}</li>`;
+      return `<li class="${farbe(s.farbe)}${s.ich ? " dabei" : ""}"><span class="fb-serie-bild" ${motiv(bildVon(s.id, s.bildVersion, s))} aria-hidden="true"></span><div>${artBadge(s.typ)} ${katBadge(s.kategorie)} <a href="/liga?serie=${encodeURIComponent(s.id)}">${esc(s.name)}</a>${info ? `<small>${esc(info)}</small>` : ""}</div><div class="fb-serie-aktion">${aktion}</div>${s.ich ? fahrzeugZeile(s) : ""}</li>`;
     }).join("");
     return `<section class="fb-panel"><h3>Serien und Events</h3><ul class="fb-serien">${zeilen}</ul></section>`;
   }
@@ -432,7 +432,7 @@
     const nummer = p && p.nummer ? `<span class="fb-kopf-nr">#${esc(p.nummer)}</span>` : "";
     const meta = [stand.team ? stand.team.name : p && p.team ? p.team : "", k ? `${k.serieName} · P${k.pos} ${k.klasse}` : ""].filter(Boolean).join(" · ");
     return `<section class="fb-kopf ${haupt ? farbe(haupt.serieFarbe) : "s-rot"}">
-      <div class="fb-held-bild" ${motiv(haupt ? rennBild(haupt) : "img/hero.webp")} aria-hidden="true"></div>
+      <div class="fb-held-bild" ${motiv(haupt ? rennBild(haupt) : banner(null))} aria-hidden="true"></div>
       <div class="wrap">
         <div class="fb-kopf-fahrer">
           ${bild ? `<img class="fb-kopf-avatar" src="${esc(bild)}" alt="" width="72" height="72">` : `<span class="fb-kopf-avatar leer" aria-hidden="true">${esc(kuerzel)}</span>`}
@@ -454,7 +454,7 @@
   function zeigeLogin() {
     const fehler = FEHLER[new URLSearchParams(location.search).get("fehler")];
     main.innerHTML = `<section class="fb-held fb-held-login s-rot">
-      <div class="fb-held-bild" ${motiv("img/hero.webp")} aria-hidden="true"></div>
+      <div class="fb-held-bild" ${motiv(banner(null))} aria-hidden="true"></div>
       <div class="wrap">
         <div class="fb-held-text">
           <img class="fb-login-logo" src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="654" height="165">

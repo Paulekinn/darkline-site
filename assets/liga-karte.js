@@ -10,9 +10,22 @@
   const klassenFarbwert = (name) => (KLASSEN_FARBEN.find(([n]) => n === name) || [])[2] || "";
   // Gewählte Farbe, sonst automatisch: oberste Klasse rot, unterste grün, dazwischen gelb
   const klassenFarbe = (k) => (k.gesamt || k.offen ? "k-ges" : k.farbe && klassenFarbwert(k.farbe) ? `k-f-${k.farbe}` : k.max == null ? "k-pro" : k.min === 0 ? "k-am" : "k-mid");
-  const LIVERYS = ["porsche", "ferrari", "bmw", "amg", "ford"];
-  const livery = (id) => LIVERYS[[...String(id)].reduce((t, c) => t + c.charCodeAt(0), 0) % LIVERYS.length];
-  const bildVon = (id, version) => (version ? `api/liga?r=bild&k=${encodeURIComponent(`serie-${id}`)}&v=${encodeURIComponent(version)}` : `img/cars/${livery(id)}.webp`);
+  // Banner je Art der Season (img/liga/banner-<art>.webp). In BANNER steht, welche Dateien es schon gibt; fehlt eine, nimmt die Seite „allgemein“.
+  const BANNER = ["allgemein"];
+  const bannerArt = (s) => {
+    if (!s) return "allgemein";
+    if (s.typ === "event") return "event";
+    if (s.kategorie === "Formula") return "formula";
+    const klassen = [...new Set((s.fahrzeugklassen || []).map((k) => String(typeof k === "string" ? k : (k && (k.name || k.klasse)) || "").toUpperCase().trim()).filter(Boolean))];
+    if (klassen.length > 1) return "multiclass";
+    const k = klassen[0] || "";
+    if (/^(GT3|GTD)/.test(k)) return "gt3";
+    if (/^GT4/.test(k)) return "gt4";
+    if (/^(GTP|LMP|LMDH|LMH|HYPER|DPI)/.test(k)) return "prototypen";
+    return "allgemein";
+  };
+  const banner = (s) => { const art = bannerArt(s); return `img/liga/banner-${BANNER.includes(art) ? art : "allgemein"}.webp`; };
+  const bildVon = (id, version, serie) => (version ? `api/liga?r=bild&k=${encodeURIComponent(`serie-${id}`)}&v=${encodeURIComponent(version)}` : banner(serie));
   const avatarVon = (pid, version) => `api/liga?r=bild&k=${encodeURIComponent(`fahrer-${pid}`)}&v=${encodeURIComponent(version)}`;
   const flagge = (code) => { const q = window.LigaFlaggen.quelle(code); return q ? `<img class="liga-flagge" src="${esc(q)}" alt="${esc(window.LigaFlaggen.name(code))}" title="${esc(window.LigaFlaggen.name(code))}" width="20" height="15">` : ""; };
   const werte = (c) => `<div class="liga-fk-werte">${WERTE.map(([label, feld, art]) => { const w = c[feld] ?? null; return `<div class="w-${art}"><span>${label}</span><span class="liga-fk-balken"><i style="width:${w === null ? 0 : w}%"></i></span><b>${w === null ? "–" : w}</b></div>`; }).join("")}</div>`;
@@ -24,7 +37,7 @@
     const p = d.profil || {};
     const hinweis = c.rating !== null ? "Darkline Rating" : d.rennenGesamt < 3 ? "Einzelwertung" : "Noch in Wertung";
     const avatar = p.bild && d.pid ? `<img class="liga-fk-avatar" src="${esc(avatarVon(d.pid, p.bild))}" alt="" width="48" height="48">` : "";
-    return `<div class="liga-fk-bild" style="background-image:url('${esc(bildVon(d.serie, d.bildVersion))}')" aria-hidden="true"></div>
+    return `<div class="liga-fk-bild" style="background-image:url('${esc(bildVon(d.serie, d.bildVersion, d.serieInfo))}')" aria-hidden="true"></div>
       <div class="liga-fk-kopf"><div class="liga-fk-rating"><b>${c.rating === null ? "–" : c.rating}</b><span>${esc(hinweis)}</span></div><span class="liga-fk-klasse">${esc(d.klasse)}</span></div>
       <div class="liga-fk-fahrer">${avatar}<div class="liga-fk-name"><strong>${p.nummer ? `<span class="liga-fk-nummer">#${esc(p.nummer)}</span> ` : ""}${esc(d.name)}</strong><small>${flagge(p.land)}${esc(d.serieName)} · P${d.pos}${d.serieTyp === "event" ? "" : ` · ${d.punkte} Punkte`}</small></div></div>
       ${werte(c)}
@@ -48,5 +61,5 @@
     return `<span class="liga-kat kat-${k.toLowerCase().replace(/_/g, "-")}${klein ? " klein" : ""}">${KATEGORIEN[k]}</span>`;
   };
 
-  window.LigaKarte = { WERTE, rang, klassenFarbe, KATEGORIEN, kategorieBadge, KLASSEN_FARBEN, klassenFarbwert, fahrzeugFarbe, bildVon, avatarVon, flagge, werte, inhalt };
+  window.LigaKarte = { WERTE, rang, klassenFarbe, KATEGORIEN, kategorieBadge, KLASSEN_FARBEN, klassenFarbwert, fahrzeugFarbe, bildVon, banner, bannerArt, avatarVon, flagge, werte, inhalt };
 })();

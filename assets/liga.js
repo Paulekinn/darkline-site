@@ -667,11 +667,11 @@
   }
 
   // Eure Livery-Bilder als Motiv der Karten. Je Serie immer dasselbe Bild.
-  const LIVERYS = ["porsche", "ferrari", "bmw", "amg", "ford"];
-  const livery = (id) => LIVERYS[[...String(id)].reduce((t, c) => t + c.charCodeAt(0), 0) % LIVERYS.length];
   const serienLink = (s) => `/liga?serie=${encodeURIComponent(s.id)}`;
   const eigenesBild = (k, v) => `api/liga?r=bild&k=${encodeURIComponent(k)}&v=${encodeURIComponent(v)}`;
-  const kartenBild = (s) => (s.bildVersion ? eigenesBild(`serie-${s.id}`, s.bildVersion) : `img/cars/${livery(s.id)}.webp`);
+  const kartenBild = (s) => (s.bildVersion ? eigenesBild(`serie-${s.id}`, s.bildVersion) : window.LigaKarte.banner(s));
+  // Gibt es für die Art der Season schon ein eigenes Banner (nicht nur „allgemein“)?
+  const artBanner = (s) => { const b = window.LigaKarte.banner(s); return /banner-allgemein\.webp$/.test(b) ? "" : b; };
   const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 
   // Startzeitpunkt aus Datum und Uhrzeit in deutscher Zeit
@@ -816,7 +816,7 @@
 
   // Community-Rennen: von Fahrern veranstaltet, zählen nicht für die Seasons. Angemeldet wird im Fahrerbereich.
   const communityLink = (c) => `/fahrerbereich?rennen=${encodeURIComponent(c.rennen)}`;
-  const communityBild = (c) => (c.banner ? eigenesBild(`community-${c.id}`, c.banner) : `img/cars/${livery(c.id)}.webp`);
+  const communityBild = (c) => (c.banner ? eigenesBild(`community-${c.id}`, c.banner) : window.LigaKarte.banner(c));
   const communityIrating = (c) => (c.iratingMin != null && c.iratingMax != null ? `iRating ${c.iratingMin} bis ${c.iratingMax}` : c.iratingMin != null ? `iRating ab ${c.iratingMin}` : c.iratingMax != null ? `iRating bis ${c.iratingMax}` : "");
   function communityKarte(c) {
     const start = new Date(c.start);
@@ -1102,10 +1102,11 @@
     const serien = (daten && daten.serien) || [];
     const rennen = (daten && daten.rennen) || [];
     const s = kennung && serien.find((x) => x.id === kennung);
-    // Titelbild: Bild der Serie, sonst das Bild der Übersicht, sonst das Teamfoto. Es blendet ein, sobald es geladen ist (liga.css).
+    // Titelbild: Bild der Serie, sonst das Banner ihrer Art (GT3, Multiclass …), sonst das Bild der Übersicht, sonst das allgemeine Banner.
+    // Es blendet ein, sobald es geladen ist (liga.css).
     const kopfbild = $("liga-kopfbild");
     kopfbild.addEventListener("load", () => { kopfbild.classList.add("geladen"); lichterSetzen(kopfbild); }, { once: true });
-    kopfbild.src =s && s.bildVersion ? eigenesBild(`serie-${s.id}`, s.bildVersion) : daten && daten.kopfbildVersion ? eigenesBild("uebersicht", daten.kopfbildVersion) : "img/hero.webp";
+    kopfbild.src = s && s.bildVersion ? eigenesBild(`serie-${s.id}`, s.bildVersion) : (s && artBanner(s)) || (daten && daten.kopfbildVersion ? eigenesBild("uebersicht", daten.kopfbildVersion) : window.LigaKarte.banner(null));
     if (!s) return uebersicht(serien, rennen, (daten && daten.community) || [], (daten && daten.communityErgebnisse) || []);
 
     document.title = `${s.name} · Darkline Simracing Series`;

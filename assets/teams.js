@@ -32,7 +32,7 @@
 
   function zeigeAlle(teams) {
     const fahrer = teams.reduce((n, t) => n + t.mitglieder.length, 0);
-    main.innerHTML = `${held("img/hero.webp", "Darkline Simracing Series", "<h1>Teams</h1>", `<div class="fa-zahlen fa-l-zahlen"><div><b>${teams.length}</b><span>Teams</span></div><div><b>${fahrer}</b><span>Fahrer in Teams</span></div></div><div class="fa-t-aktion"><a class="hbtn" href="/fahrerbereich#team">Team gründen oder beitreten</a><span class="fa-l-satz">Im Fahrerbereich, mit deinem Discord-Login.</span></div>`, "fa-t-held")}
+    main.innerHTML = `${held(window.LigaKarte.banner(null), "Darkline Simracing Series", "<h1>Teams</h1>", `<div class="fa-zahlen fa-l-zahlen"><div><b>${teams.length}</b><span>Teams</span></div><div><b>${fahrer}</b><span>Fahrer in Teams</span></div></div><div class="fa-t-aktion"><a class="hbtn" href="/fahrerbereich#team">Team gründen oder beitreten</a><span class="fa-l-satz">Im Fahrerbereich, mit deinem Discord-Login.</span></div>`, "fa-t-held")}
       <section class="sheet fa-t-sheet"><div class="wrap">
         ${teams.length ? `<ul class="fa-t-liste">${teams.map(teamKachel).join("")}</ul>` : '<div class="liga-leer"><h3>Noch keine Teams</h3><p>Das erste Team gründest du im Fahrerbereich.</p><a class="hbtn" href="/fahrerbereich">Zum Fahrerbereich</a></div>'}
       </div></section>`;
@@ -60,7 +60,7 @@
     const tr = t.teamrennen || [];
     const siege = tr.filter((r) => r.platz === 1).length;
     const zahlen = [[t.mitglieder.length, "Fahrer"], ...(tr.length ? [[tr.length, tr.length === 1 ? "Teamrennen" : "Teamrennen"], [siege, siege === 1 ? "Sieg" : "Siege"]] : [])];
-    main.innerHTML = `${held("img/hero.webp", "Team", `<div class="fa-identitaet ${farbe(t.farbe)}">${t.logo ? logo(t, "fa-t-logo-gross") : `<span class="fa-t-kz fa-t-gross">${esc(t.kuerzel)}</span>`}<div><h1>${esc(t.name)}</h1></div></div>`, `<div class="fa-zahlen fa-l-zahlen">${zahlen.map(([w, txt]) => `<div><b>${w}</b><span>${txt}</span></div>`).join("")}</div>`, `fa-t-held fa-t-detail ${farbe(t.farbe)}`)}
+    main.innerHTML = `${held(window.LigaKarte.banner(null), "Team", `<div class="fa-identitaet ${farbe(t.farbe)}">${t.logo ? logo(t, "fa-t-logo-gross") : `<span class="fa-t-kz fa-t-gross">${esc(t.kuerzel)}</span>`}<div><h1>${esc(t.name)}</h1></div></div>`, `<div class="fa-zahlen fa-l-zahlen">${zahlen.map(([w, txt]) => `<div><b>${w}</b><span>${txt}</span></div>`).join("")}</div>`, `fa-t-held fa-t-detail ${farbe(t.farbe)}`)}
       <section class="sheet fa-t-sheet"><div class="wrap">
         <div class="doc-head fa-t-kopfzeile"><h2 class="wide">Fahrer</h2><div class="doc-meta lbl">${t.mitglieder.length} im Team</div></div>
         <ul class="fa-t-mitglieder ${farbe(t.farbe)}">${t.mitglieder.map(mitgliedKachel).join("")}</ul>

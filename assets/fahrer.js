@@ -76,7 +76,7 @@
     const p = d.profil || {};
     d.karten = kartenOrdnen(d.karten || []);
     const haupt = d.karten[0];
-    const kopfbild = haupt ? K.bildVon(haupt.serie, haupt.bildVersion) : "img/hero.webp";
+    const kopfbild = haupt ? K.bildVon(haupt.serie, haupt.bildVersion, haupt.serieInfo) : K.banner(null);
     document.title = `${d.name} · Darkline Simracing Series`;
     const b = d.bilanz;
     const zahlen = [[b.starts, "Starts"], [b.siege, "Siege"], [b.podien, "Podien"], [b.poles, "Poles"], [b.schnellste, "Schnellste Runden"], [b.ausfaelle, "Ausfälle"]];
@@ -159,7 +159,7 @@
     alle = (d && d.fahrer) || [];
     const aktiv = alle.filter((f) => f.serien.length).length;
     main.innerHTML = `<section class="fa-held fa-l-held fa-t-held">
-        <div class="fa-held-bild" style="background-image:url('img/hero.webp')" aria-hidden="true"></div>
+        <div class="fa-held-bild" style="background-image:url('${K.banner(null)}')" aria-hidden="true"></div>
         <div class="wrap"><div class="fa-held-text">
           <div class="lbl liga-kicker">Darkline Simracing Series</div>
           <h1>Unsere Fahrer</h1>
