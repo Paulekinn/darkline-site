@@ -15,8 +15,9 @@
 
   $("year").textContent = new Date().getFullYear();
 
-  const abschnitt = (titel, meta, text, inhalt, id) => `<section class="sheet"${id ? ` id="${id}"` : ""}><div class="wrap">
-    <div class="doc-head"><h2 class="wide">${esc(titel)}</h2><div class="doc-meta lbl">${esc(meta)}</div>${text ? `<p>${esc(text)}</p>` : ""}</div>
+  // metaHtml: fertiges HTML statt der Kurzinfo als Text (z. B. ein farbiger Status-Chip)
+  const abschnitt = (titel, meta, text, inhalt, id, metaHtml) => `<section class="sheet"${id ? ` id="${id}"` : ""}><div class="wrap">
+    <div class="doc-head"><h2 class="wide">${esc(titel)}</h2><div class="doc-meta lbl">${metaHtml || esc(meta)}</div>${text ? `<p>${esc(text)}</p>` : ""}</div>
     <div class="liga-abschnitt-inhalt">${inhalt}</div>
   </div></section>`;
   const einfuegen = (html) => $("liga-main").insertAdjacentHTML("beforeend", html);
@@ -543,7 +544,6 @@
     const event = s.typ === "event";
     const klassen = s.ohneKlassen ? "" : (s.klassen || []).map((k) => `<span class="liga-klassenchip ${farbe(k)}">${esc(k.name)}</span>`).join("");
     const fzKlassen = (s.fahrzeugklassen || []).map((k) => `<span class="liga-klassenchip" style="--k:${window.LigaKarte.fahrzeugFarbe(k)}">${esc(k)}</span>`).join("");
-    const anmeldung = s.status === "geplant" ? (s.aufAnfrage ? "Folgt, nur auf Anfrage" : "Folgt") : s.status === "beendet" ? "Beendet" : s.anmeldungOffen === false ? "Geschlossen" : s.aufAnfrage ? "Auf Anfrage" : "Offen";
     // Kalender: alle eingetragenen Rennen der Serie, auch ohne Datum
     const eigene = rennen.filter((r) => r.serie === s.id && r.status !== "abgesagt").sort((a, b) => `${a.datum || "9"} ${a.startzeit || ""}`.localeCompare(`${b.datum || "9"} ${b.startzeit || ""}`));
     // Eckdaten, die für alle Rennen gleich eingestellt sind, stehen einmal oben. Weicht ein Rennen ab, steht der Wert nur auf den Rennkarten.
@@ -557,8 +557,6 @@
       start ? ["uhr", `Start ${start} Uhr`] : null,
       ablauf ? ["stopp", ablauf] : null,
       wetter ? ["wetter", wetter] : null,
-      // „Offen“ zeigt schon der Status über der Karte, alles andere (auf Anfrage, geschlossen …) steht hier.
-      anmeldung !== "Offen" ? ["schloss", `Anmeldung: ${anmeldung}`] : null,
     ].filter(Boolean);
     const kopf = `${multi ? '<span class="liga-multiclass" title="Mehrere Fahrzeugklassen fahren gemeinsam, gewertet wird je Klasse">Multiclass</span>' : ""}${fzKlassen}`;
     const karte = `<div class="liga-season">
@@ -575,7 +573,12 @@
     // Nur eine von Hand eingeschränkte Auswahl wird aufgelistet.
     const modelle = (s.modelle || []).length && !(s.modelleKlassen || []).length ? `<h3 class="liga-regel-titel">Fahrzeuge zur Wahl (${s.modelle.length})</h3><ul class="liga-modelle">${s.modelle.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : "";
     const privat = s.aufAnfrage ? `<div class="liga-privat"><h3>Private Season</h3><p>Die Teilnahme ist nur nach Freigabe durch die Rennleitung möglich. Stelle eine Beitrittsanfrage, du bekommst die Entscheidung per Discord-Nachricht.</p>${s.voraussetzungen ? `<p><b>Voraussetzungen:</b> ${esc(s.voraussetzungen)}</p>` : ""}</div>` : "";
-    einfuegen(abschnitt(event ? "Das Event" : "Die Season", STATUS[s.status] || "", "", `${karte}${privat}${modelle}`));
+    // Status als farbiger Chip neben der Überschrift, mit derselben Aussage wie die Anmeldung (offen, auf Anfrage, geschlossen …)
+    const [statusText, statusArt] = s.status === "laeuft" ? ["Läuft", "laeuft"] : s.status === "beendet" ? ["Beendet", "beendet"]
+      : s.status === "geplant" ? ["Anmeldung folgt", "geplant"] : s.anmeldungOffen === false ? ["Anmeldung geschlossen", "zu"]
+      : s.aufAnfrage ? ["Anmeldung auf Anfrage", "anfrage"] : ["Anmeldung offen", "offen"];
+    const statusChip = `<span class="liga-status-chip s-${statusArt}">${esc(statusText)}</span>`;
+    einfuegen(abschnitt(event ? "Das Event" : "Die Season", statusText, "", `${karte}${privat}${modelle}`, "", statusChip));
 
     // Sichtung: Zeitraum und Strecken sind öffentlich, die Werte der Fahrer nicht.
     if (s.einstufungArt === "sichtung" && !s.ohneKlassen && s.sichtungVon && (s.sichtungStrecken || []).length) {

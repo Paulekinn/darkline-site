@@ -61,3 +61,14 @@
 #liga-main .lbl,.liga-feature .lbl{font-family:var(--f-wide);font-weight:500;letter-spacing:0;text-transform:none;font-size:.8rem}
 /* Große Knöpfe im Seitenkopf („Zum Fahrerbereich“, „Discord beitreten“) */
 #liga-main .hbtn,#fa-main .hbtn{border-radius:var(--r-knopf)}
+/* Status der Season neben der Überschrift: farbiger Chip mit Punkt */
+.liga-status-chip{--st:#aeb6b3;display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:color-mix(in srgb,var(--st) 14%,transparent);border:1px solid color-mix(in srgb,var(--st) 40%,transparent);color:var(--st);font:600 .82rem/1.2 var(--f-wide);white-space:nowrap}
+.liga-status-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--st)}
+.liga-status-chip.s-offen{--st:var(--liga-gruen)}
+.liga-status-chip.s-offen::before{animation:liga-status-puls 2s ease-in-out infinite}
+.liga-status-chip.s-anfrage{--st:var(--liga-gelb)}
+.liga-status-chip.s-geplant{--st:var(--liga-blau)}
+.liga-status-chip.s-laeuft{--st:var(--liga-rot)}
+.liga-status-chip.s-laeuft::before{animation:liga-status-puls 2s ease-in-out infinite}
+@keyframes liga-status-puls{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--st) 55%,transparent)}50%{box-shadow:0 0 0 5px transparent}}
+@media (prefers-reduced-motion:reduce){.liga-status-chip::before{animation:none!important}}
