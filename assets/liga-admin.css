@@ -354,7 +354,9 @@ details.a-rennen summary:focus-visible{outline:2px solid var(--a-text);outline-o
   .a-nav button{border-left:0;border-bottom:3px solid transparent;padding:9px 10px;font-size:.72rem}
   .a-nav button[aria-current="page"]{background:none;border-bottom-color:var(--a-rot)}
   .a-inhalt{padding-inline:12px}
-  .a-alarm{top:96px}
+  .a-alarm{position:static}
+  .a-marke img{width:96px}
+  .a-nav{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
   .a-termin{grid-template-columns:52px minmax(0,1fr);padding:0 10px 10px 0}
   .a-termin-karte{display:none}
   .a-termin>.a-leiste{grid-column:2}
@@ -425,3 +427,25 @@ details.a-karte>summary{margin-top:0}
 .a-sperre{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;background:color-mix(in srgb,var(--a-rot) 16%,transparent);border-left:4px solid var(--a-rot)}
 .a-sperre b{display:block;color:var(--a-text)}
 .a-sperre small{display:block;margin-top:2px;font-size:.8rem;color:var(--a-leise)}
+
+/* Cockpit: kompakter Kopf, kurze Rennzeilen, Community-Freigabe in zwei Schritten */
+.a-held.kompakt{padding:clamp(14px,2vw,20px) clamp(16px,2.4vw,24px);border-bottom-width:2px}
+.a-held.kompakt h1{margin:4px 0 4px;font-size:clamp(1.35rem,2.6vw,1.9rem)}
+.a-held.kompakt p{font-size:.92rem}
+.a-termin-kurz{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 10px 8px 0;background:var(--a-flaeche2);border-left:3px solid var(--s,var(--a-rot))}
+.a-tk-datum{display:grid;justify-items:center;font:700 .62rem/1.1 var(--a-mono);text-transform:uppercase;color:var(--a-leise)}
+.a-tk-datum b{font:900 1.15rem/1 var(--a-breit);color:var(--a-text)}
+.a-tk-text{display:grid;gap:3px;min-width:0}
+.a-tk-text b{font-size:.92rem}
+.a-tk-text small{color:var(--a-leise);font-size:.78rem;overflow-wrap:anywhere}
+details.a-mehr{display:block;justify-content:initial;margin:4px 0 0}
+details.a-mehr summary{cursor:pointer;width:max-content;font:700 .72rem/1.2 var(--a-mono);color:var(--a-leise)}
+details.a-mehr summary:hover{color:var(--a-text)}
+details.a-mehr[open]{display:grid;gap:4px}
+.a-community-wahl{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px;padding:9px 10px;background:var(--a-flaeche)}
+.a-abschluss.offen{outline:1px solid var(--a-gelb);outline-offset:-1px}
+.a-kennzahl span{white-space:nowrap}
+@media (max-width:520px){
+  .a-termin-kurz{grid-template-columns:44px minmax(0,1fr)}
+  .a-termin-kurz>.a-knopf{grid-column:2;justify-self:start}
+}

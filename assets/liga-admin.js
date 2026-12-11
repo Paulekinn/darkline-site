@@ -81,6 +81,7 @@
   let zugelassen = [];    // iRacing-IDs nicht gemeldeter Fahrer, die als Gast gewertet werden sollen
   let sichtung = null;    // Stand der Sichtung aus Garage 61: { serie, laedt, daten }, erst beim Öffnen des Menüpunkts geladen
   let sichtungForm = null; // Einrichtung der Sichtung, solange sie offen ist: { serie, werte, vorher }
+  let communityOffen = null; // Community-Antrag, dessen Freigabe-Auswahl gerade aufgeklappt ist
   let cockpitFilter = "alle"; // Filter im Cockpit-Eingang „Zu entscheiden“: alle, reports, anfragen, community
 
   async function vorschauRechnen() {
@@ -402,7 +403,7 @@
   // Stewards sehen im Cockpit nur, was Reports betrifft.
   function stewardCockpit(offene, einsprueche) {
     const kachel = (wert, text, art) => `<button type="button" class="a-kennzahl ${art}" data-tab="reports"><b>${wert}</b><span>${esc(text)}</span></button>`;
-    return `<section class="a-held"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Stewards</span><h1>Hallo, ${esc(d.name)}</h1><p>${offene.length ? `${offene.length} ${offene.length === 1 ? "Report wartet" : "Reports warten"} auf eine Entscheidung.` : "Keine offenen Reports, alles erledigt."}</p></div></section>
+    return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Stewards · ${esc(d.name)}</span><h1>Cockpit</h1><p>${offene.length ? `${offene.length} ${offene.length === 1 ? "Report wartet" : "Reports warten"} auf eine Entscheidung.` : "Keine offenen Reports, alles erledigt."}</p></div></section>
       <div class="a-kennzahlen">${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "")}${einsprueche.length ? kachel(einsprueche.length, "Einsprüche", "alarm") : ""}</div>
       <section class="a-karte"><h2>Zu entscheiden</h2>${offene.length ? `<div class="a-liste">${offene.slice(0, 8).map(reportZeile).join("")}</div>` : '<p class="a-leer">Aktuell liegt kein Report vor.</p>'}</section>
       <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports. Fahrer-Akten, Ergebnisse, Reglement und Strafenkatalog kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
@@ -454,10 +455,13 @@
       const daten = `data-id="${esc(a.id)}" data-titel="${esc(a.titel)}" data-name="${esc(a.name)}"`;
       const infos = [`${terminLang(a.start)} Uhr`, a.strecke, a.fahrzeugklasse, [a.training ? `Training ${a.training} min` : "", a.qualiDauer ? `Quali ${a.qualiDauer} min` : a.quali ? "mit Quali" : "", `Rennen ${a.dauer} min`].filter(Boolean).join(", "), a.art === "team" ? "Teamrennen" : "Einzelrennen", a.zugang === "freigabe" ? "Veranstalter gibt Fahrer frei" : "offen für alle", `${a.plaetze} Plätze`, iratingText(a)].filter(Boolean).join(" · ");
       const parallel = (a.kollisionen || []).length ? `<small class="a-bild-fehler">Überschneidung mit: ${esc(a.kollisionen.join(", "))}</small>` : "";
-      neu("community", `<div class="a-abschluss s-rot" data-community="${esc(a.id)}"><span>${art("Community-Rennen", "gold")}${a.banner ? `<img class="a-banner-klein" src="${esc(communityBild(a))}" alt="Banner ${esc(a.titel)}" loading="lazy">` : ""}<b>${esc(a.titel)}</b><small>von ${a.discordId ? akteName(a.name, "", a.discordId, esc(a.name)) : esc(a.name)}${a.nummer ? ` (#${esc(a.nummer)})` : ""}, beantragt ${esc(zeit(a.erstellt))}</small><small>${esc(infos)}</small><small>„${esc(a.beschreibung)}“</small>${parallel}
-        <label class="a-check">Stewarding <select data-community-stewarding aria-label="Stewarding für ${esc(a.titel)}"><option value="">Bitte wählen</option><option value="darkline">Durch Darkline</option><option value="eigene">Auf eigene Verantwortung</option></select></label>
-        <label class="a-check"><input type="checkbox" data-community-sponsored> Darkline Sponsored</label></span>
-        ${knoepfe("data-community-entscheid", daten)}</div>`, a.erstellt, String(a.start).slice(0, 10));
+      const kurz = [`${terminLang(a.start)} Uhr`, a.strecke, a.fahrzeugklasse, `${a.plaetze} Plätze`].filter(Boolean).join(" · ");
+      const offen = communityOffen === a.id;
+      neu("community", `<div class="a-abschluss s-rot${offen ? " offen" : ""}" data-community="${esc(a.id)}"><span>${art("Community-Rennen", "gold")}<b>${esc(a.titel)}</b><small>von ${a.discordId ? akteName(a.name, "", a.discordId, esc(a.name)) : esc(a.name)}${a.nummer ? ` (#${esc(a.nummer)})` : ""} · ${esc(kurz)}</small>${parallel}
+        <details class="a-mehr"><summary>Details</summary>${a.banner ? `<img class="a-banner-klein" src="${esc(communityBild(a))}" alt="Banner ${esc(a.titel)}" loading="lazy">` : ""}<small>${esc(infos)}</small><small>„${esc(a.beschreibung)}“</small><small>Beantragt ${esc(zeit(a.erstellt))}</small></details>
+        ${offen ? `<span class="a-community-wahl"><label class="a-check">Stewarding <select data-community-stewarding aria-label="Stewarding für ${esc(a.titel)}"><option value="">Bitte wählen</option><option value="darkline">Durch Darkline</option><option value="eigene">Auf eigene Verantwortung</option></select></label>
+        <label class="a-check"><input type="checkbox" data-community-sponsored> Darkline Sponsored</label></span>` : ""}</span>
+        <div class="a-leiste">${offen ? `<button type="button" class="a-knopf klein" data-community-entscheid="ja" ${daten}>Jetzt freigeben</button><button type="button" class="a-knopf zweit klein" data-community-oeffnen="">Abbrechen</button>` : `<button type="button" class="a-knopf klein" data-community-oeffnen="${esc(a.id)}">Freigeben …</button><button type="button" class="a-knopf zweit klein" data-community-entscheid="nein" ${daten}>Ablehnen</button>`}</div></div>`, a.erstellt, String(a.start).slice(0, 10));
     });
     (d.communityAenderungen || []).forEach((a) => {
       const daten = `data-id="${esc(a.id)}" data-titel="${esc(a.titel)}" data-name="${esc(a.name)}"`;
@@ -478,7 +482,10 @@
     const faellig = [];
     // person: { cust, discord } macht den Namen zum Link auf die Fahrer-Akte
     const zeileF = (text, farbe, serie, titel, info, knopf, person) => faellig.push(`<div class="a-abschluss ${serie}"><span>${art(text, farbe)}${person ? mitAkte(titel, person.cust, person.discord) : `<b>${esc(titel)}</b>`}${info}</span>${knopf}</div>`);
-    (d.strafkonten || []).forEach((k) => zeileF("Strafpunkte", "rot", serienFarbe(k.serie), k.name, `<small>${esc(k.serieName)} · ${k.punkte} Strafpunkte, Grenze ${k.grenze}. Rennsperre prüfen.</small>`, akteKnopf(k.name, k.cust, ""), { cust: k.cust, discord: "" }));
+    const gesperrtIds = new Set((d.gesperrt || []).map((x) => String(x.cust)));
+    (d.strafkonten || []).filter((k) => !gesperrtIds.has(String(k.cust))).forEach((k) => zeileF("Strafpunkte", "rot", serienFarbe(k.serie), k.name, `<small>${esc(k.serieName)} · ${k.punkte} Strafpunkte, Grenze ${k.grenze}. Rennsperre prüfen.</small>`, `<div class="a-leiste">${akteKnopf(k.name, k.cust, "")}<button type="button" class="a-knopf gefahr klein" data-akte="1" data-massnahme="sperre" data-name="${esc(k.name)}" data-cust="${esc(k.cust)}" data-discord="">Sperren …</button></div>`, { cust: k.cust, discord: "" }));
+    // 9. Fehlender Link zur iRacing-Liga ist eine offene Aufgabe, nicht nur eine Einstellung
+    if (!d.iracingLigaLink) zeileF("Einstellung", "blau", "s-rot", "Link zur iRacing-Liga fehlt", '<small>Er steht in der Direktnachricht an freigegebene Gäste. Ohne Link heißt es dort nur, dass ihr sie in die iRacing-Liga aufnehmt.</small>', `<form class="a-leiste" data-gast-link-form><input type="url" name="link" placeholder="https://members-ng.iracing.com/…" aria-label="Link zur iRacing-Liga" style="flex:1 1 220px"><button type="submit" class="a-knopf klein">Speichern</button></form>`);
     (d.fehlendeErgebnisse || []).slice(0, 6).forEach((r) => zeileF("Ergebnis fehlt", "gelb", serienFarbe(r.serie), r.titel, `<small>${esc([(serieVon(r.serie) || {}).name, datumKurz(r.datum)].filter(Boolean).join(" · "))}</small>`, `<button type="button" class="a-knopf zweit klein" data-ergebnis-import="${esc(r.serie)}">Importieren</button>`));
     // Automatische Prüfung nach dem Rennen: wer gemeldet war und fehlte, wer auffällig viele Incidents hatte, wer ein anderes Auto fuhr
     (d.pruefungen || []).forEach((p) => {
@@ -505,14 +512,16 @@
     const faelligHtml = faellig.length ? `<section class="a-karte a-ck-bereich"><div class="a-kartenkopf"><h2>Fällig</h2><span class="a-chip">${faellig.length}</span></div><div class="a-liste">${faellig.join("")}</div></section>` : "";
 
     /* ---------- 3. Überblick: nur zum Ansehen ---------- */
-    const kachel = (wert, text, stil, ziel) => `<button type="button" class="a-kennzahl ${stil}" data-tab="${ziel}"><b>${wert}</b><span>${esc(text)}</span></button>`;
-    const termine = kommend.slice(0, 5).map(terminZeile).join("");
+    const kachel = (wert, text, stil, ziel) => `<button type="button" class="a-kennzahl ${stil}" data-tab="${ziel}" title="${esc(text)} öffnen"><b>${wert}</b><span>${esc(text)} →</span></button>`;
+    const termine = kommend.slice(0, 6).map(terminKurz).join("");
+    const gesperrt = d.gesperrt || [];
+    const gesperrtHtml = gesperrt.length ? `<section class="a-karte"><div class="a-kartenkopf"><h2>Gesperrte Fahrer</h2><span class="a-chip rot">${gesperrt.length}</span></div><div class="a-liste">${gesperrt.map((x) => `<div class="a-abschluss s-rot"><span>${akteName(x.name, x.cust, x.discordId, `<b>${x.nummer ? `<span class="a-nr">#${esc(x.nummer)}</span> ` : ""}${esc(x.name)}</b>`)}<small>${x.bis ? `bis einschließlich ${esc(datumDe(x.bis))}` : "bis auf Weiteres"} · ${esc(x.grund)}</small></span>${akteKnopf(x.name, x.cust, x.discordId)}</div>`).join("")}</div></section>` : "";
     // Kommende freigegebene Community-Rennen: Banner entfernen oder absagen
     const cKommend = d.communityKommend || [];
     const communityKommendHtml = cKommend.length ? `<section class="a-karte"><div class="a-kartenkopf"><h2>Kommende Community-Rennen</h2><span class="a-chip">${cKommend.length}</span></div><div class="a-liste">${cKommend.map((a) => {
       const daten = `data-titel="${esc(a.titel)}" data-name="${esc(a.name)}"`;
       const infos = [`${terminLang(a.start)} Uhr`, a.strecke, `${a.gemeldet} von ${a.plaetze} gemeldet`, a.stewarding === "darkline" ? "Stewarding durch Darkline" : "auf eigene Verantwortung", a.sponsored ? "Darkline Sponsored" : ""].filter(Boolean).join(" · ");
-      return `<div class="a-abschluss s-rot"><span><b>${esc(a.titel)}</b><small>von ${esc(a.name)}</small><small>${esc(infos)}</small></span><div class="a-leiste">${a.banner ? `<button type="button" class="a-knopf zweit klein" data-community-banner-weg="${esc(a.id)}" ${daten}>Banner entfernen</button>` : ""}<button type="button" class="a-knopf zweit klein" data-community-absagen="${esc(a.id)}" ${daten}>Absagen</button></div></div>`;
+      return `<div class="a-abschluss s-rot"><span><b>${esc(a.titel)}</b><small>von ${esc(a.name)}</small><small>${esc(infos)}</small></span><div class="a-leiste">${a.banner ? `<button type="button" class="a-knopf zweit klein" data-community-banner-weg="${esc(a.id)}" ${daten}>Banner entfernen</button>` : ""}<button type="button" class="a-knopf gefahr klein" data-community-absagen="${esc(a.id)}" data-gemeldet="${esc(a.gemeldet)}" ${daten}>Absagen …</button></div></div>`;
     }).join("")}</div><p class="a-hinweis">Veranstalter können ihren Banner bis zum Start ändern. Bei einer Absage bekommen Veranstalter und alle Gemeldeten eine Direktnachricht.</p></section>` : "";
     // Link zur iRacing-Liga für die Direktnachricht an freigegebene Gäste
     const ligaLinkForm = `<form class="a-leiste" data-gast-link-form><input type="url" name="link" value="${esc(d.iracingLigaLink || "")}" placeholder="https://members-ng.iracing.com/…" aria-label="Link zur iRacing-Liga" style="flex:1 1 260px"><button type="submit" class="a-knopf zweit klein">Speichern</button></form>`;
@@ -520,22 +529,24 @@
 
     const offenGesamt = eingang.length;
     const satz = offenGesamt ? `${offenGesamt} ${offenGesamt === 1 ? "Sache wartet" : "Sachen warten"} auf eine Entscheidung${faellig.length ? `, ${faellig.length} ${faellig.length === 1 ? "Erinnerung ist" : "Erinnerungen sind"} fällig` : ""}.` : faellig.length ? `Nichts zu entscheiden, ${faellig.length} ${faellig.length === 1 ? "Erinnerung ist" : "Erinnerungen sind"} fällig.` : "Alles erledigt.";
-    return `<section class="a-held"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Rennleitung</span><h1>Hallo, ${esc(d.name)}</h1><p>${satz}</p></div></section>
+    return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Rennleitung · ${esc(d.name)}</span><h1>Cockpit</h1><p>${satz}</p></div></section>
       ${entscheidenHtml}
       ${faelligHtml}
       <h2 class="a-bereichskopf">Überblick</h2>
       <div class="a-kennzahlen">
         ${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "", "reports")}
         ${einsprueche.length ? kachel(einsprueche.length, "Einsprüche", "alarm", "reports") : ""}
+        ${unfertig.length ? kachel(unfertig.length, unfertig.length === 1 ? "Rennen unvollständig" : "Rennen unvollständig", "warnung", "rennen") : ""}
+        ${gesperrt.length ? kachel(gesperrt.length, gesperrt.length === 1 ? "Fahrer gesperrt" : "Fahrer gesperrt", "alarm", "fahrer") : ""}
         ${kachel(laufend.length, "Aktive Serien", "", "serien")}
         ${kachel(kommend.length, "Geplante Rennen", "", "rennen")}
-        ${kachel(unfertig.length, "Rennen unvollständig", unfertig.length ? "warnung" : "", "rennen")}
       </div>
       <div class="a-zwei">
         <section class="a-karte"><div class="a-kartenkopf"><h2>Nächste Rennen</h2><button type="button" class="a-knopf zweit klein" data-tab="rennen">Alle Rennen</button></div>${termine ? `<div class="a-liste">${termine}</div>` : '<p class="a-leer">Keine Rennen geplant.</p>'}</section>
         ${communityKommendHtml || '<section class="a-karte"><h2>Kommende Community-Rennen</h2><p class="a-leer">Keine freigegebenen Community-Rennen geplant.</p></section>'}
       </div>
-      ${einstellungen}`;
+      ${gesperrtHtml}
+      ${d.iracingLigaLink ? einstellungen : ""}`;
   }
 
   // Lange Terminangabe für Community-Rennen, z. B. „Fr., 20.11.2026, 20:00“
@@ -859,6 +870,14 @@
 
   // Nach Datum und Uhrzeit, Rennen ohne Datum („Termin folgt“) zuletzt
   const nachTermin = (a, b) => (!a.datum - !b.datum) || `${a.datum} ${a.startzeit}`.localeCompare(`${b.datum} ${b.startzeit}`);
+  // Kompakte Zeile fürs Cockpit: Datum, Titel, Serie und Strecke, fehlende Angaben als Hinweis. Verschieben, Duplizieren und Löschen gibt es im Reiter „Rennen“.
+  function terminKurz(r) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(r.datum || "");
+    const s = serieVon(r.serie);
+    const warnungen = r.status === "abgesagt" ? [] : rennenWarnungen(r);
+    return `<div class="a-termin-kurz ${serienFarbe(r.serie)}"><span class="a-tk-datum">${m ? `<b>${m[3]}</b>${MONATE[+m[2] - 1]}` : "<b>?</b>offen"}</span><span class="a-tk-text"><b>${esc(r.titel)}</b><small>${esc([s ? s.name : "", r.startzeit ? `${r.startzeit} Uhr` : "", r.strecke].filter(Boolean).join(" · "))}</small>${warnungen.length ? `<span class="a-leiste">${warnungen.map((w) => `<span class="a-chip gelb">${esc(w)}</span>`).join("")}</span>` : ""}</span><button type="button" class="a-knopf zweit klein" data-rennen-bearbeiten="${esc(r.id)}">Bearbeiten</button></div>`;
+  }
+
   function terminZeile(r) {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(r.datum || "");
     const vorbei = !!r.datum && String(r.datum) < heute();
@@ -1024,7 +1043,7 @@
     const r = await fetch(`${API}&akte=1&cust=${encodeURIComponent(cust)}&discord=${encodeURIComponent(discord)}`, { cache: "no-store" }).catch(() => null);
     const daten = r && r.ok ? await r.json() : null;
     if (!daten) { setzeMeldung("Die Akte konnte nicht geladen werden.", true); return zeichne(); }
-    akte = { name, cust, discord, daten, bearbeiten: false, werte: null, massnahme: null };
+    akte = { name, cust, discord: discord || daten.discordId || "", daten, bearbeiten: false, werte: null, massnahme: null };
     tab = "fahrer"; reportId = null;
     zeichne();
     window.scrollTo(0, 0);
@@ -1043,7 +1062,12 @@
   }
   // Aus dem Cockpit geöffnet: In der Akte gibt es dann „Zurück zum Cockpit“, um direkt weiter zu entscheiden.
   let akteAusCockpit = false;
-  const akteOeffnen = (b) => { setzeMeldung(""); akteAusCockpit = tab === "cockpit"; return akteLaden(b.dataset.name, b.dataset.cust, b.dataset.discord); };
+  const akteOeffnen = async (b) => {
+    setzeMeldung(""); akteAusCockpit = tab === "cockpit";
+    await akteLaden(b.dataset.name, b.dataset.cust, b.dataset.discord);
+    // „Sperren …“ aus dem Cockpit öffnet die Akte mit dem Sperr-Formular
+    if (akte && b.dataset.massnahme && akte.discord && !akte.daten.sperre) { akte.massnahme = b.dataset.massnahme; zeichne(); }
+  };
 
   function akteProfilForm() {
     const w = akte.werte || akte.daten.profil;
@@ -1653,7 +1677,7 @@
 
   function alarmHtml() {
     const offene = d.reports.filter(braucht).length;
-    if (!offene || (tab === "reports" && !reportId)) return '<div id="a-alarm" hidden></div>';
+    if (!offene || (tab === "reports" && !reportId) || (tab === "cockpit" && !akte)) return '<div id="a-alarm" hidden></div>';
     const einsprueche = d.reports.filter(einspruchOffen).length;
     const neu = tab === "reports" ? 0 : d.reports.filter((r) => braucht(r) && String(r.erstellt) > gesehenLesen()).length;
     const teile = [`${offene} ${offene === 1 ? "offener Report" : "offene Reports"}`, einsprueche ? `${einsprueche} ${einsprueche === 1 ? "Einspruch" : "Einsprüche"}` : "", neu ? `${neu} neu` : ""].filter(Boolean).join(" · ");
@@ -1710,6 +1734,10 @@
       <main class="a-inhalt">${alarmHtml()}${meldung ? `<p class="a-meldung${meldung.fehler ? " fehler" : ""}" role="status">${esc(meldung.text)}</p>` : ""}${inhalt}</main>
     </div>`;
     document.title = `${offene ? `(${offene}) ` : ""}Rennleitung · Darkline Simracing Series`;
+    // Handy: Die Reiterleiste ist wischbar. Der aktive Reiter soll sichtbar sein, ohne die Seite zu verschieben.
+    const leiste = app.querySelector(".a-nav");
+    const aktiv = leiste && leiste.querySelector('[aria-current="page"]');
+    if (aktiv && leiste.scrollWidth > leiste.clientWidth) leiste.scrollLeft = Math.max(0, aktiv.getBoundingClientRect().left - leiste.getBoundingClientRect().left + leiste.scrollLeft - 24);
     klassenKontrolle();
     serienCheck();
     rennenCheck();
@@ -2036,7 +2064,9 @@
       return aktion({ aktion: "community-aenderung-entscheiden", id: b.dataset.id, titel: b.dataset.titel, ja, grund }, ja ? "Änderung übernommen, alle Gemeldeten werden informiert." : "Änderung abgelehnt, der Veranstalter wird informiert.");
     }
     if (b.dataset.communityAbsagen) {
-      const grund = window.prompt(`„${b.dataset.titel}“ absagen? ${b.dataset.name} und alle Gemeldeten bekommen eine Direktnachricht. Grund (freiwillig):`, "");
+      const n = Number(b.dataset.gemeldet) || 0;
+      if (!window.confirm(`„${b.dataset.titel}“ wirklich absagen?\n\n${b.dataset.name}${n ? ` und ${n} gemeldete ${n === 1 ? "Fahrer" : "Fahrer"}` : ""} bekommen eine Direktnachricht. Das lässt sich nicht rückgängig machen.`)) return;
+      const grund = window.prompt("Grund für die Absage (freiwillig, steht in der Nachricht):", "");
       if (grund === null) return;
       return aktion({ aktion: "community-absagen", id: b.dataset.communityAbsagen, titel: b.dataset.titel, grund }, "Rennen abgesagt, alle werden informiert.");
     }
@@ -2044,11 +2074,12 @@
       if (!window.confirm(`Banner von „${b.dataset.titel}“ entfernen? ${b.dataset.name} bekommt eine Direktnachricht und kann einen anderen hochladen.`)) return;
       return aktion({ aktion: "community-banner-weg", id: b.dataset.communityBannerWeg, titel: b.dataset.titel }, "Banner entfernt, der Fahrer wird informiert.");
     }
+    if (b.dataset.communityOeffnen !== undefined) { communityOffen = b.dataset.communityOeffnen || null; return zeichne(); }
     if (b.dataset.communityEntscheid) {
       const ja = b.dataset.communityEntscheid === "ja";
       const zeile = b.closest("[data-community]");
-      const wahl = zeile.querySelector("[data-community-stewarding]");
-      const sponsored = zeile.querySelector("[data-community-sponsored]").checked;
+      const wahl = zeile.querySelector("[data-community-stewarding]") || { value: "", focus() {} };
+      const sponsored = !!(zeile.querySelector("[data-community-sponsored]") || {}).checked;
       if (ja && !wahl.value) { wahl.focus(); return window.alert("Bitte wähle zuerst aus, wer das Stewarding übernimmt."); }
       if (ja && !window.confirm(`„${b.dataset.titel}“ freigeben? ${wahl.value === "darkline" ? "Darkline übernimmt das Stewarding." : "Gefahren wird auf eigene Verantwortung."}${sponsored ? " Das Rennen wird als Darkline Sponsored markiert." : ""} ${b.dataset.name} bekommt eine Direktnachricht.`)) return;
       const grund = ja ? "" : window.prompt("Grund für die Ablehnung (freiwillig). Der Fahrer bekommt ihn per Direktnachricht.", "");
