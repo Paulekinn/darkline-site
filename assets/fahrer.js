@@ -30,9 +30,21 @@
 
   const kanalName = (url) => (/twitch\.tv/.test(url) ? "Twitch" : "YouTube");
 
+  const tagsVon = (r) => (r.pole ? '<span class="liga-tag pp" title="Pole-Position" tabindex="0">PP</span>' : "") + (r.schnellsteRunde ? '<span class="liga-tag sr" title="Schnellste Runde" tabindex="0">SR</span>' : "") + (r.zeitstrafe ? `<span class="liga-tag minus" title="Zeitstrafe">+${r.zeitstrafe}s</span>` : "") + (r.strafe ? `<span class="liga-tag minus" title="Strafpunkte">−${r.strafe}</span>` : "");
+  const wertung = (r) => (r.status === "OK" ? `<b>${r.event ? `P${r.platz}` : r.punkte}</b>` : `<b><span class="liga-tag aus">${esc(r.status)}</span></b>`);
+
+  // Handy: eine kompakte Zeile je Rennen statt der breiten Tabelle
+  function zeileHandy(r) {
+    const ok = r.status === "OK";
+    const tags = tagsVon(r);
+    return `<li class="fa-erg${r.gestrichen ? " gestrichen" : ""}"><span class="liga-pos ${ok ? podium(r.platz) : ""}"><b>${ok ? r.platz : "–"}</b></span>
+      <div class="fa-erg-text"><b>${esc(r.strecke || `Rennen ${r.nr}`)}</b><small>${esc(datum(r.start))} · <a class="fa-serie s-${esc(r.serieFarbe)}" href="/liga?serie=${encodeURIComponent(r.serie)}">${esc(r.serieName)}</a>${r.klasse ? ` · ${esc(r.klasse)}` : ""}</small></div>
+      <div class="fa-erg-punkte liga-rennen${r.gestrichen ? " gestrichen" : ""}">${wertung(r)}${tags ? `<small>${tags}</small>` : ""}</div></li>`;
+  }
+
   function zeileVerlauf(r) {
     const ok = r.status === "OK";
-    const tags = (r.pole ? '<span class="liga-tag pp">PP</span>' : "") + (r.schnellsteRunde ? '<span class="liga-tag sr">SR</span>' : "") + (r.zeitstrafe ? `<span class="liga-tag minus">+${r.zeitstrafe}s</span>` : "") + (r.strafe ? `<span class="liga-tag minus">−${r.strafe}</span>` : "");
+    const tags = (r.pole ? '<span class="liga-tag pp" title="Pole-Position" tabindex="0">PP</span>' : "") + (r.schnellsteRunde ? '<span class="liga-tag sr" title="Schnellste Runde" tabindex="0">SR</span>' : "") + (r.zeitstrafe ? `<span class="liga-tag minus">+${r.zeitstrafe}s</span>` : "") + (r.strafe ? `<span class="liga-tag minus">−${r.strafe}</span>` : "");
     return `<tr>
       <td><span class="liga-fahrer"><span class="liga-pos ${ok ? podium(r.platz) : ""}"><b>${ok ? r.platz : "–"}</b></span>${esc(r.strecke || `Rennen ${r.nr}`)}</span></td>
       <td>${esc(datum(r.start))}</td>
@@ -72,6 +84,13 @@
     </div></section>`;
   }
 
+  // Seasons (ohne Events) oben im Profil: Serie, Platz und Punkte als Chip mit Link
+  function seasonChips(karten) {
+    const l = karten.filter((k) => k.serieTyp !== "event").slice(0, 4);
+    if (!l.length) return "";
+    return `<ul class="fa-seasons" aria-label="Seasons">${l.map((k) => `<li><a class="fa-season s-${esc(k.farbe || "rot")}" href="/liga?serie=${encodeURIComponent(k.serie)}"${k.klasse ? ` title="Klasse ${esc(k.klasse)}"` : ""}><b>${esc(k.serieName)}</b>${k.pos ? `<span>P${esc(k.pos)}</span>` : ""}${k.punkte != null ? `<span>${esc(k.punkte)} Pkt.</span>` : ""}</a></li>`).join("")}</ul>`;
+  }
+
   function zeige(d) {
     const p = d.profil || {};
     d.karten = kartenOrdnen(d.karten || []);
@@ -93,10 +112,11 @@
           <div class="fa-held-text">
             <div class="lbl liga-kicker">Fahrerprofil</div>
             <div class="fa-identitaet">
-              ${p.bild ? `<img class="fa-avatar" src="${esc(K.avatarVon(d.pid, p.bild))}" alt="" width="120" height="120">` : `<span class="fa-avatar fa-avatar-leer" aria-hidden="true">${esc(initialen(d.name))}</span>`}
+              ${p.bild ? `<img class="fa-avatar" src="${esc(K.avatarVon(d.pid, p.bild))}" alt="" width="120" height="120">` : `<span class="fa-avatar fa-avatar-leer s-${esc((d.team && d.team.farbe) || "rot")}" aria-hidden="true">${esc(initialen(d.name))}</span>`}
               <div class="fa-name">${p.nummer ? `<span class="fa-nummer">#${esc(p.nummer)}</span>` : ""}<h1>${esc(d.name)}</h1></div>
             </div>
             ${meta ? `<div class="fa-meta">${meta}</div>` : ""}
+            ${seasonChips(d.karten)}
             <div class="fa-zahlen">${zahlen.map(([w, t]) => `<div><b>${w}</b><span>${t}</span></div>`).join("")}</div>
             ${p.kanal ? `<a class="hbtn ghost fa-kanal" href="${esc(p.kanal)}" target="_blank" rel="noopener noreferrer">${kanalName(p.kanal)} ansehen ↗</a>` : ""}
           </div>
@@ -109,10 +129,12 @@
       ${haupt ? `<section class="sheet fa-p-sheet"><div class="wrap">
         ${kopfzeile("Ergebnisse", `${b.starts} ${b.starts === 1 ? "Rennen" : "Rennen"}`)}
         ${formkurve(d.verlauf)}
-        <div class="liga-abschnitt-inhalt"><div class="liga-scroll k-ges" tabindex="0" role="region" aria-label="Ergebnisse von ${esc(d.name)}"><table class="liga-tabelle">
+        <div class="liga-abschnitt-inhalt"><div class="liga-scroll k-ges fa-erg-tabelle" tabindex="0" role="region" aria-label="Ergebnisse von ${esc(d.name)}"><table class="liga-tabelle">
           <thead><tr><th>Rennen</th><th>Datum</th><th>Serie</th><th>Klasse</th><th class="zahl">Punkte</th></tr></thead>
           <tbody>${d.verlauf.map(zeileVerlauf).join("")}</tbody>
-        </table></div></div>
+        </table></div>
+        <ol class="fa-erg-liste" aria-label="Ergebnisse von ${esc(d.name)}">${d.verlauf.map(zeileHandy).join("")}</ol></div>
+        ${d.verlauf.some((r) => r.pole || r.schnellsteRunde) ? '<p class="fa-legende"><span><b class="liga-tag pp">PP</b> = Pole-Position</span><span><b class="liga-tag sr">SR</b> = schnellste Runde</span><span>Durchgestrichen = Streichergebnis</span></p>' : ""}
       </div></section>` : ""}`;
   }
 
@@ -164,7 +186,7 @@
           <div class="lbl liga-kicker">Darkline Simracing Series</div>
           <h1>Unsere Fahrer</h1>
           <div class="fa-zahlen fa-l-zahlen"><div><b>${alle.length}</b><span>Fahrer</span></div><div><b>${aktiv}</b><span>In laufenden Serien</span></div></div>
-          <div class="fa-t-aktion"><a class="hbtn" href="/fahrerbereich">Im Fahrerbereich registrieren</a><span class="fa-l-satz">Selbst dabei sein? Startnummer sichern und mitfahren.</span></div>
+          <div class="fa-t-aktion"><a class="hbtn" href="/fahrerbereich">Im Fahrerbereich registrieren</a><span class="fa-l-satz">Selbst dabei sein? Startnummer sichern und mitfahren.</span><a class="liga-vorschau-link" id="fa-vorschau" href="/fahrerbereich?vorschau" hidden>So sieht dein Fahrerbereich aus →</a></div>
         </div></div>
       </section>
       <section class="sheet fa-t-sheet"><div class="wrap">
@@ -176,6 +198,8 @@
         <ul class="fa-l-liste" id="fa-l-liste"></ul>
       </div></section>`;
     listeZeichnen();
+    // Ohne Login: Link zur Vorschau des Fahrerbereichs zeigen
+    fetch("api/liga?r=fahrer", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((f) => { if (!(f && f.angemeldet) && $("fa-vorschau")) $("fa-vorschau").hidden = false; }).catch(() => {});
   }
 
   const id = new URLSearchParams(location.search).get("id");
