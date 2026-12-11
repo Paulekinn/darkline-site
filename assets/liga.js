@@ -368,6 +368,7 @@
   let fahrerProfile = {};
   // Anmeldezahlen je Serie ({ gesamt, klassen }), sichtbar ab ANMELDUNG_AB Fahrern.
   let anmeldeZahlen = {};
+  let mitErgebnis = null; // Seasons mit eingelesenem Ergebnis, null = Angabe fehlt
   const ANMELDUNG_AB = 1;
   const angemeldetText = (id, mitKlassen) => {
     const z = anmeldeZahlen[id];
@@ -673,6 +674,8 @@
     });
   }
 
+  // Ohne Ergebnis gibt es noch keine Tabelle. Fehlt die Angabe (ältere Antwort), zählt der Status.
+  const hatErgebnis = (s) => (mitErgebnis ? mitErgebnis.includes(s.id) : s.status === "laeuft" || s.status === "beendet");
   function serienKarte(s, rennen) {
     const naechstes = offeneRennen(rennen.filter((r) => r.serie === s.id))[0];
     // Ohne iRating-Klassen zeigen die Chips die Fahrzeugklassen, sofern welche eingetragen sind.
@@ -690,7 +693,7 @@
         <div class="liga-serie-aktion">${s.status === "geplant"
           // Geplante Serien haben noch keine Tabelle: der Link zur Serie wird der Hauptknopf.
           ? `<a class="liga-melden zweit" href="${serienLink(s)}">${s.typ === "event" ? "Infos" : "Details"}</a>${serienAktion(s)}`
-          : `${serienAktion(s)}<a class="liga-mini zweit" href="${serienLink(s)}">${s.typ === "event" ? "Infos" : "Tabelle"}</a>`}</div>
+          : `${serienAktion(s)}<a class="liga-mini zweit" href="${serienLink(s)}">${s.typ === "event" ? "Infos" : hatErgebnis(s) ? "Tabelle" : "Details"}</a>`}</div>
       </div>
     </article>`;
   }
@@ -1015,6 +1018,7 @@
     fahrerStand = fahrer;
     fahrerProfile = (daten && daten.fahrerprofile) || {};
     anmeldeZahlen = (daten && daten.angemeldet) || {};
+    mitErgebnis = daten && Array.isArray(daten.mitErgebnis) ? daten.mitErgebnis : null;
     const serien = (daten && daten.serien) || [];
     const rennen = (daten && daten.rennen) || [];
     const s = kennung && serien.find((x) => x.id === kennung);

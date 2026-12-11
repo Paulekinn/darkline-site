@@ -31,6 +31,8 @@ module.exports = async (req, res) => {
   const antwort = { serien, rennen: rennen.map(D.oeffentlichesRennen), kopfbildVersion: einstellungen.kopfbildVersion || 0 };
   // Ein Fehler beim Zählen blendet nur die Zahlen aus.
   antwort.angemeldet = await anmeldezahlen(serien, rennen).catch((e) => { console.warn("Anmeldezahlen:", e.message); return {}; });
+  // Seasons mit mindestens einem eingelesenen Ergebnis: Dort heißt der Knopf auf der Übersicht „Tabelle“, sonst „Details“.
+  antwort.mitErgebnis = await blobList("liga/daten/ergebnisse/").then((l) => [...new Set(l.map((x) => String(x.pathname).split("/")[3]).filter(Boolean))]).catch((e) => { console.warn("Ergebnisliste:", e.message); return null; });
   // Kommende Community-Rennen für die Übersicht. Ein Fehler hier blendet nur den Abschnitt aus.
   if (!(req.query || {}).serie) {
     const liste = await Community.alle(false).catch(() => []);
