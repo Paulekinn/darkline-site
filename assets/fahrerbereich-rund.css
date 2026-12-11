@@ -1,0 +1,68 @@
+/* Fahrerbereich im runden Stil, passend zur Ligaseite (liga-rund.css liefert die Maße --r-karte, --r-chip, --r-knopf, --rahmen):
+   runde Karten mit feinem Rahmen, weiche Chips, runde Knöpfe und Felder, normale Schrift für kleine Beschriftungen.
+   Dazu farbige Nebenaktionen: blau = ändern/weiterführen, grün = bestätigen, rot getönt = rückgängig/entfernen.
+   Wird von fahrerbereich.html nach fahrerbereich.css geladen. */
+
+/* Karten und Flächen */
+.fb-haupt,.fb-panel,.fb-kachel,.fb-aufgaben,.fb-vorteile li,.fb-meldung,.fb-fall,.fb-schritte li,.fb-lizenz,.fb-leer,.fb-renntag,
+.fb-serien li,.fb-tm-liste li,.fb-team-liste li,.fb-konflikt,.fb-sicht-warum{border-radius:var(--r-karte);overflow:hidden}
+.fb-haupt,.fb-panel,.fb-kachel,.fb-aufgaben,.fb-leer,.fb-renntag,.fb-serien li{border:var(--rahmen)}
+.fb-briefing-box,.fb-starter-box,.fb-fakten div,.fb-ablauf li,.fb-countdown span,.fb-renntag-zugang,.fb-team-mitglieder li,.fb-einladung-link{border-radius:10px}
+/* Farbige Oberkanten werden zu einer feinen Akzentlinie innen, damit sie zu den runden Ecken passen */
+.fb-haupt{border-top:var(--rahmen);box-shadow:inset 0 4px 0 var(--s,var(--red))}
+.fb-panel{border-top:var(--rahmen);box-shadow:inset 0 3px 0 var(--s,#3a4144)}
+.fb-kachel{border-top:var(--rahmen);box-shadow:inset 0 3px 0 #3a4144}
+.fb-kachel-community{border:1px dashed #3a4144;box-shadow:inset 0 3px 0 var(--liga-gelb)}
+.fb-vorteile li{border-top:0;box-shadow:inset 0 3px 0 var(--s)}
+.fb-aufgaben{border-left:var(--rahmen);box-shadow:inset 4px 0 0 var(--red)}
+.fb-meldung,.fb-konflikt,.fb-sicht-warum{border-left:0;box-shadow:inset 4px 0 0 var(--liga-rot)}
+.fb-meldung.gut{box-shadow:inset 4px 0 0 var(--liga-gruen)}
+.fb-konflikt,.fb-sicht-warum{box-shadow:inset 3px 0 0 var(--liga-gelb,#f2b705)}
+.fb-tm-liste li,.fb-team-liste li{border-left:0;box-shadow:inset 3px 0 0 var(--s)}
+.fb-fakten div{border-top:0}
+
+/* Bilder rund statt schräg geschnitten */
+.fb-kopf-avatar,.fb-tm-bild,.fb-lizenz-bild{clip-path:none;border-radius:12px}
+.fb-kopf-nr,.fb-team-kz{border-radius:var(--r-chip);transform:none}
+.fb-team-logo.leer,.fb-team-logo.leer.gross{border-radius:12px;transform:none}
+
+/* Reiter: runde Markierung unter dem aktiven Reiter */
+.fb-ansicht button::after{transform:none;border-radius:3px}
+
+/* Knöpfe, Felder, Filter */
+.fb-knopf{border-radius:var(--r-knopf);transform:none}
+.fb-karten-wahl button,.fb-filter button{border-radius:8px}
+.fb-filter button{font-family:var(--f-wide);text-transform:none;letter-spacing:0;font-size:.78rem}
+.fb-feld input,.fb-feld select,.fb-feld textarea,.fb-einspruch textarea{border-radius:var(--r-knopf);font-family:var(--f-wide)}
+.fb-serien select,.fb-fahrzeug select{border-radius:8px}
+.fb-dabei,.fb-zu{border-radius:var(--r-knopf)}
+.fb-erste li>i,.fb-schritte li::before{border-radius:50%}
+
+/* Chips und Status */
+.fb-status,.fb-serie-tag{border-radius:var(--r-chip);font-family:var(--f-wide);text-transform:none;letter-spacing:0;font-size:.74rem;font-weight:600}
+.fb-startfeld i,.fb-balken{transform:none;border-radius:4px}
+
+/* Offene Anträge: gelb statt grau */
+.fb-zu.wartet,.fb-wartet{color:var(--liga-gelb);background:color-mix(in srgb,var(--liga-gelb) 14%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--liga-gelb) 60%,transparent)}
+.fb-zu.folgt{color:var(--liga-blau);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--liga-blau) 55%,transparent)}
+.fb-wartet{display:inline-flex;align-items:center;gap:6px;margin-right:6px;padding:3px 9px;border-radius:999px;font:600 .74rem/1.3 var(--f-wide);white-space:nowrap;vertical-align:middle}
+.fb-wartet::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.fb-antrag{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+
+/* Nebenaktionen als kleine runde Knöpfe in Farbe statt grauer Links */
+.fb-a-aendern,.fb-a-weg,.fb-a-neutral{--a:#aeb6b3;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:8px;background:color-mix(in srgb,var(--a) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 45%,transparent);color:var(--a);font:600 .78rem/1.1 var(--f-wide);letter-spacing:0;text-transform:none;text-decoration:none;white-space:nowrap}
+.fb-a-aendern{--a:var(--liga-blau)}
+.fb-a-weg{--a:#ff7a80}
+.fb-a-aendern:hover,.fb-a-weg:hover,.fb-a-neutral:hover{background:color-mix(in srgb,var(--a) 24%,transparent);color:var(--a)}
+.fb-a-aendern:focus-visible,.fb-a-weg:focus-visible,.fb-a-neutral:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.fb-knopf.fb-a-ja{background:color-mix(in srgb,var(--liga-gruen) 18%,transparent);box-shadow:inset 0 0 0 1.5px var(--liga-gruen);color:var(--liga-gruen)}
+.fb-knopf.fb-a-ja:hover{background:color-mix(in srgb,var(--liga-gruen) 30%,transparent)}
+
+/* Kleine Beschriftungen in der normalen Schrift statt Mono-Großbuchstaben */
+.fb-pdaten dt,.fb-urteil b,.fb-team-mitglieder em,.fb-team-identitaet small,.fb-fakten dt,.fb-konflikt-kurz,.fb-countdown small,.fb-starter-box h4,
+.fb-panel h4,.fb-lizenz-kopf span,.fb-lizenz dt,.fb-oeffentlich,.fb-feld label,.fb-termin-datum small,.fb-renntag-zugang span{
+  font-family:var(--f-wide);letter-spacing:0;text-transform:none}
+.fb-pdaten dt,.fb-fakten dt,.fb-feld label,.fb-lizenz dt,.fb-renntag-zugang span,.fb-countdown small{font-size:.76rem;font-weight:500}
+.fb-panel h4,.fb-starter-box h4{font-size:.82rem;font-weight:600}
+#fb-main .lbl,#fb-main .doc-meta{font-family:var(--f-wide);font-weight:500;font-size:.8rem;letter-spacing:0;text-transform:none}
+.fb-fahrzeug small,.fb-antrag{font-family:var(--f-wide);letter-spacing:0}

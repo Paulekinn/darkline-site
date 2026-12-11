@@ -80,13 +80,13 @@
   }
 
   const GESCHLOSSEN = '<span class="fb-zu">Anmeldung geschlossen</span>';
-  const FOLGT = '<span class="fb-zu">Anmeldung folgt</span>';
+  const FOLGT = '<span class="fb-zu folgt">Anmeldung folgt</span>';
   // Die Season, in der dieser Fahrer noch fehlt. Bei Events gibt es keine Gäste, dort zählt die Anmeldung zum Rennen.
   const offeneSeason = (r) => { const s = stand.serien.find((x) => x.id === r.serie); return s && s.typ !== "event" && !s.ich && !s.aufAnfrage && s.anmeldungOffen ? s : null; };
   const NUR_FREIGABE = '<span class="fb-zu">Nur nach Freigabe</span>';
   // Private Season: Anfrage statt Anmeldung, bei offener Anfrage der Stand
   const anfrageAktion = (s) => (s.anfrage
-    ? `<span class="fb-zu">Anfrage gestellt</span><button type="button" class="fb-abmelden" data-serie-aktion="serie-anfrage-zurueck" data-serie="${esc(s.id)}">Zurückziehen</button>`
+    ? `<span class="fb-zu wartet">Anfrage gestellt</span><button type="button" class="fb-abmelden fb-a-weg" data-serie-aktion="serie-anfrage-zurueck" data-serie="${esc(s.id)}">Zurückziehen</button>`
     : `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen, s.belegung)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anfragen" data-serie="${esc(s.id)}">Beitritt anfragen</button>`);
   // Fahrzeug für die Season: Pflicht, wenn die Season eine Liste erlaubter Modelle hat. Ein Wechsel später nur nach den Regeln der Season.
   const modellAuswahl = (s, wert = "") => ((s.modelle || []).length ? `<select data-modell aria-label="Fahrzeug wählen"><option value="">Fahrzeug wählen</option>${s.modelle.map((m) => `<option value="${esc(m)}"${(s.modellKlassen || {})[m] ? ` data-klasse="${esc(s.modellKlassen[m])}"` : ""}${m === wert ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>` : "");
@@ -106,8 +106,8 @@
     const f = (stand.fahrzeuge || {})[s.id];
     if (!f || !(s.modelle || []).length) return "";
     const regel = f.freiUebrig > 0 ? `${f.freiUebrig} freier Wechsel übrig` : "Wechsel nur mit Zustimmung der Rennleitung";
-    const antrag = f.antrag ? `<small class="fb-antrag">Wechsel auf ${esc(f.antrag)} beantragt, die Rennleitung entscheidet.</small>` : "";
-    return `<div class="fb-fahrzeug"><small>Dein Fahrzeug: <b>${esc(f.modell)}</b> · ${esc(regel)}</small>${antrag}<div class="fb-fahrzeug-wechsel">${modellAuswahl(s, f.antrag || f.modell)}<button type="button" class="fb-abmelden" data-fahrzeug-wechsel="${esc(s.id)}">${f.freiUebrig > 0 ? "Fahrzeug wechseln" : "Wechsel beantragen"}</button></div></div>`;
+    const antrag = f.antrag ? `<small class="fb-antrag"><span class="fb-wartet">Wartet auf Freigabe</span>Wechsel auf ${esc(f.antrag)} beantragt, die Rennleitung entscheidet.</small>` : "";
+    return `<div class="fb-fahrzeug"><small>Dein Fahrzeug: <b>${esc(f.modell)}</b> · ${esc(regel)}</small>${antrag}<div class="fb-fahrzeug-wechsel">${modellAuswahl(s, f.antrag || f.modell)}<button type="button" class="fb-abmelden fb-a-aendern" data-fahrzeug-wechsel="${esc(s.id)}">${f.freiUebrig > 0 ? "Fahrzeug wechseln" : "Wechsel beantragen"}</button></div></div>`;
   }
   const dabeiStatus = (r) => {
     if (r.ich.status !== "starter") return `<span class="fb-dabei warte">Warteliste, Platz ${Number(r.ich.platz)}</span>`;
@@ -120,7 +120,7 @@
   function aktionHtml(r) {
     if (!r.offen) return r.status === "abgesagt" ? "" : r.ich ? dabeiStatus(r) : GESCHLOSSEN;
     const season = profilFertig() ? offeneSeason(r) : null;
-    if (r.ich) return `${dabeiStatus(r)}${season ? `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season.belegung)}${seasonKnopf(season)}` : ""}<button type="button" class="fb-abmelden" data-aktion="abmelden" data-rennen="${esc(r.id)}" data-quelle="${esc(r.ich.quelle)}">Abmelden</button>`;
+    if (r.ich) return `${dabeiStatus(r)}${season ? `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season.belegung)}${seasonKnopf(season)}` : ""}<button type="button" class="fb-abmelden fb-a-weg" data-aktion="abmelden" data-rennen="${esc(r.id)}" data-quelle="${esc(r.ich.quelle)}">Abmelden</button>`;
     if (r.anmeldungZu) return r.anmeldungFolgt ? FOLGT : GESCHLOSSEN;
     if (r.nurFreigegeben) return NUR_FREIGABE;
     if (!profilFertig()) return '<button type="button" class="fb-knopf fb-melden" data-profil="1">Erst Profil ausfüllen</button>';
@@ -128,14 +128,14 @@
     const c = r.community;
     if (c && c.zugang === "freigabe" && !c.eigenes) {
       return c.anfrage
-        ? `<span class="fb-zu">Anfrage gestellt, der Veranstalter entscheidet</span><button type="button" class="fb-abmelden" data-community-teilnahme="zurueck" data-id="${esc(c.id)}">Zurückziehen</button>`
+        ? `<span class="fb-zu wartet">Anfrage gestellt, der Veranstalter entscheidet</span><button type="button" class="fb-abmelden fb-a-weg" data-community-teilnahme="zurueck" data-id="${esc(c.id)}">Zurückziehen</button>`
         : `<button type="button" class="fb-knopf fb-melden" data-community-teilnahme="anfragen" data-id="${esc(c.id)}">Teilnahme anfragen</button>`;
     }
     const voll = r.plaetze && r.starter.length >= r.plaetze;
     // In einer Season ist die Anmeldung für alle Runden der Normalfall. Ein einzelnes Rennen als Gast gibt es nur nach Freigabe der Rennleitung (Reglement 2.2).
-    if (r.gastAnfrage) return `<span class="fb-zu">Gastanfrage gestellt, die Rennleitung entscheidet</span><button type="button" class="fb-abmelden" data-aktion="gast-anfrage-zurueck" data-rennen="${esc(r.id)}">Zurückziehen</button>`;
+    if (r.gastAnfrage) return `<span class="fb-zu wartet">Gastanfrage gestellt, die Rennleitung entscheidet</span><button type="button" class="fb-abmelden fb-a-weg" data-aktion="gast-anfrage-zurueck" data-rennen="${esc(r.id)}">Zurückziehen</button>`;
     if (r.gastNoetig) return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season && season.belegung)}${season ? seasonKnopf(season) : ""}<button type="button" class="${season ? "fb-abmelden" : "fb-knopf fb-melden"}" data-aktion="gast-anfragen" data-rennen="${esc(r.id)}">Nur dieses Rennen: als Gast anfragen</button>`;
-    if (season) return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season.belegung)}${seasonKnopf(season)}<button type="button" class="fb-abmelden" data-aktion="anmelden" data-rennen="${esc(r.id)}">${voll ? "Nur dieses Rennen, auf die Warteliste" : "Nur dieses Rennen als Gast"}</button>`;
+    if (season) return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season.belegung)}${seasonKnopf(season)}<button type="button" class="fb-abmelden fb-a-aendern" data-aktion="anmelden" data-rennen="${esc(r.id)}">${voll ? "Nur dieses Rennen, auf die Warteliste" : "Nur dieses Rennen als Gast"}</button>`;
     return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen)}<button type="button" class="fb-knopf fb-melden" data-aktion="anmelden" data-rennen="${esc(r.id)}">${voll ? "Auf die Warteliste" : "Jetzt anmelden"}</button>`;
   }
 
@@ -222,7 +222,7 @@
     const wann = `${zeitFormat({ weekday: "short" }).format(start).replace(".", "")} · ${uhr(r.start)}`;
     const strecke = r.strecke && !String(r.titel).includes(r.strecke) ? r.strecke : "";
     const belegt = r.plaetze ? `${r.starter.length}/${r.plaetze}` : String(r.starter.length);
-    const abmelden = r.offen && r.ich ? `<button type="button" class="fb-abmelden" data-aktion="abmelden" data-rennen="${esc(r.id)}" data-quelle="${esc(r.ich.quelle)}">Abmelden</button>` : "";
+    const abmelden = r.offen && r.ich ? `<button type="button" class="fb-abmelden fb-a-weg" data-aktion="abmelden" data-rennen="${esc(r.id)}" data-quelle="${esc(r.ich.quelle)}">Abmelden</button>` : "";
     return `<li class="fb-termin ${farbe(r.serieFarbe)}${r.serieTyp === "event" ? " ist-event" : ""}">
       <div class="fb-termin-datum"><b>${esc(zeitFormat({ day: "2-digit" }).format(start))}</b><small>${esc(zeitFormat({ month: "short" }).format(start).replace(".", ""))}</small></div>
       <div class="fb-termin-karte">${r.streckenBild ? `<img src="api/liga?r=bild&k=${encodeURIComponent(r.streckenBild.k)}&v=${encodeURIComponent(r.streckenBild.v)}" alt="" loading="lazy">` : ""}</div>
@@ -243,7 +243,7 @@
     const r = stand.rennen.filter((x) => x.ich && x.ich.status === "starter" && x.status !== "abgesagt" && berlinTag(x.start) === heute)[0];
     if (!r) return "";
     const haken = hakenLesen(r.id);
-    const kopieren = (wert, name) => (wert ? `<button type="button" class="fb-abmelden" data-kopieren="${esc(wert)}" aria-label="${esc(name)} kopieren">Kopieren</button>` : "");
+    const kopieren = (wert, name) => (wert ? `<button type="button" class="fb-abmelden fb-a-neutral" data-kopieren="${esc(wert)}" aria-label="${esc(name)} kopieren">Kopieren</button>` : "");
     const zugang = (titel, wert, leer) => `<div class="fb-renntag-zugang"><span>${esc(titel)}</span><b>${esc(wert || leer)}</b>${kopieren(wert, titel)}</div>`;
     return `<section class="fb-renntag ${farbe(r.serieFarbe)}">
       <div class="fb-renntag-kopf">
@@ -263,7 +263,7 @@
   function kalenderPanel() {
     if (!stand.kalender || !stand.fahrer.profil) return "";
     const adresse = `${location.origin}${stand.kalender}`;
-    return `<section class="fb-panel"><h3>Kalender</h3><p class="fb-klein">Deine Rennen automatisch im Kalender, auch wenn sich Termine verschieben. Der Link ist persönlich, bitte nicht weitergeben.</p><div class="fb-kalender"><a class="fb-knopf zweit" href="${esc(adresse.replace(/^https?:/, "webcal:"))}">Kalender abonnieren</a><button type="button" class="fb-abmelden" data-kopieren="${esc(adresse)}">Link kopieren</button></div></section>`;
+    return `<section class="fb-panel"><h3>Kalender</h3><p class="fb-klein">Deine Rennen automatisch im Kalender, auch wenn sich Termine verschieben. Der Link ist persönlich, bitte nicht weitergeben.</p><div class="fb-kalender"><a class="fb-knopf zweit" href="${esc(adresse.replace(/^https?:/, "webcal:"))}">Kalender abonnieren</a><button type="button" class="fb-abmelden fb-a-neutral" data-kopieren="${esc(adresse)}">Link kopieren</button></div></section>`;
   }
 
   function serienPanel() {
@@ -272,7 +272,7 @@
     if (!offene.length) return "";
     const zeilen = offene.map((s) => {
       let aktion = "";
-      if (s.ich) aktion = `<span class="fb-dabei${s.warteliste ? " warten" : ""}"><i aria-hidden="true">${s.warteliste ? "⏳" : "✓"}</i>${s.warteliste ? `Warteliste · Platz ${s.warteliste}` : "Dabei"}</span><button type="button" class="fb-abmelden" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}">Abmelden</button>`;
+      if (s.ich) aktion = `<span class="fb-dabei${s.warteliste ? " warten" : ""}"><i aria-hidden="true">${s.warteliste ? "⏳" : "✓"}</i>${s.warteliste ? `Warteliste · Platz ${s.warteliste}` : "Dabei"}</span><button type="button" class="fb-abmelden fb-a-weg" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}">Abmelden</button>`;
       else if (s.anfrage) aktion = anfrageAktion(s);
       else if (s.aufAnfrage && s.anmeldungOffen && profilFertig()) aktion = anfrageAktion(s);
       else if (s.anmeldungOffen && profilFertig()) aktion = `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen, s.belegung)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Jetzt anmelden</button>`;
@@ -355,7 +355,7 @@
     const zahl = (n) => (n == null || n === "" ? "–" : Number(n).toLocaleString("de-DE"));
     const zeile = (t, w) => `<div><dt>${esc(t)}</dt><dd>${w}</dd></div>`;
     const nummer = profilKarte("nummer", "Startnummer", `<p class="fb-pnummer">${p.nummer ? `#${esc(p.nummer)}` : "–"}</p>
-      <p class="fb-klein">${wunsch ? `Änderung auf <b>#${esc(wunsch)}</b> beantragt. Sie gilt, sobald die Rennleitung sie bestätigt.` : p.nummer ? "Deine Nummer steht auf deiner Fahrerkarte und in den Ergebnissen. Eine neue Nummer bestätigt die Rennleitung." : "Trag eine Startnummer ein, dann kannst du dich für Serien und Rennen anmelden."}</p>`, "fb-pkarte-nummer");
+      <p class="fb-klein">${wunsch ? `<span class="fb-wartet">Wartet auf Freigabe</span> Änderung auf <b>#${esc(wunsch)}</b> beantragt. Sie gilt, sobald die Rennleitung sie bestätigt.` : p.nummer ? "Deine Nummer steht auf deiner Fahrerkarte und in den Ergebnissen. Eine neue Nummer bestätigt die Rennleitung." : "Trag eine Startnummer ein, dann kannst du dich für Serien und Rennen anmelden."}</p>`, "fb-pkarte-nummer");
     const iracing = profilKarte("iracing", "iRacing", `<dl class="fb-pdaten">${zeile("iRacing-Name", esc(p.iracingName))}${zeile("iRacing-ID", esc(p.custId))}${zeile("Sports-Car-iRating", esc(zahl(p.irating)))}${zeile("Formula-iRating", esc(zahl(p.iratingFormula)))}</dl>
       <p class="fb-klein fb-privat"><i aria-hidden="true">🔒</i> ID und iRating sieht nur die Rennleitung. Den Namen sehen alle in der Starterliste.</p>`);
     const club = stand.team ? "" : p.team || "";
@@ -366,7 +366,7 @@
     const verknuepfungen = `<section class="fb-panel fb-pkarte"><div class="fb-pkarte-kopf"><h3>Verknüpfungen</h3></div>
       <ul class="fb-profil-status">
         <li><span>Discord</span><b>${esc(f.name)}</b></li>
-        ${stand.g61 ? `<li><span>Garage-61-Team</span>${stand.g61.imTeam === true ? "<b>Mitglied</b>" : stand.g61.gemeldet ? "<b>Wartet auf Freigabe</b>" : g61Knopf("Beitreten")}</li>` : ""}
+        ${stand.g61 ? `<li><span>Garage-61-Team</span>${stand.g61.imTeam === true ? "<b>Mitglied</b>" : stand.g61.gemeldet ? '<span class="fb-wartet">Wartet auf Freigabe</span>' : g61Knopf("Beitreten")}</li>` : ""}
       </ul></section>`;
     return `<div class="fb-raster">
       <div class="fb-haupt-spalte"><div class="fb-pkarten">${nummer}${iracing}${oeffentlich}${verknuepfungen}</div></div>
@@ -733,7 +733,7 @@
       return;
     }
     main.innerHTML = rahmen(`
-      <div class="fb-unterleiste">${filterChips()}<button type="button" class="fb-abmelden" data-ansicht="community">＋ Eigenes Rennen vorschlagen</button></div>
+      <div class="fb-unterleiste">${filterChips()}<button type="button" class="fb-abmelden fb-a-aendern" data-ansicht="community">＋ Eigenes Rennen vorschlagen</button></div>
       <div class="fb-raster">
         <div class="fb-haupt-spalte">
           ${haupt ? hauptRennen(haupt) : `<p class="fb-leer">${esc(leerText)}</p>`}
@@ -794,7 +794,7 @@
       const anfragen = stand.teamAnfragen || [];
       const liste = (stand.teams || []).map((x) => {
         const angefragt = anfragen.includes(x.id);
-        const knopf = angefragt ? `<span class="fb-zu">Angefragt</span><button type="button" class="fb-abmelden" data-team-aktion="team-anfrage-zurueck" data-team="${esc(x.id)}">Zurückziehen</button>` : x.voll ? '<span class="fb-zu">Voll</span>' : `<button type="button" class="fb-knopf zweit" data-team-aktion="team-anfragen" data-team="${esc(x.id)}">Anfragen</button>`;
+        const knopf = angefragt ? `<span class="fb-zu wartet">Angefragt</span><button type="button" class="fb-abmelden fb-a-weg" data-team-aktion="team-anfrage-zurueck" data-team="${esc(x.id)}">Zurückziehen</button>` : x.voll ? '<span class="fb-zu">Voll</span>' : `<button type="button" class="fb-knopf zweit" data-team-aktion="team-anfragen" data-team="${esc(x.id)}">Anfragen</button>`;
         return `<li class="${farbe(x.farbe)}">${teamZeichen(x, 40)}<div><a href="/teams?id=${encodeURIComponent(x.id)}">${esc(x.name)}</a><small>${x.anzahl} ${x.anzahl === 1 ? "Fahrer" : "Fahrer"}</small></div><span class="fb-team-knopfe">${knopf}</span></li>`;
       }).join("");
       const gruenden = teamBearbeiten
@@ -814,13 +814,13 @@
       const v = verwaltung.find((x) => x.name === m.name && (x.nummer || null) === (m.nummer || null));
       const bild = m.bild && m.pid ? `<img class="fb-tm-bild" src="${esc(window.LigaKarte.avatarVon(m.pid, m.bild))}" alt="" width="48" height="48" loading="lazy">` : `<span class="fb-tm-bild leer" aria-hidden="true">${esc(String(m.name).split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase())}</span>`;
       const name = `${m.nummer ? `<em>#${esc(m.nummer)}</em> ` : ""}${esc(m.name)}`;
-      const aktionen = v && !m.chef ? `<span class="fb-tm-aktion"><button type="button" class="fb-abmelden" data-team-aktion="team-chef" data-fahrer="${esc(v.discordId)}" data-name="${esc(m.name)}">Zum Chef machen</button><button type="button" class="fb-abmelden" data-team-aktion="team-entfernen" data-fahrer="${esc(v.discordId)}" data-name="${esc(m.name)}">Entfernen</button></span>` : "";
+      const aktionen = v && !m.chef ? `<span class="fb-tm-aktion"><button type="button" class="fb-abmelden fb-a-aendern" data-team-aktion="team-chef" data-fahrer="${esc(v.discordId)}" data-name="${esc(m.name)}">Zum Chef machen</button><button type="button" class="fb-abmelden fb-a-weg" data-team-aktion="team-entfernen" data-fahrer="${esc(v.discordId)}" data-name="${esc(m.name)}">Entfernen</button></span>` : "";
       return `<li>${bild}<div class="fb-tm-text"><strong>${m.pid ? `<a href="/fahrer?id=${encodeURIComponent(m.pid)}">${name}</a>` : name}</strong>${m.chef ? '<small class="fb-tm-chef">★ Teamchef</small>' : "<small>Mitglied</small>"}${aktionen}</div></li>`;
     };
     const kopf = `<section class="fb-panel fb-team-karte ${farbe(t.farbe)}">
       <div class="fb-pkarte-kopf"><h3>Dein Team</h3>${t.istChef && !teamBearbeiten ? '<button type="button" class="fb-knopf zweit fb-aendern" data-team-bearbeiten="auf"><i aria-hidden="true">✎</i> Ändern</button>' : ""}</div>
       ${teamBearbeiten && t.istChef ? `<div class="fb-team-logo-feld">${t.logo ? teamLogo(t, 72) : `<span class="fb-team-logo leer ${farbe(t.farbe)}" aria-hidden="true">${esc(t.kuerzel)}</span>`}
-          <div><div class="fb-kalender"><label class="fb-knopf zweit fb-datei">${t.logo ? "Anderes Logo hochladen" : "Logo hochladen"}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-team-logo="1" hidden></label>${t.logo ? '<button type="button" class="fb-abmelden" data-team-aktion="team-logo-weg">Logo entfernen</button>' : ""}</div>
+          <div><div class="fb-kalender"><label class="fb-knopf zweit fb-datei">${t.logo ? "Anderes Logo hochladen" : "Logo hochladen"}<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-team-logo="1" hidden></label>${t.logo ? '<button type="button" class="fb-abmelden fb-a-weg" data-team-aktion="team-logo-weg">Logo entfernen</button>' : ""}</div>
           <p class="fb-klein">PNG, JPG, WebP oder SVG. Wird quadratisch auf 512 × 512 Pixel gebracht, transparente Flächen bleiben erhalten.</p></div>
         </div>
         <form class="fb-profil" id="fb-team-form" novalidate><div class="fb-gruppe-zwei">${teamFelder(t)}</div><div class="fb-profil-fuss"><button type="submit" class="fb-knopf">Speichern</button><button type="button" class="fb-knopf zweit" data-team-bearbeiten="zu">Fertig</button></div></form>`
@@ -828,13 +828,13 @@
           <div><strong>${esc(t.name)}</strong><small>${esc(t.kuerzel)} · ${t.mitglieder.length} ${t.mitglieder.length === 1 ? "Fahrer" : "Fahrer"}</small><a class="fb-abmelden" href="/teams?id=${encodeURIComponent(t.id)}">Öffentliche Teamseite →</a></div>
         </div>${t.istChef && !t.logo ? '<p class="fb-klein">Noch kein Logo. Über „Ändern“ lädst du eins hoch.</p>' : ""}`}
     </section>`;
-    const anfragen = t.istChef && (t.anfragen || []).length ? `<section class="fb-panel fb-panel-wichtig"><h3>Anfragen <span>${t.anfragen.length}</span></h3><ul class="fb-team-mitglieder">${t.anfragen.map((a) => `<li><span>${a.nummer ? `<b>#${esc(a.nummer)}</b> ` : ""}${esc(a.name)}</span><span class="fb-team-knopfe"><button type="button" class="fb-knopf" data-team-aktion="team-anfrage-entscheiden" data-fahrer="${esc(a.discordId)}" data-ja="1">Annehmen</button><button type="button" class="fb-abmelden" data-team-aktion="team-anfrage-entscheiden" data-fahrer="${esc(a.discordId)}">Ablehnen</button></span></li>`).join("")}</ul></section>` : "";
+    const anfragen = t.istChef && (t.anfragen || []).length ? `<section class="fb-panel fb-panel-wichtig"><h3>Anfragen <span>${t.anfragen.length}</span></h3><ul class="fb-team-mitglieder">${t.anfragen.map((a) => `<li><span>${a.nummer ? `<b>#${esc(a.nummer)}</b> ` : ""}${esc(a.name)}</span><span class="fb-team-knopfe"><button type="button" class="fb-knopf fb-a-ja" data-team-aktion="team-anfrage-entscheiden" data-fahrer="${esc(a.discordId)}" data-ja="1">Annehmen</button><button type="button" class="fb-abmelden fb-a-weg" data-team-aktion="team-anfrage-entscheiden" data-fahrer="${esc(a.discordId)}">Ablehnen</button></span></li>`).join("")}</ul></section>` : "";
     const mitglieder = `<section class="fb-panel"><h3>Mitglieder <span>${t.mitglieder.length}</span></h3><ul class="fb-tm-liste ${farbe(t.farbe)}">${t.mitglieder.map(mitglied).join("")}</ul></section>`;
     const link = t.istChef ? `${location.origin}/fahrerbereich?team=${t.einladung}` : "";
     const einladen = t.istChef ? `<section class="fb-panel fb-team-einladen"><h3>Mitglieder einladen</h3>
       <p class="fb-klein">Wer diesen Link öffnet und registriert ist, tritt sofort bei. Teile ihn nur mit deinen Teamkollegen.</p>
       <input class="fb-einladung-link" type="text" readonly value="${esc(link)}" aria-label="Einladungslink" onclick="this.select()">
-      <div class="fb-kalender"><button type="button" class="fb-knopf" data-kopieren="${esc(link)}">Link kopieren</button><button type="button" class="fb-abmelden" data-team-aktion="team-link-neu">Neuen Link erzeugen</button></div>
+      <div class="fb-kalender"><button type="button" class="fb-knopf" data-kopieren="${esc(link)}">Link kopieren</button><button type="button" class="fb-abmelden fb-a-aendern" data-team-aktion="team-link-neu">Neuen Link erzeugen</button></div>
     </section>` : "";
     const andere = t.istChef && (t.verwaltung || []).length > 1;
     const gefahr = `<section class="fb-panel fb-gefahr"><h3>${t.istChef ? "Team auflösen" : "Team verlassen"}</h3>
@@ -916,9 +916,9 @@
   function communityVerwaltung(a) {
     const vorlauf = (stand.community || {}).aenderungVorlaufTage || 2;
     const anfragen = a.anfragen || [];
-    const anfragenHtml = a.zugang === "freigabe" ? `<h4 class="fb-zwischen">Teilnahme-Anfragen${anfragen.length ? ` (${anfragen.length})` : ""}</h4>${anfragen.length ? `<ul class="fb-team-mitglieder">${anfragen.map((x) => `<li><span>${x.nummer ? `<b>#${esc(x.nummer)}</b> ` : ""}${esc(x.name)}${x.team ? ` <small>${esc(x.team)}</small>` : ""}${x.irating != null ? ` <small>iRating ${esc(x.irating)}</small>` : ""}</span><span class="fb-team-knopfe"><button type="button" class="fb-knopf fb-melden" data-community-anfrage="ja" data-id="${esc(a.id)}" data-fahrer="${esc(x.discordId)}" data-name="${esc(x.name)}">Annehmen</button><button type="button" class="fb-abmelden" data-community-anfrage="nein" data-id="${esc(a.id)}" data-fahrer="${esc(x.discordId)}" data-name="${esc(x.name)}">Ablehnen</button></span></li>`).join("")}</ul>` : '<p class="fb-klein">Keine offenen Anfragen.</p>'}` : "";
+    const anfragenHtml = a.zugang === "freigabe" ? `<h4 class="fb-zwischen">Teilnahme-Anfragen${anfragen.length ? ` (${anfragen.length})` : ""}</h4>${anfragen.length ? `<ul class="fb-team-mitglieder">${anfragen.map((x) => `<li><span>${x.nummer ? `<b>#${esc(x.nummer)}</b> ` : ""}${esc(x.name)}${x.team ? ` <small>${esc(x.team)}</small>` : ""}${x.irating != null ? ` <small>iRating ${esc(x.irating)}</small>` : ""}</span><span class="fb-team-knopfe"><button type="button" class="fb-knopf fb-a-ja" data-community-anfrage="ja" data-id="${esc(a.id)}" data-fahrer="${esc(x.discordId)}" data-name="${esc(x.name)}">Annehmen</button><button type="button" class="fb-abmelden fb-a-weg" data-community-anfrage="nein" data-id="${esc(a.id)}" data-fahrer="${esc(x.discordId)}" data-name="${esc(x.name)}">Ablehnen</button></span></li>`).join("")}</ul>` : '<p class="fb-klein">Keine offenen Anfragen.</p>'}` : "";
     const aenderung = a.aenderung
-      ? `<p class="fb-klein">Beantragte Änderung: ${esc(datum(a.aenderung.start))}, ${esc(uhr(a.aenderung.start))} · ${esc(a.aenderung.strecke)} · ${esc(a.aenderung.fahrzeugklasse)} · ${esc(a.aenderung.dauer)} min. Die Rennleitung entscheidet.</p><p class="fb-profil-link"><button type="button" class="fb-link" data-community-aenderung-zurueck="${esc(a.id)}">Änderung zurückziehen</button></p>`
+      ? `<p class="fb-klein">Beantragte Änderung: ${esc(datum(a.aenderung.start))}, ${esc(uhr(a.aenderung.start))} · ${esc(a.aenderung.strecke)} · ${esc(a.aenderung.fahrzeugklasse)} · ${esc(a.aenderung.dauer)} min. Die Rennleitung entscheidet.</p><p class="fb-profil-link"><button type="button" class="fb-link fb-a-weg" data-community-aenderung-zurueck="${esc(a.id)}">Änderung zurückziehen</button></p>`
       : `<details class="fb-team-neu"><summary>Termin, Strecke oder Fahrzeug ändern</summary><form class="fb-profil" data-community-aenderung="${esc(a.id)}" novalidate>
           ${feldText(`ca-datum-${a.id}`, "datum", "Datum", a.datum, `type="date" min="${tagPlus(vorlauf)}"`)}
           ${feldText(`ca-uhr-${a.id}`, "uhrzeit", "Startzeit (deutsche Zeit)", a.uhrzeit, 'type="time"')}
@@ -938,7 +938,7 @@
         <div class="fb-profil-fuss"><button type="submit" class="fb-knopf">Speichern</button><p>Session-Name und Passwort sehen nur Fahrer mit Startplatz.</p></div>
       </form></details>
       <h4 class="fb-zwischen">Änderungen</h4>${aenderung}
-      <p class="fb-profil-link"><button type="button" class="fb-link" data-community-absagen="${esc(a.id)}" data-titel="${esc(a.titel)}">Rennen absagen</button></p>`;
+      <p class="fb-profil-link"><button type="button" class="fb-link fb-a-weg" data-community-absagen="${esc(a.id)}" data-titel="${esc(a.titel)}">Rennen absagen</button></p>`;
   }
 
   // Ergebnis: Nach dem Start lädt der Veranstalter die JSON-Datei aus iRacing hoch.
@@ -946,7 +946,7 @@
     const e = a.ergebnis;
     if (!e && !a.ergebnisMoeglich) return "";
     const kurz = e ? `<p class="fb-klein">Ergebnis hochgeladen am ${esc(datum(e.hochgeladen))}, ${esc(uhr(e.hochgeladen))} · ${esc(e.anzahl)} ${e.team ? "Teams" : "Fahrer"} gewertet. ${e.zeilen.map((z) => `P${z.platz || "–"} ${esc(z.name)}`).join(" · ")}</p>` : "";
-    const knopf = a.ergebnisMoeglich ? `<div class="fb-kalender"><label class="fb-abmelden fb-datei">${e ? "Neue Ergebnisdatei hochladen" : "Ergebnisdatei hochladen"}<input type="file" accept=".json,application/json" data-community-ergebnis="${esc(a.id)}" hidden></label>${e ? `<button type="button" class="fb-abmelden" data-community-ergebnis-weg="${esc(a.id)}">Ergebnis entfernen</button>` : ""}</div>
+    const knopf = a.ergebnisMoeglich ? `<div class="fb-kalender"><label class="fb-abmelden fb-datei">${e ? "Neue Ergebnisdatei hochladen" : "Ergebnisdatei hochladen"}<input type="file" accept=".json,application/json" data-community-ergebnis="${esc(a.id)}" hidden></label>${e ? `<button type="button" class="fb-abmelden fb-a-weg" data-community-ergebnis-weg="${esc(a.id)}">Ergebnis entfernen</button>` : ""}</div>
       <p class="fb-klein">Die JSON-Datei findest du in iRacing bei den Ergebnissen deiner Session (Export als JSON). Gewertet werden nur gemeldete Fahrer.${a.entscheid && a.entscheid.stewarding === "darkline" ? " Weil Darkline das Stewarding übernimmt, bleibt das Ergebnis bis zum Ende der Protestfrist vorläufig." : ""}</p>` : "";
     return `<h4 class="fb-zwischen">Ergebnis</h4>${kurz}${knopf}`;
   }
@@ -957,7 +957,7 @@
     const format = [a.training ? `Training ${a.training} min` : "", a.qualiDauer ? `Quali ${a.qualiDauer} min` : "", `Rennen ${a.dauer} min`, a.art === "team" ? "Teamrennen" : "Einzelrennen", a.zugang === "freigabe" ? "mit deiner Freigabe" : "offen für alle", `${a.plaetze} Plätze`, communityIrating(a)].filter(Boolean).join(" · ");
     const entscheid = a.status === "freigegeben" && e ? `<p class="fb-klein">${esc(STEWARDING[e.stewarding] || "")}${e.sponsored ? " · ⭐ Darkline Sponsored" : ""}</p>` : a.status === "abgelehnt" && e && e.grund ? `<p class="fb-klein">Grund: ${esc(e.grund)}</p>` : "";
     const bannerTeil = a.bannerAenderbar
-      ? `<div class="fb-kalender"><label class="fb-abmelden fb-datei">${a.banner ? "Anderen Banner hochladen" : "Banner hochladen"}<input type="file" accept="image/png,image/jpeg,image/webp" data-community-banner="${esc(a.id)}" hidden></label>${a.banner ? `<button type="button" class="fb-abmelden" data-community-banner-weg="${esc(a.id)}">Banner entfernen</button>` : ""}</div>${a.status === "freigegeben" ? '<p class="fb-klein">Ein neuer Banner ist sofort sichtbar. Die Rennleitung wird informiert und kann ihn entfernen.</p>' : ""}`
+      ? `<div class="fb-kalender"><label class="fb-abmelden fb-datei">${a.banner ? "Anderen Banner hochladen" : "Banner hochladen"}<input type="file" accept="image/png,image/jpeg,image/webp" data-community-banner="${esc(a.id)}" hidden></label>${a.banner ? `<button type="button" class="fb-abmelden fb-a-weg" data-community-banner-weg="${esc(a.id)}">Banner entfernen</button>` : ""}</div>${a.status === "freigegeben" ? '<p class="fb-klein">Ein neuer Banner ist sofort sichtbar. Die Rennleitung wird informiert und kann ihn entfernen.</p>' : ""}`
       : "";
     return `<article class="fb-fall">
       ${a.banner ? `<img class="fb-community-banner" src="${esc(bannerBild(a))}" alt="Banner ${esc(a.titel)}" width="1600" height="900" loading="lazy" style="display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:6px;margin-bottom:12px">` : ""}
@@ -967,7 +967,7 @@
       ${bannerTeil}
       ${a.bearbeitbar ? communityVerwaltung(a) : ""}
       ${communityErgebnisTeil(a)}
-      ${a.status === "offen" ? `<p class="fb-profil-link"><button type="button" class="fb-link" data-community-zurueck="${esc(a.id)}">Antrag zurückziehen</button></p>` : ""}
+      ${a.status === "offen" ? `<p class="fb-profil-link"><button type="button" class="fb-link fb-a-weg" data-community-zurueck="${esc(a.id)}">Antrag zurückziehen</button></p>` : ""}
     </article>`;
   }
 
@@ -996,7 +996,7 @@
       <div class="fb-feld"><label for="c-text">Beschreibung</label><textarea id="c-text" name="beschreibung" maxlength="1000" rows="4" placeholder="Worum geht es, für wen ist das Rennen gedacht, gibt es Besonderheiten?">${esc(w.beschreibung || "")}</textarea></div>
       <div class="fb-feld"><label>Banner (freiwillig)</label>
         ${communityBanner ? `<img src="${esc(communityBanner)}" alt="Gewählter Banner" style="display:block;width:100%;max-width:480px;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:6px;margin-bottom:8px">` : ""}
-        <div class="fb-kalender"><label class="fb-abmelden fb-datei">${communityBanner ? "Anderes Bild wählen" : "Bild wählen"}<input type="file" accept="image/png,image/jpeg,image/webp" data-community-banner="neu" hidden></label>${communityBanner ? '<button type="button" class="fb-abmelden" data-community-banner-weg="neu">Entfernen</button>' : ""}</div>
+        <div class="fb-kalender"><label class="fb-abmelden fb-datei">${communityBanner ? "Anderes Bild wählen" : "Bild wählen"}<input type="file" accept="image/png,image/jpeg,image/webp" data-community-banner="neu" hidden></label>${communityBanner ? '<button type="button" class="fb-abmelden fb-a-weg" data-community-banner-weg="neu">Entfernen</button>' : ""}</div>
         <small class="fb-klein">${esc(BANNER_HINWEIS)} Ohne Banner verwenden wir ein Livery-Bild.</small></div>
       <div class="fb-profil-fuss"><button type="submit" class="fb-knopf">Antrag stellen</button><p>Frühestens ${vorlauf} Tage im Voraus. Die Rennleitung prüft deinen Antrag, du bekommst die Entscheidung per Direktnachricht im Discord.</p></div>
     </form>`;
