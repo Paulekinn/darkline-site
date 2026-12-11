@@ -31,3 +31,21 @@
 .fa-zahlen span{font-size:.78rem;font-weight:500}
 .fa-meta{font-weight:500}
 #fa-main .doc-meta,#fa-main .lbl{font-family:var(--f-wide);font-weight:500;font-size:.82rem;letter-spacing:0;text-transform:none}
+
+/* Teamseite: Teamchef als Chip in der Teamfarbe */
+.fa-t-chef{display:inline-flex;align-self:flex-start;width:max-content;margin-top:4px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--s) 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--s) 45%,transparent);color:var(--s)!important;font:700 .7rem/1.4 var(--f-wide)}
+/* Leerzustand, solange das Team noch kein Teamrennen gefahren ist */
+.fa-t-leer{display:grid;gap:4px;padding:16px 18px;border-radius:14px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.fa-t-leer b{font:800 .95rem/1.2 var(--f-wide);color:var(--ink)}
+.fa-t-leer span{color:var(--muted);font-size:.88rem}
+.fa-t-sheet .fa-t-hinweis{margin-top:10px}
+/* „Gegründet“ kleiner als die Zahlen daneben */
+.fa-zahlen .fa-t-datum b{font-size:clamp(1.05rem,2vw,1.4rem);padding-top:.35em}
+.fa-t-detail .fa-t-aktion{margin-top:16px}
+/* Namen im Kopf nur zwischen Wörtern umbrechen, nur notfalls im Wort */
+.fa-held h1{overflow-wrap:break-word;hyphens:manual}
+@media (max-width:600px){
+  .fa-t-detail h1{font-size:clamp(1.5rem,7.4vw,2rem)}
+  .fa-t-detail .fa-t-gross{min-width:64px;padding:10px 11px;font-size:1.25rem}
+  .fa-t-detail .fa-identitaet{gap:12px}
+}

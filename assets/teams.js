@@ -41,33 +41,42 @@
   function mitgliedKachel(m) {
     const bild = m.bild ? `<img class="fa-l-bild" src="${esc(K.avatarVon(m.pid, m.bild))}" alt="" width="64" height="64" loading="lazy">` : `<span class="fa-l-bild fa-l-ohne" aria-hidden="true">${esc(initialen(m.name))}</span>`;
     const bilanz = m.starts ? `${m.starts} ${m.starts === 1 ? "Start" : "Starts"}${m.siege ? ` · ${m.siege} ${m.siege === 1 ? "Sieg" : "Siege"}` : ""}${m.podien ? ` · ${m.podien} ${m.podien === 1 ? "Podium" : "Podien"}` : ""}` : "Noch kein Rennen";
-    const inhalt = `${bild}<div class="fa-l-text"><strong>${m.nummer ? `<em>#${esc(m.nummer)}</em> ` : ""}${esc(m.name)}</strong>${m.land ? `<small class="fa-land">${K.flagge(m.land)}<span>${esc(F.name(m.land))}</span></small>` : ""}${m.chef ? '<small class="fa-l-bilanz fa-t-chef">Teamchef</small>' : ""}<small class="fa-l-bilanz">${esc(bilanz)}</small></div>`;
+    const inhalt = `${bild}<div class="fa-l-text"><strong>${m.nummer ? `<em>#${esc(m.nummer)}</em> ` : ""}${esc(m.name)}</strong>${m.land ? `<small class="fa-land">${K.flagge(m.land)}<span>${esc(F.name(m.land))}</span></small>` : ""}${m.chef ? '<span class="fa-t-chef">Teamchef</span>' : ""}<small class="fa-l-bilanz">${esc(bilanz)}</small></div>`;
     return `<li>${m.pid ? `<a class="fa-l-kachel" href="/fahrer?id=${encodeURIComponent(m.pid)}">${inhalt}</a>` : `<div class="fa-l-kachel">${inhalt}</div>`}</li>`;
   }
 
   // Teamwertung: nur Rennen, die als Team gefahren wurden (Community-Teamrennen mit geteiltem Auto)
   function teamrennenBlock(t) {
     const l = t.teamrennen || [];
-    if (!l.length) return "";
+    const hinweis = '<p class="fa-t-hinweis">Für das Team zählen nur Rennen, die ihr gemeinsam in einem Auto fahrt. Die Zahlen auf den Fahrerkacheln sind ihre Einzelrennen.</p>';
+    if (!l.length) return `<div class="doc-head fa-t-kopfzeile" style="margin-top:28px"><h2 class="wide">Teamrennen</h2></div>
+      <div class="fa-t-leer"><b>Noch keine Teamrennen</b><span>Als Team zählen Community-Rennen, die ihr gemeinsam in einem Auto fahrt. Die Zahlen auf den Fahrerkacheln sind die Einzelrennen.</span></div>`;
     const datum = (s) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(s));
     const zeilen = l.map((r) => `<tr><td class="umbruch">${esc(r.titel)}${r.vorlaeufig ? ' <span class="liga-vorlaeufig">Vorläufig</span>' : ""}</td><td>${esc(datum(r.start))}</td><td class="umbruch">${esc(r.fahrer.join(", "))}</td><td class="zahl">${r.dsq ? "DSQ" : r.platz ? `P${r.platz}` : "–"}</td></tr>`).join("");
     return `<div class="doc-head fa-t-kopfzeile" style="margin-top:28px"><h2 class="wide">Teamrennen</h2><div class="doc-meta lbl">${l.length} ${l.length === 1 ? "Rennen" : "Rennen"}</div></div>
-      <div class="liga-scroll k-ges" tabindex="0" role="region" aria-label="Teamrennen von ${esc(t.name)}"><table class="liga-tabelle"><thead><tr><th>Rennen</th><th>Datum</th><th>Fahrer</th><th class="zahl">Platz</th></tr></thead><tbody>${zeilen}</tbody></table></div>`;
+      <div class="liga-scroll k-ges" tabindex="0" role="region" aria-label="Teamrennen von ${esc(t.name)}"><table class="liga-tabelle"><thead><tr><th>Rennen</th><th>Datum</th><th>Fahrer</th><th class="zahl">Platz</th></tr></thead><tbody>${zeilen}</tbody></table></div>${hinweis}`;
   }
 
   function zeigeTeam(t) {
     document.title = `${t.name} · Darkline Simracing Series`;
     const tr = t.teamrennen || [];
     const siege = tr.filter((r) => r.platz === 1).length;
-    const zahlen = [[t.mitglieder.length, "Fahrer"], ...(tr.length ? [[tr.length, tr.length === 1 ? "Teamrennen" : "Teamrennen"], [siege, siege === 1 ? "Sieg" : "Siege"]] : [])];
-    main.innerHTML = `${held(window.LigaKarte.banner(null), "Team", `<div class="fa-identitaet ${farbe(t.farbe)}">${t.logo ? logo(t, "fa-t-logo-gross") : `<span class="fa-t-kz fa-t-gross">${esc(t.kuerzel)}</span>`}<div><h1>${esc(t.name)}</h1></div></div>`, `<div class="fa-zahlen fa-l-zahlen">${zahlen.map(([w, txt]) => `<div><b>${w}</b><span>${txt}</span></div>`).join("")}</div>`, `fa-t-held fa-t-detail ${farbe(t.farbe)}`)}
+    const gegruendet = t.erstellt ? new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", month: "short", year: "numeric" }).format(new Date(t.erstellt)) : "";
+    const zahlen = [[t.mitglieder.length, "Fahrer"], ...(tr.length ? [[tr.length, "Teamrennen"], [siege, siege === 1 ? "Sieg" : "Siege"]] : []), ...(gegruendet ? [[gegruendet, "Gegründet", "fa-t-datum"]] : [])];
+    main.innerHTML = `${held(window.LigaKarte.banner(null), "Team", `<div class="fa-identitaet ${farbe(t.farbe)}">${t.logo ? logo(t, "fa-t-logo-gross") : `<span class="fa-t-kz fa-t-gross">${esc(t.kuerzel)}</span>`}<div><h1>${esc(t.name)}</h1></div></div>`, `<div class="fa-zahlen fa-l-zahlen">${zahlen.map(([w, txt, kl]) => `<div${kl ? ` class="${kl}"` : ""}><b>${esc(w)}</b><span>${txt}</span></div>`).join("")}</div><div class="fa-t-aktion" id="fa-t-beitritt"><a class="hbtn" href="/fahrerbereich#team">Beitritt anfragen</a><span class="fa-l-satz">Im Fahrerbereich, mit deinem Discord-Login. Der Teamchef entscheidet.</span></div>`, `fa-t-held fa-t-detail ${farbe(t.farbe)}`)}
       <section class="sheet fa-t-sheet"><div class="wrap">
         <div class="doc-head fa-t-kopfzeile"><h2 class="wide">Fahrer</h2><div class="doc-meta lbl">${t.mitglieder.length} im Team</div></div>
         <ul class="fa-t-mitglieder ${farbe(t.farbe)}">${t.mitglieder.map(mitgliedKachel).join("")}</ul>
-        <p class="fa-t-hinweis">Die Zahlen auf den Kacheln sind die Einzelrennen der Fahrer. Für das Team zählen nur Rennen, die als Team gefahren wurden.</p>
         ${teamrennenBlock(t)}
         <p class="fa-l-satz" style="margin-top:18px"><a href="/teams">← Alle Teams</a></p>
       </div></section>`;
+    // Wer schon in einem Team ist, braucht keinen Beitrittsknopf: im eigenen Team ein Link zum Fahrerbereich, sonst nichts
+    fetch("api/liga?r=fahrer", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      const box = $("fa-t-beitritt");
+      if (!box || !d || !d.angemeldet || !d.team) return;
+      if (d.team.id === t.id) box.innerHTML = '<a class="hbtn ghost" href="/fahrerbereich#team">Dein Team verwalten</a><span class="fa-l-satz">Du bist in diesem Team.</span>';
+      else box.remove();
+    }).catch(() => {});
   }
 
   const id = new URLSearchParams(location.search).get("id");
