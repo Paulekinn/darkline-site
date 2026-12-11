@@ -1,0 +1,57 @@
+/* Regelwerk im runden Stil wie die übrigen Ligaseiten, mit Kopfbild, Strafmaß-Chips und Link-Knopf je Regel.
+   Wird von regelwerk.html nach regelwerk.css geladen. */
+
+/* Kopf mit dem allgemeinen Banner, links dunkel für den Text */
+.rw-kopf{isolation:isolate;overflow:hidden;padding-block:clamp(34px,5vw,64px) clamp(22px,3vw,34px)}
+.rw-kopf::after{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(8,9,10,.96) 0%,rgba(8,9,10,.82) 38%,rgba(8,9,10,.25) 100%),linear-gradient(0deg,rgba(8,9,10,1) 0%,rgba(8,9,10,0) 45%),url("/img/liga/banner-allgemein.webp") right center/cover no-repeat}
+.rw-kopf::before{z-index:-1}
+.rw-kopf .lbl{font-family:var(--f-wide);letter-spacing:0;text-transform:none;font-size:.82rem;font-weight:600;color:#ffb020}
+
+/* Reiter */
+.rw-reiter button{border-radius:10px 10px 0 0}
+.rw-reiter button[aria-selected="true"]{background:rgba(255,255,255,.04)}
+
+/* Kopfzeile, Hinweis, PDF */
+.rw-kopfzeile .lbl,.rw-treffer{font-family:var(--f-wide);letter-spacing:0;text-transform:none;font-size:.82rem;font-weight:500}
+.rw-pdf{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font:600 .78rem/1 var(--f-wide);text-decoration:none}
+.rw-pdf:hover{background:rgba(255,255,255,.12)}
+.rw-hinweis{border-radius:10px;border-left:0;box-shadow:inset 4px 0 0 var(--red)}
+
+/* Suche, Kapitel-Auswahl, Inhaltsverzeichnis */
+.rw-suche,.rw-sprung{border-radius:9px}
+.rw-toc button{border-radius:8px;border-left:0}
+.rw-toc li.aktiv>button{box-shadow:inset 3px 0 0 var(--red)}
+.rw-toc ol ol button[aria-current="true"]{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--red) 55%,transparent);background:rgba(255,255,255,.03)}
+.rw-hoch{border-radius:12px}
+
+/* Link je Regel: kleiner Knopf, erscheint beim Überfahren (Handy: immer, aber dezent) */
+.rw-haupt h3 .rw-anker{display:inline-flex;align-items:center;vertical-align:2px;margin-left:10px;padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font:600 .7rem/1 var(--f-wide);letter-spacing:0;color:var(--muted)}
+.rw-haupt h3 .rw-anker:hover{background:rgba(255,255,255,.12);color:var(--ink)}
+.rw-haupt h3 .rw-anker.kopiert{background:color-mix(in srgb,#3fd277 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#3fd277 45%,transparent);color:#3fd277}
+
+/* Tabellen */
+#rw-inhalt .rw-scroll{border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+#rw-inhalt .rw-scroll table{border-collapse:separate;border-spacing:0}
+#rw-inhalt th{font-family:var(--f-wide);letter-spacing:0;text-transform:none;font-size:.76rem;font-weight:600}
+#rw-inhalt tr:last-child td{border-bottom:0}
+#rw-inhalt abbr.offen::after{border-radius:7px}
+
+/* Strafmaß-Chips nach Schwere */
+.rw-chip{display:inline-block;padding:3px 9px;border-radius:999px;font:600 .8rem/1.3 var(--f-wide);white-space:nowrap;background:rgba(255,255,255,.07);color:#d8ddda}
+.rw-chip.s-grau{background:rgba(255,255,255,.08);color:#c4cbc8}
+.rw-chip.s-gelb{background:color-mix(in srgb,#ffb020 16%,transparent);color:#ffc24d}
+.rw-chip.s-orange{background:color-mix(in srgb,#ff8a4c 18%,transparent);color:#ff9d66}
+.rw-chip.s-rot{background:color-mix(in srgb,#ff4a54 20%,transparent);color:#ff6b73}
+.rw-chip abbr{color:inherit}
+#rw-inhalt .rw-strafe{font-weight:600}
+
+/* Strafkarten auf dem Handy */
+.rw-strafkarte{border-radius:12px;border-left:0;box-shadow:inset 3px 0 0 var(--scan)}
+.rw-strafkarte.start{box-shadow:inset 3px 0 0 var(--red)}
+.rw-strafkarte dt{font-family:var(--f-wide);letter-spacing:0;text-transform:none;font-size:.74rem;font-weight:500}
+.rw-strafkarte dd .rw-chip{margin-top:2px}
+
+/* Flaggen */
+.rw-flaggen article{border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.rw-flagge{border-radius:8px}
+.rw-haupt figcaption{font-family:var(--f-wide)}

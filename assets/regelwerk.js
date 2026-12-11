@@ -43,7 +43,7 @@
       const unter = q ? h.unter.filter((u) => u.text.includes(q)) : h.unter;
       treffer += unter.length;
       if (!unter.length) return "";
-      return `<section class="rw-haupt" id="${h.anker}"><h2 class="wide">${esc(h.nr)}. ${esc(h.titel)}</h2>${unter.map((u) => `<article id="${u.anker}"><h3>${esc(u.nr)} ${esc(u.titel)}<a class="rw-anker" href="/regelwerk#${u.anker}" data-anker="${u.anker}" title="Link auf diese Regel kopieren" aria-label="Link auf ${esc(u.nr)} kopieren">#</a></h3>${u.bloecke.map(block).join("")}</article>`).join("")}</section>`;
+      return `<section class="rw-haupt" id="${h.anker}"><h2 class="wide">${esc(h.nr)}. ${esc(h.titel)}</h2>${unter.map((u) => `<article id="${u.anker}"><h3>${esc(u.nr)} ${esc(u.titel)}<a class="rw-anker" href="/regelwerk#${u.anker}" data-anker="${u.anker}" title="Link auf diese Regel kopieren" aria-label="Link auf ${esc(u.nr)} kopieren">Link kopieren</a></h3>${u.bloecke.map(block).join("")}</article>`).join("")}</section>`;
     }).join("");
     const info = q ? (treffer ? `<p class="rw-treffer">${treffer} ${treffer === 1 ? "Regel enthält" : "Regeln enthalten"} „${esc(suche.trim())}“</p>` : `<p class="rw-treffer">Keine Regel enthält „${esc(suche.trim())}“.</p>`) : "";
     return info + html;
@@ -92,14 +92,26 @@
   // Abkürzungen direkt im Text erklären (Maus: Tooltip, Handy: antippen)
   const abk = (t) => esc(t).replace(/S&amp;H|S&amp;G|S\/W-Flagge|\b(?:TN|BS|DT|DQ|RT|SC|FCY)\b/g, (m) => `<abbr title="${esc(ABK[m])}" tabindex="0">${m}</abbr>`);
 
+  // Strafmaß als Chip, farbig nach Schwere: Verwarnung grau, Zeit- und Platzstrafen gelb, DT/S&G/S&H/Boxengassenstart orange, DQ und Ausschluss rot
+  const schwere = (t) => {
+    const x = String(t || "").toLowerCase();
+    if (!x || x === "–") return "";
+    if (/\bdq\b|disqual|ausschluss|sperre/.test(x)) return "rot";
+    if (/\bdt\b|s&g|s&h|\bbs\b|boxengassenstart|drive|stop/.test(x)) return "orange";
+    if (/sek|platz|plätze|\+\s*\d|punkt/.test(x)) return "gelb";
+    if (/verwarn|flagge/.test(x)) return "grau";
+    return "";
+  };
+  const strafChip = (t) => { const art = schwere(t); return art ? `<span class="rw-chip s-${art}">${abk(t)}</span>` : abk(t || "–"); };
+
   function strafen(k) {
-    const zeilen = k.eintraege.map((x) => `<tr class="${x.vergehen ? "start" : ""}"><td class="rw-nr">${esc(x.nr)}</td><td>${x.vergehen ? `<b>${abk(x.vergehen)}</b>` : ""}</td><td>${abk(x.erklaerung)}</td><td class="rw-strafe">${abk(x.min || "–")}</td><td class="rw-strafe">${abk(x.max || "–")}</td><td>${abk(x.hinweis || "")}</td><td>${abk(x.kommentar || "")}</td></tr>`).join("");
+    const zeilen = k.eintraege.map((x) => `<tr class="${x.vergehen ? "start" : ""}"><td class="rw-nr">${esc(x.nr)}</td><td>${x.vergehen ? `<b>${abk(x.vergehen)}</b>` : ""}</td><td>${abk(x.erklaerung)}</td><td class="rw-strafe">${strafChip(x.min)}</td><td class="rw-strafe">${strafChip(x.max)}</td><td>${abk(x.hinweis || "")}</td><td>${abk(x.kommentar || "")}</td></tr>`).join("");
     // Handy: eine Karte je Eintrag, das Vergehen gilt auch für die folgenden Zeilen ohne eigenes Vergehen
     let vergehen = "";
     const karten = k.eintraege.map((x) => {
       if (x.vergehen) vergehen = x.vergehen;
-      const feld = (titel, wert) => (wert ? `<div><dt>${titel}</dt><dd>${abk(wert)}</dd></div>` : "");
-      return `<article class="rw-strafkarte${x.vergehen ? " start" : ""}"><header><span class="rw-nr">${esc(x.nr)}</span><b>${abk(vergehen)}</b></header>${x.erklaerung ? `<p>${abk(x.erklaerung)}</p>` : ""}<dl class="rw-strafmass">${feld("Mindeststrafe", x.min || "–")}${feld("Höchststrafe", x.max || "–")}</dl>${x.hinweis || x.kommentar ? `<dl class="rw-strafinfo">${feld("Hinweis", x.hinweis)}${feld("Kommentar", x.kommentar)}</dl>` : ""}</article>`;
+      const feld = (titel, wert, chip) => (wert ? `<div><dt>${titel}</dt><dd>${chip ? strafChip(wert) : abk(wert)}</dd></div>` : "");
+      return `<article class="rw-strafkarte${x.vergehen ? " start" : ""}"><header><span class="rw-nr">${esc(x.nr)}</span><b>${abk(vergehen)}</b></header>${x.erklaerung ? `<p>${abk(x.erklaerung)}</p>` : ""}<dl class="rw-strafmass">${feld("Mindeststrafe", x.min || "–", true)}${feld("Höchststrafe", x.max || "–", true)}</dl>${x.hinweis || x.kommentar ? `<dl class="rw-strafinfo">${feld("Hinweis", x.hinweis)}${feld("Kommentar", x.kommentar)}</dl>` : ""}</article>`;
     }).join("");
     return `<div class="rw-kopfzeile"><span class="lbl">Anhang A · Aktueller Stand ${esc(deDatum(k.stand))}</span>${pdfLink("strafen")}</div>
       <p class="rw-hinweis">Strafmaße und Punkte kann die Rennleitung anpassen. Maßgeblich ist der hier gezeigte aktuelle Stand, bereits gesprochene Urteile bleiben unverändert. Abkürzungen wie <abbr title="Drive-Through-Strafe" tabindex="0">DT</abbr> erklären sich beim Antippen.</p>
@@ -107,7 +119,7 @@
       <div class="rw-scroll rw-nur-breit"><table class="rw-katalog"><thead><tr><th>Nr</th><th>Vergehen</th><th>Erklärung</th><th>Mindeststrafe</th><th>Höchststrafe</th><th>Hinweis</th><th>Kommentar</th></tr></thead><tbody>${zeilen}</tbody></table></div>
       <div class="rw-strafkarten">${karten}</div>
       <div class="rw-zwei">
-        <div><h2 class="wide rw-unter">Strafpunkte</h2><div class="rw-scroll"><table><thead><tr><th>Strafe</th><th class="rw-zahl">Punkte</th></tr></thead><tbody>${k.strafpunkte.map((p) => `<tr><td>${abk(p.strafe)}</td><td class="rw-zahl">${esc(p.punkte)}</td></tr>`).join("")}</tbody></table></div></div>
+        <div><h2 class="wide rw-unter">Strafpunkte</h2><div class="rw-scroll"><table><thead><tr><th>Strafe</th><th class="rw-zahl">Punkte</th></tr></thead><tbody>${k.strafpunkte.map((p) => `<tr><td>${strafChip(p.strafe)}</td><td class="rw-zahl">${esc(p.punkte)}</td></tr>`).join("")}</tbody></table></div></div>
         <div><h2 class="wide rw-unter">Legende</h2><div class="rw-scroll"><table><thead><tr><th>Abkürzung</th><th>Bedeutung</th></tr></thead><tbody>${LEGENDE.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div></div>
       </div>`;
   }
@@ -170,7 +182,7 @@
       e.preventDefault();
       const url = `${location.origin}/regelwerk#${a.dataset.anker}`;
       history.replaceState(null, "", `/regelwerk#${a.dataset.anker}`);
-      try { await navigator.clipboard.writeText(url); a.classList.add("kopiert"); a.textContent = "✓"; setTimeout(() => { a.classList.remove("kopiert"); a.textContent = "#"; }, 1600); } catch (err) { springen(a.dataset.anker); }
+      try { await navigator.clipboard.writeText(url); a.classList.add("kopiert"); a.textContent = "✓ Kopiert"; setTimeout(() => { a.classList.remove("kopiert"); a.textContent = "Link kopieren"; }, 1600); } catch (err) { springen(a.dataset.anker); }
       return;
     }
     // Abkürzung antippen: Erklärung ein- und ausblenden (für Touch, dort gibt es keinen Tooltip)
