@@ -37,7 +37,7 @@
   const NEUES_RENNEN = { titel: "", serie: "", status: "geplant", datum: "", startzeit: "20:00", strecke: "", fahrzeuge: "", plaetze: 40, training: "", qualifying: "", renndauer: "", wetter: "", server: "", passwort: "", briefing: "" };
 
   let d = null;
-  let tab = "cockpit";
+  let tab = /^#[a-z]+$/.test(location.hash) ? location.hash.slice(1) : "cockpit"; // Reiter aus der Adresse, geprüft in zeichne()
   let serieId = "";
   let form = null;        // { art: "serie"|"rennen"|"strecke", id, werte, vorher }
   let konflikt = false;   // Letztes Speichern scheiterte, weil jemand anderes inzwischen geändert hatte
@@ -1853,8 +1853,30 @@
   }
 
   /* ---------- Rahmen ---------- */
+  // Browser-Verlauf: neuer Eintrag bei anderem Reiter und beim Öffnen einer Fahrerakte, damit „Zurück“ dorthin führt
+  let verlaufStand = null;
+  function verlaufMerken() {
+    const z = { tab, akte: !!akte };
+    const key = JSON.stringify(z);
+    if (key === verlaufStand) return;
+    const alt = verlaufStand ? JSON.parse(verlaufStand) : null;
+    const neu = alt && (alt.tab !== z.tab || (z.akte && !alt.akte));
+    history[neu ? "pushState" : "replaceState"](z, "", location.pathname + location.search + (tab === "cockpit" ? "" : "#" + tab));
+    verlaufStand = key;
+  }
+  window.addEventListener("popstate", (e) => {
+    if (!d || !d.angemeldet) return;
+    const z = e.state || { tab: /^#[a-z]+$/.test(location.hash) ? location.hash.slice(1) : "cockpit", akte: false };
+    // Eine geschlossene Akte lässt sich ohne neues Laden nicht zurückholen: dann gilt der Reiter
+    if (!z.akte || !akte) { akte = null; akteAusCockpit = false; }
+    tab = z.tab; form = null; planer = null; reportId = null; setzeMeldung("");
+    verlaufStand = JSON.stringify({ tab, akte: !!akte });
+    zeichne();
+  });
+
   function zeichne() {
     if (!d || !d.angemeldet) return zeigeLogin();
+    setTimeout(verlaufMerken);
     const inhalte = { reglement: reglementTab, katalog: katalogTab, protokoll: protokollTab, cockpit: cockpitTab, serien: serienTab, rennen: rennenTab, strecken: streckenTab, fahrer: fahrerTab, teams: teamsTab, sichtung: sichtungTab, reports: reportsTab, ergebnisse: ergebnisTab };
     if (!tabErlaubt(tab)) tab = "cockpit";
     const steward = istSteward();

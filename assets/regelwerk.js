@@ -203,11 +203,18 @@
   }
 
   knoepfe.forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.teil === teil) return;
     teil = b.dataset.teil;
-    // Wegen <base href="/"> braucht die Adresse den vollen Pfad.
-    history.replaceState(null, "", `${location.pathname}?teil=${teil}`);
+    // Neuer Verlaufseintrag, damit „Zurück“ zum vorigen Reiter führt. Wegen <base href="/"> braucht die Adresse den vollen Pfad.
+    history.pushState({ teil }, "", `${location.pathname}?teil=${teil}`);
     zeige();
   }));
+  window.addEventListener("popstate", (e) => {
+    const t = (e.state && e.state.teil) || new URLSearchParams(location.search).get("teil") || "reglement";
+    if (t === teil || (!PDF[t] && t !== "karte")) return;
+    teil = t;
+    zeige();
+  });
   inhalt.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-ziel]");
     if (b) return springen(b.dataset.ziel, true);

@@ -281,7 +281,9 @@
     const anker = (k, f) => `#fahrer/${encodeURIComponent(k.id)}/${encodeURIComponent(f.name)}`;
     const ohneAnker = () => history.replaceState(null, "", location.pathname + location.search);
     let geoeffnet = null;
-    const oeffne = (k, f) => {
+    let eigenerEintrag = false; // Karte per Klick geöffnet: eigener Verlaufseintrag, „Zurück“ schließt sie
+    let perZurueck = false;
+    const oeffne = (k, f, ausLink) => {
       geoeffnet = { k, f };
       const c = f.karte;
       const inc = f.incidentsProRunde === null ? "–" : f.incidentsProRunde.toLocaleString("de-DE", { minimumFractionDigits: 2 });
@@ -294,8 +296,10 @@
         <div class="liga-serie-aktion"><button type="button" class="liga-mini" data-fk-bild>Bild kopieren</button><button type="button" class="liga-mini zweit" data-fk-speichern>Bild speichern</button><button type="button" class="liga-mini zweit" data-fk-link>Link kopieren</button>${f.pid ? `<a class="liga-mini zweit" href="/fahrer?id=${encodeURIComponent(f.pid)}">Zum Profil</a>` : ""}<button type="button" class="liga-mini zweit" data-fk-zu>Schließen</button></div>
         <p class="liga-fk-hinweis">Das Bild kannst du in Discord mit Strg+V einfügen. Der Link zeigt dort eine Vorschau mit Rating und Werten.</p>`;
       // Voller Pfad, weil die Seite ein base-Element hat und ein reiner #-Link sonst auf die Startseite zeigen würde
-      history.replaceState(null, "", location.pathname + location.search + anker(k, f));
-      dialog.showModal();
+      const url = location.pathname + location.search + anker(k, f);
+      if (ausLink || dialog.open) history.replaceState(history.state, "", url);
+      else { history.pushState({ fk: true }, "", url); eigenerEintrag = true; }
+      if (!dialog.open) dialog.showModal();
     };
     document.addEventListener("click", async (e) => {
       const knopf = e.target.closest("[data-karte-k]");
@@ -343,14 +347,24 @@
       // Ein Klick neben die Karte trifft den Dialog selbst.
       if (e.target.closest("[data-fk-zu]") || e.target === dialog) dialog.close();
     });
-    dialog.addEventListener("close", ohneAnker);
+    // Schließen per Knopf oder Esc: den eigenen Verlaufseintrag wieder abbauen, sonst nur den Anker entfernen
+    dialog.addEventListener("close", () => {
+      if (perZurueck) { perZurueck = false; return; }
+      if (eigenerEintrag) { eigenerEintrag = false; history.back(); } else ohneAnker();
+    });
+    // „Zurück“ im Browser (oder Wischgeste) schließt eine offene Karte statt die Seite zu verlassen
+    window.addEventListener("popstate", () => {
+      if (!dialog.open) return;
+      eigenerEintrag = false; perZurueck = true;
+      dialog.close();
+    });
     // Geteilter Link: die Karte öffnet sich direkt
     const teile = location.hash.split("/");
     if (teile[0] === "#fahrer" && teile.length === 3) {
       try {
         const k = gruppen.find((x) => x.id === decodeURIComponent(teile[1]));
         const f = k && k.fahrer.find((x) => x.name === decodeURIComponent(teile[2]));
-        if (f && f.karte) oeffne(k, f);
+        if (f && f.karte) oeffne(k, f, true);
       } catch (err) { /* ein beschädigter Link öffnet einfach keine Karte */ }
     }
   }

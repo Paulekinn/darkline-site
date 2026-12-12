@@ -30,7 +30,11 @@
   let hinweiseOffen = true; // Streckenhinweise sind kurz und wichtig, deshalb zuerst offen
   let starterOffen = false;
   let ansicht = "uebersicht"; // "uebersicht", "rennen", "team", "community", "reports", "sichtung", "profil"
-  if (location.hash === "#team") { ansicht = "team"; history.replaceState(null, "", location.pathname + location.search); } // Sprung von der öffentlichen Teamseite
+  // Reiter stehen in der Adresse (#rennen, #veranstalten …), damit „Zurück“ im Browser Schritt für Schritt zurückgeht
+  // und man einen Reiter direkt verlinken kann. Die Übersicht hat keinen Anker.
+  const ANKER = { rennen: "rennen", team: "team", community: "veranstalten", reports: "reports", sichtung: "sichtung", profil: "profil" };
+  const ausAnker = (h) => Object.keys(ANKER).find((k) => "#" + ANKER[k] === h) || "uebersicht";
+  ansicht = ausAnker(location.hash);
   let reportEntwurf = {};
   let filter = null;       // "meine", "alle" oder eine Serienkennung
   let auswahl = null;      // Kennung des Rennens im großen Block
@@ -710,8 +714,33 @@
   }
 
   // Auf dem Handy ist die Reiterleiste wischbar: Der aktive Reiter soll dabei sichtbar bleiben.
+  // Browser-Verlauf: neuer Eintrag bei anderem Reiter, anderem Serienfilter oder beim Öffnen des Profilformulars,
+  // sonst nur die Adresse aktualisieren (etwa nach dem Speichern oder Neuladen der Daten).
+  let verlaufStand = null;
+  function verlaufMerken() {
+    const z = { ansicht, filter, profil: profilOffen || false };
+    const key = JSON.stringify(z);
+    if (key === verlaufStand) return;
+    // Direkt per Link auf die Sichtung: Runden einmal nachladen
+    if (ansicht === "sichtung" && !sichtungDaten) setTimeout(sichtungLaden);
+    const alt = verlaufStand ? JSON.parse(verlaufStand) : null;
+    const neu = alt && (alt.ansicht !== z.ansicht || (z.ansicht === "rennen" && alt.filter !== z.filter) || (z.profil && !alt.profil));
+    const url = location.pathname + location.search + (ANKER[ansicht] ? "#" + ANKER[ansicht] : "");
+    history[neu ? "pushState" : "replaceState"](z, "", url);
+    verlaufStand = key;
+  }
+  window.addEventListener("popstate", (e) => {
+    if (!stand) return;
+    const z = e.state || { ansicht: ausAnker(location.hash), filter, profil: false };
+    ansicht = z.ansicht; filter = z.filter; profilOffen = z.profil || false; auswahl = null;
+    verlaufStand = JSON.stringify({ ansicht, filter, profil: profilOffen });
+    if (ansicht === "sichtung") return sichtungLaden();
+    zeichne();
+  });
+
   function zeichne() {
     zeichneInhalt();
+    if (stand && stand.angemeldet) verlaufMerken();
     const b = main.querySelector(".fb-ansicht [aria-pressed=\"true\"]");
     if (b && b.parentElement.scrollWidth > b.parentElement.clientWidth) b.parentElement.scrollLeft = b.offsetLeft - 16;
     // Verlauf am rechten Rand zeigt, dass weitere Reiter folgen; am Ende verschwindet er
