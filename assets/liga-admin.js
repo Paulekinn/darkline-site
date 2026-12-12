@@ -596,7 +596,7 @@
         ${communityKommendHtml || '<section class="a-karte"><h2>Kommende Community-Rennen</h2><p class="a-leer">Keine freigegebenen Community-Rennen geplant.</p></section>'}
       </div>
       ${gesperrtHtml}
-      ${d.iracingLigaLink || !d.iracingLigaNoetig ? einstellungen : ""}`;
+      ${d.iracingLigaLink ? einstellungen : ""}`;
   }
 
   // Lange Terminangabe für Community-Rennen, z. B. „Fr., 20.11.2026, 20:00“
