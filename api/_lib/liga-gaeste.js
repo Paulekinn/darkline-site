@@ -41,16 +41,23 @@ async function gaesteDesRennens(rennenId) {
   if (p.length) await blobDelete(p);
 }
 
+// Eine iRacing-Liga brauchen nur Ligen mit mehr als zwei Rennen. Events, Community-Rennen und kurze Serien
+// (etwa ein Pre-Test mit zwei Rennen) laufen über einen eigenen Server mit Passwort, wie bei zugangNoetig in liga-anmeldung.js.
+const brauchtLiga = (serie) => !!serie && serie.typ !== "event" && serie.typ !== "community" && Number(serie.rennenGesamt) > 2;
+
 // Ist ein Fahrer in irgendeiner laufenden Season, ist er ohnehin in der iRacing-Liga: Aufnehmen und Entfernen entfallen dann.
 const ligaMitglied = (discordId, alle, serien) => serien.some((s) => s.status !== "beendet" && s.typ !== "event" && s.typ !== "community" && alle.some((e) => e.typ === "serie" && e.serieId === s.id && e.discordId === discordId));
 
 // Erinnerungen fürs Cockpit: vor dem Rennen „aufnehmen“, danach „wieder entfernen“. Erledigtes und Altes fällt weg.
 function ligaHinweise(gaeste, { rennen, alle, serien, jetzt }) {
   const nachId = new Map(rennen.map((r) => [r.id, r]));
+  const serieVon = new Map(serien.map((s) => [s.id, s]));
   const hinweise = [];
   for (const g of gaeste) {
     const r = nachId.get(g.rennen);
     if (!r || g.entfernt) continue;
+    // Ohne iRacing-Liga gibt es nichts aufzunehmen oder zu entfernen
+    if (!brauchtLiga(serieVon.get(r.serie))) continue;
     const start = berlinNachUtc(r.datum, r.startzeit);
     if (start === null) continue;
     if (ligaMitglied(g.discordId, alle, serien)) continue;
@@ -68,7 +75,9 @@ function ligaHinweise(gaeste, { rennen, alle, serien, jetzt }) {
 // Texte der Direktnachrichten
 const termin = (r) => [r.datum ? r.datum.split("-").reverse().join(".") : "", r.startzeit ? `${r.startzeit} Uhr` : ""].filter(Boolean).join(", ");
 function freigabeText(serie, r, ligaLink) {
-  const liga = ligaLink
+  const liga = !brauchtLiga(serie)
+    ? "Server und Passwort findest du vor dem Rennen im Fahrerbereich beim Rennen."
+    : ligaLink
     ? `Damit du in die Session kommst, brauchst du unsere iRacing-Liga. Falls du noch nicht drin bist, fordere den Beitritt hier an, wir bestätigen ihn: ${ligaLink}`
     : "Damit du in die Session kommst, nimmt dich die Rennleitung vor dem Rennen in unsere iRacing-Liga auf. Bitte nimm die Einladung in iRacing an.";
   return `✅ Deine Gastanfrage für **${serie.name} · ${r.titel || r.strecke}** (${termin(r)}) ist freigegeben. Du bist als Gast gemeldet, ohne Punkte für die Season.\n${liga}\nDie Freigabe gilt nur für dieses Rennen. Alles Weitere findest du im Fahrerbereich: https://darklineperformance.de/fahrerbereich`;
@@ -100,6 +109,6 @@ function ligaLinkPruefen(wert) {
 
 module.exports = {
   anfrageLesen, anfrageSpeichern, anfrageLoeschen, eigeneAnfragen, alleAnfragen, anfragenDesRennens,
-  gastSpeichern, gastLesen, alleGaeste, gaesteDesRennens, ligaMitglied, ligaHinweise,
+  gastSpeichern, gastLesen, alleGaeste, gaesteDesRennens, brauchtLiga, ligaMitglied, ligaHinweise,
   freigabeText, ablehnungText, meldungKarte, ligaLinkPruefen,
 };

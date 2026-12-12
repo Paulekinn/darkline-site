@@ -530,7 +530,8 @@
     const gesperrtIds = new Set((d.gesperrt || []).map((x) => String(x.cust)));
     (d.strafkonten || []).filter((k) => !gesperrtIds.has(String(k.cust))).forEach((k) => zeileF("Strafpunkte", "rot", serienFarbe(k.serie), k.name, `<small>${esc(k.serieName)} · ${k.punkte} Strafpunkte, Grenze ${k.grenze}. Rennsperre prüfen.</small>`, `<div class="a-leiste">${akteKnopf(k.name, k.cust, "")}<button type="button" class="a-knopf gefahr klein" data-akte="1" data-massnahme="sperre" data-name="${esc(k.name)}" data-cust="${esc(k.cust)}" data-discord="">Sperren …</button></div>`, { cust: k.cust, discord: "" }));
     // 9. Fehlender Link zur iRacing-Liga ist eine offene Aufgabe, nicht nur eine Einstellung
-    if (!d.iracingLigaLink) zeileF("Einstellung", "blau", "s-rot", "Link zur iRacing-Liga fehlt", '<small>Er steht in der Direktnachricht an freigegebene Gäste. Ohne Link heißt es dort nur, dass ihr sie in die iRacing-Liga aufnehmt.</small>', `<form class="a-leiste" data-gast-link-form><input type="url" name="link" placeholder="https://members-ng.iracing.com/…" aria-label="Link zur iRacing-Liga" style="flex:1 1 220px"><button type="submit" class="a-knopf klein">Speichern</button></form>`);
+    // Erst nötig, wenn eine Season über die iRacing-Liga läuft (mehr als zwei Rennen). Kurze Serien nutzen Server und Passwort.
+    if (!d.iracingLigaLink && d.iracingLigaNoetig) zeileF("Einstellung", "blau", "s-rot", "Link zur iRacing-Liga fehlt", '<small>Er steht in der Direktnachricht an freigegebene Gäste. Ohne Link heißt es dort nur, dass ihr sie in die iRacing-Liga aufnehmt.</small>', `<form class="a-leiste" data-gast-link-form><input type="url" name="link" placeholder="https://members-ng.iracing.com/…" aria-label="Link zur iRacing-Liga" style="flex:1 1 220px"><button type="submit" class="a-knopf klein">Speichern</button></form>`);
     (d.fehlendeErgebnisse || []).slice(0, 6).forEach((r) => zeileF("Ergebnis fehlt", "gelb", serienFarbe(r.serie), r.titel, `<small>${esc([(serieVon(r.serie) || {}).name, datumKurz(r.datum)].filter(Boolean).join(" · "))}</small>`, `<button type="button" class="a-knopf zweit klein" data-ergebnis-import="${esc(r.serie)}">Importieren</button>`));
     // Automatische Prüfung nach dem Rennen: wer gemeldet war und fehlte, wer auffällig viele Incidents hatte, wer ein anderes Auto fuhr
     (d.pruefungen || []).forEach((p) => {
@@ -595,7 +596,7 @@
         ${communityKommendHtml || '<section class="a-karte"><h2>Kommende Community-Rennen</h2><p class="a-leer">Keine freigegebenen Community-Rennen geplant.</p></section>'}
       </div>
       ${gesperrtHtml}
-      ${d.iracingLigaLink ? einstellungen : ""}`;
+      ${d.iracingLigaLink || !d.iracingLigaNoetig ? einstellungen : ""}`;
   }
 
   // Lange Terminangabe für Community-Rennen, z. B. „Fr., 20.11.2026, 20:00“

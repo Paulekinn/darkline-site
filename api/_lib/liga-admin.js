@@ -299,7 +299,7 @@ async function gastDaten(kat) {
     const [stand] = A.baueRennen([r], alle, { jetzt, schlussMinuten: 60, discordId: "", serien: { [r.serie]: serie } });
     return { ...a, rennenTitel: r.titel || r.strecke || "Rennen", serie: r.serie, serieName: serie.name || "", datum: r.datum, startzeit: r.startzeit, plaetze: r.plaetze || 0, gemeldet: stand ? stand.starter.length : 0 };
   });
-  return { gastAnfragen: offen, gastHinweise: Gaeste.ligaHinweise(gaeste, { rennen: kat.rennen, alle, serien: kat.serien, jetzt }), iracingLigaLink: (kat.einstellungen || {}).iracingLigaLink || "" };
+  return { gastAnfragen: offen, gastHinweise: Gaeste.ligaHinweise(gaeste, { rennen: kat.rennen, alle, serien: kat.serien, jetzt }), iracingLigaLink: (kat.einstellungen || {}).iracingLigaLink || "", iracingLigaNoetig: kat.serien.some((s) => s.status !== "beendet" && Gaeste.brauchtLiga(s)) };
 }
 
 async function erwarteteStarter(kat, serie, ergebnis) {

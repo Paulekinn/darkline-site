@@ -381,7 +381,7 @@ const tests = {
   "Gaststart: Erinnerungen zur iRacing-Liga vor und nach dem Rennen": () => {
     const G2 = require("../api/_lib/liga-gaeste");
     const rennen = [{ ...SERIENRENNEN }];
-    const serien = [{ id: "gt3", name: "GT3", status: "anmeldung" }, { id: "gt4", name: "GT4", status: "anmeldung" }];
+    const serien = [{ id: "gt3", name: "GT3", status: "anmeldung", rennenGesamt: 8 }, { id: "gt4", name: "GT4", status: "anmeldung", rennenGesamt: 8 }];
     const gast = (zusatz) => ({ rennen: "s1r", discordId: "9", name: "Gast", custId: "4711", inLiga: false, entfernt: false, ...zusatz });
     const gemeldet = [eintrag("s1r", "9", 100)];
     const vorher = { rennen, alle: gemeldet, serien, jetzt: START - 864e5 };
@@ -393,6 +393,11 @@ const tests = {
     assert.strictEqual(G2.ligaHinweise([gast({ inLiga: "x", entfernt: "y" })], nachher).length, 0, "Entfernt: erledigt");
     assert.strictEqual(G2.ligaHinweise([gast({ inLiga: "x" })], { ...nachher, jetzt: START + 15 * 864e5 }).length, 0, "Nach zwei Wochen keine Erinnerung mehr");
     assert.strictEqual(G2.ligaHinweise([gast()], { ...vorher, alle: [...gemeldet, mitglied("gt4", "9", 50)] }).length, 0, "Wer in einer anderen Season ist, ist schon in der iRacing-Liga");
+    // Pre-Test mit zwei Rennen: eigener Server mit Passwort, keine iRacing-Liga, also nichts aufzunehmen
+    assert.strictEqual(G2.ligaHinweise([gast()], { ...vorher, serien: [{ ...serien[0], rennenGesamt: 2 }, serien[1]] }).length, 0, "Kurze Serie ohne iRacing-Liga");
+    assert.strictEqual(G2.brauchtLiga({ rennenGesamt: 3 }), true);
+    assert.strictEqual(G2.brauchtLiga({ rennenGesamt: 2 }), false);
+    assert.strictEqual(G2.brauchtLiga({ rennenGesamt: 10, typ: "event" }), false);
   },
   "Gaststart: Link zur iRacing-Liga und Texte der Direktnachricht": () => {
     const G2 = require("../api/_lib/liga-gaeste");
@@ -401,11 +406,13 @@ const tests = {
     assert.throws(() => G2.ligaLinkPruefen("https://boese.example/iracing.com"), /iracing\.com/);
     assert.throws(() => G2.ligaLinkPruefen("http://members.iracing.com/x"), /iracing\.com/);
     assert.throws(() => G2.ligaLinkPruefen("kein link"), /https/);
-    const serie = { name: "GT3" }, r = { titel: "Rennen 2", datum: "2026-12-10", startzeit: "20:00" };
+    const serie = { name: "GT3", rennenGesamt: 8 }, r = { titel: "Rennen 2", datum: "2026-12-10", startzeit: "20:00" };
     assert.match(G2.freigabeText(serie, r, "https://members-ng.iracing.com/x"), /members-ng\.iracing\.com\/x/);
     assert.match(G2.freigabeText(serie, r, ""), /nimmt dich die Rennleitung/);
     assert.match(G2.freigabeText(serie, r, ""), /10\.12\.2026, 20:00 Uhr/);
     assert.match(G2.freigabeText(serie, r, ""), /nur für dieses Rennen/);
+    const kurz = G2.freigabeText({ name: "Pre-Test", rennenGesamt: 2 }, r, "https://members-ng.iracing.com/x");
+    assert.ok(/Server und Passwort/.test(kurz) && !/iRacing-Liga/.test(kurz), "Ohne iRacing-Liga: Hinweis auf Server und Passwort");
     assert.match(G2.ablehnungText(serie, r, "Feld voll"), /Grund: Feld voll/);
   },
   "Gaststart: Anfragen werden je Fahrer und Rennen gespeichert": async () => {
