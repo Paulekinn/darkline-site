@@ -18,12 +18,17 @@ const KLASSEN = [
   ["IndyCar (IR-18)", (n) => /\bIR-?18\b|IndyCar/i.test(n)],
   ["Formel 1", (n) => /\bW1[2-4]\b|\bFW31\b|\bMP4-30\b|\bF1\b|Formula 1/i.test(n)],
 ];
+// Ältere Versionen, die iRacing durch ein Nachfolgemodell ersetzt hat (Legacy). Sie kommen nicht automatisch in die Liste,
+// von Hand eingetragen sind sie trotzdem erlaubt. Genauer Name in Kleinbuchstaben, Liste steht auch in assets/liga-admin.js.
+const VERALTET = ["audi r8 lms gt3", "bmw z4 gt3", "ferrari 488 gt3", "ford gt gt3", "mclaren mp4-12c gt3", "mercedes-amg gt3", "porsche 911 gt3 r", "bmw m4 f82 gt4 - 2018"];
+const veraltet = (n) => /legacy/i.test(n) || VERALTET.includes(String(n).trim().toLowerCase());
 const NAMEN = KLASSEN.map(([k]) => k);
 
-// Alle Fahrzeuge aus der Liste, die zu einer der Klassen gehören, alphabetisch
-function passende(klassen, fahrzeuge) {
+// Alle Fahrzeuge aus der Liste, die zu einer der Klassen gehören, alphabetisch. Veraltete und ausgeschlossene fallen weg.
+function passende(klassen, fahrzeuge, ausschluss = []) {
   const regeln = KLASSEN.filter(([k]) => klassen.includes(k)).map(([, passt]) => passt);
-  return [...new Set(fahrzeuge.map((n) => String(n || "").trim()).filter((n) => n && regeln.some((passt) => passt(n))))].sort((a, b) => a.localeCompare(b, "de"));
+  const raus = new Set((ausschluss || []).map((x) => String(x).trim().toLowerCase()));
+  return [...new Set(fahrzeuge.map((n) => String(n || "").trim()).filter((n) => n && !veraltet(n) && !raus.has(n.toLowerCase()) && regeln.some((passt) => passt(n))))].sort((a, b) => a.localeCompare(b, "de"));
 }
 
 // Multiclass: welches erlaubte Fahrzeug zu welcher Fahrzeugklasse der Season gehört, als { Modell: Klasse }.
@@ -34,4 +39,4 @@ function zuordnen(klassen, modelle) {
   return Object.fromEntries((modelle || []).map((m) => [m, (regeln.find(([, passt]) => passt(m)) || [])[0]]).filter(([, k]) => k));
 }
 
-module.exports = { NAMEN, passende, zuordnen };
+module.exports = { NAMEN, passende, zuordnen, veraltet };

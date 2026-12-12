@@ -115,6 +115,8 @@ function pruefeSerie(e) {
     // Die Liste „modelle“ errechnet der Server beim Speichern und im täglichen Abgleich (liga-fahrzeuge.js).
     modelleKlassen: (Array.isArray(e.modelleKlassen) ? e.modelleKlassen : []).map(String).filter((k, i, a) => require("./fahrzeugklassen").NAMEN.includes(k) && a.indexOf(k) === i),
     modelleZusatz: require("./liga-fahrzeuge").pruefeModelle(e.modelleZusatz),
+    // Fahrzeuge, die trotz passender Klasse nicht in die automatische Liste sollen
+    modelleAusschluss: require("./liga-fahrzeuge").pruefeModelle(e.modelleAusschluss),
     modelleStand: text(e.modelleStand, 30),
     freieWechsel: ganzzahl(e.freieWechsel ?? 0, "Freie Fahrzeugwechsel", 0, 10),
   };

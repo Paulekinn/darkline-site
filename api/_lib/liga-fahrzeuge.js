@@ -24,7 +24,7 @@ function pruefeModelle(eingabe) {
 async function automatisch(serie, fahrzeuge) {
   if (!(serie.modelleKlassen || []).length) return serie;
   const namen = fahrzeuge || [...(await require("./g61").cars()).values()];
-  const modelle = pruefeModelle([...require("./fahrzeugklassen").passende(serie.modelleKlassen, namen), ...(serie.modelleZusatz || [])]);
+  const modelle = pruefeModelle([...require("./fahrzeugklassen").passende(serie.modelleKlassen, namen, serie.modelleAusschluss), ...(serie.modelleZusatz || [])]);
   const gleich = JSON.stringify(modelle) === JSON.stringify(serie.modelle || []);
   return gleich ? serie : { ...serie, modelle, modelleStand: new Date().toISOString() };
 }

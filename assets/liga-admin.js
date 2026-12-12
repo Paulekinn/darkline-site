@@ -46,6 +46,9 @@
   // Fahrzeugklassen zum Schnell-Hinzufügen. Garage 61 liefert keine Klasse mit, erkannt wird am iRacing-Namen.
   // Cup-Autos (etwa Porsche 911 GT3 Cup) sind keine GT3-Klasse und fallen heraus. Ergebnis immer kurz prüfen.
   // Schnellwahl „Ganze Klasse“: Sports Car und Formula. Die Muster prüfen die Fahrzeugnamen aus Garage 61.
+  // Ältere Versionen (Legacy), gleiche Liste wie api/_lib/fahrzeugklassen.js: nie automatisch, von Hand möglich
+  const VERALTET = ["audi r8 lms gt3", "bmw z4 gt3", "ferrari 488 gt3", "ford gt gt3", "mclaren mp4-12c gt3", "mercedes-amg gt3", "porsche 911 gt3 r", "bmw m4 f82 gt4 - 2018"];
+  const veraltet = (n) => /legacy/i.test(n) || VERALTET.includes(String(n).trim().toLowerCase());
   const FAHRZEUGKLASSEN = [
     ["GT3", (n) => /\bGT3\b/i.test(n) && !/\bCup\b/i.test(n)],
     ["GT4", (n) => /\bGT4\b/i.test(n)],
@@ -639,6 +642,7 @@
     return `<div class="a-feld breit"><label>Alle Fahrzeuge dieser Klassen erlauben (automatisch, täglich mit Garage 61 abgeglichen)</label>
         <div class="a-chips">${FAHRZEUGKLASSEN.map(([k]) => `<label class="a-chip-wahl"><input type="checkbox" name="mk" value="${esc(k)}"${klassen.includes(k) ? " checked" : ""}><span>${esc(k)}</span></label>`).join("")}</div>
         ${info}<small class="a-hinweis">Neue Fahrzeuge kommen automatisch dazu, weggefallene fliegen raus. Wer schon gemeldet ist, behält sein Auto.</small></div>
+      <div id="s-ausschluss" class="a-feld breit"${klassen.length ? "" : " hidden"}><label>Nicht erlauben (eins pro Zeile)</label>${`<textarea name="modelleAusschluss" style="min-height:56px" placeholder="Ferrari 488 GT3 Evo 2020">${esc(liste(w.modelleAusschluss))}</textarea><small class="a-hinweis">Fahrzeuge, die trotz passender Klasse nicht zur Wahl stehen sollen. Ältere Versionen (Legacy), etwa Audi R8 LMS GT3, BMW Z4 GT3, Ferrari 488 GT3, Ford GT GT3, McLaren MP4-12C GT3, Mercedes-AMG GT3 (2015), Porsche 911 GT3 R (991) und BMW M4 F82 GT4, sind schon immer ausgeschlossen. Wer eins davon doch will, trägt es unten von Hand ein.</small>`}</div>
       ${feld("Fahrzeuge von Hand (eins pro Zeile)", `<textarea name="modelle" id="s-modelle" style="min-height:70px" placeholder="BMW M4 GT3&#10;Porsche 911 GT3 R (992)">${esc(klassen.length ? liste(w.modelleZusatz) : liste(w.modelle))}</textarea><small class="a-hinweis">Mit Klassen oben: zusätzlich erlaubte Fahrzeuge. Ohne Klassen: die komplette Liste, leer = keine Fahrzeugwahl.</small>`, true)}
       <div class="a-feld breit"><label>Fahrzeug von Hand hinzufügen</label><div class="a-leiste"><input id="s-modell-neu" list="a-modelle" autocomplete="off" placeholder="Name aus iRacing"><datalist id="a-modelle">${(fahrzeugListe || []).map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist><button type="button" class="a-knopf zweit klein" data-modell-neu="1">Hinzufügen</button><button type="button" class="a-knopf zweit klein" data-modelle-laden="1">${fahrzeugListe ? "Liste neu laden" : "Liste aus Garage 61 laden"}</button></div><small class="a-hinweis" id="s-modelle-status" role="status">${fahrzeugListe ? `${fahrzeugListe.length} Fahrzeuge aus Garage 61 geladen. Tippe einen Teil des Namens und wähle aus den Vorschlägen.` : ""}</small></div>`;
   }
@@ -2189,7 +2193,7 @@
       const [klasse, passt] = FAHRZEUGKLASSEN.find(([k]) => k === b.dataset.modellKlasse);
       const liste = document.getElementById("s-modelle");
       const zeilen = liste.value.split("\n").map((x) => x.trim()).filter(Boolean);
-      const neu = fahrzeugListe.filter(passt).filter((n) => !zeilen.some((x) => x.toLowerCase() === n.toLowerCase()));
+      const neu = fahrzeugListe.filter(passt).filter((n) => !veraltet(n)).filter((n) => !zeilen.some((x) => x.toLowerCase() === n.toLowerCase()));
       liste.value = [...zeilen, ...neu].join("\n");
       status.textContent = neu.length ? `${klasse}: ${neu.length} Fahrzeuge hinzugefügt (${neu.join(", ")}). Bitte kurz prüfen und ältere Modelle, die ihr nicht zulassen wollt, aus der Liste löschen.` : `${klasse}: Keine weiteren Fahrzeuge gefunden, alle passenden stehen schon in der Liste.`;
       return;
@@ -2374,6 +2378,7 @@
       // Automatische Fahrzeugliste: mit Klassen ist das Textfeld nur der Zusatz, die Liste rechnet der Server aus.
       w.modelleKlassen = fd.getAll("mk"); delete w.mk;
       w.modelleZusatz = w.modelleKlassen.length ? w.modelle : "";
+      w.modelleAusschluss = w.modelleKlassen.length ? (w.modelleAusschluss || "") : "";
       // Eingaben merken, damit sie bei einem Fehler im Formular stehen bleiben
       form.werte = { ...w, punkte: String(w.punkte).split(/[\s,;]+/).filter(Boolean) };
       // Nach dem Speichern steht man im Reiter, in den die Serie jetzt gehört.
@@ -2407,6 +2412,8 @@
   app.addEventListener("change", async (e) => {
     const t = e.target;
     if (t.name === "fk") plaetzeNeu(t.form);
+    // Ausschlussfeld nur, solange eine Klasse für die automatische Fahrzeugliste gewählt ist
+    if (t.name === "mk") { const a = document.getElementById("s-ausschluss"); if (a) a.hidden = !t.form.querySelector('input[name="mk"]:checked'); }
     if (t.id === "a-serie") {
       serieId = t.value; vorschau = null; datei = null; zugelassen = []; sichtungForm = null; ergebnisOffen = null; setzeMeldung("");
       await lade().catch(() => setzeMeldung("Die Daten konnten nicht geladen werden.", true));
