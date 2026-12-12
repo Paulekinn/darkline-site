@@ -232,7 +232,9 @@
     r.starter.forEach((f) => { if (f.fahrzeugklasse) je[f.fahrzeugklasse] = (je[f.fahrzeugklasse] || 0) + 1; });
     const klassen = Object.entries(je).map(([k, n]) => `${k}: ${n}`).join(" · ");
     const eigen = !r.ich ? "Du bist nicht gemeldet" : r.ich.status === "starter" ? `Du bist dabei, Meldung Nr. ${r.ich.platz}` : `Du stehst auf Platz ${r.ich.platz} der Warteliste`;
-    const zeilen = [frei === null ? "" : frei ? `${frei} ${frei === 1 ? "Platz" : "Plätze"} frei` : "Feld voll", r.warteliste.length ? `${r.warteliste.length} auf der Warteliste` : "", klassen].filter(Boolean).join(" · ");
+    // Ab Rennstart zählen freie Plätze nicht mehr, melden kann sich dann niemand
+    const gestartet = r.start && new Date(r.start) <= new Date();
+    const zeilen = [gestartet ? "Rennen läuft" : frei === null ? "" : frei ? `${frei} ${frei === 1 ? "Platz" : "Plätze"} frei` : "Feld voll", !gestartet && r.warteliste.length ? `${r.warteliste.length} auf der Warteliste` : "", klassen].filter(Boolean).join(" · ");
     // Bis 60 Plätze als Startaufstellung, darüber würde es zu kleinteilig
     const ichStarter = r.ich && r.ich.status === "starter" ? r.ich.platz - 1 : -1;
     const grafik = r.plaetze && r.plaetze <= 60
@@ -460,7 +462,7 @@
     const kuerzel = String(name || "?").split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase();
     // Nur Anzeige. Geändert wird die Nummer im Profil, dort steht sie an erster Stelle.
     const nummer = p && p.nummer ? `<span class="fb-kopf-nr">#${esc(p.nummer)}</span>` : "";
-    const meta = [stand.team ? stand.team.name : p && p.team ? p.team : "", k ? `${k.serieName} · P${k.pos} ${k.klasse}` : ""].filter(Boolean).join(" · ");
+    const meta = [stand.team ? stand.team.name : p && p.team ? p.team : "", k ? k.serieName : ""].filter(Boolean).join(" · "); // Platz und Klasse stehen in den Zahlen daneben
     return `<section class="fb-kopf ${haupt ? farbe(haupt.serieFarbe) : "s-rot"}">
       <div class="fb-held-bild" ${motiv(haupt ? rennBild(haupt) : banner(null))} aria-hidden="true"></div>
       <div class="wrap">
@@ -475,7 +477,7 @@
         <div class="liga-fakten fb-kopf-zahlen">${zahlen.map(([w, t]) => `<div><b>${esc(w)}</b><span>${esc(t)}</span></div>`).join("")}</div>
         <div class="fb-kopf-aktion">
           ${p ? `<button type="button" class="fb-knopf" data-ansicht="profil"><i aria-hidden="true">✎</i> Profil bearbeiten</button>` : '<button type="button" class="fb-knopf" data-profil="alle">Jetzt registrieren</button>'}
-          <span>Discord: ${esc(f.name)} · <button type="button" class="fb-abmelden" id="fb-logout">Ausloggen</button></span>
+          <span>Angemeldet mit Discord: ${esc(f.name)}</span>
         </div>
       </div>
     </section>`;
@@ -712,6 +714,13 @@
     zeichneInhalt();
     const b = main.querySelector(".fb-ansicht [aria-pressed=\"true\"]");
     if (b && b.parentElement.scrollWidth > b.parentElement.clientWidth) b.parentElement.scrollLeft = b.offsetLeft - 16;
+    // Verlauf am rechten Rand zeigt, dass weitere Reiter folgen; am Ende verschwindet er
+    const leiste = main.querySelector(".fb-ansicht");
+    if (leiste) {
+      const rand = () => leiste.classList.toggle("am-ende", leiste.scrollLeft + leiste.clientWidth >= leiste.scrollWidth - 4);
+      leiste.addEventListener("scroll", rand, { passive: true });
+      rand();
+    }
   }
 
   function zeichneInhalt() {
@@ -988,7 +997,7 @@
     const format = [a.training ? `Training ${a.training} min` : "", a.qualiDauer ? `Quali ${a.qualiDauer} min` : "", `Rennen ${a.dauer} min`, a.art === "team" ? "Teamrennen" : "Einzelrennen", a.zugang === "freigabe" ? "mit deiner Freigabe" : "offen für alle", `${a.plaetze} Plätze`, communityIrating(a)].filter(Boolean).join(" · ");
     const entscheid = a.status === "freigegeben" && e ? `<p class="fb-klein">${esc(STEWARDING[e.stewarding] || "")}${e.sponsored ? " · ⭐ Darkline Sponsored" : ""}</p>` : a.status === "abgelehnt" && e && e.grund ? `<p class="fb-klein">Grund: ${esc(e.grund)}</p>` : "";
     const bannerTeil = a.bannerAenderbar
-      ? `<div class="fb-kalender"><label class="fb-abmelden fb-datei">${a.banner ? "Anderen Banner hochladen" : "Banner hochladen"}<input type="file" accept="image/png,image/jpeg,image/webp" data-community-banner="${esc(a.id)}" hidden></label>${a.banner ? `<button type="button" class="fb-abmelden fb-a-weg" data-community-banner-weg="${esc(a.id)}">Banner entfernen</button>` : ""}</div>${a.status === "freigegeben" ? '<p class="fb-klein">Ein neuer Banner ist sofort sichtbar. Die Rennleitung wird informiert und kann ihn entfernen.</p>' : ""}`
+      ? `<div class="fb-kalender"><label class="fb-knopf zweit fb-datei">${a.banner ? "Anderen Banner hochladen" : "Banner hochladen"}<input type="file" accept="image/png,image/jpeg,image/webp" data-community-banner="${esc(a.id)}" hidden></label>${a.banner ? `<button type="button" class="fb-abmelden fb-a-weg" data-community-banner-weg="${esc(a.id)}">Banner entfernen</button>` : ""}</div>${a.status === "freigegeben" ? '<p class="fb-klein">Ein neuer Banner ist sofort sichtbar. Die Rennleitung wird informiert und kann ihn entfernen.</p>' : ""}`
       : "";
     return `<article class="fb-fall">
       ${a.banner ? `<img class="fb-community-banner" src="${esc(bannerBild(a))}" alt="Banner ${esc(a.titel)}" width="1600" height="900" loading="lazy" style="display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:6px;margin-bottom:12px">` : ""}
@@ -1069,7 +1078,7 @@
     const erledigt = [registriert, g61[0] === "fertig", inSeason].filter(Boolean).length;
     return `<section class="fb-aufgaben fb-erste"><h3>Deine ersten Schritte <span>${erledigt}/3</span></h3>
       <ol>
-        ${schritt(registriert ? "fertig" : "", 1, "Als Fahrer registrieren", registriert ? `Erledigt. Deine Startnummer: #${stand.fahrer.profil.nummer}.` : "iRacing-Name, iRacing-ID und deine Startnummer. Jede Nummer gibt es nur einmal.", registriert ? "" : '<button type="button" class="fb-knopf" data-profil="1">Profil anlegen</button>')}
+        ${schritt(registriert ? "fertig" : "", 1, "Als Fahrer registrieren", registriert ? `Erledigt. Deine Startnummer: #${stand.fahrer.profil.nummer}.` : "iRacing-Name, iRacing-ID und deine Startnummer. Jede Nummer gibt es nur einmal.", registriert ? "" : '<button type="button" class="fb-knopf" data-profil="1">Jetzt registrieren</button>')}
         ${schritt(g61[0], 2, "Garage-61-Team beitreten", g61[1], registriert && !g61[0] ? g61Knopf("Team beitreten") : "")}
         ${schritt(inSeason ? "fertig" : "frei", 3, "Season oder Event wählen", inSeason ? "Du bist in einer Season gemeldet." : "Freiwillig und jederzeit. Deine Startnummer bleibt auch ohne Season reserviert.", inSeason ? "" : '<button type="button" class="fb-knopf zweit" data-ansicht="rennen">Serien ansehen</button>')}
       </ol>

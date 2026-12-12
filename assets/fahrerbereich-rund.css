@@ -79,3 +79,19 @@
 /* „?“ neben „Deine Fahrerkarte“ */
 .fb-karte-hilfe{display:inline-grid;place-items:center;width:20px;height:20px;margin-left:6px;vertical-align:2px;border-radius:50%;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);color:var(--ink);font:800 .72rem/1 var(--f-wide);text-decoration:none;text-transform:none}
 .fb-karte-hilfe:hover{background:rgba(255,255,255,.18)}
+
+/* Handy: Reiterleiste mit Verlauf rechts, solange weitere Reiter folgen */
+@media (max-width:700px){
+  .fb-ansicht{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+  .fb-ansicht.am-ende{-webkit-mask-image:none;mask-image:none}
+}
+/* Einspaltig: Fahrerkarte direkt nach dem nächsten Rennen, vor Serien und Terminen */
+@media (max-width:860px){
+  .fb-raster>.fb-haupt-spalte,.fb-raster>.fb-seiten-spalte{display:contents}
+  .fb-haupt-spalte>:first-child{order:0}
+  .fb-seiten-spalte>:first-child{order:1}
+  .fb-haupt-spalte>:not(:first-child){order:2}
+  .fb-seiten-spalte>:not(:first-child){order:3}
+}
+/* Banner-Knopf beim eigenen Community-Antrag wie die übrigen Zweitknöpfe */
+.fb-kalender .fb-knopf.fb-datei{padding:8px 13px;font-size:.66rem}

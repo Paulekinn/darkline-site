@@ -85,9 +85,9 @@ const json = (pfad, d) => B.blobPut(pfad, JSON.stringify(d), "application/json")
 // Testnutzer zum Anmelden. Anna, Ben und Carla haben ein Profil, „neu“ nicht.
 const NUTZER = {
   // Anna hat sich schon beim Garage-61-Team gemeldet, deshalb sieht sie „Deine ersten Schritte“ nicht mehr
-  anna: { id: "111111111111111111", name: "Anna", profil: { iracingName: "Anna Racer", custId: "100001", irating: 2100, iratingFormula: 1900, nummer: 12, land: "de", g61Anfrage: vorTagen(3) } },
-  ben: { id: "222222222222222222", name: "Ben", profil: { iracingName: "Ben Neu", custId: "100002", irating: 1800, iratingFormula: null, nummer: 7, land: "at" } },
-  carla: { id: "333333333333333333", name: "Carla", profil: { iracingName: "Carla Fast", custId: "100003", irating: 3600, iratingFormula: 3100, nummer: 21, land: "ch" } },
+  anna: { id: "111111111111111111", name: "Anna", profil: { iracingName: "Anna Racer", custId: "100001", irating: 2100, iratingFormula: 1900, nummer: 12, land: "DE", g61Anfrage: vorTagen(3) } },
+  ben: { id: "222222222222222222", name: "Ben", profil: { iracingName: "Ben Neu", custId: "100002", irating: 1800, iratingFormula: null, nummer: 7, land: "AT" } },
+  carla: { id: "333333333333333333", name: "Carla", profil: { iracingName: "Carla Fast", custId: "100003", irating: 3600, iratingFormula: 3100, nummer: 21, land: "CH" } },
   neu: { id: "444444444444444444", name: "Neuling" },
 };
 const COCKPIT = { steward: { id: "888888888888888888", name: "Steward Test", rolle: "steward" }, leitung: { id: "999999999999999999", name: "Rennleitung Test", rolle: "leitung" } };
