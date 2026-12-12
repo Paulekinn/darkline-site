@@ -149,4 +149,54 @@ async function nachricht(discordId, text) {
   }
 }
 
-module.exports = { aktiv, abgleichen, alleAbgleichen, nachricht, soll, schritte, servername, nachPruefung };
+/* ---------- Wer hat Zugriff auf die Rennleitung? ---------- */
+const rollenListe = (wert) => String(wert || "").split(",").map((x) => x.trim()).filter(Boolean);
+
+// Ordnet Mitglieder den Rollen der Rennleitung und der Stewards zu. Wer beide hat, gilt als Rennleitung (wie beim Login).
+function zugangZuordnen(mitglieder, leitung, stewards, rollenNamen) {
+  const nameVon = (m) => m.nick || (m.user || {}).global_name || (m.user || {}).username || "Unbekannt";
+  const eintrag = (m, art, ids) => ({ id: m.user.id, name: nameVon(m), avatar: (m.user || {}).avatar || "", bot: !!(m.user || {}).bot, art, rollen: ids.filter((r) => (m.roles || []).includes(r)).map((r) => rollenNamen.get(r) || r) });
+  const liste = [];
+  for (const m of mitglieder) {
+    if (!m || !m.user) continue;
+    const r = m.roles || [];
+    if (leitung.some((x) => r.includes(x))) liste.push(eintrag(m, "leitung", leitung));
+    else if (stewards.some((x) => r.includes(x))) liste.push(eintrag(m, "steward", stewards));
+  }
+  return liste.sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+// Liest alle Mitglieder mit einer der Rollen aus LIGA_ADMIN_ROLE_IDS oder LIGA_STEWARD_ROLE_IDS.
+// Das Auflisten braucht beim Bot den „Server Members Intent“. Fehlt er, antwortet Discord mit 403.
+async function zugangLesen() {
+  const { DISCORD_BOT_TOKEN: token, DISCORD_GUILD_ID: server } = process.env;
+  const leitung = rollenListe(process.env.LIGA_ADMIN_ROLE_IDS);
+  const stewards = rollenListe(process.env.LIGA_STEWARD_ROLE_IDS);
+  if (!token || !server) return { fehler: "zugang" };
+  if (!leitung.length) return { fehler: "rollen" };
+  const holen = (pfad) => fetch(`${API}/guilds/${server}${pfad}`, { headers: { Authorization: `Bot ${token}` }, signal: AbortSignal.timeout(6000) });
+  try {
+    const rRes = await holen("/roles");
+    if (!rRes.ok) return { fehler: "discord", code: rRes.status };
+    const rollenNamen = new Map((await rRes.json()).map((r) => [String(r.id), r.name]));
+    const mitglieder = [];
+    let nach = "0";
+    for (let seite = 0; seite < 10; seite++) {
+      const m = await holen(`/members?limit=1000&after=${nach}`);
+      if (m.status === 403) return { fehler: "intent" };
+      if (!m.ok) return { fehler: "discord", code: m.status };
+      const teil = await m.json();
+      mitglieder.push(...teil);
+      if (teil.length < 1000) break;
+      nach = teil[teil.length - 1].user.id;
+    }
+    return {
+      mitglieder: zugangZuordnen(mitglieder, leitung, stewards, rollenNamen),
+      rollen: { leitung: leitung.map((r) => rollenNamen.get(r) || r), stewards: stewards.map((r) => rollenNamen.get(r) || r) },
+    };
+  } catch (e) {
+    return { fehler: "discord" };
+  }
+}
+
+module.exports = { zugangLesen, zugangZuordnen, aktiv, abgleichen, alleAbgleichen, nachricht, soll, schritte, servername, nachPruefung };

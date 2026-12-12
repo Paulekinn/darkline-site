@@ -2224,6 +2224,13 @@ const tests = {
     R.urteilAnwenden(p, "r1", { art: "kein-vergehen", begruendung: "x" }, null);
     assert.deepStrictEqual([p.strafen.map((s) => s.id), p.zeitstrafen.length], [["m"], 0]);
   },
+  "Zugriff auf die Rennleitung: Rollen werden richtig zugeordnet": () => {
+    const Dc = require("../api/_lib/liga-discord");
+    const m = (id, name, roles, nick) => ({ user: { id, username: name, global_name: name, avatar: "abc" }, nick: nick || null, roles });
+    const namen = new Map([["10", "Rennleitung"], ["11", "Steward"]]);
+    const liste = Dc.zugangZuordnen([m("1", "Zoe", ["10"]), m("2", "Anna", ["10", "11"], "Anna (RL)"), m("3", "Ben", ["11"]), m("4", "Carl", ["12"]), { roles: ["10"] }], ["10"], ["11"], namen);
+    assert.deepStrictEqual(liste.map((x) => [x.name, x.art, x.rollen.join()]), [["Anna (RL)", "leitung", "Rennleitung"], ["Ben", "steward", "Steward"], ["Zoe", "leitung", "Rennleitung"]]);
+  },
   "Report übernehmen: Name nur intern, Fahrer sehen keinen Bearbeiter": () => {
     const r = JSON.parse(JSON.stringify(REPORT));
     R.uebernehmen(r, { id: "9", name: "Steward Geheim" }, "", false);

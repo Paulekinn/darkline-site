@@ -23,6 +23,7 @@ const PORT = Number(process.env.PORT || 8146);
 Object.assign(process.env, {
   SESSION_SECRET: "vorschau-geheimnis-mit-mindestens-32-zeichen!!", SUPABASE_URL: "https://projekt.supabase.co/", SUPABASE_SECRET_KEY: "sb_secret_test",
   DISCORD_BOT_TOKEN: "x", GARAGE61_TOKEN: "demo", DISCORD_GUILD_ID: "1", LIGA_ROLLE_INTERESSENT: "2", LIGA_ROLLE_FAHRER: "3", LIGA_DISCORD_WEBHOOK_TEAM: "https://discord.com/api/webhooks/test/team",
+  LIGA_ADMIN_ROLE_IDS: "10", LIGA_STEWARD_ROLE_IDS: "11",
 });
 
 /* ---------- Supabase-Attrappe wie in den Tests, Discord wird nur mitgeschrieben ---------- */
@@ -34,6 +35,14 @@ global.fetch = async (url, o = {}) => {
   if (u.hostname === "garage61.net" && u.pathname.endsWith("/cars")) {
     const namen = ["BMW M4 GT3 EVO", "Porsche 911 GT3 R (992)", "Ferrari 296 GT3", "Mercedes-AMG GT3 2020", "Porsche 911 GT3 Cup (992)", "BMW M4 G82 GT4 EVO", "Aston Martin Vantage GT4", "Dallara P217", "Ligier JS P320"];
     return { ok: true, status: 200, json: async () => ({ items: namen.map((name, i) => ({ id: i + 1, name })) }), text: async () => "" };
+  }
+  // Discord: Rollen und Mitglieder für die Karte „Zugriff auf die Rennleitung“ (erfundene Namen)
+  if (u.hostname === "discord.com" && u.pathname.endsWith("/guilds/1/roles")) {
+    return { ok: true, status: 200, json: async () => [{ id: "10", name: "Rennleitung" }, { id: "11", name: "Steward" }, { id: "12", name: "Community" }] };
+  }
+  if (u.hostname === "discord.com" && u.pathname.endsWith("/guilds/1/members")) {
+    const m = (id, name, roles, bot) => ({ user: { id, username: name.toLowerCase().replace(/\s/g, ""), global_name: name, avatar: null, ...(bot ? { bot: true } : {}) }, nick: null, roles });
+    return { ok: true, status: 200, json: async () => [m("999999999999999999", "Rennleitung Test", ["10", "12"]), m("777777777777777777", "Lisa Beispiel", ["10", "11"]), m("888888888888888888", "Steward Test", ["11", "12"]), m("666666666666666666", "Tom Muster", ["12"]), m("555555555555555555", "Liga-Bot", ["10"], true)] };
   }
   if (u.hostname !== "projekt.supabase.co") {
     if (o.body) { try { const b = JSON.parse(o.body); if (b.content || b.embeds) console.log(`[DISCORD] ${u.pathname} ${b.content ? `→ ${b.content}` : `→ Karte: ${b.embeds[0].title}`}`); } catch (e) { /* kein JSON */ } }

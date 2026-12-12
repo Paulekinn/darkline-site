@@ -1099,12 +1099,37 @@
   /* ---------- Protokoll ---------- */
   let protokoll = null;
   let protokollLaedt = false;
+  let zugang = null; // Wer Zugriff auf die Rennleitung hat, frisch aus Discord beim Öffnen des Protokolls
   async function protokollLaden() {
     protokollLaedt = true;
-    const a = await fetch(`${API}&nur=protokoll`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    zugang = null;
+    const holen = (nur) => fetch(`${API}&nur=${nur}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const [a, z] = await Promise.all([holen("protokoll"), holen("zugang")]);
     protokollLaedt = false;
     protokoll = (a && a.protokoll) || [];
+    zugang = (z && z.zugang) || { fehler: "discord" };
     if (tab === "protokoll") zeichne();
+  }
+
+  // Karte „Zugriff auf die Rennleitung“: nur zum Ansehen, vergeben wird der Zugriff über die Rollen in Discord.
+  const ZUGANG_FEHLER = {
+    zugang: "Für die Abfrage fehlen DISCORD_BOT_TOKEN oder DISCORD_GUILD_ID in Vercel.",
+    rollen: "In Vercel ist LIGA_ADMIN_ROLE_IDS nicht eingetragen.",
+    intent: "Discord gibt die Mitgliederliste nicht heraus. Schalte beim Bot im Discord Developer Portal unter Bot → Privileged Gateway Intents den „Server Members Intent“ ein, dann erscheint hier die Liste.",
+    discord: "Discord hat nicht geantwortet. Öffne das Protokoll später noch einmal.",
+  };
+  function zugangKarte() {
+    const kopf = '<div class="a-kartenkopf"><h2>Zugriff auf die Rennleitung</h2><span class="a-chip">Aus Discord</span></div>';
+    if (zugang === null) return `<section class="a-karte">${kopf}<p class="a-leer">Wird aus Discord geladen …</p></section>`;
+    if (zugang.fehler) return `<section class="a-karte">${kopf}<p class="a-hinweis">${esc(ZUGANG_FEHLER[zugang.fehler] || ZUGANG_FEHLER.discord)}</p></section>`;
+    // Letzte Änderung im Protokoll: neuere Einträge tragen die Discord-ID, ältere nur den Namen
+    const zuletzt = (m) => (protokoll || []).find((e) => (e.id ? e.id === m.id : e.wer === m.name));
+    const bild = (m) => (m.avatar ? `<img src="https://cdn.discordapp.com/avatars/${esc(m.id)}/${esc(m.avatar)}.png?size=64" alt="" width="36" height="36" loading="lazy">` : `<span aria-hidden="true">${esc((m.name || "?").slice(0, 1).toUpperCase())}</span>`);
+    const person = (m) => { const z = zuletzt(m); return `<li><span class="a-zugang-bild">${bild(m)}</span><div><b>${esc(m.name)}${m.bot ? ' <span class="a-chip">Bot</span>' : ""}</b><small>${esc(m.rollen.join(", "))} · ${z ? `zuletzt im Cockpit ${esc(zeit(z.zeit))}` : "keine Änderung im Protokoll"}</small></div></li>`; };
+    const gruppe = (titel, art, text) => { const l = zugang.mitglieder.filter((m) => m.art === art); return `<div class="a-zugang-gruppe"><h3>${titel} <span class="a-chip">${l.length}</span></h3><p class="a-hinweis">${text}</p>${l.length ? `<ul class="a-zugang">${l.map(person).join("")}</ul>` : '<p class="a-leer">Niemand.</p>'}</div>`; };
+    const stewards = zugang.rollen.stewards.length ? gruppe("Stewards", "steward", `Nur Reports entscheiden, alles andere lesen. Rolle: ${esc(zugang.rollen.stewards.join(", "))}`) : "";
+    return `<section class="a-karte">${kopf}<div class="a-zugang-raster">${gruppe("Rennleitung", "leitung", `Voller Zugriff. Rolle: ${esc(zugang.rollen.leitung.join(", "))}`)}${stewards}</div>
+      <p class="a-hinweis">Zugriff gebt ihr über die Rollen in Discord, nicht hier. Ein Login gilt 12 Stunden: Wird eine Rolle entzogen, endet der Zugriff spätestens dann.</p></section>`;
   }
 
   function protokollTab() {
@@ -1112,7 +1137,7 @@
     const zeilen = (protokoll || []).map((e) => `<tr><td>${esc(zeit(e.zeit))}</td><td>${esc(e.wer)}</td><td class="umbruch">${esc(e.text)}</td></tr>`).join("");
     // Ergebnis des Garage-61-Zugriffstests für die Sichtung: je Schritt ok oder Fehler, dazu die gelieferten Daten
     const g61 = g61Test ? `<section class="a-karte"><div class="a-kartenkopf"><h2>Garage 61 · Sichtungs-Team</h2><span class="a-chip">${esc(g61Test.team)}</span></div>${g61Test.schritte.map((s) => `<h3>${s.ok ? "✅" : "❌"} ${esc(s.name)}</h3>${s.ok ? `<pre class="a-notiz-stand">${esc(JSON.stringify(s.daten, null, 2))}</pre>` : `<p class="a-meldung fehler">${esc(s.fehler)}</p>`}`).join("")}</section>` : "";
-    return `${g61}<section class="a-karte"><div class="a-kartenkopf"><h2>Änderungsprotokoll</h2><div class="a-leiste"><span class="a-chip">Letzte 300 Einträge</span><button type="button" class="a-knopf zweit klein" data-discord-test="1">Discord testen</button><button type="button" class="a-knopf zweit klein" data-g61-test="1">Garage 61 testen</button></div></div>${zeilen ? `<div class="a-scroll"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>${zeilen}</tbody></table></div>` : `<p class="a-leer">${protokoll === null ? "Wird geladen …" : "Noch keine Änderungen protokolliert."}</p>`}</section>`;
+    return `${g61}${zugangKarte()}<section class="a-karte"><div class="a-kartenkopf"><h2>Änderungsprotokoll</h2><div class="a-leiste"><span class="a-chip">Letzte 300 Einträge</span><button type="button" class="a-knopf zweit klein" data-discord-test="1">Discord testen</button><button type="button" class="a-knopf zweit klein" data-g61-test="1">Garage 61 testen</button></div></div>${zeilen ? `<div class="a-scroll"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>${zeilen}</tbody></table></div>` : `<p class="a-leer">${protokoll === null ? "Wird geladen …" : "Noch keine Änderungen protokolliert."}</p>`}</section>`;
   }
 
   /* ---------- Fahrer-Akte ---------- */

@@ -252,7 +252,7 @@ async function protokollText(b, kat) {
 async function protokollieren(s, b, kat) {
   try {
     const text = await protokollText(b, kat);
-    if (text) await blobPut(protokollPfad(Date.now(), crypto.randomBytes(3).toString("hex"), { wer: s.name, text }), "1", "text/plain");
+    if (text) await blobPut(protokollPfad(Date.now(), crypto.randomBytes(3).toString("hex"), { wer: s.name, id: s.id, text }), "1", "text/plain");
   } catch (e) {
     console.error("Liga-Protokoll:", e.message);
   }
@@ -1112,7 +1112,9 @@ module.exports = async (req, res) => {
     if (!s) return res.status(200).json({ angemeldet: false });
     if ((req.query || {}).nur === "status") return res.status(200).json({ angemeldet: true });
     if ((req.query || {}).nur === "stand") return res.status(200).json({ angemeldet: true, stand: await R.stand() });
-    if (istSteward(s) && ["protokoll", "teams"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
+    if (istSteward(s) && ["protokoll", "teams", "zugang"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
+    // Wer Zugriff auf die Rennleitung hat, nur für die volle Rennleitung und nur beim Öffnen des Protokolls
+    if ((req.query || {}).nur === "zugang") return res.status(200).json({ angemeldet: true, zugang: await Dc.zugangLesen() });
     // Das Protokoll wird nur beim Öffnen des Bereichs geholt.
     if ((req.query || {}).nur === "protokoll") return res.status(200).json({ angemeldet: true, protokoll: await protokollLesen().catch(() => []) });
     const kat = await D.katalog(true, true);
