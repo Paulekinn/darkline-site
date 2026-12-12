@@ -442,7 +442,10 @@
   const regelnLesen = () => `<section class="a-karte"><div class="a-kartenkopf"><h2>Reglement und Strafenkatalog</h2><a class="a-knopf zweit klein" href="/regelwerk" target="_blank" rel="noopener">In neuem Tab öffnen</a></div><iframe class="a-regeln-lesen" src="/regelwerk" title="Reglement und Strafenkatalog"></iframe></section>`;
 
   // Stewards sehen im Cockpit nur, was Reports betrifft.
+  // Offene Reports: Einsprüche zuerst, sonst der am längsten wartende oben (überall gleich: Cockpit, Reports, Stewards)
+  const nachWartezeit = (liste) => [...liste].sort((a, b) => Number(einspruchOffen(b)) - Number(einspruchOffen(a)) || String(a.erstellt).localeCompare(String(b.erstellt)));
   function stewardCockpit(offene, einsprueche) {
+    offene = nachWartezeit(offene);
     const kachel = (wert, text, art) => `<button type="button" class="a-kennzahl ${art}${+wert === 0 ? " null" : ""}" data-tab="reports"><b>${wert}</b><span>${esc(text)}</span></button>`;
     return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Stewards · ${esc(d.name)}</span><h1>Cockpit</h1><p>${offene.length ? `${offene.length} ${offene.length === 1 ? "Report wartet" : "Reports warten"} auf eine Entscheidung.` : "Keine offenen Reports, alles erledigt."}</p></div></section>
       <div class="a-kennzahlen">${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "")}${einsprueche.length ? kachel(einsprueche.length, "Einsprüche", "alarm") : ""}</div>
@@ -569,7 +572,11 @@
     const einstellungen = `<details class="a-karte a-einstellung"><summary><b>Gaststarter: Link zur iRacing-Liga</b> <span class="a-hinweis">${d.iracingLigaLink ? "eingetragen" : "fehlt noch"}</span></summary><p class="a-hinweis">Der Link steht in der Direktnachricht an freigegebene Gäste. Ohne Link heißt es dort, dass ihr sie in die iRacing-Liga aufnehmt.</p>${ligaLinkForm}</details>`;
 
     const offenGesamt = eingang.length;
-    const satz = offenGesamt ? `${offenGesamt} ${offenGesamt === 1 ? "Sache wartet" : "Sachen warten"} auf eine Entscheidung${faellig.length ? `, ${faellig.length} ${faellig.length === 1 ? "Erinnerung ist" : "Erinnerungen sind"} fällig` : ""}.` : faellig.length ? `Nichts zu entscheiden, ${faellig.length} ${faellig.length === 1 ? "Erinnerung ist" : "Erinnerungen sind"} fällig.` : "Alles erledigt.";
+    // Konkret benennen, was wartet: „2 Reports, 1 Anfrage und 1 Community-Rennen warten …“
+    const jeGruppe = (g) => eingang.filter((e) => e.gruppe === g).length;
+    const teile = [[jeGruppe("reports"), "Report", "Reports"], [jeGruppe("anfragen"), "Anfrage", "Anfragen"], [jeGruppe("community"), "Community-Rennen", "Community-Rennen"]].filter(([n]) => n).map(([n, eins, mehr]) => `${n} ${n === 1 ? eins : mehr}`);
+    const aufzaehlung = teile.length > 1 ? `${teile.slice(0, -1).join(", ")} und ${teile[teile.length - 1]}` : teile[0] || "";
+    const satz = offenGesamt ? `${aufzaehlung} ${offenGesamt === 1 ? "wartet" : "warten"} auf eine Entscheidung${faellig.length ? `, ${faellig.length} ${faellig.length === 1 ? "Erinnerung ist" : "Erinnerungen sind"} fällig` : ""}.` : faellig.length ? `Nichts zu entscheiden, ${faellig.length} ${faellig.length === 1 ? "Erinnerung ist" : "Erinnerungen sind"} fällig.` : "Alles erledigt.";
     return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Rennleitung · ${esc(d.name)}</span><h1>Cockpit</h1><p>${satz}</p></div></section>
       ${entscheidenHtml}
       ${faelligHtml}
@@ -1585,7 +1592,7 @@
 
   function reportListe() {
     const sortiert = [...d.reports].sort((a, b) => String(b.erstellt).localeCompare(String(a.erstellt)));
-    const offen = sortiert.filter(braucht).sort((a, b) => Number(einspruchOffen(b)) - Number(einspruchOffen(a)));
+    const offen = nachWartezeit(sortiert.filter(braucht));
     const erledigt = sortiert.filter((r) => !braucht(r));
     const suchText = (r) => esc(`${r.von.name} ${r.gegen.name} ${r.rennenTitel} ${r.serieName}`.toLowerCase());
     const zeilen = erledigt.map((r) => `<tr data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><td>${esc(zeit(r.erstellt))}</td><td>${esc(r.serieName)}</td><td class="umbruch">${esc(r.rennenTitel)}</td><td class="umbruch">${esc(r.von.name)} → ${esc(r.gegen.name)}</td><td>${reportChip(r)}</td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-report="${esc(r.id)}">Öffnen</button></td></tr>`).join("");
@@ -1903,6 +1910,12 @@
     const leiste = app.querySelector(".a-nav");
     const aktiv = leiste && leiste.querySelector('[aria-current="page"]');
     if (aktiv && leiste.scrollWidth > leiste.clientWidth) leiste.scrollLeft = Math.max(0, aktiv.getBoundingClientRect().left - leiste.getBoundingClientRect().left + leiste.scrollLeft - 24);
+    // Verlauf am rechten Rand nur, solange rechts noch Reiter folgen
+    if (leiste) {
+      const rand = () => leiste.classList.toggle("am-ende", leiste.scrollLeft + leiste.clientWidth >= leiste.scrollWidth - 4);
+      leiste.addEventListener("scroll", rand, { passive: true });
+      rand();
+    }
     klassenKontrolle();
     serienCheck();
     rennenCheck();

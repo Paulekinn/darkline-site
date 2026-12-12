@@ -71,3 +71,19 @@ th{font-size:.74rem;font-weight:600}
 /* Planer: Hinweis zu Startplätzen, leer = unsichtbar */
 .a-plaetze-hinweis{margin-top:8px;padding:0}
 .a-plaetze-hinweis:empty{display:none}
+
+/* Reports „Entschieden“: Karten statt Tabelle, solange die Tabelle nicht ohne Scrollen passt */
+@media (max-width:1280px){
+  #a-entschieden .a-nur-breit{display:none}
+  #a-entschieden .a-nur-handy{display:grid}
+}
+/* Seitenleiste: Konto unten bleibt sichtbar, nur die Reiterliste scrollt */
+@media (min-width:821px){
+  .a-seite{overflow:hidden}
+  .a-seite .a-nav{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;margin-inline:-4px;padding-inline:4px}
+  .a-nutzer{flex:none}
+}
+/* Handy: Verlauf an der Reiterleiste verschwindet am Ende */
+@media (max-width:820px){
+  .a-nav.am-ende{-webkit-mask-image:none;mask-image:none}
+}
