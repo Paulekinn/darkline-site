@@ -987,7 +987,7 @@
     // Für Neue zuerst: wie man mitmacht. Wer schon als Fahrer registriert ist, braucht das nicht mehr.
     const registriert = !!(fahrerStand && fahrerStand.angemeldet && fahrerStand.fahrer && fahrerStand.fahrer.profil);
     if (!registriert) einfuegen(`<section class="sheet liga-schritte-leiste"><div class="wrap"><ol class="liga-schritte">
-      <li><b>1</b><div><h3>Mit Discord anmelden</h3><p>Du brauchst nur ein Konto auf unserem Discord-Server.</p></div></li>
+      <li><b>1</b><div><h3>Discord beitreten</h3><p>Tritt <a href="/discord" target="_blank" rel="noopener">unserem Discord-Server</a> bei und melde dich im Fahrerbereich mit Discord an.</p></div></li>
       <li><b>2</b><div><h3>Profil ausfüllen</h3><p>iRacing-Name, iRacing-ID und iRating, einmal und fertig.</p></div></li>
       <li><b>3</b><div><h3>Serie wählen</h3><p>Anmelden und in deiner Klasse gegen Fahrer auf deinem Niveau antreten.</p></div></li>
     </ol></div></section>`);

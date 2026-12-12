@@ -100,3 +100,4 @@
 .liga-rk-text .liga-pill-rennstream{margin-top:8px}
 .fb-stream{margin:10px 0 0}
 .liga-poster-kopf .liga-pill-klasse{background:none;border:1px solid rgba(255,255,255,.3);color:var(--ink)}
+.liga-schritte p a{color:var(--ink);text-decoration:underline}

@@ -489,14 +489,15 @@
   }
 
   function zeigeLogin() {
-    const fehler = FEHLER[new URLSearchParams(location.search).get("fehler")];
+    const fehlerCode = new URLSearchParams(location.search).get("fehler");
+    const fehler = FEHLER[fehlerCode];
     main.innerHTML = `<section class="fb-held fb-held-login s-rot">
       <div class="fb-held-bild" ${motiv(banner(null))} aria-hidden="true"></div>
       <div class="wrap">
         <div class="fb-held-text">
           <img class="fb-login-logo" src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="654" height="165">
           <h1>Dein <em>Cockpit</em></h1>
-          ${fehler ? `<p class="fb-meldung" role="alert">${esc(fehler)}</p>` : ""}
+          ${fehler ? `<p class="fb-meldung" role="alert">${esc(fehler)}${fehlerCode === "kein-mitglied" ? ' <a href="/discord" target="_blank" rel="noopener">Jetzt Discord beitreten ↗</a>' : ""}</p>` : ""}
           ${einladungsCode ? '<p class="fb-meldung gut">Du wurdest in ein Team eingeladen. Melde dich an, dann kannst du beitreten.</p>' : ""}
           <ul class="fb-vorteile">
             <li><b>Registrieren</b><span>Startnummer sichern, auch ohne Season</span></li>
@@ -504,7 +505,7 @@
             <li><b>Anmeldung</b><span>Für Serien und einzelne Rennen mit einem Klick</span></li>
             <li><b>Profil</b><span>Nummer, iRacing-Daten und Fahrerkarte an einem Ort</span></li>
           </ul>
-          <div class="fb-held-fuss"><a class="fb-knopf" href="/api/discord-login?ziel=liga">Mit Discord anmelden</a><span>Dafür musst du auf unserem <a href="/discord">Discord-Server</a> sein.</span></div>
+          <div class="fb-held-fuss"><a class="fb-knopf zweit" href="/discord" target="_blank" rel="noopener">1 · Discord beitreten ↗</a><a class="fb-knopf" href="/api/discord-login?ziel=liga">2 · Mit Discord anmelden</a><span>Schon auf unserem Discord-Server? Dann direkt anmelden.</span></div>
         </div>
       </div>
     </section>`;

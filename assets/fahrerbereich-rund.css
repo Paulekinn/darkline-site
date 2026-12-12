@@ -95,3 +95,4 @@
 }
 /* Banner-Knopf beim eigenen Community-Antrag wie die übrigen Zweitknöpfe */
 .fb-kalender .fb-knopf.fb-datei{padding:8px 13px;font-size:.66rem}
+.fb-meldung a{color:var(--ink);font-weight:700;white-space:nowrap}
