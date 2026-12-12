@@ -73,6 +73,7 @@
   let vorschau = null;
   let beschaeftigt = false;
   let reportId = null;
+  let nurMeine = false;   // Reports: nur die, die ich übernommen habe
   let planer = null;      // Saisonplaner, solange er offen ist
   let rennenFilter = "alle";
   let serienReiter = "liga"; // "liga", "event", "archiv" oder "bild"
@@ -1578,7 +1579,9 @@
   function reportChip(r) {
     if (einspruchOffen(r)) return '<span class="a-chip rot">Einspruch</span>';
     if (r.urteil) return `<span class="a-chip">${esc(urteilKurz(r.urteil))}${r.endgueltig ? " · endgültig" : ""}</span>`;
-    return r.status === "pruefung" ? '<span class="a-chip blau">In Prüfung</span>' : '<span class="a-chip gelb">Offen</span>';
+    // Übernommen heißt: jemand ist federführend. Ohne Namen (ältere Reports) bleibt es „In Prüfung“.
+    if (r.bearbeiter) return `<span class="a-chip blau" title="Übernommen ${esc(zeit(r.bearbeiter.zeit))}">${r.ichBearbeiter ? "Bei dir" : `Bei ${esc(r.bearbeiter.name)}`}</span>`;
+    return r.status === "pruefung" ? '<span class="a-chip blau">In Prüfung</span>' : '<span class="a-chip gelb" title="Noch hat niemand diesen Report übernommen">Offen · frei</span>';
   }
 
   function reportZeile(r) {
@@ -1596,11 +1599,15 @@
 
   function reportListe() {
     const sortiert = [...d.reports].sort((a, b) => String(b.erstellt).localeCompare(String(a.erstellt)));
-    const offen = nachWartezeit(sortiert.filter(braucht));
+    const alleOffen = nachWartezeit(sortiert.filter(braucht));
+    const meine = alleOffen.filter((r) => r.ichBearbeiter);
+    if (!meine.length) nurMeine = false;
+    const offen = nurMeine ? meine : alleOffen;
     const erledigt = sortiert.filter((r) => !braucht(r));
+    const umschalter = meine.length ? `<div class="a-leiste" role="group" aria-label="Offene Reports filtern"><button type="button" class="a-filter" data-nur-meine="" aria-pressed="${!nurMeine}">Alle</button><button type="button" class="a-filter" data-nur-meine="1" aria-pressed="${nurMeine}">Von mir übernommen · ${meine.length}</button></div>` : "";
     const suchText = (r) => esc(`${r.von.name} ${r.gegen.name} ${r.rennenTitel} ${r.serieName}`.toLowerCase());
     const zeilen = erledigt.map((r) => `<tr data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><td>${esc(zeit(r.erstellt))}</td><td>${esc(r.serieName)}</td><td class="umbruch">${esc(r.rennenTitel)}</td><td class="umbruch">${esc(r.von.name)} → ${esc(r.gegen.name)}</td><td>${reportChip(r)}</td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-report="${esc(r.id)}">Öffnen</button></td></tr>`).join("");
-    return `<section class="a-karte ${offen.length ? "a-karte-alarm" : ""}"><div class="a-kartenkopf"><h2>Zu entscheiden</h2><span class="a-chip ${offen.length ? "rot" : "gruen"}">${offen.length} offen</span></div>${offen.length ? `<div class="a-liste">${offen.map(reportZeile).join("")}</div>` : '<p class="a-leer">Alles entschieden, aktuell liegt kein Report vor.</p>'}</section>
+    return `<section class="a-karte ${offen.length ? "a-karte-alarm" : ""}"><div class="a-kartenkopf"><h2>Zu entscheiden</h2><div class="a-leiste">${umschalter}<span class="a-chip ${alleOffen.length ? "rot" : "gruen"}">${alleOffen.length} offen</span></div></div>${offen.length ? `<div class="a-liste">${offen.map(reportZeile).join("")}</div>` : '<p class="a-leer">Alles entschieden, aktuell liegt kein Report vor.</p>'}</section>
       ${erledigt.length ? `<section class="a-karte" id="a-entschieden"><div class="a-kartenkopf"><h2>Entschieden</h2><span class="a-chip" id="a-entschieden-zahl">${erledigt.length}</span></div>
         <div class="a-filter"><input type="search" id="r-suche" placeholder="Fahrer oder Rennen suchen" aria-label="Entschiedene Reports durchsuchen">${new Set(erledigt.map((r) => r.serie)).size > 1 ? `<select id="r-serie" aria-label="Season filtern"><option value="">Alle Seasons</option>${[...new Map(erledigt.map((r) => [r.serie, r.serieName])).entries()].map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join("")}</select>` : ""}</div>
         <div class="a-liste a-nur-handy">${erledigt.map((r) => `<button type="button" class="a-fall klein ${serienFarbe(r.serie)}" data-report="${esc(r.id)}" data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><span class="a-fall-kopf">${reportChip(r)}<time>${esc(datumKurz(r.erstellt))}</time></span><b>${esc(r.von.name)} <span>→</span> ${esc(r.gegen.name)}</b><small>${esc([r.serieName, r.rennenTitel, r.urteil ? urteilKurz(r.urteil) : ""].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>
@@ -1796,11 +1803,18 @@
     const historie = `<div class="a-vorgeschichte"><span class="a-beschriftung">Bisher in dieser Season</span><ul>${vorgeschichte(r, r.gegen)}${vorgeschichte(r, r.von)}</ul></div>`;
     const einsprueche = r.einsprueche.map((e) => `<div class="a-einspruch"><b>Einspruch von ${esc(e.name)} · ${esc(zeit(e.zeit))}</b><p>${esc(e.text)}</p></div>`).join("");
     const urteil = r.urteil ? `<p class="a-hinweis">Aktuelles Urteil: ${esc(urteilKurz(r.urteil))} · von ${esc(r.urteil.von)} · ${esc(zeit(r.urteil.zeit))}</p>` : "";
-    const status = !r.urteil && !r.ichBeteiligt ? `<button type="button" class="a-knopf zweit klein" data-report-status="${r.status === "pruefung" ? "offen" : "pruefung"}">${r.status === "pruefung" ? "Zurück auf offen" : "In Prüfung nehmen"}</button>` : "";
+    // Übernehmen statt „In Prüfung nehmen“: Der Name ist nur intern im Cockpit zu sehen.
+    const b = r.bearbeiter;
+    const status = r.urteil || r.ichBeteiligt ? ""
+      : r.ichBearbeiter ? `<button type="button" class="a-knopf zweit klein" data-report-uebernehmen="abgeben" data-bisher="${esc(b.id)}">Abgeben</button>`
+        : `<button type="button" class="a-knopf klein" data-report-uebernehmen="nehmen" data-bisher="${esc(b ? b.id : "")}"${b ? ` data-bisher-name="${esc(b.name)}"` : ""}>${b ? "Selbst übernehmen" : "Übernehmen"}</button>`;
+    const bearbeiterHinweis = b && !r.urteil ? `<p class="a-hinweis a-bearbeiter">${r.ichBearbeiter ? "Du hast diesen Report" : `<b>${esc(b.name)}</b> hat diesen Report`} am ${esc(zeit(b.zeit))} übernommen. Abstimmen und Notizen bleiben für alle offen. Nur intern sichtbar.</p>`
+      : b && r.urteil ? `<p class="a-hinweis a-bearbeiter">Federführend war ${r.ichBearbeiter ? "du" : `<b>${esc(b.name)}</b>`}. Nur intern sichtbar.</p>`
+        : !r.urteil && !r.ichBeteiligt ? '<p class="a-hinweis a-bearbeiter">Noch hat niemand diesen Report übernommen.</p>' : "";
     const notizen = r.ichBeteiligt ? "" : `<form id="f-notiz" class="a-karte" novalidate><h2>Interne Notizen</h2><textarea name="notizen" maxlength="5000" aria-label="Interne Notizen">${esc(entwurf ? entwurf.text : r.notizen)}</textarea>${entwurf && entwurf.konflikt ? `<p class="a-hinweis">Neuer Stand von jemand anderem:</p><pre class="a-notiz-stand">${esc(r.notizen || "(leer)")}</pre>` : ""}<div><button type="submit" class="a-knopf zweit">Notizen speichern</button></div></form>`;
     const fertig = r.urteil && naechster ? `<div class="a-weiter"><span>Entschieden. ${((n) => (n === 1 ? "Noch 1 Report ist offen." : `Noch ${n} Reports sind offen.`))(d.reports.filter((x) => braucht(x) && !x.ichBeteiligt).length)}</span><button type="button" class="a-knopf" data-report="${esc(naechster.id)}">Nächster offener Report →</button></div>` : "";
     const fall = `<section class="a-karte"><div class="a-kartenkopf"><div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-report-zurueck="1">Zurück</button><h2>${esc(r.rennenTitel)}</h2>${reportChip(r)}</div><div class="a-leiste">${status}${weiter}</div></div>
-      <p class="a-hinweis">${esc(r.serieName)} · Eingang ${esc(zeit(r.erstellt))}</p>
+      <p class="a-hinweis">${esc(r.serieName)} · Eingang ${esc(zeit(r.erstellt))}</p>${bearbeiterHinweis}
       <p><b>${esc(r.von.name)}</b> meldet <b>${esc(r.gegen.name)}</b> · ${esc(vorfallOrt(r))}</p>
       <div class="a-leiste"><span class="a-beschriftung">Akte</span>${akteKnopf(r.von.name, r.von.cust, r.von.discordId).replace(">Akte<", `>${esc(r.von.name)}<`)}${akteKnopf(r.gegen.name, r.gegen.cust, r.gegen.discordId).replace(">Akte<", `>${esc(r.gegen.name)}<`)}</div>
       <p class="a-text">${esc(r.beschreibung)}</p>${clip}${rennKontextHtml(r)}${historie}${urteil}${einsprueche}</section>`;
@@ -2093,6 +2107,12 @@
     }
     if (b.dataset.reportZurueck) { reportId = null; setzeMeldung(""); return zeichne(); }
     if (b.dataset.reportStatus) return aktion({ aktion: "report-status", id: reportId, status: b.dataset.reportStatus }, "Status geändert.");
+    if (b.dataset.reportUebernehmen) {
+      const abgeben = b.dataset.reportUebernehmen === "abgeben";
+      if (!abgeben && b.dataset.bisherName && !window.confirm(`${b.dataset.bisherName} hat diesen Report übernommen. Trotzdem selbst übernehmen?`)) return;
+      return aktion({ aktion: "report-uebernehmen", id: reportId, bisher: b.dataset.bisher || "", abgeben }, abgeben ? "Report abgegeben." : "Du hast den Report übernommen.");
+    }
+    if (b.dataset.nurMeine !== undefined) { nurMeine = !!b.dataset.nurMeine; return zeichne(); }
     if (b.dataset.abbrechen) { form = null; planer = null; sichtungForm = null; return zeichne(); }
     if (b.dataset.serienReiter) { serienReiter = b.dataset.serienReiter; form = null; setzeMeldung(""); return zeichne(); }
     if (b.dataset.serieNeu) { form = { art: "serie", id: null, werte: b.dataset.serieNeu === "event" ? { ...NEUE_SERIE, typ: "event", rennenGesamt: 1, gewerteteRennen: 1 } : NEUE_SERIE }; planer = null; return zeigeFormular(); }

@@ -894,7 +894,7 @@ const tests = {
         await Admin(anfrage(steward, "GET", { query: { nur } }), r);
         assert.strictEqual(r.code, 403, `nur=${nur} muss für Stewards gesperrt sein`);
       }
-      assert.deepStrictEqual([...Admin.STEWARD_AKTIONEN].sort(), ["report-notiz", "report-status", "report-stimme", "report-urteil"]);
+      assert.deepStrictEqual([...Admin.STEWARD_AKTIONEN].sort(), ["report-notiz", "report-status", "report-stimme", "report-uebernehmen", "report-urteil"]);
     } finally {
       if (alt === undefined) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = alt;
     }
@@ -2223,6 +2223,22 @@ const tests = {
     assert.deepStrictEqual([p.strafen.length, p.zeitstrafen.length], [1, 1]);
     R.urteilAnwenden(p, "r1", { art: "kein-vergehen", begruendung: "x" }, null);
     assert.deepStrictEqual([p.strafen.map((s) => s.id), p.zeitstrafen.length], [["m"], 0]);
+  },
+  "Report übernehmen: Name nur intern, Fahrer sehen keinen Bearbeiter": () => {
+    const r = JSON.parse(JSON.stringify(REPORT));
+    R.uebernehmen(r, { id: "9", name: "Steward Geheim" }, "", false);
+    assert.deepStrictEqual([r.status, r.bearbeiter.name], ["pruefung", "Steward Geheim"]);
+    for (const wer of ["1", "2", "3"]) {
+      const sicht = JSON.stringify(R.sichtFahrer(r, [], wer, 5000, {}));
+      assert.ok(!sicht.includes("Steward Geheim") && !sicht.includes("bearbeiter"), `sichtbar für ${wer}`);
+    }
+    // Wer inzwischen übernommen hat, wird nicht still überschrieben
+    assert.throws(() => R.uebernehmen(r, { id: "8", name: "Andere" }, "", false), /Steward Geheim/);
+    R.uebernehmen(r, { id: "8", name: "Andere" }, "9", false);
+    assert.strictEqual(r.bearbeiter.id, "8");
+    R.uebernehmen(r, { id: "8", name: "Andere" }, "8", true);
+    assert.deepStrictEqual([r.status, r.bearbeiter], ["offen", undefined]);
+    assert.throws(() => R.uebernehmen({ ...r, urteil: { art: "verwarnung" } }, { id: "8", name: "x" }, "", false), /entschieden/);
   },
   "Fahrer sehen keine internen Notizen und keine IDs": () => {
     const s = JSON.stringify(R.sichtFahrer(REPORT, [], "1", 5000, {}));

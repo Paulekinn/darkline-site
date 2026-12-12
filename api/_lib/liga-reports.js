@@ -115,6 +115,22 @@ function stimmeSetzen(report, wer, stimme) {
   return report;
 }
 
+// Übernehmen: Wer einen Report übernimmt, ist intern federführend. Abstimmen und Notizen bleiben für alle offen.
+// „bisher“ ist der Bearbeiter, den das Cockpit beim Klick kannte. Hat inzwischen jemand anderes übernommen, gibt es einen Hinweis statt stillem Überschreiben.
+function uebernehmen(report, wer, bisher, abgeben) {
+  if (report.urteil) throw new Hinweis("Dieser Report ist bereits entschieden.");
+  const aktuell = report.bearbeiter || null;
+  if (typeof bisher === "string" && bisher !== (aktuell ? aktuell.id : "")) throw new Hinweis(aktuell ? `Inzwischen hat ${aktuell.name} diesen Report übernommen.` : "Dieser Report wurde inzwischen abgegeben.");
+  if (abgeben) {
+    delete report.bearbeiter;
+    report.status = "offen";
+  } else {
+    report.bearbeiter = { id: wer.id, name: wer.name, zeit: new Date().toISOString() };
+    report.status = "pruefung";
+  }
+  return report;
+}
+
 const haeufigster = (werte) => { const je = new Map(); werte.forEach((w) => je.set(w, (je.get(w) || 0) + 1)); return [...je.entries()].sort((a, b) => b[1] - a[1]); };
 
 // Mehrheit: eine Entscheidung mit genügend Stimmen und ohne Gleichstand. Das Strafmaß ist der häufigste Vorschlag.
@@ -352,4 +368,4 @@ async function discordMelden(report, urteil, vorher) {
   }
 }
 
-module.exports = { SESSIONEN, vorfallOrt, cooldownBis, ergebnisStand, staendeSetzen, pruefeStimme, stimmeSetzen, mehrheit, stimmenSicht, rennKontext, reportKarte, einspruchKarte, teamMelden, webhooksTesten, fahrerAkte, stand, derSerieLoeschen, MAX_JE_RENNEN, pruefeMeldung, pruefeUrteil, istStrafend, urteilAnwenden, beteiligt, meldbareRennen, sichtFahrer, einspruchStunden, alleReports, lesen, speichern, aendern, einspruchSpeichern, neueId, discordMelden, urteilKarte };
+module.exports = { SESSIONEN, vorfallOrt, cooldownBis, ergebnisStand, staendeSetzen, pruefeStimme, stimmeSetzen, uebernehmen, mehrheit, stimmenSicht, rennKontext, reportKarte, einspruchKarte, teamMelden, webhooksTesten, fahrerAkte, stand, derSerieLoeschen, MAX_JE_RENNEN, pruefeMeldung, pruefeUrteil, istStrafend, urteilAnwenden, beteiligt, meldbareRennen, sichtFahrer, einspruchStunden, alleReports, lesen, speichern, aendern, einspruchSpeichern, neueId, discordMelden, urteilKarte };
