@@ -659,7 +659,10 @@
     const kategorie = (window.LigaKarte.KATEGORIEN[s.kategorie] || "Sports Car").toLowerCase();
     // Heißt die einzige Klasse wie die Kategorie (z. B. „Formula“), sagt der Chip nichts Neues.
     if (!k.length || (k.length === 1 && k[0].toLowerCase() === kategorie)) return "";
-    return `<span class="liga-pill liga-pill-klasse" title="${esc(k.join(", "))}">${esc(k.length > 3 ? "Multiclass" : k.join(" · "))}</span>`;
+    // Farbpunkt je Klasse in derselben Farbe wie in Platzanzeige und Tabellen. Ab vier Klassen nur die Punkte und „Multiclass“.
+    const punkt = (x) => `<i style="--k:${window.LigaKarte.fahrzeugFarbe(x)}" aria-hidden="true"></i>`;
+    const inhalt = k.length > 3 ? `${k.map(punkt).join("")}Multiclass` : k.map((x) => `<span>${punkt(x)}${esc(x)}</span>`).join('<span class="liga-pill-trenner" aria-hidden="true">·</span>');
+    return `<span class="liga-pill liga-pill-klasse" title="${esc(k.join(", "))}">${inhalt}</span>`;
   };
   const artBadge = (typ, klein) => `<span class="liga-art ${typ === "event" ? "event" : "liga"}${klein ? " klein" : ""}">${typ === "event" ? "Event" : "Liga"}</span>`;
   const heute = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });

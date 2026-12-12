@@ -99,5 +99,10 @@
 .liga-pill-rennstream{display:inline-flex;width:max-content;max-width:100%;margin-top:10px;padding:4px 9px;font:600 .74rem/1.25 var(--f-wide);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .liga-rk-text .liga-pill-rennstream{margin-top:8px}
 .fb-stream{margin:10px 0 0}
-.liga-poster-kopf .liga-pill-klasse{background:none;border:1px solid rgba(255,255,255,.3);color:var(--ink)}
+.liga-poster-kopf .liga-pill-klasse{background:none;border:1px solid rgba(255,255,255,.3);color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+.liga-pill-klasse>span{display:inline-flex;align-items:center;gap:5px}
+.liga-pill-klasse i{width:7px;height:7px;border-radius:50%;background:var(--k);flex:none}
+.liga-pill-klasse>i+i{margin-left:-3px}
+.liga-pill-klasse>i:last-of-type{margin-right:2px}
+.liga-pill-trenner{opacity:.45}
 .liga-schritte p a{color:var(--ink);text-decoration:underline}
