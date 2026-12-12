@@ -203,6 +203,7 @@
         <div class="fb-haupt-rechts"><div class="fb-countdown" data-start="${esc(r.start)}" aria-hidden="true"></div>${r.streckenBild ? `<img class="fb-streckenkarte" src="api/liga?r=bild&k=${encodeURIComponent(r.streckenBild.k)}&v=${encodeURIComponent(r.streckenBild.v)}" alt="Streckenkarte ${esc(r.strecke)}" loading="lazy">` : ""}</div>
       </div>
       ${ablauf(r)}
+      ${window.LigaKarte.streamPill(window.LigaKarte.stream(r)) ? `<p class="fb-stream">${window.LigaKarte.streamPill(window.LigaKarte.stream(r))}</p>` : ""}
       ${konflikt}
       <div class="fb-aktion">${aktionHtml(r)}<p>${esc(schluss)}</p></div>
       <dl class="fb-fakten">

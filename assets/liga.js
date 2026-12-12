@@ -788,6 +788,7 @@
         ${zeile ? `<p class="liga-rk-strecke">${flagge}<span>${zeile}</span></p>` : ""}
         ${extra.length ? `<p class="liga-rk-extra">${extra.map(esc).join(" · ")}</p>` : ""}
         <div class="liga-rk-fuss"><span class="liga-rk-termin${d ? "" : " offen"}">${esc(termin)}</span>${r.sichtung ? '<span class="liga-rk-tag">Sichtung</span>' : ""}<span class="liga-rk-klassen">${esc(eigeneFz || klassen.join(" · "))}</span></div>
+        ${r.status !== "abgesagt" && String(r.datum || "") >= heute ? window.LigaKarte.streamPill(window.LigaKarte.stream(r, s)) : ""}
       </div>
     </article>`;
   }
@@ -796,7 +797,7 @@
     const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(r.datum || "");
     return `<a class="liga-termin ${farbeSerie(s)}${s.typ === "event" ? " ist-event" : ""}" href="${serienLink(s)}">
       <span class="liga-termin-datum${d ? "" : " offen"}"><b>${d ? d[3] : "?"}</b><small>${d ? MONATE[+d[2] - 1] : "Termin folgt"}</small></span>
-      <span class="liga-termin-text"><span class="liga-badges">${artBadge(s.typ, true)}${katBadge(s.kategorie, true)}</span><b>${esc(r.titel)}</b><small>${esc(s.name)}${r.startzeit ? ` · ${esc(r.startzeit)} Uhr` : ""}${r.sichtung ? " · Sichtung" : ""}</small></span>
+      <span class="liga-termin-text"><span class="liga-badges">${artBadge(s.typ, true)}${katBadge(s.kategorie, true)}</span><b>${esc(r.titel)}</b><small>${esc(s.name)}${r.startzeit ? ` · ${esc(r.startzeit)} Uhr` : ""}${r.sichtung ? " · Sichtung" : ""}${window.LigaKarte.stream(r, s) ? ` · 📺 ${window.LigaKarte.stream(r, s).plattform === "youtube" ? "YouTube" : "Twitch"}` : ""}</small></span>
     </a>`;
   }
 
@@ -821,6 +822,7 @@
       <p class="liga-feature-termin">${esc(termin)}${strecke ? `<small>${esc(strecke)}</small>` : ""}</p>
       ${r.streckenBild ? `<img class="liga-feature-karte" src="api/liga?r=bild&k=${encodeURIComponent(r.streckenBild.k)}&v=${encodeURIComponent(r.streckenBild.v)}" alt="Streckenkarte ${esc(r.strecke)}" loading="lazy">` : ""}
       ${start ? `<div class="liga-countdown${start - Date.now() < 864e5 ? " bald" : ""}" data-countdown="${start}" aria-hidden="true"></div>` : ""}
+      ${window.LigaKarte.streamPill(window.LigaKarte.stream(r, s))}
       ${ablauf.length ? `<p class="liga-feature-ablauf">${ablauf.map(esc).join("<i aria-hidden=\"true\">·</i>")}</p>` : ""}
       <div class="liga-serie-aktion">${dabei
         ? `<a class="liga-melden" href="/fahrerbereich?rennen=${encodeURIComponent(r.id)}">Zum Rennen</a>`

@@ -72,17 +72,20 @@
     const jetzt = Date.now();
     const heute = new Date().toDateString();
     const termine = (daten.rennen || [])
-      .filter((r) => r.status !== "abgesagt" && r.datum && r.startzeit && nachId[r.serie] && nachId[r.serie].uebertragung)
-      .map((r) => ({ r, s: nachId[r.serie], t: new Date(`${r.datum}T${String(r.startzeit).padStart(5, "0")}:00`).getTime() }))
+      // Link je Rennen geht vor, sonst gilt der Link der Season; „wird nicht übertragen“ blendet das Rennen aus
+      .map((r) => ({ r, s: nachId[r.serie], link: r.ohneUebertragung ? "" : r.uebertragung || (nachId[r.serie] || {}).uebertragung || "" }))
+      .filter((x) => x.r.status !== "abgesagt" && x.r.datum && x.r.startzeit && x.s && x.link)
+      .map((x) => ({ ...x, t: new Date(`${x.r.datum}T${String(x.r.startzeit).padStart(5, "0")}:00`).getTime() }))
       .filter((x) => new Date(x.t).toDateString() === heute || (jetzt >= x.t && jetzt <= x.t + LIVE_MS))
       .sort((a, b) => a.t - b.t);
     const live = termine.find((x) => jetzt >= x.t && jetzt <= x.t + LIVE_MS);
     const spaeter = termine.find((x) => jetzt < x.t);
-    const titel = (x) => [x.s.name, x.r.titel].filter(Boolean).join(" · ");
+    const titel = (x) => [x.s.name, x.r.titel].filter(Boolean).join(" · ") + (x.r.broadcaster ? ` · mit ${x.r.broadcaster}` : "");
     let html = "";
-    if (live) html = `<a class="liga-stream live" href="${esc(live.s.uebertragung)}" target="_blank" rel="noopener"><div class="wrap"><i aria-hidden="true"></i><b>Live</b><span>${esc(titel(live))}</span><em>Jetzt ansehen →</em></div></a>`;
-    else if (spaeter) html = `<a class="liga-stream heute" href="${esc(spaeter.s.uebertragung)}" target="_blank" rel="noopener"><div class="wrap"><b>📺 Heute</b><span>ab ${esc(spaeter.r.startzeit)} Uhr live: ${esc(titel(spaeter))}</span><em>Zum Kanal →</em></div></a>`;
-    else if (serien.some((s) => !s.uebertragung)) html = `<div class="liga-stream suche"><div class="wrap"><span class="liga-suche-tag">${TWITCH}Gesucht</span><b>Broadcaster &amp; Kommentatoren</b><span>Kommentiere oder übertrage unsere Rennen.</span><a class="liga-suche-knopf" href="/discord" target="_blank" rel="noopener">Discord · #bewerbung →</a></div></div>`;
+    if (live) html = `<a class="liga-stream live" href="${esc(live.link)}" target="_blank" rel="noopener"><div class="wrap"><i aria-hidden="true"></i><b>Live</b><span>${esc(titel(live))}</span><em>Jetzt ansehen →</em></div></a>`;
+    else if (spaeter) html = `<a class="liga-stream heute" href="${esc(spaeter.link)}" target="_blank" rel="noopener"><div class="wrap"><b>📺 Heute</b><span>ab ${esc(spaeter.r.startzeit)} Uhr live: ${esc(titel(spaeter))}</span><em>Zum Kanal →</em></div></a>`;
+    // Aufruf nur, solange eine laufende Serie weder einen eigenen Kanal noch Streams an kommenden Rennen hat
+    else if (serien.some((s) => !s.uebertragung && !(daten.rennen || []).some((r) => r.serie === s.id && r.uebertragung && !r.ohneUebertragung))) html = `<div class="liga-stream suche"><div class="wrap"><span class="liga-suche-tag">${TWITCH}Gesucht</span><b>Broadcaster &amp; Kommentatoren</b><span>Kommentiere oder übertrage unsere Rennen.</span><a class="liga-suche-knopf" href="/discord" target="_blank" rel="noopener">Discord · #bewerbung →</a></div></div>`;
     if (html) main.insertAdjacentHTML("afterbegin", html);
   }
 

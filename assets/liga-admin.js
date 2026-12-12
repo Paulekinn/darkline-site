@@ -34,7 +34,7 @@
     klassen: [{ name: "Pro", min: 2500, max: null }, { name: "Pro-Am", min: 1500, max: 2499 }, { name: "Am", min: 0, max: 1499 }],
     // Vorgaben nach Regelwerk Kapitel 4: Punkte bis Platz 16, danach 1 Punkt für jeden gewerteten Fahrer, Wertung ab 60 % der Siegerrunden, Punkte ab 5 Startern
     punkte: [25, 21, 18, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], punkteDanach: 1, bonusPole: 1, bonusSchnellsteRunde: 1, mindestRundenProzent: 60, mindestStarter: 5 };
-  const NEUES_RENNEN = { titel: "", serie: "", status: "geplant", datum: "", startzeit: "20:00", strecke: "", fahrzeuge: "", plaetze: 40, training: "", qualifying: "", renndauer: "", wetter: "", server: "", passwort: "", briefing: "" };
+  const NEUES_RENNEN = { titel: "", serie: "", status: "geplant", datum: "", startzeit: "20:00", strecke: "", fahrzeuge: "", plaetze: 40, training: "", qualifying: "", renndauer: "", wetter: "", server: "", passwort: "", briefing: "", uebertragung: "", broadcaster: "", ohneUebertragung: false };
 
   let d = null;
   let tab = /^#[a-z]+$/.test(location.hash) ? location.hash.slice(1) : "cockpit"; // Reiter aus der Adresse, geprüft in zeichne()
@@ -935,6 +935,10 @@
         </div>
         <aside class="a-spalte">
           ${abschnittForm(4, "Strecke", `${feld("Strecke", eingabe("strecke", w.strecke, 'maxlength="80" list="a-strecken" id="r-strecke" autocomplete="off" placeholder="Name eintippen"'))}<div id="a-karte-vorschau">${kartenVorschau(karte)}</div>`, "Strecken aus der Bibliothek bringen ihre Streckenkarte und ihre Fahrerhinweise automatisch mit. Die Hinweise erscheinen unter dem Briefing.")}
+          ${abschnittForm(5, "Übertragung", `<div class="a-felder unten">
+            ${feld("Stream-Link (Twitch oder YouTube)", eingabe("uebertragung", w.uebertragung || "", `maxlength="150" placeholder="${esc((serieVon(w.serie || serieId) || {}).uebertragung || "https://www.twitch.tv/…")}"`), true)}
+            ${feld("Broadcaster / Kommentatoren", eingabe("broadcaster", w.broadcaster || "", 'maxlength="80" placeholder="z. B. Max Muster & Lisa Beispiel"'), true)}
+          </div><label class="a-check"><input type="checkbox" name="ohneUebertragung"${w.ohneUebertragung ? " checked" : ""}> Dieses Rennen wird nicht übertragen</label>`, (serieVon(w.serie || serieId) || {}).uebertragung ? "Leer lassen: Es gilt der Link der Season. Nur ausfüllen, wenn dieses Rennen woanders läuft." : "Die Season hat keinen Stream-Link. Trag hier einen ein, wenn dieses Rennen übertragen wird.")}
         </aside>
       </div>
       <section class="a-checkliste" aria-live="polite"><h3>Vor dem Speichern</h3><ul id="a-rennen-check"></ul></section>
@@ -2425,6 +2429,7 @@
     } else if (f.id === "f-rennen") {
       w.sichtung = f.elements.sichtung ? f.elements.sichtung.checked : false;
       w.terminOffen = f.elements.terminOffen.checked;
+      w.ohneUebertragung = f.elements.ohneUebertragung.checked;
       if (w.terminOffen) w.datum = "";
       dauernSetzen(w);
       form.werte = w;

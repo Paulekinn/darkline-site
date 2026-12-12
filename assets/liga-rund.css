@@ -94,3 +94,8 @@
 .footer-home img{display:block}
 .footer-home:hover img{opacity:.85}
 .footer-home:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+
+/* Übertragung je Rennen: Plakette auf Rennkarte und „Nächstes Rennen“ */
+.liga-pill-rennstream{display:inline-flex;width:max-content;max-width:100%;margin-top:10px;padding:4px 9px;font:600 .74rem/1.25 var(--f-wide);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.liga-rk-text .liga-pill-rennstream{margin-top:8px}
+.fb-stream{margin:10px 0 0}

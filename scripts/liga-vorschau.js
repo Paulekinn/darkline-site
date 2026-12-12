@@ -112,6 +112,7 @@ const serie = (e) => D.pruefeSerie({
 const SERIEN = {
   "gt3-sprint": serie({ name: "GT3 Sprint Cup", saison: "Saison 1", status: "laeuft", farbe: "rot", fahrzeugklassen: ["GT3"], rennenGesamt: 8, gewerteteRennen: 7, strafpunkteGrenze: 10,
     klassen: [{ name: "Pro", min: 2500, max: "", farbe: "lila" }, { name: "Pro-Am", min: 1500, max: 2499 }, { name: "Am", min: 0, max: 1499 }],
+    uebertragung: "https://www.twitch.tv/beispielkanal",
     beschreibung: "Acht Sprintrennen auf den Klassikern Europas, gewertet in Pro, Pro-Am und Am. Läuft gerade, fünf Rennen sind gefahren." }),
   "gt4-cup": serie({ name: "GT4 Cup", saison: "Saison 1", status: "anmeldung", farbe: "blau", fahrzeugklassen: ["GT4"], rennenGesamt: 6, gewerteteRennen: 6, freieWechsel: 1,
     modelle: "BMW M4 G82 GT4\nPorsche 718 Cayman GT4 Clubsport MR\nMercedes-AMG GT4\nAston Martin Vantage GT4",
@@ -144,6 +145,11 @@ const RENNEN = {
   "6h-2026": { ...basis, serie: "6h-nuerburgring", titel: "6h Nürburgring", datum: tag(40), strecke: "Nürburgring Kombination", startzeit: "14:00", plaetze: 60, training: "120 Min", qualifying: "30 Min", renndauer: "6 Std", fahrzeuge: "GT3 und GT4" },
   "6h-2025": { ...basis, serie: "6h-nuerburgring-2025", titel: "6h Nürburgring", datum: tag(-330), strecke: "Nürburgring Kombination", startzeit: "14:00", plaetze: 60, renndauer: "6 Std" },
 };
+
+// Übertragung je Rennen: Rennen 6 mit Kommentatoren über den Season-Kanal, Rennen 7 ohne Stream, das 6h-Event auf YouTube
+Object.assign(RENNEN["gt3-r6"], { broadcaster: "Lisa & Tom" });
+Object.assign(RENNEN["gt3-r7"], { ohneUebertragung: true });
+Object.assign(RENNEN["6h-2026"], { uebertragung: "https://www.youtube.com/@beispielkanal", broadcaster: "Darkline Broadcast-Team" });
 
 // Erfundenes Rennergebnis im gespeicherten Format (wie nach dem Einlesen der iRacing-Datei)
 function ergebnis(rennen, nr, runden, rundenzeit, feld) {
