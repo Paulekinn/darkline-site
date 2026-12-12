@@ -60,6 +60,8 @@ function dauerMinuten(text) {
 
 // Serienfahrer zuerst, innerhalb davon die früheste Meldung. Bei gleicher Zeit entscheidet die ID.
 // klassenPlaetze { Fahrzeugklasse: Anzahl } begrenzt zusätzlich je Klasse, wer in einer vollen Klasse später kam, wartet.
+// Plätze je Klasse gelten nur bei mehreren Fahrzeugklassen (ältere Seasons mit einer Klasse können noch einen Wert haben)
+const kpVon = (serie) => (serie && (serie.fahrzeugklassen || []).length > 1 && serie.klassenPlaetze) || {};
 function ordne(eintraege, plaetze, klassenPlaetze = {}) {
   const je = new Map();
   [...eintraege].sort((a, b) => (a.prio || 0) - (b.prio || 0) || a.zeit - b.zeit || a.discordId.localeCompare(b.discordId)).forEach((e) => { if (!je.has(e.discordId)) je.set(e.discordId, e); });
@@ -79,7 +81,7 @@ function wartePlatz(warteliste, e, klassenPlaetze = {}) {
 }
 // Warteliste einer Season nach den Plätzen je Klasse: Map Discord-ID → Platz in der Klasse
 function serienWarteliste(serie, eintraege) {
-  const kp = (serie && serie.klassenPlaetze) || {};
+  const kp = kpVon(serie);
   if (!Object.keys(kp).length) return new Map();
   const { warteliste } = ordne(eintraege.filter((e) => e.typ === "serie" && e.serieId === serie.id), 0, kp);
   return new Map(warteliste.map((e) => [e.discordId, wartePlatz(warteliste, e, kp)]));
@@ -98,7 +100,7 @@ async function nachrueckerMelden(serie, vorher, nachher) {
 }
 // Belegung je Klasse: { Klasse: { plaetze, belegt, warteliste } }, nur für Klassen mit Grenze
 function klassenBelegung(serie, anzahlJeKlasse) {
-  const kp = (serie && serie.klassenPlaetze) || {};
+  const kp = kpVon(serie);
   return Object.fromEntries(Object.entries(kp).filter(([, n]) => n > 0).map(([k, n]) => {
     const da = anzahlJeKlasse[k] || 0;
     return [k, { plaetze: n, belegt: Math.min(da, n), warteliste: Math.max(0, da - n) }];
@@ -133,7 +135,7 @@ function baueRennen(kalender, eintraege, { jetzt, schlussMinuten, discordId, ser
       // Wer erst nach dem Anmeldeschluss der Serie beitritt, zählt für dieses Rennen nicht mehr.
       const mitglieder = eintraege.filter((e) => e.typ === "serie" && r.serie && e.serieId === r.serie && e.zeit < schlussMs && !abgemeldet.has(e.discordId)).map((e) => ({ ...e, prio: 0 }));
       const direkt = eintraege.filter((e) => e.typ === "rennen" && e.rennenId === r.id).map((e) => ({ ...e, prio: 1 }));
-      const { starter, warteliste } = ordne([...mitglieder, ...direkt], r.plaetze, serie.klassenPlaetze);
+      const { starter, warteliste } = ordne([...mitglieder, ...direkt], r.plaetze, kpVon(serie));
       const abgesagt = r.status === "abgesagt";
       const iS = starter.findIndex((e) => e.discordId === discordId);
       const iW = warteliste.findIndex((e) => e.discordId === discordId);
@@ -162,7 +164,7 @@ function baueRennen(kalender, eintraege, { jetzt, schlussMinuten, discordId, ser
         strecke: r.strecke || "", streckenBild: r.streckenBild || null, fahrzeuge: fahrzeugeVon(r, serie), fahrzeugklassen: serie.fahrzeugklassen || [], plaetze: r.plaetze || 0,
         training: r.training || "", qualifying: r.qualifying || "", renndauer: r.renndauer || "", wetter: r.wetter || "", server: r.server || "", briefing: r.briefing || "", streckenHinweise: r.streckenHinweise || null,
         starter: starter.map(oeffentlich), warteliste: warteliste.map(oeffentlich),
-        ich: eigen ? { status: iS >= 0 ? "starter" : "warteliste", platz: iS >= 0 ? iS + 1 : wartePlatz(warteliste, eigen, serie.klassenPlaetze), fahrzeugklasse: eigen.fahrzeugklasse, quelle: eigen.typ, ...(mitIds ? { discordId } : {}) } : null,
+        ich: eigen ? { status: iS >= 0 ? "starter" : "warteliste", platz: iS >= 0 ? iS + 1 : wartePlatz(warteliste, eigen, kpVon(serie)), fahrzeugklasse: eigen.fahrzeugklasse, quelle: eigen.typ, ...(mitIds ? { discordId } : {}) } : null,
         passwort: iS >= 0 && r.passwort ? r.passwort : "",
       };
     });

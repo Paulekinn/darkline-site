@@ -28,6 +28,8 @@ const text = (v, max) => String(v ?? "").trim().slice(0, max);
 function klassenPlaetzePruefen(roh, klassen) {
   const namen = (Array.isArray(klassen) ? klassen : String(klassen || "").split(",")).map((x) => text(x, 20)).filter(Boolean);
   const plaetze = {};
+  // Bei nur einer Klasse begrenzen allein die Startplätze des Rennens
+  if (namen.length < 2) return plaetze;
   for (const [k, v] of Object.entries(roh && typeof roh === "object" ? roh : {})) {
     if (!namen.includes(k) || v === "" || v === null || v === undefined) continue;
     plaetze[k] = ganzzahl(v, `Plätze ${k}`, 1, 200);

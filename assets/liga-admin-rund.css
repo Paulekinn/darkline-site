@@ -67,3 +67,7 @@ th{font-size:.74rem;font-weight:600}
 
 /* Report-Status: Offen = gelb (wartet), In Prüfung = blau (wird bearbeitet) */
 .a-chip.blau{background:color-mix(in srgb,#62bdff 18%,var(--a-flaeche));color:#62bdff}
+
+/* Planer: Hinweis zu Startplätzen, leer = unsichtbar */
+.a-plaetze-hinweis{margin-top:8px;padding:0}
+.a-plaetze-hinweis:empty{display:none}

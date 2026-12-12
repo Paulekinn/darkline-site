@@ -654,10 +654,31 @@
   }
   // Plätze je Fahrzeugklasse: ein Feld je gewählter Klasse, leer heißt unbegrenzt
   function plaetzeFelder(klassen, werte) {
-    if (!klassen.length) return "";
-    return `<label>Plätze je Klasse (leer = unbegrenzt)</label>
+    // Bei nur einer Klasse begrenzen allein die Startplätze am Rennen
+    if (klassen.length < 2) return "";
+    return `<label>Plätze je Klasse pro Rennen (leer = unbegrenzt)</label>
       <div class="a-plaetze">${klassen.map((k) => `<label><span>${esc(k)}</span><input type="number" name="kp_${esc(k)}" min="1" max="200" step="1" value="${esc(werte[k] ?? "")}" placeholder="∞"></label>`).join("")}</div>
-      <small class="a-hinweis">Ist eine Klasse voll, können sich weitere Fahrer trotzdem anmelden und kommen auf die Warteliste dieser Klasse. Springt jemand ab, rückt der Nächste nach und bekommt eine Discord-Nachricht.</small>`;
+      <small class="a-hinweis">Ist eine Klasse voll, können sich weitere Fahrer trotzdem anmelden und kommen auf die Warteliste dieser Klasse. Springt jemand ab, rückt der Nächste nach und bekommt eine Discord-Nachricht. Zusätzlich gelten die Startplätze am Rennen; haben alle Klassen eine Zahl, übernehmen neue Rennen deren Summe.</small>`;
+  }
+
+  // Plätze je Klasse einer Season (nur bei mehreren Klassen); summe nur, wenn jede Klasse begrenzt ist
+  function klassenGrenzen(s) {
+    const kl = (s && s.fahrzeugklassen) || [];
+    const kp = (kl.length > 1 && s.klassenPlaetze) || {};
+    const begrenzt = kl.filter((k) => kp[k] > 0);
+    const teil = begrenzt.reduce((t, k) => t + kp[k], 0);
+    return { begrenzt: begrenzt.length, alle: kl.length, teil, summe: begrenzt.length && begrenzt.length === kl.length ? teil : null };
+  }
+  // Startplätze für ein neues Rennen: Summe der Klassen, sonst 40
+  const startplaetzeVorschlag = (s) => klassenGrenzen(s).summe || 40;
+  // Passen Startplätze und Klassenplätze nicht zusammen? Liefert einen Hinweis oder ""
+  function plaetzeAbweichung(s, plaetze) {
+    const g = klassenGrenzen(s);
+    if (!plaetze || !g.begrenzt) return "";
+    if (g.summe !== null && plaetze < g.summe) return `Die Klassen erlauben zusammen ${g.summe} Fahrer, das Rennen hat nur ${plaetze} Startplätze. Nicht jede Klasse kann voll werden.`;
+    if (g.summe !== null && plaetze > g.summe) return `Die Klassen erlauben zusammen nur ${g.summe} Fahrer, ${plaetze - g.summe} der ${plaetze} Startplätze bleiben leer.`;
+    if (g.summe === null && g.teil >= plaetze) return `Die begrenzten Klassen allein füllen schon alle ${plaetze} Startplätze, für die übrigen Klassen bleibt nichts.`;
+    return "";
   }
   function plaetzeNeu(f) {
     const ziel = f && f.querySelector("#s-kp");
@@ -851,7 +872,12 @@
       f.elements.terminOffen && f.elements.terminOffen.checked ? ["Termin", "info", "Termin folgt: ohne Anmeldung, Discord-Event und Erinnerung, bis das Datum steht"] :
       ["Termin", wert("datum") && wert("startzeit") ? "ok" : "fehlt", wert("datum") && wert("startzeit") ? `${datumKurz(wert("datum"))}, ${wert("startzeit")} Uhr` : "Bitte Datum und Rennstart eintragen"],
       ["Strecke", !strecke ? "fehlt" : ausBibliothek ? "ok" : "info", !strecke ? "Bitte eine Strecke wählen" : ausBibliothek ? `${strecke}, mit Streckenkarte aus der Bibliothek` : `${strecke}, nicht in der Bibliothek, also ohne Streckenkarte`],
-      ["Startplätze", Number(wert("plaetze")) > 0 ? "ok" : "fehlt", Number(wert("plaetze")) > 0 ? `${wert("plaetze")} Plätze` : "Bitte die Zahl der Startplätze eintragen"],
+      (() => {
+        const n = Number(wert("plaetze"));
+        if (!(n > 0)) return ["Startplätze", "fehlt", "Bitte die Zahl der Startplätze eintragen"];
+        const abw = plaetzeAbweichung(s, n);
+        return ["Startplätze", abw ? "info" : "ok", abw || `${n} Plätze${klassenGrenzen(s).summe ? ", passend zu den Plätzen je Klasse" : ""}`];
+      })(),
       ["Renndauer", wert("renndauer") ? "ok" : "info", wert("renndauer") ? `${alsDauer(wert("renndauer"))}` : "Ohne Angabe rechnet die Seite mit 2 Stunden (Kalender, Überschneidungen, Report-Frist)"],
       ["Ablauf", wert("training") || wert("qualifying") ? "ok" : "frei", [wert("training") && `Training ${alsDauer(wert("training"))}`, wert("qualifying") && `Quali ${alsDauer(wert("qualifying"))}`].filter(Boolean).join(", ") || "Kein Training und kein Qualifying angegeben"],
       ["Wetter", wert("wetter") ? "ok" : "frei", wert("wetter") || "Noch offen"],
@@ -883,7 +909,7 @@
             ${feld("Status", auswahl("status", w.status, [["geplant", "Geplant"], ["abgesagt", "Abgesagt"]]))}
             ${feld("Datum", eingabe("datum", w.datum, `type="date"${w.terminOffen ? " disabled" : ""}`))}
             ${feld("Rennstart (deutsche Zeit)", eingabe("startzeit", w.startzeit, 'type="time"'))}
-            ${feld("Startplätze", eingabe("plaetze", w.plaetze, 'type="number" min="1"'))}
+            ${feld("Startplätze gesamt", eingabe("plaetze", w.plaetze, 'type="number" min="1" title="Für alle Klassen zusammen, z. B. Boxenplätze der Strecke"'))}
           </div><label class="a-check"><input type="checkbox" name="terminOffen"${w.terminOffen ? " checked" : ""}> Datum steht noch nicht fest: Das Rennen erscheint mit Strecke und „Termin folgt“. Anmeldung, Discord-Event und Erinnerung gibt es erst, wenn das Datum eingetragen ist.</label>${w.sichtung ? '<label class="a-check"><input type="checkbox" name="sichtung" checked> Altes Sichtungsrennen: zählt nicht für die Tabelle. Die Sichtung läuft inzwischen über Garage 61.</label>' : ""}`)}
           ${abschnittForm(2, "Ablauf", `<div class="a-felder unten">
             ${ablaufFelder(w)}
@@ -947,10 +973,10 @@
             ${feld("Rennstart", eingabe("startzeit", planer.startzeit, 'type="time"'))}
           </div>`, "Die Termine rechnen sich automatisch, jeder lässt sich einzeln ändern.")}
           ${abschnittForm(2, "Gilt für alle Rennen", `<div class="a-felder unten">
-            ${feld("Startplätze", eingabe("plaetze", planer.plaetze, 'type="number" min="1"'))}
+            ${feld("Startplätze gesamt", eingabe("plaetze", planer.plaetze, 'type="number" min="1" title="Für alle Klassen zusammen, z. B. Boxenplätze der Strecke"'))}
             ${ablaufFelder(planer)}
             ${feld("Abweichende Fahrzeuge (nur wenn anders als in der Season)", eingabe("fahrzeuge", planer.fahrzeuge, 'maxlength="80" placeholder="Leer lassen: Angaben der Season"'), true)}
-          </div>`)}
+          </div><p class="a-warnung a-plaetze-hinweis" id="p-plaetze-hinweis">${esc(plaetzeAbweichung(serieVon(planer.serie), Number(planer.plaetze)))}</p>`)}
         </div>
         <div class="a-spalte">${abschnittForm(3, "Rennkalender", `<div class="a-plan" id="a-plan-zeilen">${planerZeilenHtml()}</div>`, "Das Briefing trägst du später je Rennen ein.")}</div>
       </div>
@@ -962,7 +988,7 @@
     const s = serieVon(serie);
     const anzahl = Math.max(1, s.rennenGesamt - d.rennen.filter((r) => r.serie === serie).length);
     const start = plusTage(heute(), 7);
-    return { serie, start, abstand: 7, startzeit: "20:00", plaetze: 40, fahrzeuge: "", training: "", qualifying: "", renndauer: "", wetter: "", zeilen: Array.from({ length: anzahl }, (_, i) => ({ datum: plusTage(start, i * 7), strecke: "" })) };
+    return { serie, start, abstand: 7, startzeit: "20:00", plaetze: startplaetzeVorschlag(s), fahrzeuge: "", training: "", qualifying: "", renndauer: "", wetter: "", zeilen: Array.from({ length: anzahl }, (_, i) => ({ datum: plusTage(start, i * 7), strecke: "" })) };
   }
 
   // Merkt sich die Zeilen, bevor sie neu aufgebaut werden.
@@ -1868,6 +1894,8 @@
   app.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#f-serie")) setTimeout(serienCheck, 0); });
   // Rennen-Formular: Checkliste bei jeder Eingabe neu prüfen (auch wenn spätere Handler früh aussteigen)
   app.addEventListener("input", (e) => { if (e.target.closest && e.target.closest("#f-rennen")) rennenCheck(); });
+  // Planer: Hinweis, wenn Startplätze und Plätze je Klasse nicht zusammenpassen
+  app.addEventListener("input", (e) => { if (e.target.name === "plaetze" && e.target.closest("#f-plan") && planer) { const h = document.getElementById("p-plaetze-hinweis"); if (h) h.textContent = plaetzeAbweichung(serieVon(planer.serie), Number(e.target.value)); } });
   // Entschiedene Reports filtern, ohne neu zu zeichnen (sonst springt der Fokus aus dem Suchfeld).
   function reportFilter() {
     const q = ((document.getElementById("r-suche") || {}).value || "").trim().toLowerCase();
@@ -2020,7 +2048,7 @@
     if (b.dataset.abbrechen) { form = null; planer = null; sichtungForm = null; return zeichne(); }
     if (b.dataset.serienReiter) { serienReiter = b.dataset.serienReiter; form = null; setzeMeldung(""); return zeichne(); }
     if (b.dataset.serieNeu) { form = { art: "serie", id: null, werte: b.dataset.serieNeu === "event" ? { ...NEUE_SERIE, typ: "event", rennenGesamt: 1, gewerteteRennen: 1 } : NEUE_SERIE }; planer = null; return zeigeFormular(); }
-    if (b.dataset.terminNeu) { const s = serieVon(b.dataset.terminNeu); rennenFilter = s.id; tab = "rennen"; planer = null; form = { art: "rennen", id: null, werte: { ...NEUES_RENNEN, serie: s.id, titel: s.name, briefing: s.briefingVorlage || "" } }; return zeigeFormular(); }
+    if (b.dataset.terminNeu) { const s = serieVon(b.dataset.terminNeu); rennenFilter = s.id; tab = "rennen"; planer = null; form = { art: "rennen", id: null, werte: { ...NEUES_RENNEN, serie: s.id, titel: s.name, briefing: s.briefingVorlage || "", plaetze: startplaetzeVorschlag(s) } }; return zeigeFormular(); }
     if (b.dataset.serieSchieben) {
       // Nur innerhalb der sichtbaren Liste tauschen, die Gesamtreihenfolge der übrigen Serien bleibt gleich.
       const sichtbar = d.serien.filter((s) => (serienReiter === "archiv" ? s.status === "beendet" : s.status !== "beendet" && (serienReiter === "event") === (s.typ === "event")));
@@ -2094,7 +2122,7 @@
     if (b.dataset.streckeLoeschen && window.confirm("Diese Strecke wirklich löschen? Geplante Rennen behalten den Namen, die Karte entfällt.")) return aktion({ aktion: "strecke-loeschen", id: form.id }, "Strecke gelöscht.");
     if (b.dataset.rennenNeu) {
       const serie = rennenFilter === "alle" ? "" : rennenFilter;
-      form = { art: "rennen", id: null, werte: { ...NEUES_RENNEN, serie, briefing: (serieVon(serie || serieId) || {}).briefingVorlage || "" } };
+      form = { art: "rennen", id: null, werte: { ...NEUES_RENNEN, serie, briefing: (serieVon(serie || serieId) || {}).briefingVorlage || "", plaetze: startplaetzeVorschlag(serieVon(serie || serieId)) } };
       planer = null;
       return zeigeFormular();
     }

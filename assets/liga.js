@@ -379,7 +379,7 @@
   };
   // Plätze je Fahrzeugklasse: „GT3 12/20 · GT4 voll, 2 warten“. Ohne Grenzen leer.
   const plaetzeHtml = (s, gross = false) => {
-    const grenzen = s.klassenPlaetze || {};
+    const grenzen = ((s.fahrzeugklassen || []).length > 1 && s.klassenPlaetze) || {};
     const z = anmeldeZahlen[s.id] || {};
     const klassen = (s.fahrzeugklassen || []).filter((k) => grenzen[k] > 0);
     if (!klassen.length) return "";
@@ -725,7 +725,7 @@
   // Ohne Klassengrenzen zählt die Startplatz-Zahl der Rennen, ohne beides nur die Zahl der Anmeldungen.
   function startfeldHtml(s, eigene) {
     const z = anmeldeZahlen[s.id] || {};
-    const grenzen = s.klassenPlaetze || {};
+    const grenzen = ((s.fahrzeugklassen || []).length > 1 && s.klassenPlaetze) || {};
     const fz = s.fahrzeugklassen || [];
     const begrenzt = fz.filter((k) => grenzen[k] > 0);
     const alleBegrenzt = fz.length > 0 && begrenzt.length === fz.length;
