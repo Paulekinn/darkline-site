@@ -92,16 +92,43 @@
     ? `<span class="fb-zu wartet">Anfrage gestellt</span><button type="button" class="fb-abmelden fb-a-weg" data-serie-aktion="serie-anfrage-zurueck" data-serie="${esc(s.id)}">Zurückziehen</button>`
     : `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen, s.belegung)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anfragen" data-serie="${esc(s.id)}">Beitritt anfragen</button>`);
   // Fahrzeug für die Season: Pflicht, wenn die Season eine Liste erlaubter Modelle hat. Ein Wechsel später nur nach den Regeln der Season.
-  const modellAuswahl = (s, wert = "") => ((s.modelle || []).length ? `<select data-modell aria-label="Fahrzeug wählen"><option value="">Fahrzeug wählen</option>${s.modelle.map((m) => `<option value="${esc(m)}"${(s.modellKlassen || {})[m] ? ` data-klasse="${esc(s.modellKlassen[m])}"` : ""}${m === wert ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>` : "");
-  // Multiclass: Nach der Wahl der Fahrzeugklasse stehen nur noch die Fahrzeuge dieser Klasse zur Wahl.
-  // Fahrzeuge ohne bekannte Klasse (data-klasse fehlt) bleiben immer sichtbar.
+  // Multiclass: Fahrzeuge nach Klasse gruppiert; mit gewählter Klasse nur deren Fahrzeuge (plus die ohne bekannte Klasse).
+  function modellOptionen(s, wert = "", klasse = "") {
+    const zu = s.modellKlassen || {};
+    const opt = (m) => `<option value="${esc(m)}"${zu[m] ? ` data-klasse="${esc(zu[m])}"` : ""}${m === wert ? " selected" : ""}>${esc(m)}</option>`;
+    const leer = `<option value="">${klasse ? `Fahrzeug wählen (${esc(klasse)})` : "Fahrzeug wählen"}</option>`;
+    if (!Object.keys(zu).length) return leer + s.modelle.map(opt).join("");
+    const reihenfolge = [...(s.fahrzeugklassen || []).filter((k) => !klasse || k === klasse), ""];
+    return leer + reihenfolge.map((k) => {
+      const autos = s.modelle.filter((m) => (zu[m] || "") === k);
+      if (!autos.length) return "";
+      const titel = k || (Object.keys(zu).length ? "Weitere Fahrzeuge" : "");
+      return titel ? `<optgroup label="${esc(titel)}">${autos.map(opt).join("")}</optgroup>` : autos.map(opt).join("");
+    }).join("");
+  }
+  const modellAuswahl = (s, wert = "") => ((s.modelle || []).length ? `<select data-modell="${esc(s.id)}" aria-label="Fahrzeug wählen">${modellOptionen(s, wert)}</select>` : "");
+  // Klasse gewählt: Fahrzeugliste neu aufbauen (Ausblenden einzelner Einträge kann Safari auf dem iPhone nicht).
+  // Fahrzeug gewählt: passende Klasse automatisch setzen.
   document.addEventListener("change", (e) => {
-    const klasse = e.target.closest && e.target.closest('select[id^="fz-"]');
-    if (!klasse) return;
-    const modell = klasse.parentElement.querySelector("select[data-modell]");
+    const t = e.target;
+    const klasse = t.closest && t.closest('select[id^="fz-"]');
+    const modell = klasse ? klasse.parentElement.querySelector("select[data-modell]") : t.closest && t.closest("select[data-modell]");
     if (!modell) return;
-    for (const o of modell.options) o.hidden = !!(o.value && klasse.value && o.dataset.klasse && o.dataset.klasse !== klasse.value);
-    if (modell.selectedOptions[0] && modell.selectedOptions[0].hidden) modell.value = "";
+    const s = (stand.serien || []).find((x) => x.id === modell.dataset.modell);
+    if (!s) return;
+    if (klasse) {
+      const bisher = modell.value;
+      modell.innerHTML = modellOptionen(s, bisher, klasse.value);
+      if (modell.value !== bisher) modell.value = "";
+      return;
+    }
+    const wahl = modell.parentElement.querySelector('select[id^="fz-"]');
+    const k = (s.modellKlassen || {})[modell.value];
+    if (wahl && k && wahl.value !== k && [...wahl.options].some((o) => o.value === k)) {
+      const auto = modell.value;
+      wahl.value = k;
+      modell.innerHTML = modellOptionen(s, auto, k);
+    }
   });
   const seasonKnopf = (s) => `${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Für die Season anmelden</button>`;
   // Eigenes Fahrzeug in einer Season und Wechsel
