@@ -177,7 +177,9 @@
   const namenListe = (liste, ichName) => liste.map((f, i) => `<li class="${f.name === ichName ? "ich" : ""}"><em>${i + 1}</em><span>${esc(f.name)}</span>${f.team ? `<small>${esc(f.team)}</small>` : ""}${f.gast ? '<small class="gast">Gast</small>' : ""}${f.fahrzeugklasse ? `<small>${esc(f.fahrzeugklasse)}</small>` : ""}</li>`).join("");
 
   // Trägt die Rennleitung bei einer Liga doch Zugangsdaten ein, werden sie auch angezeigt.
-  const zeigeZugang = (r) => r.zugangNoetig || !!r.server || !!r.passwort;
+  const zeigeZugang = (r) => r.zugangNoetig || !!r.server || !!r.passwort || !!r.passwortAb;
+  // Eingetragen, aber erst kurz vor dem Start sichtbar: dann steht da, ab wann
+  const passwortText = (r, sonst) => r.passwort || (r.passwortAb ? `Kommt 1 Std. vor dem Start (${uhr(r.passwortAb)})` : sonst);
 
   // Ablauf bis zum Start als Leuchten: grün erledigt, gelb Warteliste, dunkel noch offen
   function ablauf(r) {
@@ -194,7 +196,7 @@
   function hauptRennen(r) {
     const schluss = r.offen && r.anmeldungZu && !r.ich ? "" : r.offen ? `${r.anmeldungZu ? "Abmeldung" : "Anmeldung und Abmeldung"} bis ${datum(r.schluss)}, ${uhr(r.schluss)}` : r.status === "abgesagt" ? "" : "Änderungen jetzt bitte im Discord an die Rennleitung.";
     // Bei Community-Rennen trägt der Veranstalter die Zugangsdaten ein, nicht die Rennleitung.
-    const passwort = zeigeZugang(r) && r.ich && r.ich.status === "starter" ? r.passwort || (r.community ? "Kommt vom Veranstalter" : "Kommt im Discord") : "";
+    const passwort = zeigeZugang(r) && r.ich && r.ich.status === "starter" ? passwortText(r, r.community ? "Kommt vom Veranstalter" : "Kommt im Discord") : "";
     const konflikt = r.konflikt && r.konflikt.length ? `<p class="fb-konflikt">Überschneidung mit: ${esc(r.konflikt.join(", "))}. Melde dich bei einem der Rennen ab.</p>` : "";
     return `<article class="fb-haupt ${farbe(r.serieFarbe)}${r.serieTyp === "event" ? " ist-event" : ""}">
       <div class="fb-haupt-bild" ${motiv(rennBild(r))} aria-hidden="true"></div>
@@ -289,7 +291,7 @@
       </div>
       ${zeigeZugang(r) ? "" : '<p class="fb-klein">Du brauchst keine Zugangsdaten. Die Session findest du in iRacing bei unserer Liga.</p>'}
       <div class="fb-renntag-reihe${zeigeZugang(r) ? "" : " ohne-zugang"}">
-        ${zeigeZugang(r) ? `${zugang(r.community ? "Session" : "Server", r.server, r.community ? "Kommt vom Veranstalter" : "Folgt im Discord")}${zugang("Passwort", r.passwort, r.community ? "Kommt vom Veranstalter" : "Folgt im Discord")}` : ""}
+        ${zeigeZugang(r) ? `${zugang(r.community ? "Session" : "Server", r.server, r.community ? "Kommt vom Veranstalter" : "Folgt im Discord")}${zugang("Passwort", r.passwort, passwortText(r, r.community ? "Kommt vom Veranstalter" : "Folgt im Discord"))}` : ""}
         <dl class="fb-fakten">${fakt("Training", r.training)}${fakt("Qualifying", r.qualifying)}${fakt("Rennen", r.renndauer)}${fakt("Wetter", r.wetter)}</dl>
       </div>
       <ul class="fb-renntag-liste">${RENNTAG_LISTE.map(([k, t]) => `<li><label><input type="checkbox" data-haken="${k}" data-rennen="${esc(r.id)}"${haken[k] ? " checked" : ""}> ${esc(t)}</label></li>`).join("")}</ul>

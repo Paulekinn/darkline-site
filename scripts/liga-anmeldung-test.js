@@ -1196,7 +1196,10 @@ const tests = {
     const ein = (id, ms) => A.leseEintrag({ pathname: A.anmeldungPfad("c-abcd0001", id, "", `F${id}`), uploadedAt: iso(ms) });
     const serien = Object.fromEntries(kat.serien.map((s) => [s.id, s]));
     const [r1] = A.baueRennen(kat.rennen, [ein("1", 1), ein("2", 2), ein("3", 3)], { jetzt: Date.UTC(2030, 4, 1), schlussMinuten: 60, discordId: "2", serien });
-    assert.deepStrictEqual([r1.starter.length, r1.warteliste.length, r1.starter.some((f) => f.gast), r1.zugangNoetig, r1.passwort, r1.server], [2, 1, false, true, "geheim", "DSRS Test"]);
+    // Einen Monat vorher: Passwort eingetragen, aber noch nicht sichtbar
+    assert.deepStrictEqual([r1.starter.length, r1.warteliste.length, r1.starter.some((f) => f.gast), r1.zugangNoetig, r1.passwort, !!r1.passwortAb, r1.server], [2, 1, false, true, "", true, "DSRS Test"]);
+    const [kurzVor] = A.baueRennen(kat.rennen, [ein("1", 1), ein("2", 2), ein("3", 3)], { jetzt: Date.parse(frei.start) - 30 * 6e4, schlussMinuten: 60, discordId: "2", serien });
+    assert.deepStrictEqual([kurzVor.passwort, kurzVor.passwortAb], ["geheim", ""], "30 Minuten vor dem Start ist es sichtbar");
     const [r3] = A.baueRennen(kat.rennen, [ein("1", 1), ein("2", 2), ein("3", 3)], { jetzt: Date.UTC(2030, 4, 1), schlussMinuten: 60, discordId: "3", serien });
     assert.strictEqual(r3.passwort, "", "Auf der Warteliste gibt es kein Passwort");
     assert.strictEqual(C.idAusRennen("c-abcd0001"), "abcd0001");
@@ -2008,10 +2011,14 @@ const tests = {
   },
   "Passwort nur mit Startplatz": () => {
     const e = [eintrag("r1", "1", 100), eintrag("r1", "2", 200), eintrag("r1", "3", 300)];
-    const mitPasswort = (id) => A.baueRennen([{ ...RENNEN, passwort: "x" }], e, { ...OPT, discordId: id })[0].passwort;
-    assert.strictEqual(mitPasswort("1"), "x");
-    assert.strictEqual(mitPasswort("3"), "");
-    assert.strictEqual(mitPasswort("99"), "");
+    const mitPasswort = (id, jetzt = START - 30 * 6e4) => A.baueRennen([{ ...RENNEN, passwort: "x" }], e, { ...OPT, jetzt, discordId: id })[0];
+    assert.strictEqual(mitPasswort("1").passwort, "x");
+    assert.strictEqual(mitPasswort("3").passwort, "");
+    assert.strictEqual(mitPasswort("99").passwort, "");
+    // Erst ab 1 Stunde vor dem Start, vorher nur der Zeitpunkt (und den nur für Starter)
+    assert.deepStrictEqual([mitPasswort("1", START - 61 * 6e4).passwort, mitPasswort("1", START - 61 * 6e4).passwortAb], ["", new Date(START - 36e5).toISOString()]);
+    assert.strictEqual(mitPasswort("1", START - 60 * 6e4).passwort, "x", "Genau eine Stunde vorher sichtbar");
+    assert.strictEqual(mitPasswort("3", START - 864e5).passwortAb, "", "Warteliste erfährt nichts");
   },
   "Andere Fahrer sehen keine IDs": () => {
     assert.ok(!JSON.stringify(baue([eintrag("r1", "777888999", 100, "Anna")], { discordId: "1" })).includes("777888999"));

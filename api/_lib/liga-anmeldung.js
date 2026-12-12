@@ -119,7 +119,10 @@ function fahrzeugeVonSerie(serie) {
 }
 const fahrzeugeVon = (r, serie) => String((r && r.fahrzeuge) || "").trim() || fahrzeugeVonSerie(serie);
 
-// Bereitet die Rennen für den Fahrerbereich auf. Das Passwort sehen nur Fahrer mit Startplatz.
+// Das Passwort erscheint erst so lange vor dem Start, damit es nicht Tage vorher weitergegeben wird.
+const PASSWORT_VORLAUF = 60 * 60e3;
+
+// Bereitet die Rennen für den Fahrerbereich auf. Das Passwort sehen nur Fahrer mit Startplatz, und erst kurz vor dem Start.
 function baueRennen(kalender, eintraege, { jetzt, schlussMinuten, discordId, serien = {}, mitIds = false, auchVergangene = false, gastAnfragen = new Set() }) {
   const liste = kalender
     .map((r) => ({ ...r, startMs: berlinNachUtc(r.datum, r.startzeit) }))
@@ -167,7 +170,9 @@ function baueRennen(kalender, eintraege, { jetzt, schlussMinuten, discordId, ser
         training: r.training || "", qualifying: r.qualifying || "", renndauer: r.renndauer || "", wetter: r.wetter || "", server: r.server || "", briefing: r.briefing || "", streckenHinweise: r.streckenHinweise || null,
         starter: starter.map(oeffentlich), warteliste: warteliste.map(oeffentlich),
         ich: eigen ? { status: iS >= 0 ? "starter" : "warteliste", platz: iS >= 0 ? iS + 1 : wartePlatz(warteliste, eigen, kpVon(serie)), fahrzeugklasse: eigen.fahrzeugklasse, quelle: eigen.typ, ...(mitIds ? { discordId } : {}) } : null,
-        passwort: iS >= 0 && r.passwort ? r.passwort : "",
+        passwort: iS >= 0 && r.passwort && jetzt >= r.startMs - PASSWORT_VORLAUF ? r.passwort : "",
+        // Ist es schon eingetragen, aber noch nicht sichtbar, sagt der Fahrerbereich, ab wann
+        passwortAb: iS >= 0 && r.passwort && jetzt < r.startMs - PASSWORT_VORLAUF ? new Date(r.startMs - PASSWORT_VORLAUF).toISOString() : "",
       };
     });
   return liste.map((a) => {

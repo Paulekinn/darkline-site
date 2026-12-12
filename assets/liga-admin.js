@@ -933,7 +933,7 @@
             ${feld("Session-Name in iRacing", eingabe("server", w.server))}
             ${feld("Session-Passwort", eingabe("passwort", w.passwort, 'autocomplete="off"'))}
             ${feld("Briefing und Renninfos (Markdown)", `<textarea name="briefing" maxlength="10000">${esc(w.briefing)}</textarea>`, true)}
-          </div>`, "Session-Name und Passwort braucht es nur bei Events und Serien mit ein oder zwei Rennen, Ligen laufen über die iRacing-Liga. Das Passwort sehen nur Fahrer mit Startplatz, das Briefing nur angemeldete Fahrer.")}
+          </div>`, "Session-Name und Passwort braucht es nur bei Events und Serien mit ein oder zwei Rennen, Ligen laufen über die iRacing-Liga. Das Passwort sehen nur Fahrer mit Startplatz und erst ab 1 Stunde vor dem Start, ihr könnt es also schon vorher eintragen. Das Briefing sehen alle angemeldeten Fahrer.")}
         </div>
         <aside class="a-spalte">
           ${abschnittForm(4, "Strecke", `${feld("Strecke", eingabe("strecke", w.strecke, 'maxlength="80" list="a-strecken" id="r-strecke" autocomplete="off" placeholder="Name eintippen"'))}<div id="a-karte-vorschau">${kartenVorschau(karte)}</div>`, "Strecken aus der Bibliothek bringen ihre Streckenkarte und ihre Fahrerhinweise automatisch mit. Die Hinweise erscheinen unter dem Briefing.")}
