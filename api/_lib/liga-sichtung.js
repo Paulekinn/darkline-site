@@ -477,6 +477,20 @@ async function imTeam(name) {
   }
 }
 
+// Beitritt zum Garage-61-Team im Profil: g61Anfrage = Klick auf „Team beitreten“, g61Drin = zuletzt als Mitglied gesehen.
+// Eine Anfrage ist nur offen, solange der Fahrer danach noch nicht im Team war. Wer drin war und fehlt, ist ausgetreten.
+const g61Gemeldet = (p) => !!(p && p.g61Anfrage) && !(p.g61Drin && p.g61Drin >= p.g61Anfrage);
+function g61Status(p, drin) {
+  if (drin === true) return "team";
+  if (g61Gemeldet(p)) return "gemeldet";
+  if (drin === null) return "unbekannt";
+  return p && p.g61Drin ? "ausgetreten" : "";
+}
+// Ist der Fahrer im Team, merkt sich das Profil das einmal (und neu nach einer späteren Anfrage).
+const g61DrinNoetig = (p) => !!p && !(p.g61Drin && (!p.g61Anfrage || p.g61Drin >= p.g61Anfrage));
+const g61DrinMerken = (profilPfad, jetzt = new Date().toISOString()) =>
+  D.jsonAendern(profilPfad, (a) => (g61DrinNoetig(a) ? { ...a, g61Drin: jetzt } : undefined));
+
 // Für den Hinweis im Fahrerbereich: Wie viele Strecken dieser Fahrer in einer laufenden Sichtung noch abgeben kann. Liest nur die eigene Datei.
 async function offeneStrecken(serie, discordId, jetzt = Date.now()) {
   if (!laeuft(serie, jetzt)) return 0;
@@ -521,4 +535,4 @@ function einladungText(serie, modell) {
   ].filter((z, i, a) => z !== "" || (a[i - 1] !== "" && i > 0)).join("\n");
 }
 
-module.exports = { hinweisTexte, rundenDiagnose, teamAnfrageMerken, teamAnfrageKarte, teamBeitrittKarte, imTeam,offeneStrecken, standZusammen, einladungText, steckbriefZeilen, seasonFahrer, adminStand, fahrerStand, abgebenAusGarage, fortschritt, WURZEL, teamSlug, teamLink, zeitraum, laeuft, vorbei, streckeVon, sauber, bedingungenOk, besterVersuch, namensKern, g61Name, zuordner, auswerten, vorschlag, lesenAlle, abgeben, zuruecksetzen, derSerieLoeschen, eventsLaden, teamMitglieder, g61Fehlertext };
+module.exports = { g61Gemeldet, g61Status, g61DrinNoetig, g61DrinMerken, hinweisTexte, rundenDiagnose, teamAnfrageMerken, teamAnfrageKarte, teamBeitrittKarte, imTeam,offeneStrecken, standZusammen, einladungText, steckbriefZeilen, seasonFahrer, adminStand, fahrerStand, abgebenAusGarage, fortschritt, WURZEL, teamSlug, teamLink, zeitraum, laeuft, vorbei, streckeVon, sauber, bedingungenOk, besterVersuch, namensKern, g61Name, zuordner, auswerten, vorschlag, lesenAlle, abgeben, zuruecksetzen, derSerieLoeschen, eventsLaden, teamMitglieder, g61Fehlertext };

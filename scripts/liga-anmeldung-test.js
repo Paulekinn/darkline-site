@@ -591,6 +591,20 @@ const tests = {
       assert.strictEqual(await F.lesen("gt3", "11"), null);
     } finally { a.ende(); }
   },
+  "Garage 61: Austritt nach Beitritt ist keine offene Anfrage": () => {
+    const S = require("../api/_lib/liga-sichtung");
+    const anfrage = "2026-12-01T10:00:00.000Z", drin = "2026-12-02T10:00:00.000Z", spaeter = "2026-12-05T10:00:00.000Z";
+    assert.strictEqual(S.g61Status({ g61Anfrage: anfrage }, false), "gemeldet", "Angefragt, noch nie im Team");
+    assert.strictEqual(S.g61Status({ g61Anfrage: anfrage }, true), "team");
+    assert.strictEqual(S.g61Status({ g61Anfrage: anfrage, g61Drin: drin }, false), "ausgetreten", "War drin, ist raus");
+    assert.strictEqual(S.g61Status({ g61Drin: drin }, false), "ausgetreten");
+    assert.strictEqual(S.g61Status({ g61Anfrage: spaeter, g61Drin: drin }, false), "gemeldet", "Nach dem Austritt neu angefragt");
+    assert.strictEqual(S.g61Status({}, false), "");
+    assert.strictEqual(S.g61Status({ g61Anfrage: anfrage }, null), "gemeldet", "Garage 61 antwortet nicht, Anfrage bleibt sichtbar");
+    assert.strictEqual(S.g61Status({}, null), "unbekannt");
+    // Vermerkt wird nur, wenn noch nichts da ist oder eine neuere Anfrage vorliegt
+    assert.deepStrictEqual([S.g61DrinNoetig({}), S.g61DrinNoetig({ g61Drin: drin }), S.g61DrinNoetig({ g61Drin: drin, g61Anfrage: spaeter }), S.g61DrinNoetig(null)], [true, false, true, false]);
+  },
   "Sichtung: Season wählt iRating oder Sichtung, Pace-Grenzen werden geprüft": () => {
     const basis = { name: "GT3", rennenGesamt: 8, gewerteteRennen: 8, punkte: "25 18", punkteDanach: 0, bonusPole: 0, bonusSchnellsteRunde: 0, mindestRundenProzent: 75, anmeldeschlussMinuten: 60, klassen: [{ name: "Pro", min: 2500, max: "" }, { name: "Pro-Am", min: 1500, max: 2499 }, { name: "Am", min: 0, max: 1499 }] };
     assert.deepStrictEqual(D.pruefeSerie(basis).einstufungArt, "irating");

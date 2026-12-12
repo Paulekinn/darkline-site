@@ -105,6 +105,8 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     Sperren.lesen(s.id).catch(() => null),
   ]);
   const meinTeam = Teams.teamVon(teams, s.id);
+  // Im Garage-61-Team: einmal im Profil vermerken, damit ein späterer Austritt nicht wie eine offene Anfrage aussieht
+  if (imTeam === true && Sichtung.g61DrinNoetig(profil)) await Sichtung.g61DrinMerken(A.profilPfad(s.id)).catch(() => {});
   // Rennliste mit Community-Rennen. Intern mit Discord-IDs gebaut, damit Teamrennen das Teamkürzel zeigen können, ausgeliefert ohne.
   const katMit = mitCommunity(kat, community);
   const nachAntrag = new Map(community.map((a) => [Community.rennenId(a), a]));
@@ -125,7 +127,7 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     sperre: sperre ? { grund: sperre.grund, bis: sperre.bis || "", text: Sperren.hinweisText(sperre) } : null,
     kalender: `/liga-kalender/${kalenderSchluessel(s.id)}`,
     fahrer: { name: s.name, profil, pid, oeffentlich, nummerWunsch: (wunsch || {}).nach || null },
-    g61: { link: Sichtung.teamLink(), imTeam, gemeldet: !!(profil && profil.g61Anfrage) },
+    g61: { link: Sichtung.teamLink(), imTeam, gemeldet: Sichtung.g61Gemeldet(profil) },
     // Liga-Team: das eigene (als Teamchef mit Verwaltung), offene Anfragen und alle Teams zum Anfragen
     team: meinTeam ? Teams.eigeneSicht(meinTeam, s.id, oeffentlich && pid ? { [pid]: oeffentlich } : {}) : null,
     teamAnfragen: teams.filter((t) => (t.anfragen || []).some((a) => a.discordId === s.id)).map((t) => t.id),
@@ -332,7 +334,7 @@ async function profilSpeichern(s, bisher, eingaben) {
   const neu = wunsch ? await P.wunschSetzen(s, grunddaten.iracingName, bisher.nummer, wunsch) : false;
   const felder = { ...grunddaten, ...extras, discordId: s.id, gespeichert: new Date().toISOString() };
   // Discord-Stand und Nummernentscheid kommen aus dem aktuellen Profil, sie schreiben der Abgleich und die Rennleitung.
-  const mitStand = (p) => ({ ...felder, ...(p && p.discord ? { discord: p.discord } : {}), ...(p && p.nummerEntscheid ? { nummerEntscheid: p.nummerEntscheid } : {}), ...(p && p.g61Anfrage ? { g61Anfrage: p.g61Anfrage } : {}) });
+  const mitStand = (p) => ({ ...felder, ...(p && p.discord ? { discord: p.discord } : {}), ...(p && p.nummerEntscheid ? { nummerEntscheid: p.nummerEntscheid } : {}), ...(p && p.g61Anfrage ? { g61Anfrage: p.g61Anfrage } : {}), ...(p && p.g61Drin ? { g61Drin: p.g61Drin } : {}) });
   await P.speichern(s, mitStand(bisher), extras).catch(async (e) => {
     if (neu) await P.wunschLoeschen(s.id).catch(() => {});
     throw e;
@@ -404,10 +406,10 @@ module.exports = async (req, res) => {
   // Klick auf „Team beitreten“ im Profil: einmal je Fahrer eine Meldung an die Rennleitung, auch ohne Season.
   if (body.aktion === "g61-team") {
     if (!profil) return res.status(200).json({ ok: false });
-    if (!profil.g61Anfrage && (await Sichtung.imTeam(profil.iracingName)) !== true) {
+    if (!Sichtung.g61Gemeldet(profil) && (await Sichtung.imTeam(profil.iracingName)) !== true) {
       let neu = false;
       await D.jsonAendern(A.profilPfad(s.id), (aktuell) => {
-        if (!aktuell || aktuell.g61Anfrage) return undefined;
+        if (!aktuell || Sichtung.g61Gemeldet(aktuell)) return undefined;
         neu = true;
         return { ...aktuell, g61Anfrage: new Date().toISOString() };
       });

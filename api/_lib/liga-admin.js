@@ -127,7 +127,9 @@ async function alleFahrer(kat) {
   ]);
   const serienName = new Map(kat.serien.map((x) => [x.id, x]));
   const imTeam = (name) => (mitglieder ? mitglieder.some((m) => Sichtung.namensKern(m.name) === Sichtung.namensKern(name)) : null);
-  return profile.map(([pfad, text]) => {
+  // Wer jetzt im Team ist, wird im Profil vermerkt. So erkennt die Liste später einen Austritt statt „wartet“.
+  const merken = [];
+  const liste = profile.map(([pfad, text]) => {
     const m = /^liga\/fahrer\/(\d{5,25})\.json$/.exec(pfad);
     let p = null;
     try { p = m ? JSON.parse(text) : null; } catch (e) { p = null; }
@@ -142,13 +144,20 @@ async function alleFahrer(kat) {
       discordId, pid, name: p.iracingName || "", custId: p.custId || "", irating: p.irating ?? null, nummer: p.nummer ?? "", land: p.land || "", team: p.team || "",
       bild: (pid && oeffentlich[pid] && oeffentlich[pid].bild) || "", gespeichert: p.gespeichert || "",
       uebersicht: typeof p.uebersicht === "boolean" ? p.uebersicht : null,
-      g61: imTeam(p.iracingName) === true ? "team" : p.g61Anfrage ? "gemeldet" : imTeam(p.iracingName) === null ? "unbekannt" : "",
+      g61: (() => {
+        const drin = imTeam(p.iracingName);
+        if (drin === true && Sichtung.g61DrinNoetig(p)) merken.push(Sichtung.g61DrinMerken(pfad).catch(() => {}));
+        return Sichtung.g61Status(p, drin);
+      })(),
+      g61Anfrage: Sichtung.g61Gemeldet(p) ? p.g61Anfrage : "",
       discord: { rolle: !!dc.i, fahrerRolle: !!dc.f, name: dc.n || "" },
       nummerWunsch: (wuensche.find((w) => w.discordId === discordId) || {}).nach || null,
       gesperrt: sperren.has(discordId),
       serien,
     };
   }).filter(Boolean).sort((a, b) => (Number(a.nummer) || 1000) - (Number(b.nummer) || 1000) || a.name.localeCompare(b.name, "de"));
+  await Promise.all(merken);
+  return liste;
 }
 
 // Prüft, ob dieser Nutzer über den Report entscheiden darf.
@@ -210,6 +219,7 @@ async function protokollText(b, kat) {
     "ergebnis-veroeffentlichen": () => `Ergebnis veröffentlicht in ${serie(b.serie)}`,
     "ergebnis-loeschen": () => `Ergebnis gelöscht in ${serie(b.serie)}`,
     "strafe-hinzufuegen": () => `Strafe eingetragen in ${serie(b.serie)}: ${b.art === "zeit" ? `${b.sekunden} Sekunden Zeitstrafe` : b.art === "dsq" ? "Disqualifikation" : `${b.punkte} Strafpunkte`}${b.name ? `, ${b.name}` : ""}`,
+    "g61-anfrage-erledigt": () => `Garage-61-Anfrage als erledigt markiert: ${b.name || b.discordId}`,
     "fahrer-sperren": () => `Fahrer gesperrt: ${b.name || b.discordId}, ${b.bis ? `bis ${String(b.bis).split("-").reverse().join(".")}` : "bis auf Weiteres"}`,
     "fahrer-entsperren": () => `Sperre aufgehoben: ${b.name || b.discordId}`,
     "fahrer-loeschen": () => `Fahrerprofil gelöscht: ${b.name || b.discordId}`,
@@ -1056,6 +1066,16 @@ const aktionen = {
     return {};
   },
   // Sperre für neue Anmeldungen. Bestehende Anmeldungen bleiben, die Rennleitung nimmt den Fahrer bei Bedarf selbst heraus.
+  // Offene Garage-61-Anfrage von Hand schließen, etwa wenn ein früheres Mitglied wieder ausgetreten ist
+  async "g61-anfrage-erledigt"(b) {
+    const discordId = D.brauchtId(String(b.discordId || ""));
+    await D.jsonAendern(A.profilPfad(discordId), (p) => {
+      if (!p || !p.g61Anfrage) return undefined;
+      const { g61Anfrage, ...rest } = p;
+      return rest;
+    });
+    return {};
+  },
   async "fahrer-sperren"(b, kat, s) {
     const discordId = D.brauchtId(String(b.discordId || ""));
     const sperre = await Sperren.setzen(discordId, b, s && s.name);

@@ -1421,7 +1421,9 @@
     const bild = f.bild && f.pid ? `<img class="a-avatar" src="${esc(window.LigaKarte.avatarVon(f.pid, f.bild))}" alt="" width="34" height="34" loading="lazy">` : `<span class="a-avatar leer" aria-hidden="true">${esc(String(f.name).trim().charAt(0).toUpperCase())}</span>`;
     const serien = aktiveSerien(f).map((s) => `<span class="a-chip ${s.typ === "event" ? "" : "hell"}">${esc(s.name)}</span>`).join(" ") || '<span class="a-chip">Keine</span>';
     const uebersicht = f.uebersicht === true ? '<span class="a-chip gruen">Sichtbar</span>' : f.uebersicht === false ? '<span class="a-chip">Nein</span>' : '<span class="a-chip gelb">Nicht gefragt</span>';
-    const g61 = { team: '<span class="a-chip gruen">Im Team</span>', gemeldet: '<span class="a-chip gelb">Wartet auf Freigabe</span>', unbekannt: '<span class="a-chip">?</span>' }[f.g61] || '<span class="a-chip">–</span>';
+    // Eine offene Anfrage lässt sich von Hand schließen, etwa nach einer Ablehnung oder wenn jemand nie beigetreten ist
+    const erledigtKnopf = f.g61 === "gemeldet" && !istSteward() ? ` <button type="button" class="a-knopf zweit klein" data-g61-erledigt="${esc(f.discordId)}" data-name="${esc(f.name)}" title="Anfrage schließen, Status zurücksetzen">Erledigt</button>` : "";
+    const g61 = ({ team: '<span class="a-chip gruen">Im Team</span>', gemeldet: `<span class="a-chip gelb"${f.g61Anfrage ? ` title="Angefragt am ${esc(datumKurz(f.g61Anfrage))}"` : ""}>Wartet auf Freigabe</span>`, ausgetreten: '<span class="a-chip" title="War im Team, ist jetzt nicht mehr drin">Ausgetreten</span>', unbekannt: '<span class="a-chip">?</span>' }[f.g61] || '<span class="a-chip">–</span>') + erledigtKnopf;
     const discord = f.discord.rolle ? `<span class="a-chip gruen" title="${esc(f.discord.name ? `Servername: ${f.discord.name}` : "Servername noch nicht gesetzt")}">${f.discord.fahrerRolle ? "Fahrer" : "Interessent"}${f.discord.name ? " · Name" : ""}</span>` : '<span class="a-chip gelb">Offen</span>';
     return `<tr data-suche="${esc(`${f.name} ${f.custId} ${f.team || ""} ${f.nummer || ""} ${f.serien.map((s) => s.name).join(" ")}`.toLowerCase())}">
       <td><div class="a-fahrer">${bild}<div>${akteName(f.name, f.custId, f.discordId, `<b>${f.nummer ? `<span class="a-nr">#${esc(f.nummer)}</span> ` : ""}${window.LigaKarte.flagge(f.land)}${esc(f.name)}</b>`)}${f.team ? `<small>${esc(f.team)}</small>` : ""}${f.nummerWunsch ? `<small>Nummernwunsch #${esc(f.nummerWunsch)}</small>` : ""}${f.gesperrt ? ' <span class="a-chip rot">Gesperrt</span>' : ""}</div></div></td>
@@ -2084,6 +2086,12 @@
       return aktion({ aktion: "rennen-verschieben", id: b.dataset.rennenSchieben, tage: Number(eingabe), folgende }, folgende ? "Rennen verschoben, die folgenden Termine sind mitgewandert." : "Rennen verschoben.");
     }
     if (b.dataset.rennenKopie) return aktion({ aktion: "rennen-duplizieren", id: b.dataset.rennenKopie }, "Rennen dupliziert, eine Woche später. Bitte Titel und Termin prüfen.");
+    if (b.dataset.g61Erledigt) {
+      if (!window.confirm(`Garage-61-Anfrage von ${b.dataset.name} schließen? Der Status steht dann nicht mehr auf „Wartet auf Freigabe“.`)) return;
+      const ok = await aktion({ aktion: "g61-anfrage-erledigt", discordId: b.dataset.g61Erledigt, name: b.dataset.name }, "Anfrage geschlossen.");
+      if (ok) { alleFahrer = null; zeichne(); }
+      return;
+    }
     if (b.dataset.passwortAlle) {
       const passwort = window.prompt("Session-Passwort für alle kommenden Rennen dieser Serie. Leer lassen löscht es.");
       if (passwort === null) return;
