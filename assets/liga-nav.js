@@ -17,7 +17,7 @@
   function menue(titel, liste, event) {
     if (!liste.length) return "";
     const aktiv = liste.find((s) => s.id === aktuelleSerie);
-    const punkte = liste.map((s) => `<a href="/liga?serie=${encodeURIComponent(s.id)}" class="liga-nav-serie s-${FARBEN.includes(s.farbe) ? s.farbe : "rot"}${event ? " liga-nav-event" : ""}"${s.id === aktuelleSerie ? ' aria-current="page"' : ""}><span>${esc(s.name)}</span><small>${esc(STATUS[s.status] || "")}</small></a>`).join("");
+    const punkte = liste.map((s) => `<a href="/liga?serie=${encodeURIComponent(s.id)}" class="liga-nav-serie s-${FARBEN.includes(s.farbe) ? s.farbe : "rot"}${event ? " liga-nav-event" : ""}"${s.id === aktuelleSerie ? ' aria-current="page"' : ""}><span>${esc(s.name)}</span><small class="st-${s.status === "anmeldung" && s.anmeldungOffen === false ? "zu" : esc(s.status)}">${esc(s.status === "anmeldung" && s.anmeldungOffen === false ? "Anmeldung geschlossen" : STATUS[s.status] || "")}</small></a>`).join("");
     return `<details class="liga-nav-menue${aktiv ? " aktiv" : ""}${event ? " event" : ""}"><summary>${esc(titel)}${aktiv ? `<b>${esc(aktiv.name)}</b>` : `<em>${liste.length}</em>`}</summary><div class="liga-nav-liste">${punkte}</div></details>`;
   }
 

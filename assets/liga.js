@@ -383,6 +383,7 @@
   let fahrerProfile = {};
   // Anmeldezahlen je Serie ({ gesamt, klassen }), sichtbar ab ANMELDUNG_AB Fahrern.
   let anmeldeZahlen = {};
+  let fahrerGesamt = 0; // verschiedene gemeldete Fahrer über alle aktiven Serien, jeder nur einmal
   let mitErgebnis = null; // Seasons mit eingelesenem Ergebnis, null = Angabe fehlt
   const ANMELDUNG_AB = 1;
   const angemeldetText = (id, mitKlassen) => {
@@ -664,6 +665,11 @@
     const inhalt = k.length > 3 ? `${k.map(punkt).join("")}Multiclass` : k.map((x) => `<span>${punkt(x)}${esc(x)}</span>`).join('<span class="liga-pill-trenner" aria-hidden="true">·</span>');
     return `<span class="liga-pill liga-pill-klasse" title="${esc(k.join(", "))}">${inhalt}</span>`;
   };
+  // Status mit fester Farbe statt der Season-Farbe: grün offen, rot läuft, gelb geschlossen, blau geplant, grau beendet (wie auf der Season-Seite)
+  const statusPill = (s) => {
+    const [text, art] = s.status === "anmeldung" && s.anmeldungOffen === false ? ["Anmeldung geschlossen", "zu"] : [STATUS[s.status] || "", { anmeldung: "offen", laeuft: "laeuft", geplant: "geplant" }[s.status] || "beendet"];
+    return text ? `<span class="liga-status-chip klein s-${art}">${esc(text)}</span>` : "";
+  };
   const artBadge = (typ, klein) => `<span class="liga-art ${typ === "event" ? "event" : "liga"}${klein ? " klein" : ""}">${typ === "event" ? "Event" : "Liga"}</span>`;
   const heute = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   const terminText = (r) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(r.datum || ""); return `${m ? `${m[3]}.${m[2]}.` : ""}${r.startzeit ? ` · ${r.startzeit}` : ""}`; };
@@ -730,7 +736,7 @@
       ${streamBand(s)}
       <div class="liga-poster-bild" style="background-image:url('${esc(kartenBild(s))}')" aria-hidden="true"></div>
       <div class="liga-poster-inhalt">
-        <div class="liga-poster-kopf">${katBadge(s.kategorie)}${fahrzeugChip(s)}${privatPill(s)}<span class="liga-pill farbig">${esc(s.status === "anmeldung" && s.anmeldungOffen === false ? "Anmeldung geschlossen" : STATUS[s.status] || "")}</span></div>
+        <div class="liga-poster-kopf">${katBadge(s.kategorie)}${fahrzeugChip(s)}${privatPill(s)}${statusPill(s)}</div>
         <h3><a href="${serienLink(s)}">${esc(s.name)}</a></h3>
         ${s.beschreibung ? `<p>${esc(s.beschreibung)}</p>` : ""}
         <div class="liga-poster-klassen">${klassen}</div>
@@ -971,14 +977,12 @@
     // Nur Zahlen über null zeigen, sonst wirkt die Liga zwischen den Saisons leer.
     const inPlanung = aktiv.length - imBetrieb(aktiv);
     const klassenMax = Math.max(0, ...aktiv.filter((s) => !s.ohneKlassen).map((s) => (s.klassen || []).length));
-    // Anmeldungen in laufenden Serien und Events: wer in zwei Serien fährt, zählt zweimal, deshalb „Anmeldungen“ statt „Fahrer“
-    const gemeldetGesamt = aktiv.reduce((n, s) => n + ((anmeldeZahlen[s.id] || {}).gesamt || 0), 0);
     const fakten = [
       [imBetrieb(aktiv), imBetrieb(aktiv) === 1 ? "Aktive Serie" : "Aktive Serien"],
       [inPlanung, inPlanung === 1 ? "Serie in Planung" : "Serien in Planung"],
       [termine.length, termine.length === 1 ? "Geplantes Rennen" : "Geplante Rennen"],
       [klassenMax, "iRating-Klassen"],
-      [gemeldetGesamt >= ANMELDUNG_AB ? gemeldetGesamt : 0, gemeldetGesamt === 1 ? "Anmeldung" : "Anmeldungen"],
+      [fahrerGesamt, fahrerGesamt === 1 ? "Gemeldeter Fahrer" : "Gemeldete Fahrer"],
     ].filter(([n]) => n > 0);
     $("liga-fortschritt").innerHTML = fakten.length ? `<div class="liga-fakten">${fakten.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("")}</div>` : "";
     hochzaehlen($("liga-fortschritt").querySelectorAll(".liga-fakten b"));
@@ -1127,6 +1131,7 @@
     if ($("liga-vorschau")) $("liga-vorschau").hidden = !!kennung || !!(fahrer && fahrer.angemeldet);
     fahrerProfile = (daten && daten.fahrerprofile) || {};
     anmeldeZahlen = (daten && daten.angemeldet) || {};
+    fahrerGesamt = (daten && daten.fahrerGesamt) || 0;
     mitErgebnis = daten && Array.isArray(daten.mitErgebnis) ? daten.mitErgebnis : null;
     const serien = (daten && daten.serien) || [];
     const rennen = (daten && daten.rennen) || [];

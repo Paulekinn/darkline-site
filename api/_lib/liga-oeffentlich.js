@@ -18,11 +18,15 @@ async function anmeldezahlen(serien, rennen) {
   const typ = new Map(serien.map((s) => [s.id, s.typ]));
   mitglieder.forEach((e) => { if (typ.get(e.serieId) && typ.get(e.serieId) !== "event") zaehle(e.serieId, e); });
   anmeldungen.forEach((e) => { const sid = serieVon.get(e.rennenId); if (typ.get(sid) === "event" && !ab.has(`${e.rennenId}/${e.discordId}`)) zaehle(sid, e); });
-  return Object.fromEntries([...je].map(([id, fahrer]) => {
+  const zahlen = Object.fromEntries([...je].map(([id, fahrer]) => {
     const klassen = {};
     for (const k of fahrer.values()) if (k) klassen[k] = (klassen[k] || 0) + 1;
     return [id, { gesamt: fahrer.size, klassen, belegung: A.klassenBelegung(serien.find((s) => s.id === id), klassen) }];
   }));
+  // Verschiedene Fahrer über alle nicht beendeten Seasons und Events: Wer in zwei Serien fährt, zählt einmal.
+  const offen = new Set(serien.filter((s) => s.status !== "beendet").map((s) => s.id));
+  const fahrerGesamt = new Set([...je].filter(([id]) => offen.has(id)).flatMap(([, fahrer]) => [...fahrer.keys()])).size;
+  return { zahlen, fahrerGesamt };
 }
 
 module.exports = async (req, res) => {
@@ -30,7 +34,9 @@ module.exports = async (req, res) => {
   const { serien, rennen, einstellungen } = await D.katalog(false);
   const antwort = { serien, rennen: rennen.map(D.oeffentlichesRennen), kopfbildVersion: einstellungen.kopfbildVersion || 0 };
   // Ein Fehler beim Zählen blendet nur die Zahlen aus.
-  antwort.angemeldet = await anmeldezahlen(serien, rennen).catch((e) => { console.warn("Anmeldezahlen:", e.message); return {}; });
+  const zaehlung = await anmeldezahlen(serien, rennen).catch((e) => { console.warn("Anmeldezahlen:", e.message); return { zahlen: {}, fahrerGesamt: 0 }; });
+  antwort.angemeldet = zaehlung.zahlen;
+  antwort.fahrerGesamt = zaehlung.fahrerGesamt;
   // Seasons mit mindestens einem eingelesenen Ergebnis: Dort heißt der Knopf auf der Übersicht „Tabelle“, sonst „Details“.
   antwort.mitErgebnis = await blobList("liga/daten/ergebnisse/").then((l) => [...new Set(l.map((x) => String(x.pathname).split("/")[3]).filter(Boolean))]).catch((e) => { console.warn("Ergebnisliste:", e.message); return null; });
   // Kommende Community-Rennen für die Übersicht. Ein Fehler hier blendet nur den Abschnitt aus.

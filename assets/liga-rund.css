@@ -69,6 +69,16 @@
 .liga-status-chip.s-anfrage{--st:var(--liga-gelb)}
 .liga-status-chip.s-geplant{--st:var(--liga-blau)}
 .liga-status-chip.s-laeuft{--st:var(--liga-rot)}
+.liga-status-chip.s-zu{--st:var(--liga-gelb)}
+.liga-status-chip.s-beendet{opacity:.75}
+/* Kleine Fassung im Kopf der Karten */
+.liga-status-chip.klein{gap:6px;padding:3px 9px;border-radius:var(--r-chip);font-size:.74rem;background:color-mix(in srgb,var(--st) 18%,#07090a)}
+.liga-status-chip.klein::before{width:6px;height:6px}
+/* Liga-Menü: Status in derselben Farbe */
+.bar nav.liga-nav .liga-nav-liste a small.st-anmeldung{color:var(--liga-gruen)}
+.bar nav.liga-nav .liga-nav-liste a small.st-laeuft{color:var(--liga-rot)}
+.bar nav.liga-nav .liga-nav-liste a small.st-zu{color:var(--liga-gelb)}
+.bar nav.liga-nav .liga-nav-liste a small.st-geplant{color:var(--liga-blau)}
 .liga-status-chip.s-laeuft::before{animation:liga-status-puls 2s ease-in-out infinite}
 @keyframes liga-status-puls{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--st) 55%,transparent)}50%{box-shadow:0 0 0 5px transparent}}
 @media (prefers-reduced-motion:reduce){.liga-status-chip::before{animation:none!important}}
