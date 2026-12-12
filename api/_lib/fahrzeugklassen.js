@@ -3,7 +3,8 @@
 const KLASSEN = [
   ["GT3", (n) => /\bGT3\b/i.test(n) && !/\bCup\b/i.test(n)],
   ["GT4", (n) => /\bGT4\b/i.test(n)],
-  ["GTP", (n) => /\bGTP\b|Hybrid V8|\b963\b|\b499P\b|ARX-06|V-Series\.R/i.test(n)],
+  // GTP: heutige Hypercars (LMDh und LMH). Der Nissan GTP ZX-T ist ein IMSA-Klassiker und gehört nicht dazu.
+  ["GTP", (n) => /\bGTP\b|Hybrid V8|\b963\b|\b499P\b|ARX-06|V-Series\.R|Valkyrie/i.test(n) && !/ZX-?T/i.test(n)],
   ["LMP2", (n) => /\bLMP2\b|\bP217\b/i.test(n)],
   ["LMP3", (n) => /\bLMP3\b|\bP320\b/i.test(n)],
   ["TCR", (n) => /\bTCR\b/i.test(n)],
