@@ -21,7 +21,7 @@
     return `<details class="liga-nav-menue${aktiv ? " aktiv" : ""}${event ? " event" : ""}"><summary>${esc(titel)}${aktiv ? `<b>${esc(aktiv.name)}</b>` : `<em>${liste.length}</em>`}</summary><div class="liga-nav-liste">${punkte}</div></details>`;
   }
 
-  function zeichne(serien, rennleitung, angemeldet) {
+  function zeichne(serien, rennleitung, angemeldet, cockpitDrin) {
     // Laufende Serien immer, eine beendete nur, solange man sie gerade ansieht
     const sichtbar = serien.filter((s) => s.status !== "beendet" || s.id === aktuelleSerie);
     nav.innerHTML = `<div class="wrap">
@@ -33,7 +33,7 @@
       ${menue("Events", sichtbar.filter((s) => s.typ === "event"), true)}
     </div>`;
     konto.innerHTML = `${eintrag("/fahrerbereich", "Fahrerbereich", pfad === "/fahrerbereich", "haupt")}
-      ${rennleitung ? eintrag("/liga-admin", "Rennleitung", false, "leitung") : ""}
+      ${rennleitung ? eintrag(cockpitDrin ? "/liga-admin" : "/api/discord-login?ziel=liga-admin", "Rennleitung", false, "leitung") : ""}
       ${angemeldet ? '<button type="button" id="liga-logout">Ausloggen</button>' : ""}`;
   }
 
@@ -51,7 +51,9 @@
   konto.addEventListener("click", async (e) => {
     if (!e.target.closest("#liga-logout")) return;
     e.target.disabled = true;
-    await fetch("api/liga?r=fahrer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: "logout" }) }).catch(() => null);
+    // Beide Logins beenden: Fahrerbereich und Cockpit haben je ein eigenes Cookie
+    const raus = (r) => fetch(`api/liga?r=${r}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: "logout" }) }).catch(() => null);
+    await Promise.all([raus("fahrer"), raus("admin")]);
     location.reload();
   });
 
@@ -87,7 +89,9 @@
   zeichne([], false, false);
   Promise.all([lade("api/liga?r=oeffentlich"), lade("api/liga?r=admin&nur=status"), lade("api/liga?r=fahrer&nur=status")]).then(([daten, admin, fahrer]) => {
     // Rennleitung zeigen, wenn dort schon angemeldet oder die Discord-Rolle beim Fahrer-Login erkannt wurde.
-    zeichne((daten && daten.serien) || [], !!(admin && admin.angemeldet) || !!(fahrer && fahrer.leitung), !!(fahrer && fahrer.angemeldet));
+    // Ohne Cockpit-Login führt der Link direkt zur Discord-Anmeldung der Rennleitung, die Rolle wird dort frisch geprüft.
+    const cockpitDrin = !!(admin && admin.angemeldet);
+    zeichne((daten && daten.serien) || [], cockpitDrin || !!(fahrer && fahrer.leitung), !!(fahrer && fahrer.angemeldet) || cockpitDrin, cockpitDrin);
     streamStreifen(daten);
   });
 })();

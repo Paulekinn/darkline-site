@@ -1970,7 +1970,11 @@
   app.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.id === "a-logout") { await sende({ aktion: "logout" }); d = { angemeldet: false }; return zeichne(); }
+    if (b.id === "a-logout") {
+      // Auch den Fahrer-Login beenden, damit nach dem Abmelden niemand mehr angemeldet ist (geteilte Rechner)
+      await Promise.all([sende({ aktion: "logout" }), fetch("api/liga?r=fahrer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: "logout" }) }).catch(() => null)]);
+      d = { angemeldet: false }; return zeichne();
+    }
     if (b.dataset.g61Test) {
       b.disabled = true;
       b.textContent = "Teste Garage 61 …";
