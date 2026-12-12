@@ -653,6 +653,14 @@
   // Private Season: Teilnahme nur nach Freigabe durch die Rennleitung
   const privatPill = (s) => (s.aufAnfrage ? '<span class="liga-pill liga-pill-privat" title="Teilnahme nur nach Freigabe durch die Rennleitung"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z"/></svg>Privat · Auf Anfrage</span>' : "");
   const katBadge = (kategorie, klein) => window.LigaKarte.kategorieBadge(kategorie, klein);
+  // Fahrzeugklassen der Season als ein Chip: bis drei Klassen ausgeschrieben, darüber „Multiclass“.
+  const fahrzeugChip = (s) => {
+    const k = s.fahrzeugklassen || [];
+    const kategorie = (window.LigaKarte.KATEGORIEN[s.kategorie] || "Sports Car").toLowerCase();
+    // Heißt die einzige Klasse wie die Kategorie (z. B. „Formula“), sagt der Chip nichts Neues.
+    if (!k.length || (k.length === 1 && k[0].toLowerCase() === kategorie)) return "";
+    return `<span class="liga-pill liga-pill-klasse" title="${esc(k.join(", "))}">${esc(k.length > 3 ? "Multiclass" : k.join(" · "))}</span>`;
+  };
   const artBadge = (typ, klein) => `<span class="liga-art ${typ === "event" ? "event" : "liga"}${klein ? " klein" : ""}">${typ === "event" ? "Event" : "Liga"}</span>`;
   const heute = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   const terminText = (r) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(r.datum || ""); return `${m ? `${m[3]}.${m[2]}.` : ""}${r.startzeit ? ` · ${r.startzeit}` : ""}`; };
@@ -712,14 +720,14 @@
   const hatErgebnis = (s) => (mitErgebnis ? mitErgebnis.includes(s.id) : s.status === "laeuft" || s.status === "beendet");
   function serienKarte(s, rennen) {
     const naechstes = offeneRennen(rennen.filter((r) => r.serie === s.id))[0];
-    // Ohne iRating-Klassen zeigen die Chips die Fahrzeugklassen, sofern welche eingetragen sind.
-    const klassen = s.ohneKlassen ? (s.fahrzeugklassen || []).map((k) => `<span class="liga-klassenchip" style="--k:${window.LigaKarte.fahrzeugFarbe(k)}">${esc(k)}</span>`).join("") : (s.klassen || []).map((k) => `<span class="liga-klassenchip ${farbe(k)}">${esc(k.name)}</span>`).join("");
+    // Die Fahrzeugklassen stehen als Chip im Kopf, darunter nur noch die iRating-Klassen.
+    const klassen = s.ohneKlassen ? "" : (s.klassen || []).map((k) => `<span class="liga-klassenchip ${farbe(k)}">${esc(k.name)}</span>`).join("");
     const umfang = s.typ === "event" ? "Einzelrennen" : `${s.rennenGesamt} Rennen`;
     return `<article class="liga-poster ${farbeSerie(s)}${s.typ === "event" ? " ist-event" : ""}${s.status === "beendet" ? " beendet" : ""}">
       ${streamBand(s)}
       <div class="liga-poster-bild" style="background-image:url('${esc(kartenBild(s))}')" aria-hidden="true"></div>
       <div class="liga-poster-inhalt">
-        <div class="liga-poster-kopf">${artBadge(s.typ)}${katBadge(s.kategorie)}${s.saison ? `<span class="liga-pill">${esc(s.saison)}</span>` : ""}${privatPill(s)}<span class="liga-pill farbig">${esc(s.status === "anmeldung" && s.anmeldungOffen === false ? "Anmeldung geschlossen" : STATUS[s.status] || "")}</span></div>
+        <div class="liga-poster-kopf">${katBadge(s.kategorie)}${fahrzeugChip(s)}${privatPill(s)}<span class="liga-pill farbig">${esc(s.status === "anmeldung" && s.anmeldungOffen === false ? "Anmeldung geschlossen" : STATUS[s.status] || "")}</span></div>
         <h3><a href="${serienLink(s)}">${esc(s.name)}</a></h3>
         ${s.beschreibung ? `<p>${esc(s.beschreibung)}</p>` : ""}
         <div class="liga-poster-klassen">${klassen}</div>

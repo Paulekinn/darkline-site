@@ -99,3 +99,4 @@
 .liga-pill-rennstream{display:inline-flex;width:max-content;max-width:100%;margin-top:10px;padding:4px 9px;font:600 .74rem/1.25 var(--f-wide);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .liga-rk-text .liga-pill-rennstream{margin-top:8px}
 .fb-stream{margin:10px 0 0}
+.liga-poster-kopf .liga-pill-klasse{background:none;border:1px solid rgba(255,255,255,.3);color:var(--ink)}
