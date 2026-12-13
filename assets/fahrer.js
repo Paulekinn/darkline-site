@@ -198,8 +198,15 @@
         <ul class="fa-l-liste" id="fa-l-liste"></ul>
       </div></section>`;
     listeZeichnen();
-    // Ohne Login: Link zur Vorschau des Fahrerbereichs zeigen
-    fetch("api/liga?r=fahrer", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((f) => { if (!(f && f.angemeldet) && $("fa-vorschau")) $("fa-vorschau").hidden = false; }).catch(() => {});
+    // Ohne Login: Link zur Vorschau des Fahrerbereichs zeigen. Wer schon ein Profil hat, bekommt statt „Registrieren“ den Weg zum eigenen Fahrerbereich.
+    fetch("api/liga?r=fahrer", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((f) => {
+      if (!(f && f.angemeldet)) { if ($("fa-vorschau")) $("fa-vorschau").hidden = false; return; }
+      const p = f.fahrer && f.fahrer.profil;
+      if (!p) return;
+      const knopf = main.querySelector(".fa-t-aktion .hbtn"), satz = main.querySelector(".fa-t-aktion .fa-l-satz");
+      if (knopf) knopf.textContent = "Zu meinem Fahrerbereich";
+      if (satz) satz.textContent = `Du bist registriert${p.nummer ? ` mit #${p.nummer}` : ""}. Melde dich dort für Seasons und Rennen an.`;
+    }).catch(() => {});
   }
 
   const id = new URLSearchParams(location.search).get("id");
