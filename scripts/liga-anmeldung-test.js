@@ -591,6 +591,19 @@ const tests = {
       assert.strictEqual(await F.lesen("gt3", "11"), null);
     } finally { a.ende(); }
   },
+  "Reports: nächstes Meldefenster für die Anzeige": () => {
+    const R = require("../api/_lib/liga-reports");
+    const start = Date.UTC(2026, 11, 20, 19, 0), ende = start + 45 * 6e4;
+    const rennen = (zusatz) => ({ id: "x", titel: "Runde 1 · Spa", serie: "pt", serieName: "Pre-Test", status: "geplant", start: new Date(start).toISOString(), ende: new Date(ende).toISOString(), ich: { status: "starter" }, starter: [], ...zusatz });
+    const serien = { pt: { reportStunden: 24 } };
+    const n = R.naechstesFenster([rennen()], start - 864e5, serien);
+    assert.deepStrictEqual([n.titel, n.ab, n.bis, n.stunden, n.laeuft], ["Runde 1 · Spa", new Date(ende + 30 * 6e4).toISOString(), new Date(ende + 24 * 3600e3).toISOString(), 24, false]);
+    assert.strictEqual(R.naechstesFenster([rennen()], ende + 10 * 6e4, serien).laeuft, true, "Während der Cooldownphase");
+    assert.strictEqual(R.naechstesFenster([rennen()], ende + 31 * 6e4, serien), null, "Fenster schon offen");
+    assert.strictEqual(R.naechstesFenster([rennen({ ich: { status: "warteliste" } })], start - 864e5, serien), null, "Nur mit Startplatz");
+    const [m] = R.meldbareRennen([rennen()], ende + 60 * 6e4, { pt: { reportStunden: 12 } });
+    assert.deepStrictEqual([m.stunden, m.frist], [12, new Date(ende + 12 * 3600e3).toISOString()], "Frist der Season");
+  },
   "Garage 61: Austritt nach Beitritt ist keine offene Anfrage": () => {
     const S = require("../api/_lib/liga-sichtung");
     const anfrage = "2026-12-01T10:00:00.000Z", drin = "2026-12-02T10:00:00.000Z", spaeter = "2026-12-05T10:00:00.000Z";

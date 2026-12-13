@@ -599,11 +599,49 @@
 
   const gegnerOptionen = (rennen, gewaehlt) => `<option value="">Fahrer wählen</option>${(rennen ? rennen.fahrer : []).map((n) => `<option value="${esc(n)}"${n === gewaehlt ? " selected" : ""}>${esc(n)}</option>`).join("")}`;
 
+  // „heute, 21:15 Uhr“, „morgen, 20:45 Uhr“ oder mit Datum
+  function wann(iso) {
+    const tag = (d) => zeitFormat({ year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    const z = new Date(iso), heute = new Date();
+    const t = tag(z) === tag(heute) ? "heute" : tag(z) === tag(new Date(heute.getTime() + 864e5)) ? "morgen" : datum(iso);
+    return `${t}, ${uhr(iso)}`;
+  }
+  // Restzeit als Balken: grün, ab einem Viertel gelb, in den letzten 2 Stunden rot
+  function restBalken(von, bis, text) {
+    const jetzt = Date.now(), a = new Date(von).getTime(), b = new Date(bis).getTime();
+    const anteil = Math.max(0, Math.min(1, (b - jetzt) / Math.max(1, b - a)));
+    const ton = b - jetzt < 2 * 3600e3 ? "rot" : anteil < 0.25 ? "gelb" : "gruen";
+    const h = Math.floor((b - jetzt) / 3600e3), m = Math.max(0, Math.round(((b - jetzt) % 3600e3) / 6e4));
+    return `<div class="fb-rest ${ton}"><div class="fb-rest-kopf"><span>${text}</span><b>noch ${h ? `${h} Std. ` : ""}${m} Min.</b></div><div class="fb-rest-balken"><i style="width:${(anteil * 100).toFixed(1)}%"></i></div></div>`;
+  }
+  // Ampel und Zeitleiste der Meldefristen (Reglement 8.3): Rennende, 30 Minuten Cooldown, Meldefenster je Season, danach geschlossen
+  function reportFristen() {
+    const { meldbar, cooldownBis, naechstes } = stand.reports;
+    const offen = meldbar.slice().sort((a, b) => a.frist.localeCompare(b.frist))[0];
+    const stunden = (offen && offen.stunden) || (naechstes && naechstes.stunden) || 24;
+    const phase = offen ? "offen" : cooldownBis ? "cooldown" : "zu";
+    const ampel = {
+      offen: ["gruen", "Meldefenster offen", `${meldbar.length > 1 ? `${meldbar.length} Rennen offen. ` : ""}Melden bis ${wann(offen ? offen.frist : 0)}.`],
+      cooldown: ["gelb", "Cooldown", `Nach dem Rennen gilt eine Cooldownphase von 30 Minuten. Proteste ab ${wann(cooldownBis)}.`],
+      zu: ["grau", "Geschlossen", naechstes ? `Dein nächstes Meldefenster: nach ${naechstes.titel}, ab ${wann(naechstes.ab)}.` : "Gerade ist kein Rennen offen. Melden kannst du nur Rennen, in denen du gestartet bist."],
+    }[phase];
+    const schritt = (id, titel, unter) => `<li class="${phase === id ? "an" : ""} p-${id}"><b>${titel}</b><small>${unter}</small></li>`;
+    return `<div class="fb-frist">
+      <p class="fb-ampel ${ampel[0]}"><span class="fb-ampel-chip"><i aria-hidden="true"></i>${ampel[1]}</span><span>${esc(ampel[2])}</span></p>
+      ${offen ? restBalken(offen.ab, offen.frist, esc(offen.titel)) : ""}
+      <ol class="fb-zeitleiste" aria-label="Ablauf der Meldefrist">
+        <li class="p-ende"><b>Rennende</b><small>Zielflagge</small></li>
+        ${schritt("cooldown", "Cooldown", "30 Minuten")}
+        ${schritt("offen", "Melden", `${stunden} Std. ab Rennende`)}
+        ${schritt("zu", "Geschlossen", "keine Reports mehr")}
+      </ol>
+    </div>`;
+  }
+
   function reportForm() {
     const liste = stand.reports.meldbar;
     if (!stand.fahrer.profil) return '<p class="fb-klein">Bitte fülle zuerst dein Profil aus.</p>';
-    if (!liste.length && stand.reports.cooldownBis) return `<p class="fb-klein">Nach dem Rennen gilt eine Cooldownphase von 30 Minuten. Proteste sind ab ${esc(uhr(stand.reports.cooldownBis))} möglich.</p>`;
-    if (!liste.length) return '<p class="fb-klein">Melden kannst du Vorfälle aus Rennen, in denen du gestartet bist, ab 30 Minuten und bis 24 Stunden nach Rennende. Gerade ist kein Rennen offen.</p>';
+    if (!liste.length) return "";
     const w = reportEntwurf;
     const rennen = liste.find((r) => r.id === w.rennen) || liste[0];
     return `<form class="fb-profil" id="fb-report" novalidate>
@@ -619,7 +657,8 @@
   }
 
   function fallKarte(r) {
-    const status = r.urteil ? `<span class="fb-status ${urteilKlasse(r.urteil)}">${esc(urteilText(r.urteil))}</span>` : `<span class="fb-status${r.status === "pruefung" ? " warteliste" : ""}">${esc(STATUS_REPORT[r.status] || "")}</span>`;
+    // Farbe je Stand: eingegangen gelb, in Prüfung blau, Urteil nach Ausgang, endgültig gedämpft
+    const status = r.urteil ? `<span class="fb-status ${urteilKlasse(r.urteil)}${r.endgueltig ? " endgueltig" : ""}">${esc(urteilText(r.urteil))}${r.endgueltig ? " · endgültig" : ""}</span>` : `<span class="fb-status ${r.status === "pruefung" ? "pruefung" : "eingang"}">${esc(STATUS_REPORT[r.status] || "")}</span>`;
     const clip = r.clip ? `<p class="fb-fall-text"><a href="${esc(r.clip)}" target="_blank" rel="noopener noreferrer">Clip ansehen ↗</a></p>` : "";
     const urteil = r.urteil ? `<div class="fb-urteil"><b>Begründung</b><p>${esc(r.urteil.begruendung)}</p>${r.endgueltig ? '<p class="fb-klein">Endgültig entschieden.</p>' : ""}</div>` : "";
     const einspruch = r.meinEinspruch
@@ -627,7 +666,7 @@
       : r.kannEinspruch ? `<details class="fb-einspruch-box"><summary>Einspruch einlegen</summary><form class="fb-einspruch" data-id="${esc(r.id)}"><label for="e-${esc(r.id)}" class="fb-klein">Einmal möglich, bis ${esc(datum(r.einspruchFrist))}, ${esc(uhr(r.einspruchFrist))}.</label><textarea id="e-${esc(r.id)}" name="text" maxlength="2000" rows="3"></textarea><button type="submit" class="fb-knopf">Einspruch senden</button></form></details>` : "";
     return `<article class="fb-fall ${farbe(r.serieFarbe)}">
       <div class="fb-fall-kopf"><div><h3>${esc(r.rennenTitel)}</h3><p class="fb-klein">${esc(r.von)} meldet ${esc(r.gegen)} · ${esc(r.ort || r.stelle)}</p></div>${status}</div>
-      <p class="fb-fall-text">${esc(r.beschreibung)}</p>${clip}${urteil}${einspruch}
+      <p class="fb-fall-text">${esc(r.beschreibung)}</p>${clip}${urteil}${r.kannEinspruch && r.urteil ? restBalken(r.urteil.zeit, r.einspruchFrist, `Einspruch bis ${esc(wann(r.einspruchFrist))}`) : ""}${einspruch}
     </article>`;
   }
 
@@ -636,7 +675,7 @@
     const zeilen = urteile.map((r) => `<li class="${farbe(r.serieFarbe)}"><div><b>${esc(r.gegen)}</b><small>${esc(r.rennenTitel)} · gemeldet von ${esc(r.von)}</small><small>${esc(r.urteil.begruendung)}</small></div><span class="fb-status ${urteilKlasse(r.urteil)}">${esc(urteilText(r.urteil))}</span></li>`).join("");
     return `<div class="fb-raster">
       <div class="fb-haupt-spalte">
-        <section class="fb-panel"><h3>Vorfall melden</h3>${reportForm()}</section>
+        <section class="fb-panel"><h3>Vorfall melden</h3>${stand.fahrer.profil ? reportFristen() : ""}${reportForm()}</section>
         <h3 class="fb-zwischen">Deine Fälle</h3>
         ${meine.length ? `<div class="fb-faelle">${meine.map(fallKarte).join("")}</div>` : '<p class="fb-leer">Du bist an keinem Report beteiligt.</p>'}
       </div>

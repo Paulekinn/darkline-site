@@ -96,3 +96,32 @@
 /* Banner-Knopf beim eigenen Community-Antrag wie die übrigen Zweitknöpfe */
 .fb-kalender .fb-knopf.fb-datei{padding:8px 13px;font-size:.66rem}
 .fb-meldung a{color:var(--ink);font-weight:700;white-space:nowrap}
+/* Reports: Ampel, Restzeit und Zeitleiste der Meldefristen */
+.fb-frist{display:grid;gap:12px;margin:4px 0 14px}
+.fb-ampel{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:.88rem;color:#c4cbc8}
+.fb-ampel{--a:#7d8589}
+.fb-ampel.gruen{--a:var(--liga-gruen)} .fb-ampel.gelb{--a:var(--liga-gelb)} .fb-ampel.grau{--a:#7d8589}
+.fb-ampel-chip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:var(--r-chip,999px);background:color-mix(in srgb,var(--a) 16%,#0c0f10);border:1px solid color-mix(in srgb,var(--a) 55%,transparent);color:var(--a);font:700 .72rem/1 var(--f-wide);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.fb-ampel-chip i{width:8px;height:8px;border-radius:50%;background:var(--a);box-shadow:0 0 8px var(--a)}
+.fb-ampel.grau .fb-ampel-chip i{box-shadow:none}
+.fb-rest{--t:var(--liga-gruen);display:grid;gap:6px}
+.fb-rest.gelb{--t:var(--liga-gelb)} .fb-rest.rot{--t:var(--liga-rot)}
+.fb-rest-kopf{display:flex;justify-content:space-between;gap:10px;font-size:.8rem;color:#c4cbc8}
+.fb-rest-kopf b{color:var(--t);font-family:var(--f-mono);font-weight:700;white-space:nowrap}
+.fb-rest-balken{height:6px;border-radius:3px;background:#22272a;overflow:hidden}
+.fb-rest-balken i{display:block;height:100%;border-radius:3px;background:var(--t);box-shadow:0 0 10px color-mix(in srgb,var(--t) 60%,transparent)}
+.fb-fall .fb-rest{margin-top:4px}
+.fb-zeitleiste{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.fb-zeitleiste li{--z:#3a4145;position:relative;padding:9px 10px 8px;border-top:3px solid var(--z);background:#121618;border-radius:0 0 6px 6px;opacity:.55}
+.fb-zeitleiste li b{display:block;font:700 .72rem/1.2 var(--f-wide);text-transform:uppercase;letter-spacing:.03em;color:var(--ink)}
+.fb-zeitleiste li small{display:block;font:.7rem/1.3 var(--f-mono);color:var(--muted);margin-top:2px}
+.fb-zeitleiste .p-ende{--z:#7d8589;opacity:.8}
+.fb-zeitleiste .p-cooldown{--z:var(--liga-gelb)}
+.fb-zeitleiste .p-offen{--z:var(--liga-gruen)}
+.fb-zeitleiste .p-zu{--z:#7d8589}
+.fb-zeitleiste li.an{opacity:1;background:color-mix(in srgb,var(--z) 14%,#121618);box-shadow:0 -2px 12px color-mix(in srgb,var(--z) 45%,transparent)}
+@media (max-width:560px){.fb-zeitleiste{grid-template-columns:1fr 1fr}}
+/* Report-Status farbig */
+.fb-status.eingang{background:var(--liga-gelb);color:#1a1204}
+.fb-status.pruefung{background:var(--liga-blau);color:#04121c}
+.fb-status.endgueltig{filter:saturate(.55) brightness(.85)}

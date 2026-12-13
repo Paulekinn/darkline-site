@@ -175,12 +175,22 @@ function cooldownBis(rennen, jetzt) {
   return laufend.length ? new Date(Math.max(...laufend.map(cooldownEnde))).toISOString() : null;
 }
 
+// Das nächste eigene Meldefenster, das noch nicht offen ist: auch während der Cooldownphase. Nur für die Anzeige im Fahrerbereich.
+function naechstesFenster(rennen, jetzt, serien) {
+  const r = rennen
+    .filter((x) => x.status !== "abgesagt" && x.ich && x.ich.status === "starter" && cooldownEnde(x) > jetzt)
+    .sort((a, b) => cooldownEnde(a) - cooldownEnde(b))[0];
+  if (!r) return null;
+  const stunden = reportStunden(serien[r.serie]);
+  return { titel: r.titel, serieName: r.serieName, ende: r.ende, ab: new Date(cooldownEnde(r)).toISOString(), bis: new Date(new Date(r.ende).getTime() + stunden * 3600e3).toISOString(), stunden, laeuft: new Date(r.start).getTime() <= jetzt };
+}
+
 function meldbareRennen(rennen, jetzt, serien) {
   return rennen
     .filter((r) => r.status !== "abgesagt" && r.ich && r.ich.status === "starter" && jetzt >= cooldownEnde(r))
     .map((r) => ({ r, frist: new Date(r.ende).getTime() + reportStunden(serien[r.serie]) * 3600e3 }))
     .filter((x) => jetzt <= x.frist)
-    .map(({ r, frist }) => ({ id: r.id, titel: r.titel, serie: r.serie, serieName: r.serieName, start: r.start, frist: new Date(frist).toISOString(), fahrer: r.starter.filter((f) => f.discordId !== r.ich.discordId).map((f) => f.name) }));
+    .map(({ r, frist }) => ({ id: r.id, titel: r.titel, serie: r.serie, serieName: r.serieName, start: r.start, frist: new Date(frist).toISOString(), ab: new Date(cooldownEnde(r)).toISOString(), stunden: reportStunden(serien[r.serie]), fahrer: r.starter.filter((f) => f.discordId !== r.ich.discordId).map((f) => f.name) }));
 }
 
 // Was ein Fahrer von einem Report sehen darf. Interne Notizen und Discord-IDs bleiben bei der Rennleitung.
@@ -368,4 +378,4 @@ async function discordMelden(report, urteil, vorher) {
   }
 }
 
-module.exports = { SESSIONEN, vorfallOrt, cooldownBis, ergebnisStand, staendeSetzen, pruefeStimme, stimmeSetzen, uebernehmen, mehrheit, stimmenSicht, rennKontext, reportKarte, einspruchKarte, teamMelden, webhooksTesten, fahrerAkte, stand, derSerieLoeschen, MAX_JE_RENNEN, pruefeMeldung, pruefeUrteil, istStrafend, urteilAnwenden, beteiligt, meldbareRennen, sichtFahrer, einspruchStunden, alleReports, lesen, speichern, aendern, einspruchSpeichern, neueId, discordMelden, urteilKarte };
+module.exports = { SESSIONEN, vorfallOrt, cooldownBis, naechstesFenster, REPORT_STUNDEN, ergebnisStand, staendeSetzen, pruefeStimme, stimmeSetzen, uebernehmen, mehrheit, stimmenSicht, rennKontext, reportKarte, einspruchKarte, teamMelden, webhooksTesten, fahrerAkte, stand, derSerieLoeschen, MAX_JE_RENNEN, pruefeMeldung, pruefeUrteil, istStrafend, urteilAnwenden, beteiligt, meldbareRennen, sichtFahrer, einspruchStunden, alleReports, lesen, speichern, aendern, einspruchSpeichern, neueId, discordMelden, urteilKarte };
