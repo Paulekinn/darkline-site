@@ -230,11 +230,13 @@ async function bilanzJePid() {
 // ?r=fahrerliste
 async function liste(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });
-  const { serien } = await D.katalog(false);
+  const { serien, rennen } = await D.katalog(false);
   const Teams = require("./liga-teams");
-  const [tabellen, profile, teams] = await Promise.all([alleTabellen(serien), alleProfile(false).catch(() => []), Teams.alle(false).catch(() => [])]);
+  // Gemeldete Fahrer über alle nicht beendeten Seasons und Events, jeder einmal (dieselbe Zahl wie auf der Liga-Startseite)
+  const gemeldet = require("./liga-oeffentlich").anmeldezahlen(serien, rennen || []).then((z) => z.fahrerGesamt, () => null);
+  const [tabellen, profile, teams, gemeldetZahl] = await Promise.all([alleTabellen(serien), alleProfile(false).catch(() => []), Teams.alle(false).catch(() => []), gemeldet]);
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120");
-  return res.status(200).json({ fahrer: fahrerListe(serien, tabellen, profile, Teams.nachPid(teams)) });
+  return res.status(200).json({ fahrer: fahrerListe(serien, tabellen, profile, Teams.nachPid(teams)), gemeldet: gemeldetZahl });
 }
 
 // ?r=profil&id=<kennung>

@@ -179,13 +179,14 @@
 
   function zeigeListe(d) {
     alle = (d && d.fahrer) || [];
-    const aktiv = alle.filter((f) => f.serien.length).length;
+    // Gemeldet in einer laufenden oder offenen Season, sonst wie bisher über die Ergebnisse
+    const aktiv = Number.isFinite(d && d.gemeldet) ? d.gemeldet : alle.filter((f) => f.serien.length).length;
     main.innerHTML = `<section class="fa-held fa-l-held fa-t-held">
         <div class="fa-held-bild" style="background-image:url('${K.banner(null)}')" aria-hidden="true"></div>
         <div class="wrap"><div class="fa-held-text">
           <div class="lbl liga-kicker">Darkline Simracing Series</div>
           <h1>Unsere Fahrer</h1>
-          <div class="fa-zahlen fa-l-zahlen"><div><b>${alle.length}</b><span>Fahrer</span></div><div><b>${aktiv}</b><span>In laufenden Serien</span></div></div>
+          <div class="fa-zahlen fa-l-zahlen"><div><b>${alle.length}</b><span>Fahrer</span></div><div><b>${aktiv}</b><span>In einer Season gemeldet</span></div></div>
           <div class="fa-t-aktion"><a class="hbtn" href="/fahrerbereich">Im Fahrerbereich registrieren</a><span class="fa-l-satz">Selbst dabei sein? Startnummer sichern und mitfahren.</span><a class="liga-vorschau-link" id="fa-vorschau" href="/fahrerbereich?vorschau" hidden>So sieht dein Fahrerbereich aus →</a></div>
         </div></div>
       </section>
