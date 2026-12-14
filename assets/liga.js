@@ -386,6 +386,8 @@
   let partnerListe = [];
   // Einladung, die direkt im Discord-Kanal #partner landet (Partner-Panel des Ticket-Bots)
   const PARTNER_ANFRAGE = "https://discord.gg/YxP6xDmBtN";
+  // Für Firmen ohne Discord: dieselbe Adresse wie „Partnerschaft anfragen“ auf der Darkline-Website
+  const PARTNER_MAIL = "kontakt@darklineperformance.de";
   const partnerVon = (id) => (id && partnerListe.find((p) => p.id === id)) || null;
   const partnerLogo = (p) => {
     const inhalt = p.logo ? `<img src="${esc(eigenesBild(p.logo.k, p.logo.v))}" alt="${esc(p.name)}" loading="lazy">` : `<b>${esc(p.name)}</b>`;
@@ -404,7 +406,7 @@
   function partnerAbschnitt() {
     const liste = startseitenPartner();
     // Noch keine Partner: der Abschnitt bleibt trotzdem, als Einladung (Ziel des Navi-Punkts „Partner“)
-    if (!liste.length) return abschnitt("Partner", "Für Unternehmen", "", `<div class="liga-sp-raster"><a class="liga-sp-kachel werden gross" href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener"><span class="lbl">Partner werden</span><b>Mehr als ein Logo am Rand.</b><span>Die Darkline Simracing Series wird von Simracern für Simracer organisiert. Wir suchen Partner, die das mit uns wachsen lassen wollen: Marken, Shops und Communities aus dem Simracing. Ob ihr eine ganze Season präsentiert, eine Klasse begleitet oder ein einzelnes Rennen: Den passenden Platz finden wir gemeinsam. Schreibt uns, wir schicken euch gern unser Partner-Portfolio.</span><em>Partnerschaft anfragen im Discord →</em></a></div>`, "partner");
+    if (!liste.length) return abschnitt("Partner", "Für Unternehmen", "", `<div class="liga-sp-raster"><div class="liga-sp-kachel werden gross"><span class="lbl">Partner werden</span><b>Mehr als ein Logo am Rand.</b><span>Die Darkline Simracing Series wird von Simracern für Simracer organisiert. Wir suchen Partner, die das mit uns wachsen lassen wollen: Marken, Shops und Communities aus dem Simracing. Ob ihr eine ganze Season präsentiert, eine Klasse begleitet oder ein einzelnes Rennen: Den passenden Platz finden wir gemeinsam. Schreibt uns, wir schicken euch gern unser Partner-Portfolio.</span><div class="liga-sp-wege"><a href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener">Partnerschaft anfragen im Discord →</a><span class="mail">oder per E-Mail an <a href="mailto:${PARTNER_MAIL}?subject=${encodeURIComponent("Partnerschaft Darkline Simracing Series")}">${PARTNER_MAIL}</a></span></div></div></div>`, "partner");
     const kachel = (p) => `<div class="liga-sp-kachel${p.rolle === "titel" ? " titel" : ""}"><span class="lbl">${p.rolle === "titel" ? "Titelpartner" : "Partner"}</span>${partnerLogo(p)}${p.rolle === "titel" && p.text ? `<p>${esc(p.text)}</p>` : ""}</div>`;
     const sortiert = [...liste.filter((p) => p.rolle === "titel"), ...liste.filter((p) => p.rolle !== "titel")];
     return abschnitt("Partner", `${liste.length} ${liste.length === 1 ? "Partner" : "Partner"}`, "Diese Partner unterstützen die Darkline Simracing Series.", `<div class="liga-sp-raster">${sortiert.map(kachel).join("")}<a class="liga-sp-kachel werden" href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener"><b>Partner werden</b><span>Eure Marke vor unseren Fahrern und Zuschauern. Fragt im Discord an.</span></a></div>`, "partner");
