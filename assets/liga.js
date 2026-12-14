@@ -1129,6 +1129,8 @@
     fahrerStand = fahrer;
     // Wer noch nicht eingeloggt ist, bekommt auf der Übersicht den Link zur Vorschau des Fahrerbereichs.
     if ($("liga-vorschau")) $("liga-vorschau").hidden = !!kennung || !!(fahrer && fahrer.angemeldet);
+    // Ohne Login führt der Knopf zur Discord-Anmeldung, also heißt er auch so.
+    if ($("liga-cta-fb") && fahrer && !fahrer.angemeldet) $("liga-cta-fb").textContent = "Mit Discord anmelden";
     fahrerProfile = (daten && daten.fahrerprofile) || {};
     anmeldeZahlen = (daten && daten.angemeldet) || {};
     fahrerGesamt = (daten && daten.fahrerGesamt) || 0;
