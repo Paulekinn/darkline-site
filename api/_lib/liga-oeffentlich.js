@@ -31,8 +31,8 @@ async function anmeldezahlen(serien, rennen) {
 
 module.exports = async (req, res) => {
   if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });
-  const { serien, rennen, einstellungen } = await D.katalog(false);
-  const antwort = { serien, rennen: rennen.map(D.oeffentlichesRennen), kopfbildVersion: einstellungen.kopfbildVersion || 0 };
+  const { serien, rennen, einstellungen, partner } = await D.katalog(false);
+  const antwort = { serien, rennen: rennen.map(D.oeffentlichesRennen), kopfbildVersion: einstellungen.kopfbildVersion || 0, partner: D.oeffentlichePartner(partner) };
   // Ein Fehler beim Zählen blendet nur die Zahlen aus.
   const zaehlung = await anmeldezahlen(serien, rennen).catch((e) => { console.warn("Anmeldezahlen:", e.message); return { zahlen: {}, fahrerGesamt: 0 }; });
   antwort.angemeldet = zaehlung.zahlen;

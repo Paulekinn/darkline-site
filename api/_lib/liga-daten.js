@@ -4,6 +4,7 @@
 //   liga/daten/tabellen/<serie>.json  fertige Tabelle ohne iRacing-IDs
 //   liga/daten/ergebnisse/<serie>/<subsession>.json  eingelesene Ergebnisse
 //   liga/daten/privat/<serie>.json    Einstufungen und Strafen
+//   liga/daten/partner.json           Sponsoren und Partner der Liga, Reihenfolge = Liste
 const crypto = require("crypto");
 const { blobPut, blobGet, blobGetMitStand, blobPutWenn, blobGetBinaer, blobDelete, blobList, blobInhalte } = require("./blob");
 const { pruefeRegeln, berechneTabelle } = require("../../assets/liga-wertung.js");
@@ -119,6 +120,9 @@ function pruefeSerie(e) {
     modelleAusschluss: require("./liga-fahrzeuge").pruefeModelle(e.modelleAusschluss),
     modelleStand: text(e.modelleStand, 30),
     freieWechsel: ganzzahl(e.freieWechsel ?? 0, "Freie Fahrzeugwechsel", 0, 10),
+    // Sponsoren: Titelpartner der Serie und je iRating-Klasse ein Klassenpartner (Kennungen aus partner.json)
+    partnerTitel: istId(e.partnerTitel) ? e.partnerTitel : "",
+    partnerKlassen: Object.fromEntries(Object.entries(e.partnerKlassen && typeof e.partnerKlassen === "object" ? e.partnerKlassen : {}).map(([k, v]) => [slug(k), v]).filter(([k, v]) => !ohneKlassen && klassen.some((x) => x.id === k) && istId(v))),
   };
   pruefeRegeln(serie);
   return serie;
@@ -241,6 +245,8 @@ function pruefeRennen(e, serienIds) {
     uebertragung: pruefeUebertragung(e.uebertragung),
     broadcaster: text(e.broadcaster, 80),
     ohneUebertragung: e.ohneUebertragung === true || e.ohneUebertragung === "true" || e.ohneUebertragung === "on",
+    // Sponsor dieses einen Rennens („presented by“)
+    partnerRennen: istId(e.partnerRennen) ? e.partnerRennen : "",
   };
 }
 
@@ -256,6 +262,32 @@ function pruefeStrecke(e) {
   const kurvenText = String(e.kurven ?? "").trim();
   return { name, variante: text(e.variante, 60), land, laengeKm, kurven: kurvenText ? ganzzahl(kurvenText, "Kurven", 1, 200) : null, notiz: text(e.notiz, 300), hinweise: text(e.hinweise, 4000) };
 }
+
+// Prüft einen Partner (Sponsor). Logo kommt getrennt über „bild-speichern“ mit dem Ziel „partner:<id>“.
+const PARTNER_ROLLEN = ["titel", "partner"];
+function pruefePartner(e) {
+  const name = text(e.name, 60);
+  if (name.length < 2) throw new Hinweis("Bitte gib dem Partner einen Namen.");
+  const roh = text(e.link, 200);
+  let link = "";
+  if (roh) {
+    let url = null;
+    try { url = new URL(/^https?:\/\//i.test(roh) ? roh : `https://${roh}`); } catch (x) { /* unten gemeldet */ }
+    if (!url || !/^https?:$/.test(url.protocol) || !url.hostname.includes(".")) throw new Hinweis("Bitte gib als Link eine Webadresse an, zum Beispiel https://beispiel.de.");
+    link = url.href;
+  }
+  return {
+    name, link,
+    text: text(e.text, 240),
+    rolle: PARTNER_ROLLEN.includes(e.rolle) ? e.rolle : "partner",
+    // Startseite: Titelpartner im Kopf, Partner-Abschnitt und Leiste über der Fußzeile
+    startseite: e.startseite === true || e.startseite === "true" || e.startseite === "on",
+    // Inaktive Partner bleiben gespeichert, erscheinen aber nirgends (z. B. nach Vertragsende)
+    aktiv: !(e.aktiv === false || e.aktiv === "false"),
+  };
+}
+// Öffentlich nur aktive Partner, ohne interne Felder
+const oeffentlichePartner = (liste) => (liste || []).filter((p) => p.aktiv !== false).map(({ id, name, link, text: t, rolle, startseite, logoVersion }) => ({ id, name, link, text: t, rolle, startseite, ...(logoVersion ? { logo: { k: `partner-${id}`, v: logoVersion } } : {}) }));
 
 // Streckenhinweise für Fahrer (Track Limits, Boxengasse …) hängen am Rennen, damit jede Ansicht sie mit dem Briefing zeigt.
 // Ligarennen sind über die Strecken-ID verknüpft. Ohne ID (z. B. Community-Rennen mit frei getipptem Namen) zählt der Name,
@@ -404,6 +436,7 @@ function rennenOhneErgebnis(rennen, ergebnisseJeSerie, jetzt) {
 // Die importierte Streckenliste liegt in einer einzigen Datei, damit der Katalog nicht hunderte Dateien lesen muss.
 // Eine eigene Datei unter strecken/ entsteht erst, wenn eine Strecke bearbeitet wird oder eine Karte bekommt, und hat dann Vorrang.
 const STRECKEN_IMPORT = `${WURZEL}strecken-import.json`;
+const PARTNER_PFAD = `${WURZEL}partner.json`;
 function streckenZusammen(eigene, importiert) {
   const name = (s) => [s.name, s.variante].filter(Boolean).join(" ").toLowerCase();
   const ids = new Set(eigene.map((s) => s.id));
@@ -422,7 +455,7 @@ async function katalog(frisch, alle = false) {
 }
 async function katalogVoll(frisch) {
   if (!frisch && katalogCache.wert && katalogCache.bis > Date.now()) return katalogCache.wert;
-  const [serienRoh, rennenRoh, eigeneStrecken, importiert, einstellungen] = await Promise.all([ordner(`${WURZEL}serien/`), ordner(`${WURZEL}rennen/`), ordner(`${WURZEL}strecken/`), leseJson(STRECKEN_IMPORT), leseJson(`${WURZEL}einstellungen.json`)]);
+  const [serienRoh, rennenRoh, eigeneStrecken, importiert, einstellungen, partner] = await Promise.all([ordner(`${WURZEL}serien/`), ordner(`${WURZEL}rennen/`), ordner(`${WURZEL}strecken/`), leseJson(STRECKEN_IMPORT), leseJson(`${WURZEL}einstellungen.json`), leseJson(PARTNER_PFAD)]);
   const strecken = streckenZusammen(eigeneStrecken, importiert || []);
   // Streckenkarte und Eckdaten der Strecke (Land, Variante, Länge aus dem Cockpit) direkt am Rennen,
   // damit jede Ansicht sie ohne weiteren Abruf zeigen kann
@@ -436,12 +469,13 @@ async function katalogVoll(frisch) {
   const reihe = Array.isArray((einstellungen || {}).serienReihenfolge) ? einstellungen.serienReihenfolge : [];
   const platz = (s, i) => { const p = reihe.indexOf(s.id); return p < 0 ? reihe.length + i : p; };
   const serien = serienRoh.map((s, i) => [platz(s, i), { ...s, status: wirksamerStatus(s, rennen, Date.now()) }]).sort((a, b) => a[0] - b[0]).map(([, s]) => s);
-  katalogCache = { bis: Date.now() + 60000, wert: { serien, rennen, strecken, einstellungen: einstellungen || {} } };
+  katalogCache = { bis: Date.now() + 60000, wert: { serien, rennen, strecken, einstellungen: einstellungen || {}, partner: Array.isArray(partner) ? partner : [] } };
   return katalogCache.wert;
 }
 const katalogVerwerfen = () => { katalogCache = { bis: 0, wert: null }; };
 
 const einstellungenSpeichern = (d) => { katalogVerwerfen(); return schreibe(`${WURZEL}einstellungen.json`, d); };
+const partnerSpeichern = (liste) => { katalogVerwerfen(); return schreibe(PARTNER_PFAD, liste); };
 const bildPfad = (schluessel) => `${WURZEL}bilder/${brauchtId(schluessel)}`;
 const bildSpeichern = (schluessel, buf) => blobPut(bildPfad(schluessel), buf, bildTyp(buf));
 const bildLesen = (schluessel) => blobGetBinaer(bildPfad(schluessel));
@@ -489,4 +523,4 @@ async function tabelleNeu(serie, regeln, alleErgebnisse, rennen) {
   return warnungen;
 }
 
-module.exports = { hinweiseAnhaengen, streckeZumRennen, istSichtung, wertungsErgebnisse, sichtungVorschlag, SICHTUNG_STANDARD, SICHTUNG_FELDER,pruefungNachRennen, strafkonten, streckenZusammen, streckenImportSpeichern, streckeAusImportEntfernen, datumPlus, rennenOhneErgebnis, wirksamerStatus, pruefeStrecke, streckeSpeichern, streckeLoeschen, serieDatenLoeschen, pruefeBild, bildTyp, einstellungenSpeichern, bildSpeichern, bildLesen, bildLoeschen, abgleichen, ordner, Hinweis, istId, brauchtId, slug, pruefeSerie, pruefeRennen, oeffentlichesRennen, neueRennenId, katalog, katalogVerwerfen, serieSpeichern, rennenSpeichern, serieLoeschen, rennenLoeschen, tabelleLesen, privatLesen, privatSchreiben, privatAendern, jsonAendern, nochAktuell, nichtUeberschreiben, konflikt, ergebnisseLesen, ergebnisSpeichern, ergebnisLoeschen, tabelleNeu };
+module.exports = { pruefePartner, oeffentlichePartner, partnerSpeichern, hinweiseAnhaengen, streckeZumRennen, istSichtung, wertungsErgebnisse, sichtungVorschlag, SICHTUNG_STANDARD, SICHTUNG_FELDER,pruefungNachRennen, strafkonten, streckenZusammen, streckenImportSpeichern, streckeAusImportEntfernen, datumPlus, rennenOhneErgebnis, wirksamerStatus, pruefeStrecke, streckeSpeichern, streckeLoeschen, serieDatenLoeschen, pruefeBild, bildTyp, einstellungenSpeichern, bildSpeichern, bildLesen, bildLoeschen, abgleichen, ordner, Hinweis, istId, brauchtId, slug, pruefeSerie, pruefeRennen, oeffentlichesRennen, neueRennenId, katalog, katalogVerwerfen, serieSpeichern, rennenSpeichern, serieLoeschen, rennenLoeschen, tabelleLesen, privatLesen, privatSchreiben, privatAendern, jsonAendern, nochAktuell, nichtUeberschreiben, konflikt, ergebnisseLesen, ergebnisSpeichern, ergebnisLoeschen, tabelleNeu };

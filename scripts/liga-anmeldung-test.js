@@ -2027,6 +2027,25 @@ const tests = {
   "Doppelte Anmeldung zählt nur einmal": () => {
     assert.strictEqual(A.ordne([eintrag("r1", "1", 100), eintrag("r1", "1", 500)], 5).starter.length, 1);
   },
+  "Partner: Prüfung, öffentliche Daten und Zuordnung an Serie und Rennen": () => {
+    const p = D.pruefePartner({ name: "  Nordwerk  ", link: "nordwerk.de", rolle: "titel", startseite: "on", text: "Rigs" });
+    assert.deepStrictEqual(p, { name: "Nordwerk", link: "https://nordwerk.de/", text: "Rigs", rolle: "titel", startseite: true, aktiv: true });
+    assert.strictEqual(D.pruefePartner({ name: "X2", rolle: "quatsch" }).rolle, "partner");
+    assert.throws(() => D.pruefePartner({ name: "X" }), /Namen/);
+    assert.throws(() => D.pruefePartner({ name: "Firma", link: "javascript:alert(1)" }), /Webadresse/);
+    const oeff = D.oeffentlichePartner([{ id: "a", name: "A", link: "", text: "", rolle: "partner", startseite: true, aktiv: true, logoVersion: 5 }, { id: "b", name: "B", aktiv: false }]);
+    assert.deepStrictEqual(oeff.map((x) => x.id), ["a"], "Inaktive bleiben intern");
+    assert.deepStrictEqual(oeff[0].logo, { k: "partner-a", v: 5 });
+    const basis = { name: "GT3", rennenGesamt: 8, gewerteteRennen: 8, punkte: "25 18", punkteDanach: 0, bonusPole: 0, bonusSchnellsteRunde: 0, mindestRundenProzent: 75, anmeldeschlussMinuten: 60, klassen: [{ name: "Pro", min: 2000, max: "" }, { name: "Pro-Am", min: 0, max: 1999 }] };
+    const serie = D.pruefeSerie({ ...basis, partnerTitel: "nordwerk", partnerKlassen: { Pro: "apex", "Pro-Am": "velo", Gibtsnicht: "x", Am: "<b>" } });
+    assert.strictEqual(serie.partnerTitel, "nordwerk");
+    assert.deepStrictEqual(serie.partnerKlassen, { pro: "apex", "pro-am": "velo" }, "Nach Klassenname oder Kennung, nur bestehende Klassen");
+    assert.deepStrictEqual(D.pruefeSerie({ ...serie, partnerTitel: "../x" }).partnerKlassen, { pro: "apex", "pro-am": "velo" }, "Gespeicherte Kennungen bleiben beim erneuten Prüfen");
+    assert.strictEqual(D.pruefeSerie({ ...basis, partnerTitel: "../x" }).partnerTitel, "");
+    assert.deepStrictEqual(D.pruefeSerie({ ...basis, ohneKlassen: true, partnerKlassen: { Offen: "apex" } }).partnerKlassen, {});
+    assert.strictEqual(D.pruefeRennen({ ...RENNEN, serie: "gt3", partnerRennen: "kartell" }, ["gt3"]).partnerRennen, "kartell");
+    assert.strictEqual(D.pruefeRennen({ ...RENNEN, serie: "gt3" }, ["gt3"]).partnerRennen, "");
+  },
   "Anmeldeschluss eine Stunde vor dem Start": () => {
     assert.strictEqual(baue([], { jetzt: START - 3600e3 - 1 }).offen, true);
     assert.strictEqual(baue([], { jetzt: START - 3600e3 }).offen, false);

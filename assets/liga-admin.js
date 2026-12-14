@@ -21,7 +21,7 @@
   // Navigation in Gruppen nach Aufgabe. Stewards sehen nur Reports und die Bereiche zum Nachlesen.
   const NAV = [
     ["Rennleitung", "rot", [["cockpit", "Cockpit"], ["reports", "Reports"], ["ergebnisse", "Ergebnisse"]]],
-    ["Liga", "blau", [["serien", "Seasons &amp; Events"], ["rennen", "Rennen"], ["strecken", "Strecken"], ["sichtung", "Sichtung"]]],
+    ["Liga", "blau", [["serien", "Seasons &amp; Events"], ["rennen", "Rennen"], ["strecken", "Strecken"], ["sichtung", "Sichtung"], ["partner", "Partner"]]],
     ["Fahrer", "gruen", [["fahrer", "Fahrer"], ["teams", "Teams"]]],
     ["Regeln", "gelb", [["reglement", "Reglement"], ["katalog", "Strafenkatalog"]]],
     ["", "", [["protokoll", "Protokoll"]]],
@@ -189,14 +189,20 @@
   };
   const klasseZeile = (k) => `<div class="a-klasse"><input name="k_name" value="${esc(k.name)}" placeholder="Name" aria-label="Klassenname">${farbAuswahl(k.farbe || "")}<input name="k_min" type="number" min="0" value="${esc(k.min)}" aria-label="iRating von"><input name="k_max" type="number" min="0" value="${esc(k.max ?? "")}" placeholder="offen" aria-label="iRating bis"><button type="button" class="a-knopf weg klein" data-klasse-weg="1">Weg</button></div>`;
 
+  /* ---------- Partner-Auswahl ---------- */
+  // Inaktive Partner stehen mit Hinweis in der Liste, damit eine bestehende Zuordnung sichtbar bleibt.
+  const partnerOptionen = (wert) => [["", "Kein Partner"], ...(d.partner || []).filter((p) => p.aktiv !== false || p.id === wert).map((p) => [p.id, p.aktiv === false ? `${p.name} (inaktiv)` : p.name])];
+  const partnerAuswahl = (name, wert) => auswahl(name, wert || "", partnerOptionen(wert));
+
   /* ---------- Bilder ---------- */
   const istStrecke = (ziel) => String(ziel).startsWith("strecke:");
-  const bildSchluessel = (ziel) => (istStrecke(ziel) ? `strecke-${ziel.slice(8)}` : ziel === "uebersicht" ? "uebersicht" : `serie-${ziel}`);
-  const bildVersion = (ziel) => (istStrecke(ziel) ? (d.strecken.find((s) => s.id === ziel.slice(8)) || {}).kartenVersion : ziel === "uebersicht" ? d.kopfbildVersion : (d.serien.find((s) => s.id === ziel) || {}).bildVersion) || 0;
+  const istPartner = (ziel) => String(ziel).startsWith("partner:");
+  const bildSchluessel = (ziel) => (istPartner(ziel) ? `partner-${ziel.slice(8)}` : istStrecke(ziel) ? `strecke-${ziel.slice(8)}` : ziel === "uebersicht" ? "uebersicht" : `serie-${ziel}`);
+  const bildVersion = (ziel) => (istPartner(ziel) ? ((d.partner || []).find((p) => p.id === ziel.slice(8)) || {}).logoVersion : istStrecke(ziel) ? (d.strecken.find((s) => s.id === ziel.slice(8)) || {}).kartenVersion : ziel === "uebersicht" ? d.kopfbildVersion : (d.serien.find((s) => s.id === ziel) || {}).bildVersion) || 0;
   function bildFeldInhalt(ziel, status, fehler) {
     const v = bildVersion(ziel);
-    const klein = istStrecke(ziel) ? "Am besten eine Karte mit transparentem Hintergrund als PNG oder SVG." : ziel === "uebersicht" ? "Querformat, am besten mindestens 1920 Pixel breit." : "Querformat, am besten mindestens 1200 Pixel breit. Ohne eigenes Bild wird ein Livery-Bild verwendet.";
-    return `<div class="a-bild-rahmen${istStrecke(ziel) ? " karte" : ""}">${v ? `<img src="api/liga?r=bild&amp;k=${esc(bildSchluessel(ziel))}&amp;v=${v}" alt="Aktuelles Bild">` : `<span>${istStrecke(ziel) ? "Keine Karte" : "Standardbild"}</span>`}</div>
+    const klein = istPartner(ziel) ? "Helles oder weißes Logo mit transparentem Hintergrund (PNG oder WebP), am besten mindestens 600 Pixel breit. Die Liga-Seite ist dunkel." : istStrecke(ziel) ? "Am besten eine Karte mit transparentem Hintergrund als PNG oder SVG." : ziel === "uebersicht" ? "Querformat, am besten mindestens 1920 Pixel breit." : "Querformat, am besten mindestens 1200 Pixel breit. Ohne eigenes Bild wird ein Livery-Bild verwendet.";
+    return `<div class="a-bild-rahmen${istStrecke(ziel) || istPartner(ziel) ? " karte" : ""}">${v ? `<img src="api/liga?r=bild&amp;k=${esc(bildSchluessel(ziel))}&amp;v=${v}" alt="Aktuelles Bild">` : `<span>${istPartner(ziel) ? "Kein Logo" : istStrecke(ziel) ? "Keine Karte" : "Standardbild"}</span>`}</div>
       <div class="a-bild-steuerung">
         <div class="a-feld"><label for="bild-${esc(ziel)}">Neues Bild (${istStrecke(ziel) ? "PNG, SVG, JPG oder WebP" : "JPG, PNG oder WebP"})</label><input type="file" id="bild-${esc(ziel)}" accept="image/jpeg,image/png,image/webp${istStrecke(ziel) ? ",image/svg+xml" : ""}" data-bild-ziel="${esc(ziel)}"></div>
         <p class="a-hinweis${fehler ? " a-bild-fehler" : ""}">${esc(status || klein)}</p>
@@ -784,6 +790,10 @@
       </div>`)}</div>
       ${abschnittForm(5, "Briefing-Vorlage", `<textarea name="briefingVorlage" maxlength="10000" placeholder="Wird bei jedem neuen Rennen automatisch eingefügt">${esc(w.briefingVorlage || "")}</textarea>`, "Markdown ist möglich. Bereits angelegte Rennen bleiben unverändert.")}
       ${abschnittForm(6, "Bild der Serie", form.id ? bildFeld(form.id) : '<p class="a-hinweis">Ein eigenes Bild kannst du hinzufügen, sobald die Serie gespeichert ist.</p>')}
+      ${abschnittForm(7, "Partner", (d.partner || []).length ? `<div class="a-felder unten">
+        ${feld("Titelpartner der Serie („presented by“)", partnerAuswahl("partnerTitel", w.partnerTitel))}
+        ${w.ohneKlassen ? "" : (w.klassen || []).filter((k) => k.name).map((k) => feld(`Klassenpartner ${k.name}`, partnerAuswahl(`pk__${k.name}`, (w.partnerKlassen || {})[k.id] || (w.partnerKlassen || {})[k.name] || ""))).join("")}
+      </div>` : '<p class="a-leer">Noch keine Partner angelegt. Das geht unter „Partner“.</p>', "Erscheint auf der Serienkarte, im Kopf der Serienseite und an der Tabelle der jeweiligen Klasse. Neue Klassen bekommen ihren Partner nach dem Speichern.")}
       <section class="a-checkliste" aria-live="polite"><h3>Vor dem Speichern</h3><ul id="a-serie-check"></ul></section>
       ${formLeiste("Serie speichern", loeschen)}
     </form>`;
@@ -941,6 +951,7 @@
             ${feld("Stream-Link (Twitch oder YouTube)", eingabe("uebertragung", w.uebertragung || "", `maxlength="150" placeholder="${esc((serieVon(w.serie || serieId) || {}).uebertragung || "https://www.twitch.tv/…")}"`), true)}
             ${feld("Broadcaster / Kommentatoren", eingabe("broadcaster", w.broadcaster || "", 'maxlength="80" placeholder="z. B. Max Muster & Lisa Beispiel"'), true)}
           </div><label class="a-check"><input type="checkbox" name="ohneUebertragung"${w.ohneUebertragung ? " checked" : ""}> Dieses Rennen wird nicht übertragen</label>`, (serieVon(w.serie || serieId) || {}).uebertragung ? "Leer lassen: Es gilt der Link der Season. Nur ausfüllen, wenn dieses Rennen woanders läuft." : "Die Season hat keinen Stream-Link. Trag hier einen ein, wenn dieses Rennen übertragen wird.")}
+          ${(d.partner || []).length ? abschnittForm(6, "Rennpartner", feld("Partner dieses Rennens („presented by“)", partnerAuswahl("partnerRennen", w.partnerRennen)), "Erscheint beim nächsten Rennen im Kopf der Serienseite und auf der Rennkarte.") : ""}
         </aside>
       </div>
       <section class="a-checkliste" aria-live="polite"><h3>Vor dem Speichern</h3><ul id="a-rennen-check"></ul></section>
@@ -1095,6 +1106,52 @@
       <p class="a-hinweis">Einmal anlegen, in jeder Saison wiederverwenden. Die Karte erscheint automatisch beim Rennen und im Fahrerbereich. Öffne eine Strecke, um ihre Karte aus einer Team-Runde zu erzeugen.</p>
       <div class="a-leiste">${chips}<input type="search" id="a-strecken-suche" class="a-suche" value="${esc(streckenSuche)}" placeholder="Strecke oder Variante suchen" aria-label="Strecke suchen"></div>
       <div id="a-strecken-liste">${streckenListe()}</div></section>`;
+  }
+
+  /* ---------- Partner ---------- */
+  const partnerLogo = (p) => (p.logoVersion ? `<img src="api/liga?r=bild&amp;k=partner-${esc(p.id)}&amp;v=${p.logoVersion}" alt="">` : `<em>${esc(p.name)}</em>`);
+  // Wo ein Partner eingesetzt ist: Serien (Titel, Klassen) und kommende Rennen
+  function partnerEinsatz(id) {
+    const orte = [];
+    d.serien.forEach((s) => {
+      if (s.partnerTitel === id) orte.push(`Titel ${s.name}`);
+      Object.entries(s.partnerKlassen || {}).forEach(([k, v]) => { if (v === id) orte.push(`${((s.klassen || []).find((x) => x.id === k) || {}).name || k} in ${s.name}`); });
+    });
+    const rennen = d.rennen.filter((r) => r.partnerRennen === id).length;
+    if (rennen) orte.push(`${rennen} ${rennen === 1 ? "Rennen" : "Rennen"}`);
+    return orte;
+  }
+  function partnerForm() {
+    const w = form.werte;
+    return `<form class="a-karte a-form" id="f-partner" novalidate>
+      <div class="a-kartenkopf"><h2>${form.id ? `${esc(w.name)} bearbeiten` : "Neuer Partner"}</h2></div>
+      ${abschnittForm(1, "Angaben", `<div class="a-felder">
+        ${feld("Name", eingabe("name", w.name, 'maxlength="60" required'))}
+        ${feld("Link", eingabe("link", w.link, 'maxlength="200" placeholder="https://beispiel.de"'))}
+        ${feld("Rolle", auswahl("rolle", w.rolle || "partner", [["partner", "Partner"], ["titel", "Titelpartner der Liga"]]))}
+        ${feld("Kurzer Text (nur bei Titelpartnern sichtbar)", `<textarea name="text" maxlength="240" placeholder="Ein Satz zum Unternehmen">${esc(w.text || "")}</textarea>`, true)}
+      </div>
+      <label class="a-check"><input type="checkbox" name="startseite"${w.startseite ? " checked" : ""}> Auf der Liga-Startseite zeigen (Partner-Abschnitt und Leiste über der Fußzeile, Titelpartner auch im Kopf)</label>
+      <label class="a-check"><input type="checkbox" name="aktiv"${w.aktiv !== false ? " checked" : ""}> Aktiv: Ohne Haken erscheint der Partner nirgends, bleibt aber gespeichert</label>`)}
+      ${abschnittForm(2, "Logo", form.id ? bildFeld(`partner:${form.id}`) : '<p class="a-hinweis">Nach dem Speichern kannst du direkt das Logo hochladen.</p>')}
+      ${formLeiste("Partner speichern", form.id ? '<button type="button" class="a-knopf gefahr" data-partner-loeschen="1">Löschen</button>' : "")}
+    </form>`;
+  }
+  function partnerTab() {
+    const liste = d.partner || [];
+    const zeile = (p, i) => {
+      const orte = partnerEinsatz(p.id);
+      const chips = [p.rolle === "titel" ? '<span class="a-chip">Titelpartner</span>' : "", p.startseite ? '<span class="a-chip">Startseite</span>' : "", p.aktiv === false ? '<span class="a-chip">Inaktiv</span>' : "", p.logoVersion ? "" : '<span class="a-chip">Ohne Logo</span>'].join("");
+      return `<div class="a-partner${p.aktiv === false ? " inaktiv" : ""}">
+        <span class="a-partner-logo">${partnerLogo(p)}</span>
+        <span class="a-partner-text"><b>${esc(p.name)}</b><small>${chips}</small><small>${orte.length ? esc(`Eingesetzt: ${orte.join(" · ")}`) : "Noch keiner Serie und keinem Rennen zugeordnet"}</small></span>
+        <span class="a-leiste"><button type="button" class="a-knopf zweit klein" data-partner-hoch="${esc(p.id)}"${i === 0 ? " disabled" : ""} aria-label="Nach oben">▲</button><button type="button" class="a-knopf zweit klein" data-partner-runter="${esc(p.id)}"${i === liste.length - 1 ? " disabled" : ""} aria-label="Nach unten">▼</button><button type="button" class="a-knopf zweit klein" data-partner-bearbeiten="${esc(p.id)}">Bearbeiten</button></span>
+      </div>`;
+    };
+    return `${form && form.art === "partner" ? partnerForm() : ""}
+      <section class="a-karte"><div class="a-kartenkopf"><h2>Partner</h2><div class="a-leiste"><button type="button" class="a-knopf" data-partner-neu="1">Neuer Partner</button></div></div>
+      <p class="a-hinweis">Einmal anlegen, dann zuordnen: Titelpartner und Klassenpartner im Formular der Season, Rennpartner im Formular des Rennens. Die Reihenfolge hier gilt auch auf der Liga-Seite.</p>
+      ${liste.length ? `<div class="a-liste">${liste.map(zeile).join("")}</div>` : '<p class="a-leer">Noch keine Partner angelegt.</p>'}</section>`;
   }
 
   /* ---------- Protokoll ---------- */
@@ -1930,7 +1987,7 @@
   function zeichne() {
     if (!d || !d.angemeldet) return zeigeLogin();
     setTimeout(verlaufMerken);
-    const inhalte = { reglement: reglementTab, katalog: katalogTab, protokoll: protokollTab, cockpit: cockpitTab, serien: serienTab, rennen: rennenTab, strecken: streckenTab, fahrer: fahrerTab, teams: teamsTab, sichtung: sichtungTab, reports: reportsTab, ergebnisse: ergebnisTab };
+    const inhalte = { reglement: reglementTab, katalog: katalogTab, protokoll: protokollTab, cockpit: cockpitTab, serien: serienTab, rennen: rennenTab, strecken: streckenTab, partner: partnerTab, fahrer: fahrerTab, teams: teamsTab, sichtung: sichtungTab, reports: reportsTab, ergebnisse: ergebnisTab };
     if (!tabErlaubt(tab)) tab = "cockpit";
     const steward = istSteward();
     const inhalt = steward && (tab === "reglement" || tab === "katalog") ? regelnLesen() : inhalte[tab]();
@@ -2219,6 +2276,10 @@
       await lade().catch(() => {});
       return zeichne();
     }
+    if (b.dataset.partnerNeu) { form = { art: "partner", id: null, werte: { name: "", link: "", text: "", rolle: "partner", startseite: true, aktiv: true } }; return zeigeFormular(); }
+    if (b.dataset.partnerBearbeiten) { const p = (d.partner || []).find((x) => x.id === b.dataset.partnerBearbeiten); form = { art: "partner", id: p.id, werte: p, vorher: kopie(p) }; return zeigeFormular(); }
+    if (b.dataset.partnerLoeschen && window.confirm("Diesen Partner wirklich löschen? Er verschwindet überall von der Liga-Seite.")) return aktion({ aktion: "partner-loeschen", id: form.id }, "Partner gelöscht.");
+    if (b.dataset.partnerHoch || b.dataset.partnerRunter) return aktion({ aktion: "partner-verschieben", id: b.dataset.partnerHoch || b.dataset.partnerRunter, richtung: b.dataset.partnerHoch ? "hoch" : "runter" }, "Reihenfolge gespeichert.");
     if (b.dataset.streckeNeu) { form = { art: "strecke", id: null, werte: { name: "", variante: "", land: "", laengeKm: "", kurven: "", notiz: "" } }; return zeigeFormular(); }
     if (b.dataset.streckeBearbeiten) { const st = d.strecken.find((s) => s.id === b.dataset.streckeBearbeiten); form = { art: "strecke", id: b.dataset.streckeBearbeiten, werte: st, vorher: kopie(st) }; return zeigeFormular(); }
     if (b.dataset.streckeLoeschen && window.confirm("Diese Strecke wirklich löschen? Geplante Rennen behalten den Namen, die Karte entfällt.")) return aktion({ aktion: "strecke-loeschen", id: form.id }, "Strecke gelöscht.");
@@ -2470,6 +2531,8 @@
       // Fahrzeugklassen aus der Auswahl und der freien Eingabe, ohne doppelte
       w.fahrzeugklassen = [...new Set([...fd.getAll("fk"), ...String(w.fkWeitere || "").split(",")].map((x) => x.trim()).filter(Boolean))];
       delete w.fk; delete w.fkWeitere;
+      w.partnerKlassen = {};
+      for (const k of Object.keys(w).filter((x) => x.startsWith("pk__"))) { if (w[k]) w.partnerKlassen[k.slice(4)] = w[k]; delete w[k]; }
       w.klassenPlaetze = {};
       for (const k of Object.keys(w).filter((x) => x.startsWith("kp_"))) { if (String(w[k]).trim() && w.fahrzeugklassen.includes(k.slice(3))) w.klassenPlaetze[k.slice(3)] = Number(w[k]); delete w[k]; }
       // Automatische Fahrzeugliste: mit Klassen ist das Textfeld nur der Zusatz, die Liste rechnet der Server aus.
@@ -2488,6 +2551,13 @@
       dauernSetzen(w);
       form.werte = w;
       aktion({ aktion: "rennen-speichern", id: form.id, rennen: { ...w, streckeId: (streckeAus(w.strecke) || {}).id || "" }, vorher: form.vorher },"Rennen gespeichert.");
+    } else if (f.id === "f-partner") {
+      const neu = !form.id;
+      w.startseite = f.elements.startseite.checked;
+      w.aktiv = f.elements.aktiv.checked;
+      form.werte = w;
+      const a = await aktion({ aktion: "partner-speichern", id: form.id, partner: w, vorher: form.vorher }, neu ? "Partner angelegt, jetzt kannst du das Logo hochladen." : "Partner gespeichert.");
+      if (a && neu) { const p = (d.partner || []).find((x) => x.id === a.id); form = { art: "partner", id: a.id, werte: p || w, vorher: kopie(p) }; zeigeFormular(); }
     } else if (f.id === "f-strecke") {
       const neu = !form.id;
       form.werte = w;

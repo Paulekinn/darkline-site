@@ -203,6 +203,9 @@ async function protokollText(b, kat) {
     "strecke-speichern": () => `${b.id ? "Strecke geändert" : "Strecke angelegt"}: ${(b.strecke || {}).name}`,
     "strecke-loeschen": () => `Strecke gelöscht: ${strecke(b.id)}`,
     "strecken-import": () => "Streckenliste aus Garage 61 importiert",
+    "partner-speichern": () => `${b.id ? "Partner geändert" : "Partner angelegt"}: ${(b.partner || {}).name}`,
+    "partner-loeschen": () => `Partner gelöscht: ${((kat.partner || []).find((p) => p.id === b.id) || {}).name || b.id}`,
+    "partner-verschieben": () => `Reihenfolge der Partner geändert`,
     "report-stimme": async () => `Stimme abgegeben: ${await report()}`,
     "pruefung-erledigt": () => `Prüfung nach dem Rennen erledigt in ${serie(b.serie)}`,
     "bericht-posten": () => `Rennbericht im Discord gepostet: ${serie(b.serie)}`,
@@ -333,6 +336,16 @@ async function berichtZumErgebnis(kat, serieId, id) {
   return { ...bericht, erwaehnungen, vorlaeufig: stand === "vorlaeufig" };
 }
 
+// Bildziel „partner:<id>“ führt zum Logo eines Partners.
+function partnerZiel(kat, ziel) {
+  const m = /^partner:(.+)$/.exec(String(ziel || ""));
+  if (!m) return null;
+  const partner = (kat.partner || []).find((p) => p.id === m[1]);
+  if (!partner) throw new Hinweis("Diesen Partner gibt es nicht.");
+  return partner;
+}
+const partnerErsetzen = (kat, id, neu) => D.partnerSpeichern((kat.partner || []).map((p) => (p.id === id ? neu : p)));
+
 // Bildziel „strecke:<id>“ führt zu einer Strecke der Bibliothek.
 function streckeZiel(kat, ziel) {
   const m = /^strecke:(.+)$/.exec(String(ziel || ""));
@@ -391,6 +404,42 @@ const aktionen = {
     await Anfragen.derSerieLoeschen(b.id).catch(() => {});
     await D.serieLoeschen(b.id);
     if (serie.bildVersion) await D.bildLoeschen(`serie-${b.id}`);
+    return {};
+  },
+  // Partner (Sponsoren): einmal anlegen, dann an Serie, Klasse oder Rennen auswählen
+  async "partner-speichern"(b, kat) {
+    const daten = D.pruefePartner(b.partner || {});
+    const liste = kat.partner || [];
+    let id = b.id;
+    if (id) {
+      const bisher = liste.find((p) => p.id === id);
+      if (!bisher) throw new Hinweis("Diesen Partner gibt es nicht.");
+      D.nichtUeberschreiben(b.vorher, bisher, ["logoVersion"], "Dieser Partner");
+      await D.partnerSpeichern(liste.map((p) => (p.id === id ? { id, ...daten, ...(p.logoVersion ? { logoVersion: p.logoVersion } : {}) } : p)));
+    } else {
+      id = D.slug(daten.name);
+      if (!D.istId(id)) throw new Hinweis("Dieser Name ergibt keine gültige Kennung.");
+      if (liste.some((p) => p.id === id)) throw new Hinweis("Einen Partner mit diesem Namen gibt es schon.");
+      await D.partnerSpeichern([...liste, { id, ...daten }]);
+    }
+    return { id };
+  },
+  // Zuordnungen an Serien und Rennen bleiben stehen und laufen ins Leere, die Seite zeigt dort dann nichts.
+  async "partner-loeschen"(b, kat) {
+    const partner = (kat.partner || []).find((p) => p.id === b.id);
+    if (!partner) throw new Hinweis("Diesen Partner gibt es nicht.");
+    await D.partnerSpeichern(kat.partner.filter((p) => p.id !== b.id));
+    if (partner.logoVersion) await D.bildLoeschen(`partner-${b.id}`);
+    return {};
+  },
+  async "partner-verschieben"(b, kat) {
+    const liste = [...(kat.partner || [])];
+    const i = liste.findIndex((p) => p.id === b.id);
+    const j = i + (b.richtung === "hoch" ? -1 : 1);
+    if (i < 0) throw new Hinweis("Diesen Partner gibt es nicht.");
+    if (j < 0 || j >= liste.length) return {};
+    [liste[i], liste[j]] = [liste[j], liste[i]];
+    await D.partnerSpeichern(liste);
     return {};
   },
   async "strecke-speichern"(b, kat) {
@@ -726,8 +775,12 @@ const aktionen = {
   async "bild-speichern"(b, kat) {
     const buf = D.pruefeBild(b.daten);
     const version = Date.now();
+    const partner = partnerZiel(kat, b.ziel);
     const strecke = streckeZiel(kat, b.ziel);
-    if (strecke) {
+    if (partner) {
+      await D.bildSpeichern(`partner-${partner.id}`, buf);
+      await partnerErsetzen(kat, partner.id, { ...partner, logoVersion: version });
+    } else if (strecke) {
       const { id, ...daten } = strecke;
       await D.bildSpeichern(`strecke-${id}`, buf);
       await D.streckeSpeichern(id, { ...daten, kartenVersion: version });
@@ -742,8 +795,13 @@ const aktionen = {
     return { version };
   },
   async "bild-loeschen"(b, kat) {
+    const partner = partnerZiel(kat, b.ziel);
     const strecke = streckeZiel(kat, b.ziel);
-    if (strecke) {
+    if (partner) {
+      const { logoVersion, ...rest } = partner;
+      await D.bildLoeschen(`partner-${partner.id}`);
+      await partnerErsetzen(kat, partner.id, rest);
+    } else if (strecke) {
       const { id, kartenVersion, ...daten } = strecke;
       await D.bildLoeschen(`strecke-${id}`);
       await D.streckeSpeichern(id, daten);
@@ -1176,7 +1234,7 @@ module.exports = async (req, res) => {
     const reports = alleReports.map((r) => ({ ...r, ichBeteiligt: R.beteiligt(r, s.id), ichBearbeiter: !!(r.bearbeiter && r.bearbeiter.id === s.id), stimmen: R.stimmenSicht(r, s.id), kontext: R.rennKontext(r, ergebnisseJe.get(r.serie) || []), ...(Community.idAusRennen(r.serie) ? { communityErgebnis: communityErgebnis(r.serie) } : {}) }));
     // Stewards bekommen nur, was sie für Reports und zum Nachlesen brauchen, ohne Anträge und Hinweise der Rennleitung.
     if (istSteward(s)) return res.status(200).json({ angemeldet: true, rolle: "steward", name: s.name, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogLesen(), reglement: await Regeln.reglementLesen(), ...COCKPIT_LEER, nummernWuensche: [], fahrzeugAntraege: [], beitrittsAnfragen: [], communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [], details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0 });
-    return res.status(200).json({ angemeldet: true, rolle: "leitung", name: s.name, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogLesen(), reglement: await Regeln.reglementLesen(), ...(await cockpitHinweise(kat).catch(() => COCKPIT_LEER)), nummernWuensche: await P.wuenscheLesen().catch(() => []), fahrzeugAntraege: (await F.offeneAntraege().catch(() => [])).map((a) => ({ ...a, serieName: (kat.serien.find((x) => x.id === a.serie) || {}).name || a.serie })), beitrittsAnfragen: (await Anfragen.alle().catch(() => [])).filter((a) => kat.serien.some((x) => x.id === a.serie)).map((a) => ({ ...a, serieName: kat.serien.find((x) => x.id === a.serie).name })), ...(await gastDaten(kat).catch(() => ({ gastAnfragen: [], gastHinweise: [], iracingLigaLink: "" }))), ...(await Promise.all([Community.alle(true), eintraege()]).then(([liste, meldungen]) => ({ communityAntraege: Community.offeneFuerCockpit(liste, kat), communityAenderungen: Community.aenderungenFuerCockpit(liste, kat), communityKommend: Community.kommendeFuerCockpit(liste, meldungen), communityErgebnisse: Community.ergebnisseFuerCockpit(liste, alleReports) })).catch(() => ({ communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [] }))), gesperrt: await gesperrteFahrer().catch(() => []), details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0 });
+    return res.status(200).json({ angemeldet: true, rolle: "leitung", name: s.name, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogLesen(), reglement: await Regeln.reglementLesen(), ...(await cockpitHinweise(kat).catch(() => COCKPIT_LEER)), nummernWuensche: await P.wuenscheLesen().catch(() => []), fahrzeugAntraege: (await F.offeneAntraege().catch(() => [])).map((a) => ({ ...a, serieName: (kat.serien.find((x) => x.id === a.serie) || {}).name || a.serie })), beitrittsAnfragen: (await Anfragen.alle().catch(() => [])).filter((a) => kat.serien.some((x) => x.id === a.serie)).map((a) => ({ ...a, serieName: kat.serien.find((x) => x.id === a.serie).name })), ...(await gastDaten(kat).catch(() => ({ gastAnfragen: [], gastHinweise: [], iracingLigaLink: "" }))), ...(await Promise.all([Community.alle(true), eintraege()]).then(([liste, meldungen]) => ({ communityAntraege: Community.offeneFuerCockpit(liste, kat), communityAenderungen: Community.aenderungenFuerCockpit(liste, kat), communityKommend: Community.kommendeFuerCockpit(liste, meldungen), communityErgebnisse: Community.ergebnisseFuerCockpit(liste, alleReports) })).catch(() => ({ communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [] }))), gesperrt: await gesperrteFahrer().catch(() => []), details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0, partner: kat.partner || [] });
   }
   if (req.method !== "POST") return res.status(405).json({ error: "Nicht erlaubt" });
   if (!gleicheHerkunft(req)) return res.status(403).json({ error: "Anfrage abgelehnt." });

@@ -381,6 +381,31 @@
 
   // Öffentliche Zusatzangaben je anonymer Kennung
   let fahrerProfile = {};
+  /* ---------- Partner (Sponsoren) ---------- */
+  // Aus dem Cockpit, nur aktive. Reihenfolge wie dort.
+  let partnerListe = [];
+  const partnerVon = (id) => (id && partnerListe.find((p) => p.id === id)) || null;
+  const partnerLogo = (p) => {
+    const inhalt = p.logo ? `<img src="${esc(eigenesBild(p.logo.k, p.logo.v))}" alt="${esc(p.name)}" loading="lazy">` : `<b>${esc(p.name)}</b>`;
+    return p.link ? `<a class="liga-sp-logo" href="${esc(p.link)}" target="_blank" rel="noopener sponsored" title="${esc(p.name)}">${inhalt}</a>` : `<span class="liga-sp-logo" title="${esc(p.name)}">${inhalt}</span>`;
+  };
+  const partnerZeile = (text, p, klasse = "") => (p ? `<div class="liga-sp-by${klasse ? ` ${klasse}` : ""}"><span>${esc(text)}</span>${partnerLogo(p)}</div>` : "");
+  const startseitenPartner = () => partnerListe.filter((p) => p.startseite);
+  // Leiste über der Fußzeile, auf Übersicht und Serienseiten
+  function partnerFuss() {
+    const liste = startseitenPartner();
+    const fuss = document.querySelector("body > footer");
+    if (!liste.length || !fuss || document.querySelector(".liga-sp-fuss")) return;
+    fuss.insertAdjacentHTML("beforebegin", `<div class="liga-sp-fuss"><div class="wrap"><span class="lbl">Partner der Liga</span>${liste.map(partnerLogo).join("")}</div></div>`);
+  }
+  // Abschnitt auf der Übersicht: Titelpartner groß, dann alle anderen, dazu „Partner werden“
+  function partnerAbschnitt() {
+    const liste = startseitenPartner();
+    if (!liste.length) return "";
+    const kachel = (p) => `<div class="liga-sp-kachel${p.rolle === "titel" ? " titel" : ""}"><span class="lbl">${p.rolle === "titel" ? "Titelpartner" : "Partner"}</span>${partnerLogo(p)}${p.rolle === "titel" && p.text ? `<p>${esc(p.text)}</p>` : ""}</div>`;
+    const sortiert = [...liste.filter((p) => p.rolle === "titel"), ...liste.filter((p) => p.rolle !== "titel")];
+    return abschnitt("Partner", `${liste.length} ${liste.length === 1 ? "Partner" : "Partner"}`, "Diese Partner unterstützen die Darkline Simracing Series.", `<div class="liga-sp-raster">${sortiert.map(kachel).join("")}<a class="liga-sp-kachel werden" href="/discord" target="_blank" rel="noopener"><b>Partner werden</b><span>Eure Marke vor unseren Fahrern und Zuschauern. Schreibt uns im Discord.</span></a></div>`, "partner");
+  }
   // Anmeldezahlen je Serie ({ gesamt, klassen }), sichtbar ab ANMELDUNG_AB Fahrern.
   let anmeldeZahlen = {};
   let fahrerGesamt = 0; // verschiedene gemeldete Fahrer über alle aktiven Serien, jeder nur einmal
@@ -738,6 +763,7 @@
       <div class="liga-poster-inhalt">
         <div class="liga-poster-kopf">${katBadge(s.kategorie)}${fahrzeugChip(s)}${privatPill(s)}${statusPill(s)}</div>
         <h3><a href="${serienLink(s)}">${esc(s.name)}</a></h3>
+        ${partnerZeile("presented by", partnerVon(s.partnerTitel))}
         ${s.beschreibung ? `<p>${esc(s.beschreibung)}</p>` : ""}
         <div class="liga-poster-klassen">${klassen}</div>
         <dl class="liga-poster-daten"><div><dt>Umfang</dt><dd>${esc(umfang)}</dd></div>${angemeldetText(s.id, true) ? `<div><dt>Angemeldet</dt><dd>${esc(angemeldetText(s.id, true))}</dd></div>` : ""}<div><dt>Nächstes Rennen</dt><dd>${naechstes ? `${esc(terminText(naechstes))} · ${esc(naechstes.strecke || naechstes.titel)}` : "Termine folgen"}</dd></div></dl>${plaetzeHtml(s)}
@@ -999,6 +1025,7 @@
       <li><b>3</b><div><h3>Serie wählen</h3><p>Anmelden und in deiner Klasse gegen Fahrer auf deinem Niveau antreten.</p></div></li>
     </ol></div></section>`);
     if (ligen.length) einfuegen(abschnitt("Ligen", imBetrieb(ligen) ? `${imBetrieb(ligen)} aktiv` : "In Planung", "", liste(ligen)));
+    if (partnerAbschnitt()) einfuegen(partnerAbschnitt());
     const weitere = termine.slice(1, 7);
     if (weitere.length) einfuegen(abschnitt("Weitere Termine", "Alle Serien", "", `<div class="liga-termine">${weitere.map((x) => terminZeile(x.r, x.s)).join("")}</div>`));
     if (events.length) einfuegen(abschnitt("Events", `${events.length} ${events.length === 1 ? "Termin" : "Termine"}`, "", liste(events)));
@@ -1061,6 +1088,7 @@
     const rennenMitErgebnis = d.rennen.filter((r) => Array.isArray(r.ergebnisse) && r.ergebnisse.length);
     const ansichtWahl = d.rennenGesamt > 1 && rennenMitErgebnis.length ? `<div class="liga-ansicht" role="group" aria-label="Saison oder einzelnes Rennen"><button type="button" data-ansicht="saison" aria-pressed="true">Saison</button>${rennenMitErgebnis.map((r) => `<button type="button" data-ansicht="${r.nr}" aria-pressed="false" title="${esc(r.strecke)}">R${r.nr}</button>`).join("")}</div>` : "";
     const tabelleHtml = abschnitt(d.istEvent ? "Ergebnis" : "Tabelle", d.saison, "", `${ansichtWahl}<div class="liga-tabs" role="tablist" aria-label="Wertung wählen">${alleReiter.map((k) => `<button type="button" class="${farbe(k)}" role="tab" id="tab-${esc(k.id)}" data-k="${esc(k.id)}" aria-controls="liga-tabelle" aria-selected="false">${esc(k.name)}</button>`).join("")}</div>
+      <div id="liga-sp-klasse"></div>
       <div id="liga-tabelle" role="tabpanel"></div>
       <button type="button" class="liga-spalten" id="liga-spalten" aria-pressed="false">Alle Spalten zeigen</button>
       <p class="liga-legende" id="liga-legende"><span><b style="color:var(--liga-gold)">Gold</b>, <b style="color:var(--liga-silber)">Silber</b>, <b style="color:var(--liga-bronze)">Bronze</b> = Podium</span><span><b class="liga-tag pp">PP</b> = Pole</span><span><b class="liga-tag sr">SR</b> = schnellste Runde</span><span><b class="liga-tag aus">DNF</b> = nicht gewertet</span><span><b class="liga-tag aus">DSQ</b> = disqualifiziert</span><span>Durchgestrichen = Streichergebnis</span></p>`, "liga-tabelle-bereich");
@@ -1105,6 +1133,8 @@
       const k = alleReiter.find((x) => x.id === aktiv);
       const r = ansicht === "saison" ? null : rennenMitErgebnis.find((x) => String(x.nr) === ansicht);
       reiter.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === aktiv)));
+      // Klassenpartner der gewählten Wertung, bei der Gesamtwertung keiner
+      $("liga-sp-klasse").innerHTML = partnerZeile(`${k ? k.name : ""}-Wertung powered by`, partnerVon(((regeln || {}).partnerKlassen || {})[aktiv]), "klasse");
       ansichtKnoepfe.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ansicht === ansicht)));
       const offeneRunden = d.rennen.filter((x) => x.vorlaeufig).map((x) => `R${x.nr}`).join(", ");
       const hinweis = r ? (r.vorlaeufig ? vorlaeufigHinweis("Strafen der Rennleitung können dieses Ergebnis noch ändern.") : "") : offeneRunden ? vorlaeufigHinweis(`${offeneRunden} noch nicht endgültig. Strafen der Rennleitung können die Wertung noch ändern.`) : "";
@@ -1132,6 +1162,8 @@
     // Ohne Login führt der Knopf zur Discord-Anmeldung, also heißt er auch so.
     if ($("liga-cta-fb") && fahrer && !fahrer.angemeldet) $("liga-cta-fb").textContent = "Mit Discord anmelden";
     fahrerProfile = (daten && daten.fahrerprofile) || {};
+    partnerListe = (daten && Array.isArray(daten.partner)) ? daten.partner : [];
+    partnerFuss();
     anmeldeZahlen = (daten && daten.angemeldet) || {};
     fahrerGesamt = (daten && daten.fahrerGesamt) || 0;
     mitErgebnis = daten && Array.isArray(daten.mitErgebnis) ? daten.mitErgebnis : null;
@@ -1143,15 +1175,20 @@
     const kopfbild = $("liga-kopfbild");
     kopfbild.addEventListener("load", () => { kopfbild.classList.add("geladen"); lichterSetzen(kopfbild); }, { once: true });
     kopfbild.src = s && s.bildVersion ? eigenesBild(`serie-${s.id}`, s.bildVersion) : (s && artBanner(s)) || (daten && daten.kopfbildVersion ? eigenesBild("uebersicht", daten.kopfbildVersion) : window.LigaKarte.banner(null));
-    if (!s) return uebersicht(serien, rennen, (daten && daten.community) || [], (daten && daten.communityErgebnisse) || []);
+    if (!s) {
+      const titel = startseitenPartner().find((p) => p.rolle === "titel");
+      if (titel) $("liga-cta").insertAdjacentHTML("afterend", partnerZeile("Presented by", titel, "kopf"));
+      return uebersicht(serien, rennen, (daten && daten.community) || [], (daten && daten.communityErgebnisse) || []);
+    }
 
     document.title = `${s.name} · Darkline Simracing Series`;
     $("liga-titel").innerHTML = esc(s.name);
+    $("liga-titel").insertAdjacentHTML("afterend", partnerZeile("presented by", partnerVon(s.partnerTitel), "serie"));
     document.querySelector(".liga-kicker").innerHTML = `${artBadge(s.typ)}${katBadge(s.kategorie)}${privatPill(s)}${streamBadge(s)}`;
     $("liga-saison").textContent = [s.saison, s.beschreibung].filter(Boolean).join(" · ");
     $("liga-cta").innerHTML = `${serienAktion(s)}<a class="liga-mini zweit" href="/liga">Alle Serien</a>`;
     const naechstes = s.status !== "beendet" && offeneRennen(rennen.filter((r) => r.serie === s.id))[0];
-    if (naechstes) $("liga-cta").insertAdjacentHTML("beforebegin", `<p class="liga-naechstes"><span class="lbl">Nächstes Rennen</span><b>${esc(naechstes.titel || naechstes.strecke)}</b><span>${esc(terminText(naechstes).replace(/^ · /, ""))}${naechstes.startzeit ? " Uhr" : ""}${naechstes.strecke && naechstes.titel && !naechstes.titel.includes(naechstes.strecke) ? ` · ${esc(naechstes.strecke)}` : ""}</span></p>`);
+    if (naechstes) $("liga-cta").insertAdjacentHTML("beforebegin", `<p class="liga-naechstes"><span class="lbl">Nächstes Rennen</span><b>${esc(naechstes.titel || naechstes.strecke)}</b><span>${esc(terminText(naechstes).replace(/^ · /, ""))}${naechstes.startzeit ? " Uhr" : ""}${naechstes.strecke && naechstes.titel && !naechstes.titel.includes(naechstes.strecke) ? ` · ${esc(naechstes.strecke)}` : ""}</span>${partnerZeile("presented by", partnerVon(naechstes.partnerRennen), "rennen")}</p>`);
     const d = daten.tabelle;
     if (d && Array.isArray(d.rennen) && d.rennen.length && Array.isArray(d.klassen)) zeige(d, s);
     else vorschau(s, rennen);
