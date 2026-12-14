@@ -401,7 +401,8 @@
   // Abschnitt auf der Übersicht: Titelpartner groß, dann alle anderen, dazu „Partner werden“
   function partnerAbschnitt() {
     const liste = startseitenPartner();
-    if (!liste.length) return "";
+    // Noch keine Partner: der Abschnitt bleibt trotzdem, als Einladung (Ziel des Navi-Punkts „Partner“)
+    if (!liste.length) return abschnitt("Partner", "Plätze frei", "", `<div class="liga-sp-raster"><a class="liga-sp-kachel werden gross" href="/discord" target="_blank" rel="noopener"><b>Partner werden</b><span>Noch sind alle Plätze frei. Ob als Titelpartner einer Season, Partner einer Klasse oder eines einzelnen Rennens: Eure Marke steht auf der Liga-Seite vor unseren Fahrern und Zuschauern. Schreibt uns im Discord, wir schicken euch unser Partner-Portfolio.</span><em>Im Discord schreiben →</em></a></div>`, "partner");
     const kachel = (p) => `<div class="liga-sp-kachel${p.rolle === "titel" ? " titel" : ""}"><span class="lbl">${p.rolle === "titel" ? "Titelpartner" : "Partner"}</span>${partnerLogo(p)}${p.rolle === "titel" && p.text ? `<p>${esc(p.text)}</p>` : ""}</div>`;
     const sortiert = [...liste.filter((p) => p.rolle === "titel"), ...liste.filter((p) => p.rolle !== "titel")];
     return abschnitt("Partner", `${liste.length} ${liste.length === 1 ? "Partner" : "Partner"}`, "Diese Partner unterstützen die Darkline Simracing Series.", `<div class="liga-sp-raster">${sortiert.map(kachel).join("")}<a class="liga-sp-kachel werden" href="/discord" target="_blank" rel="noopener"><b>Partner werden</b><span>Eure Marke vor unseren Fahrern und Zuschauern. Schreibt uns im Discord.</span></a></div>`, "partner");
@@ -1025,13 +1026,18 @@
       <li><b>3</b><div><h3>Serie wählen</h3><p>Anmelden und in deiner Klasse gegen Fahrer auf deinem Niveau antreten.</p></div></li>
     </ol></div></section>`);
     if (ligen.length) einfuegen(abschnitt("Ligen", imBetrieb(ligen) ? `${imBetrieb(ligen)} aktiv` : "In Planung", "", liste(ligen)));
-    if (partnerAbschnitt()) einfuegen(partnerAbschnitt());
+    einfuegen(partnerAbschnitt());
     const weitere = termine.slice(1, 7);
     if (weitere.length) einfuegen(abschnitt("Weitere Termine", "Alle Serien", "", `<div class="liga-termine">${weitere.map((x) => terminZeile(x.r, x.s)).join("")}</div>`));
     if (events.length) einfuegen(abschnitt("Events", `${events.length} ${events.length === 1 ? "Termin" : "Termine"}`, "", liste(events)));
     if (!aktiv.length) einfuegen(abschnitt("Ligen und Events", "In Planung", "", '<p class="liga-hinweis">Neue Serien werden hier und im Discord angekündigt.</p>'));
     communityAbschnitt(community);
     communityErgebnisAbschnitt(communityErgebnisse);
+    // Der Abschnitt entsteht erst nach dem Laden, deshalb springt /liga#partner hier selbst hin.
+    // Ein zweites Mal kurz danach, falls Bilder darüber die Seite noch verschoben haben.
+    // Abstand = Höhe der festen Kopfleiste, die je nach Breite ein- oder zweizeilig ist.
+    const zuPartner = () => { const kopf = document.querySelector("header.bar"); window.scrollTo(0, $("partner").getBoundingClientRect().top + scrollY - (kopf ? kopf.getBoundingClientRect().bottom : 0) - 8); };
+    if (location.hash === "#partner" && $("partner")) [0, 700].forEach((ms) => setTimeout(zuPartner, ms));
     // Archiv als schmale Zeilen statt großer Bildkarten
     if (archiv.length) einfuegen(abschnitt("Archiv", `${archiv.length} beendet`, "", `<div class="liga-archiv">${archiv.map((s) => `<a class="liga-archiv-zeile ${farbeSerie(s)}" href="${serienLink(s)}"><span class="liga-badges">${artBadge(s.typ, true)}${katBadge(s.kategorie, true)}</span><b>${esc(s.name)}</b><small>${esc([s.saison, s.typ === "event" ? "Einzelrennen" : `${s.rennenGesamt} Rennen`].filter(Boolean).join(" · "))}</small><span class="liga-archiv-pfeil" aria-hidden="true">→</span></a>`).join("")}</div>`));
   }

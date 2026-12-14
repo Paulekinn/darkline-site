@@ -31,6 +31,7 @@
       ${eintrag("/regelwerk", "Regelwerk", pfad === "/regelwerk", "liga-nav-regeln")}
       ${menue("Ligen",sichtbar.filter((s) => s.typ !== "event"), false)}
       ${menue("Events", sichtbar.filter((s) => s.typ === "event"), true)}
+      ${eintrag("/liga#partner", "Partner", false, "liga-nav-partner")}
     </div>`;
     konto.innerHTML = `${eintrag("/fahrerbereich", "Fahrerbereich", pfad === "/fahrerbereich", "haupt")}
       ${rennleitung ? eintrag(cockpitDrin ? "/liga-admin" : "/api/discord-login?ziel=liga-admin", "Rennleitung", false, "leitung") : ""}

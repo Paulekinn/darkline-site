@@ -833,6 +833,10 @@ a.liga-sp-logo:hover{opacity:.8}
 .liga-sp-kachel.werden{border-style:dashed;color:#c4cbc8}
 .liga-sp-kachel.werden b{font:900 1rem/1.1 var(--f-wide);text-transform:uppercase;color:var(--ink)}
 .liga-sp-kachel.werden span{font-size:.85rem}
+#partner{scroll-margin-top:170px}
+.liga-sp-kachel.werden.gross{grid-column:1/-1;padding:28px}
+.liga-sp-kachel.werden.gross span{font-size:.95rem;max-width:70ch;line-height:1.55}
+.liga-sp-kachel.werden em{font-style:normal;font-weight:700;color:var(--ink)}
 .liga-sp-kachel.werden:hover{border-color:rgba(255,255,255,.3)}
 @media (max-width:640px){.liga-sp-kachel.titel{grid-column:1/-1}}
 .liga-sp-fuss{border-top:1px solid rgba(255,255,255,.06);padding:24px 0}
