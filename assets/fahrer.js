@@ -70,6 +70,36 @@
     </div></section>`;
   }
 
+  // Abzeichen: erreichte nach Gruppen, noch offene zum Aufklappen. Symbol je Gruppe, Farbe nach Gruppe oder Stufe.
+  const SYMBOL = {
+    meilenstein: '<path d="M6 21V4m0 0h11l-2 4 2 4H6"/>',
+    fahrkoennen: '<circle cx="12" cy="13" r="8"/><path d="M12 13V9m-2-7h4"/>',
+    saison: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4m8-4h3a3 3 0 0 1-3 4M12 13v4m-4 4h8m-6-4h4"/>',
+    gemeinschaft: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0m1-5a5 5 0 0 1 5 5"/>',
+  };
+  const symbol = (gruppe) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SYMBOL[gruppe] || SYMBOL.meilenstein}</svg>`;
+  const STUFE = { champion: "gold", vizemeister: "silber" };
+  const STUFE_NAME = { bronze: "Bronze", silber: "Silber", gold: "Gold" };
+  function abzeichenBlock(a) {
+    if (!a || !a.erhalten) return "";
+    const kachel = (x) => {
+      const stufe = x.stufe || STUFE[x.id] || "";
+      const zusatz = [x.stufe ? STUFE_NAME[x.stufe] : "", x.details.length ? x.details.join(", ") : ""].filter(Boolean).join(" · ");
+      return `<li class="fa-abz g-${esc(x.gruppe)}${stufe ? ` st-${esc(stufe)}` : ""}" title="${esc(x.text)}">
+        <span class="fa-abz-symbol">${symbol(x.gruppe)}</span>
+        <div><b>${esc(x.titel)}${x.anzahl > 1 ? `<em>×${esc(x.anzahl)}</em>` : ""}</b><small>${esc(zusatz || x.text)}</small>${x.datum ? `<small class="fa-abz-datum">${esc(datum(x.datum))}</small>` : ""}</div>
+      </li>`;
+    };
+    const gruppen = a.gruppen.map((g) => ({ ...g, liste: a.erhalten.filter((x) => x.gruppe === g.id) })).filter((g) => g.liste.length);
+    const gesamt = a.erhalten.length + a.offen.length;
+    const offen = a.offen.length ? `<details class="fa-abz-offen"><summary>Noch offen (${a.offen.length})</summary><ul>${a.offen.map((x) => `<li><b>${esc(x.titel)}</b><span>${esc(x.text)}</span></li>`).join("")}</ul></details>` : "";
+    return `<section class="sheet fa-p-sheet"><div class="wrap">
+      ${kopfzeile("Abzeichen", `${a.erhalten.length} von ${gesamt}`)}
+      ${gruppen.length ? gruppen.map((g) => `<h3 class="fa-abz-titel lbl">${esc(g.name)}</h3><ul class="fa-abz-liste">${g.liste.map(kachel).join("")}</ul>`).join("") : '<p class="fa-l-satz">Noch kein Abzeichen. Das erste gibt es mit dem ersten Liga-Rennen.</p>'}
+      ${offen}
+    </div></section>`;
+  }
+
   // Erfolge als Abzeichen und weitere Karten in einem Abschnitt
   function erfolgeUndKarten(d, p) {
     const erfolge = d.erfolge || [];
@@ -124,6 +154,7 @@
         </div>
       </section>
       ${haupt ? "" : d.community && d.community.starts ? '<section class="sheet fa-p-sheet"><div class="wrap"><p class="fa-l-satz">Noch kein Liga-Rennen. Die Fahrerkarte entsteht mit dem ersten gewerteten Rennen in einer Season oder einem Event.</p></div></section>' : ohneRennen}
+      ${abzeichenBlock(d.abzeichen)}
       ${erfolgeUndKarten(d, p)}
       ${communityBlock(d.community)}
       ${haupt ? `<section class="sheet fa-p-sheet"><div class="wrap">

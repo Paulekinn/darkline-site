@@ -142,3 +142,33 @@
   .fa-name{gap:6px 12px}
   .fa-avatar-leer{display:none}
 }
+
+/* Abzeichen auf dem Fahrerprofil */
+.fa-abz-titel{margin:18px 0 8px;font-size:.68rem;color:var(--muted)}
+.fa-abz-titel:first-of-type{margin-top:4px}
+.fa-abz-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:6px;margin:0;padding:0;list-style:none}
+.fa-abz{--a:var(--scan);display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--paper)}
+.fa-abz.g-meilenstein{--a:#62bdff} .fa-abz.g-fahrkoennen{--a:#3fd277} .fa-abz.g-saison{--a:var(--liga-gold)} .fa-abz.g-gemeinschaft{--a:#ff4a54}
+.fa-abz.st-bronze{--a:var(--liga-bronze)} .fa-abz.st-silber{--a:var(--liga-silber)} .fa-abz.st-gold{--a:var(--liga-gold)}
+.fa-abz-symbol{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;color:var(--a);background:color-mix(in srgb,var(--a) 16%,transparent);box-shadow:inset 0 0 0 2px var(--a)}
+.fa-abz>div{min-width:0;display:grid;gap:2px}
+.fa-abz b{font:800 .82rem/1.15 var(--f-wide);text-transform:uppercase}
+.fa-abz em{margin-left:6px;font-style:normal;color:var(--a)}
+.fa-abz small{font:.7rem/1.25 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
+.fa-abz small.fa-abz-datum{opacity:.75}
+.fa-abz-offen{margin-top:14px}
+.fa-abz-offen summary{cursor:pointer;font:700 .78rem/1 var(--f-mono);color:var(--muted)}
+.fa-abz-offen ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:4px 16px;margin:10px 0 0;padding:0;list-style:none}
+.fa-abz-offen li{display:grid;gap:1px;padding:6px 0;border-bottom:1px solid var(--line, rgba(127,127,127,.2));opacity:.7}
+.fa-abz-offen b{font:700 .74rem/1.2 var(--f-wide);text-transform:uppercase}
+.fa-abz-offen span{font:.7rem/1.25 var(--f-mono);color:var(--muted)}
+/* Handy: zwei Abzeichen nebeneinander, Symbol über dem Text, ohne Datum */
+@media (max-width:620px){
+  .fa-abz-liste{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fa-abz{flex-direction:column;align-items:flex-start;gap:8px;padding:10px}
+  .fa-abz-symbol{width:34px;height:34px}
+  .fa-abz-symbol svg{width:18px;height:18px}
+  .fa-abz b{font-size:.74rem}
+  .fa-abz small.fa-abz-datum{display:none}
+  .fa-abz-offen li{padding:5px 0}
+}

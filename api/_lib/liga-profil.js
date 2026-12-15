@@ -239,6 +239,13 @@ async function liste(req, res) {
   return res.status(200).json({ fahrer: fahrerListe(serien, tabellen, profile, Teams.nachPid(teams)), gemeldet: gemeldetZahl });
 }
 
+// Abzeichen eines Fahrers. Den Veranstalter eines Community-Rennens findet die Besitzerkennung seines Profils.
+async function abzeichenVon(serien, pid, community, wertung) {
+  const [tabellen, profile] = await Promise.all([alleTabellen(serien), alleProfile(false).catch(() => [])]);
+  const besitzer = new Map(profile.map((p) => [p.o, p.pid]));
+  return require("./liga-abzeichen").berechne({ serien, tabellen, pid, community, wertung, veranstalterPid: (a) => besitzer.get(besitzerVon({ id: a.discordId })) || null });
+}
+
 // ?r=profil&id=<kennung>
 async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });
@@ -251,8 +258,12 @@ async function handler(req, res) {
   const team = Teams.teamKurz(Teams.nachPid(teams).get(pid));
   // Community-Rennen als eigener Block, getrennt von Liga-Bilanz und Fahrerkarte. Ein Fehler blendet nur den Block aus.
   const C = require("./liga-community");
-  const community = await C.alle(false).then(async (liste) => (liste.some((a) => a.ergebnis) ? C.fahrerBilanz(liste, pid, await require("./liga-reports").alleReports(false).catch(() => [])) : null)).catch(() => null);
+  const communityListe = await C.alle(false).catch(() => []);
+  const community = communityListe.some((a) => a.ergebnis) ? await Promise.resolve().then(async () => C.fahrerBilanz(communityListe, pid, await require("./liga-reports").alleReports(false).catch(() => []))).catch(() => null) : null;
   const mitCommunity = community && community.starts ? { community } : {};
+  // Abzeichen: ein Fehler darin blendet nur den Block aus
+  const abzeichen = await abzeichenVon(serien, pid, communityListe, C.wertung).catch((e) => { console.warn("Liga: Abzeichen:", e.message); return null; });
+  const mitAbzeichen = abzeichen ? { abzeichen } : {};
   if (!akte) {
     // Ohne Rennen öffentlich: mit Zustimmung zur Fahrerübersicht oder als Mitglied eines Teams (der Beitritt schließt die Nennung ein)
     const p = (await alleProfile(false)).find((x) => x.pid === pid);
@@ -260,10 +271,10 @@ async function handler(req, res) {
     if (!inUebersicht(p) && !mitglied) return res.status(404).json({ error: "Nicht gefunden" });
     res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
     const profil = { ...(oeffentlich(p) || {}), ...(!p || !p.n ? { nummer: mitglied ? mitglied.nummer : null } : {}) };
-    return res.status(200).json({ pid, ...leereAkte({ m: inUebersicht(p) ? p.m : mitglied.name }), profil, team, ...mitCommunity });
+    return res.status(200).json({ pid, ...leereAkte({ m: inUebersicht(p) ? p.m : mitglied.name }), profil, team, ...mitCommunity, ...mitAbzeichen });
   }
   res.setHeader("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
-  return res.status(200).json({ pid, ...akte, profil: await angabenVon(pid), team, ...mitCommunity });
+  return res.status(200).json({ pid, ...akte, profil: await angabenVon(pid), team, ...mitCommunity, ...mitAbzeichen });
 }
 
 module.exports = handler;

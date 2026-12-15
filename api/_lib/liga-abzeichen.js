@@ -1,0 +1,168 @@
+// Abzeichen auf dem Fahrerprofil. Alles wird bei jedem Abruf aus den öffentlichen Tabellen und den Community-Rennen gerechnet,
+// es gibt also nichts zu speichern und nichts zu vergeben: Ein neues Ergebnis oder eine Strafe ändert die Abzeichen sofort mit.
+// Season-Abzeichen (Champion, Rookie, Fairplay, Weiße Weste, Volle Season) gibt es erst, wenn die Season beendet ist.
+
+// Reihenfolge und Texte. stufen: Grenzen für Bronze, Silber, Gold.
+const KATALOG = [
+  { id: "erster-start", gruppe: "meilenstein", titel: "Erster Start", text: "Das erste Liga-Rennen gefahren." },
+  { id: "stammgast", gruppe: "meilenstein", titel: "Stammgast", text: "Viele Liga-Rennen gefahren.", stufen: [10, 25, 50] },
+  { id: "erste-punkte", gruppe: "meilenstein", titel: "Erste Punkte", text: "Zum ersten Mal in die Punkte gefahren." },
+  { id: "erstes-podium", gruppe: "meilenstein", titel: "Erstes Podium", text: "Zum ersten Mal auf dem Podium." },
+  { id: "erster-sieg", gruppe: "meilenstein", titel: "Erster Sieg", text: "Das erste Rennen gewonnen." },
+  { id: "volle-season", gruppe: "meilenstein", titel: "Volle Season", text: "Jedes Rennen einer Season gefahren." },
+  { id: "saubere-weste", gruppe: "fahrkoennen", titel: "Saubere Weste", text: "Ein Rennen ohne Incident beendet." },
+  { id: "weisse-weste", gruppe: "fahrkoennen", titel: "Weiße Weste", text: "Eine ganze Season ohne Strafe." },
+  { id: "schnellste-runde", gruppe: "fahrkoennen", titel: "Schnellste Runde", text: "Die schnellste Runde der Klasse gefahren." },
+  { id: "aufholjagd", gruppe: "fahrkoennen", titel: "Aufholjagd", text: "10 oder mehr Plätze im Rennen gutgemacht." },
+  { id: "start-ziel-sieg", gruppe: "fahrkoennen", titel: "Start-Ziel-Sieg", text: "Von der Pole aus gewonnen." },
+  { id: "hattrick", gruppe: "fahrkoennen", titel: "Hattrick", text: "Drei Siege hintereinander." },
+  { id: "ankommer", gruppe: "fahrkoennen", titel: "Ankommer", text: "10 Rennen in Folge ins Ziel gekommen." },
+  { id: "champion", gruppe: "saison", titel: "Champion", text: "Eine Klasse einer Season gewonnen." },
+  { id: "vizemeister", gruppe: "saison", titel: "Vizemeister", text: "Zweiter einer Klasse in einer Season." },
+  { id: "rookie", gruppe: "saison", titel: "Rookie of the Season", text: "Bester Neuling einer Klasse in seiner ersten Season." },
+  { id: "fairplay", gruppe: "saison", titel: "Fairplay-Preis", text: "Die wenigsten Incidents pro Runde einer Season." },
+  { id: "teamplayer", gruppe: "gemeinschaft", titel: "Teamplayer", text: "Mit dem eigenen Liga-Team ein Teamrennen gefahren." },
+  { id: "veranstalter", gruppe: "gemeinschaft", titel: "Veranstalter", text: "Ein eigenes Community-Rennen ausgerichtet." },
+  { id: "gruendungsmitglied", gruppe: "gemeinschaft", titel: "Gründungsmitglied", text: "In der ersten Season der Liga dabei." },
+];
+const GRUPPEN = [["meilenstein", "Meilensteine"], ["fahrkoennen", "Fahrkönnen"], ["saison", "Saison und Titel"], ["gemeinschaft", "Gemeinschaft"]];
+const STUFEN = ["bronze", "silber", "gold"];
+
+const istLiga = (s) => (s.typ || "liga") !== "event";
+const beendet = (s) => s.status === "beendet";
+const frueher = (a, b) => String(a.start).localeCompare(String(b.start));
+
+// Alle Rennen eines Fahrers über alle Serien, mit den Zahlen aus dem Rennergebnis (Start, Ziel, Incidents)
+function rennenVon(serien, tabellen, pid) {
+  return serien.flatMap((s) => {
+    const t = tabellen.get(s.id);
+    if (!t || !Array.isArray(t.klassen)) return [];
+    return t.klassen.flatMap((k) => (k.fahrer || []).filter((f) => f.pid === pid).flatMap((f) => (f.rennen || []).map((r, i) => {
+      const rennen = (t.rennen || [])[i];
+      if (!r || !rennen) return null;
+      const block = (rennen.ergebnisse || []).find((b) => b.fahrzeugId === k.fahrzeugId) || {};
+      const z = (block.zeilen || []).find((x) => x.pid === pid) || {};
+      return { s, serie: s.id, klasse: k.name, start: rennen.start, platz: r.platz, status: r.status, punkte: r.punkte, pole: !!r.pole, schnellste: !!r.schnellsteRunde, strafe: r.strafe || 0, zeitstrafe: r.zeitstrafe || 0, startPos: z.start ?? null, zielPos: z.ziel ?? null, incidents: z.incidents ?? null };
+    }).filter(Boolean)));
+  }).sort(frueher);
+}
+
+// Erstes Rennen je Fahrer über alle Tabellen, für Rookies
+function ersteRennen(serien, tabellen) {
+  const erste = new Map();
+  for (const s of serien) {
+    const t = tabellen.get(s.id);
+    if (!t || !Array.isArray(t.klassen)) continue;
+    for (const k of t.klassen) for (const f of k.fahrer || []) (f.rennen || []).forEach((r, i) => {
+      const start = r && (t.rennen || [])[i] && t.rennen[i].start;
+      if (start && f.pid && (!erste.has(f.pid) || String(start) < erste.get(f.pid).start)) erste.set(f.pid, { start, serie: s.id });
+    });
+  }
+  return erste;
+}
+
+// Zählt, wie oft eine Serie von n Treffern in Folge erreicht wurde. Danach beginnt die Zählung neu.
+function serienInFolge(liste, treffer, n) {
+  let lauf = 0, anzahl = 0, zuletzt = null;
+  for (const r of liste) {
+    lauf = treffer(r) ? lauf + 1 : 0;
+    if (lauf === n) { anzahl++; zuletzt = r.start; lauf = 0; }
+  }
+  return { anzahl, zuletzt };
+}
+
+// ctx: { serien, tabellen, pid, community: Liste der Community-Rennen, wertung: Funktion für deren Ergebnis, veranstalterPid: (antrag) => pid }
+function berechne({ serien, tabellen, pid, community = [], wertung = () => [], veranstalterPid = () => null }) {
+  const rennen = rennenVon(serien, tabellen, pid);
+  const ligaRennen = rennen.filter((r) => istLiga(r.s));
+  const erhalten = new Map();
+  // n: wie oft, datum: zuletzt erreicht, details: Seasons oder Klassen im Text
+  const gib = (id, datum, detail, stufe) => {
+    const e = erhalten.get(id) || { id, anzahl: 0, datum: "", details: [] };
+    e.anzahl++;
+    if (datum && String(datum) > e.datum) e.datum = String(datum);
+    if (detail && !e.details.includes(detail)) e.details.push(detail);
+    if (stufe) e.stufe = stufe;
+    erhalten.set(id, e);
+  };
+  const erstes = (bedingung) => rennen.find(bedingung);
+
+  // Meilensteine (Seasons und Events zählen wie in der Bilanz)
+  if (rennen.length) gib("erster-start", rennen[0].start);
+  const stammgast = KATALOG.find((k) => k.id === "stammgast").stufen;
+  const stufe = stammgast.filter((g) => rennen.length >= g).length;
+  if (stufe) erhalten.set("stammgast", { id: "stammgast", anzahl: 1, datum: rennen[stammgast[stufe - 1] - 1].start, details: [`${rennen.length} Starts`], stufe: STUFEN[stufe - 1], naechste: stammgast[stufe] || null });
+  const punkte = erstes((r) => r.punkte > 0);
+  if (punkte) gib("erste-punkte", punkte.start);
+  const podium = erstes((r) => r.platz !== null && r.platz <= 3);
+  if (podium) gib("erstes-podium", podium.start);
+  const sieg = erstes((r) => r.platz === 1);
+  if (sieg) gib("erster-sieg", sieg.start);
+
+  // Fahrkönnen je Rennen
+  for (const r of rennen) {
+    const ok = r.status === "OK";
+    if (ok && r.incidents === 0) gib("saubere-weste", r.start);
+    if (r.schnellste) gib("schnellste-runde", r.start);
+    if (ok && r.startPos && r.zielPos && r.startPos - r.zielPos >= 10) gib("aufholjagd", r.start);
+    if (r.pole && r.platz === 1) gib("start-ziel-sieg", r.start);
+  }
+  const hattrick = serienInFolge(rennen, (r) => r.platz === 1, 3);
+  if (hattrick.anzahl) erhalten.set("hattrick", { id: "hattrick", anzahl: hattrick.anzahl, datum: hattrick.zuletzt, details: [] });
+  const ankommer = serienInFolge(rennen, (r) => r.status === "OK", 10);
+  if (ankommer.anzahl) erhalten.set("ankommer", { id: "ankommer", anzahl: ankommer.anzahl, datum: ankommer.zuletzt, details: [] });
+
+  // Gründungsmitglied: in der ersten Season der Liga gestartet (die Season mit dem frühesten Rennen)
+  const ersteSeason = serien.filter(istLiga).map((s) => ({ s, t: tabellen.get(s.id) })).filter(({ t }) => t && (t.rennen || []).length)
+    .sort((a, b) => frueher(a.t.rennen[0], b.t.rennen[0]))[0];
+
+  // Beendete Seasons (ohne Events)
+  const erste = ersteRennen(serien, tabellen);
+  for (const s of serien.filter((x) => istLiga(x) && beendet(x))) {
+    const t = tabellen.get(s.id);
+    if (!t || !Array.isArray(t.klassen) || !(t.rennen || []).length) continue;
+    const ende = t.rennen[t.rennen.length - 1].start;
+    const eigene = ligaRennen.filter((r) => r.serie === s.id);
+    const klassen = t.klassen.filter((k) => (k.fahrer || []).length);
+    const mehrere = klassen.length > 1;
+    for (const k of klassen) {
+      const f = k.fahrer.find((x) => x.pid === pid);
+      if (!f) continue;
+      const wo = mehrere ? `${s.name} · ${k.name}` : s.name;
+      if (f.pos === 1) gib("champion", ende, wo);
+      if (f.pos === 2) gib("vizemeister", ende, wo);
+      // Rookie: der bestplatzierte Fahrer der Klasse, dessen erstes Rennen überhaupt in dieser Season war.
+      // In der ersten Season sind alle neu, dort gibt es keinen Rookie.
+      if (ersteSeason && ersteSeason.s.id === s.id) continue;
+      const rookie = k.fahrer.filter((x) => x.pid && (erste.get(x.pid) || {}).serie === s.id).sort((a, b) => a.pos - b.pos)[0];
+      if (rookie && rookie.pid === pid) gib("rookie", ende, wo);
+    }
+    if (!eigene.length) continue;
+    if (eigene.length >= t.rennen.length) gib("volle-season", ende, s.name);
+    if (eigene.length >= 3 && eigene.every((r) => !r.strafe && !r.zeitstrafe && r.status !== "DSQ")) gib("weisse-weste", ende, s.name);
+    // Fairplay: wer mindestens die Hälfte der Rennen gefahren ist, mit den wenigsten Incidents pro Runde (bei Gleichstand alle)
+    const mindestens = Math.ceil(t.rennen.length / 2);
+    const kandidaten = klassen.flatMap((k) => k.fahrer).filter((x) => x.pid && x.incidentsProRunde !== null && x.incidentsProRunde !== undefined && (x.rennen || []).filter(Boolean).length >= mindestens);
+    if (kandidaten.length >= 3) {
+      const bester = Math.min(...kandidaten.map((x) => x.incidentsProRunde));
+      if (kandidaten.some((x) => x.pid === pid && x.incidentsProRunde === bester)) gib("fairplay", ende, s.name);
+    }
+  }
+
+  if (ersteSeason && ligaRennen.some((r) => r.serie === ersteSeason.s.id)) gib("gruendungsmitglied", ersteSeason.t.rennen[0].start, ersteSeason.s.name);
+
+  // Community-Rennen: als Teil eines Liga-Teams gefahren, oder selbst ausgerichtet
+  for (const a of community.filter((x) => x.status === "freigegeben" && x.ergebnis)) {
+    if (a.ergebnis.team && wertung(a).some((z) => z.ligaTeam && (z.fahrer || []).some((f) => f.pid === pid))) gib("teamplayer", a.start, a.titel);
+    if (veranstalterPid(a) === pid) gib("veranstalter", a.start, a.titel);
+  }
+
+  const liste = KATALOG.map((k) => {
+    const e = erhalten.get(k.id);
+    return e ? { ...e, gruppe: k.gruppe, titel: k.titel, text: k.text } : null;
+  }).filter(Boolean);
+  const offen = KATALOG.filter((k) => !erhalten.has(k.id)).map(({ id, gruppe, titel, text }) => ({ id, gruppe, titel, text }));
+  return { erhalten: liste, offen, gruppen: GRUPPEN.map(([id, name]) => ({ id, name })) };
+}
+
+module.exports = { KATALOG, GRUPPEN, berechne, rennenVon, serienInFolge };
