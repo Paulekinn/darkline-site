@@ -495,11 +495,11 @@
     });
     (d.nummernWuensche || []).forEach((w) => {
       const daten = `data-discord="${esc(w.discordId)}" data-name="${esc(w.name)}" data-nummer="${esc(w.nach)}"`;
-      neu("anfragen", `<div class="a-abschluss s-rot"><span>${art("Startnummer", "grau")}${mitAkte(w.name, "", w.discordId)}<small>Von #${esc(w.von)} auf #${esc(w.nach)}, beantragt ${esc(zeit(w.seit))}</small></span><div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div></div>`, w.seit);
+      neu("anfragen", `<div class="a-abschluss s-rot"><span>${art("Startnummer", "lila")}${mitAkte(w.name, "", w.discordId)}<small>Von #${esc(w.von)} auf #${esc(w.nach)}, beantragt ${esc(zeit(w.seit))}</small></span><div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div></div>`, w.seit);
     });
     (d.fahrzeugAntraege || []).forEach((a) => {
       const daten = `data-serie="${esc(a.serie)}" data-discord="${esc(a.discordId)}"`;
-      neu("anfragen", `<div class="a-abschluss ${serienFarbe(a.serie)}"><span>${art("Fahrzeug", "grau")}${mitAkte(a.name, "", a.discordId)}<small>${esc(a.serieName)}: ${esc(a.modell)} → ${esc(a.antrag.nach)}, beantragt ${esc(zeit(a.antrag.seit))}${(a.wechsel || []).length ? ` · bisher ${a.wechsel.length} Wechsel` : ""}</small></span>${knoepfe("data-fahrzeug-entscheid", daten, "Bestätigen")}</div>`, a.antrag.seit);
+      neu("anfragen", `<div class="a-abschluss ${serienFarbe(a.serie)}"><span>${art("Fahrzeug", "tuerkis")}${mitAkte(a.name, "", a.discordId)}<small>${esc(a.serieName)}: ${esc(a.modell)} → ${esc(a.antrag.nach)}, beantragt ${esc(zeit(a.antrag.seit))}${(a.wechsel || []).length ? ` · bisher ${a.wechsel.length} Wechsel` : ""}</small></span>${knoepfe("data-fahrzeug-entscheid", daten, "Bestätigen")}</div>`, a.antrag.seit);
     });
     // Community-Rennen: Bei der Freigabe legt die Rennleitung Stewarding und „Darkline Sponsored“ fest.
     (d.communityAntraege || []).forEach((a) => {
@@ -557,10 +557,10 @@
     const grenze = plusTage(heute(), 14);
     d.serien.map((s) => ({ s, r: s.status === "geplant" ? kommend.find((x) => x.serie === s.id) : null })).filter((x) => x.r && String(x.r.datum) <= grenze)
       .forEach(({ s, r }) => zeileF("Anmeldung", "gelb", `s-${esc(s.farbe || "rot")}`, s.name, `<small>Erstes Rennen am ${esc(datumKurz(r.datum))}, die Season steht noch auf „Geplant“.</small>`, `<button type="button" class="a-knopf klein" data-serie-oeffnen="${esc(s.id)}">Anmeldung öffnen</button>`));
-    (d.sichtungen || []).filter((x) => !x.vorbei || x.komplett < x.fahrer).forEach((x) => zeileF("Sichtung", "grau", serienFarbe(x.serie), x.serieName, `<small>${x.eingerichtet ? `${x.komplett} von ${x.fahrer} Fahrern mit allen Strecken${x.teil ? `, ${x.teil} teilweise` : ""} · ${x.laeuft ? `läuft bis ${datumKurz(x.bis)}` : x.vorbei ? "vorbei" : `ab ${datumKurz(x.von)}`}` : "Noch nicht fertig eingerichtet"}</small>`, `<button type="button" class="a-knopf zweit klein" data-sichtung-oeffnen="${esc(x.serie)}">Öffnen</button>`));
+    (d.sichtungen || []).filter((x) => !x.vorbei || x.komplett < x.fahrer).forEach((x) => zeileF("Sichtung", "tuerkis", serienFarbe(x.serie), x.serieName, `<small>${x.eingerichtet ? `${x.komplett} von ${x.fahrer} Fahrern mit allen Strecken${x.teil ? `, ${x.teil} teilweise` : ""} · ${x.laeuft ? `läuft bis ${datumKurz(x.bis)}` : x.vorbei ? "vorbei" : `ab ${datumKurz(x.von)}`}` : "Noch nicht fertig eingerichtet"}</small>`, `<button type="button" class="a-knopf zweit klein" data-sichtung-oeffnen="${esc(x.serie)}">Öffnen</button>`));
     // Alle Rennen gefahren, aber noch nicht beendet: Das entscheidet die Rennleitung, wenn Reports und Strafen erledigt sind.
     laufend.filter((s) => { const eigene = d.rennen.filter((r) => r.serie === s.id && r.status !== "abgesagt"); return eigene.length >= s.rennenGesamt && eigene.every((r) => r.datum && String(r.datum) < heute()); })
-      .forEach((s) => zeileF("Abschluss", "grau", `s-${esc(s.farbe || "rot")}`, s.name, "<small>Alle Rennen sind gefahren. Beende die Serie, sobald Reports und Strafen erledigt sind.</small>", `<button type="button" class="a-knopf zweit klein" data-serie-bearbeiten="${esc(s.id)}">Öffnen</button>`));
+      .forEach((s) => zeileF("Abschluss", "lila", `s-${esc(s.farbe || "rot")}`, s.name, "<small>Alle Rennen sind gefahren. Beende die Serie, sobald Reports und Strafen erledigt sind.</small>", `<button type="button" class="a-knopf zweit klein" data-serie-bearbeiten="${esc(s.id)}">Öffnen</button>`));
     const faelligHtml = faellig.length ? `<section class="a-karte a-ck-bereich"><div class="a-kartenkopf"><h2>Fällig</h2><span class="a-chip">${faellig.length}</span></div><div class="a-liste">${faellig.join("")}</div></section>` : "";
 
     /* ---------- 3. Überblick: nur zum Ansehen ---------- */
