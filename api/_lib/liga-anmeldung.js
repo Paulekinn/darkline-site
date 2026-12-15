@@ -162,6 +162,7 @@ function baueRennen(kalender, eintraege, { jetzt, schlussMinuten, discordId, ser
         // Offene Season ohne eigene Mitgliedschaft: einzelnes Rennen nur als Gast nach Freigabe (Reglement 2.2)
         gastNoetig: !einzelrennen && !!r.serie && !serie.aufAnfrage && !!discordId && !inSerie.has(discordId),
         gastAnfrage: gastAnfragen.has(r.id),
+        ohneGaeste: !!r.ohneGaeste,
         // Ligen laufen über die iRacing-Liga. Eigene Zugangsdaten braucht es nur bei Einzelrennen und Serien mit ein oder zwei Rennen.
         zugangNoetig: einzelrennen || !(serie.rennenGesamt > 2),
         strecke: r.strecke || "", streckenBild: r.streckenBild || null, fahrzeuge: fahrzeugeVon(r, serie), fahrzeugklassen: serie.fahrzeugklassen || [], plaetze: r.plaetze || 0,

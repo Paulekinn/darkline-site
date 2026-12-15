@@ -168,6 +168,7 @@
     const voll = r.plaetze && r.starter.length >= r.plaetze;
     // In einer Season ist die Anmeldung für alle Runden der Normalfall. Ein einzelnes Rennen als Gast gibt es nur nach Freigabe der Rennleitung (Reglement 2.2).
     if (r.gastAnfrage) return `<span class="fb-zu wartet">Gastanfrage gestellt, die Rennleitung entscheidet</span><button type="button" class="fb-abmelden fb-a-weg" data-aktion="gast-anfrage-zurueck" data-rennen="${esc(r.id)}">Zurückziehen</button>`;
+    if (r.gastNoetig && r.ohneGaeste) return `${season ? `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season.belegung)}${seasonKnopf(season)}` : ""}<span class="fb-gast"><span class="fb-gast-zu">Keine Gaststarter in diesem Rennen</span><small>${season ? "Mitfahren geht nur mit der Season-Anmeldung" : "Die Rennleitung hat dieses Rennen für Gäste gesperrt"}</small></span>`;
     if (r.gastNoetig) return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season && season.belegung)}${season ? seasonKnopf(season) : ""}<span class="fb-gast"><button type="button" class="fb-knopf ${season ? "zweit fb-gast-knopf" : "fb-melden"}" data-aktion="gast-anfragen" data-rennen="${esc(r.id)}">Nur dieses Rennen als Gast anfragen</button><small>Ohne Punkte, die Rennleitung gibt dich frei</small></span>`;
     if (season) return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season.belegung)}${seasonKnopf(season)}<button type="button" class="fb-abmelden fb-a-aendern" data-aktion="anmelden" data-rennen="${esc(r.id)}">${voll ? "Nur dieses Rennen, auf die Warteliste" : "Nur dieses Rennen als Gast"}</button>`;
     return `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen)}<button type="button" class="fb-knopf fb-melden" data-aktion="anmelden" data-rennen="${esc(r.id)}">${voll ? "Auf die Warteliste" : "Jetzt anmelden"}</button>`;
@@ -265,6 +266,7 @@
     // Gast für ein einzelnes Rennen: wählt das Rennen oben aus, dort stehen Klasse und Anfrage
     const gastMoeglich = r.offen && !r.ich && !r.anmeldungZu && !r.nurFreigegeben && profilFertig();
     const gast = gastMoeglich && r.gastAnfrage ? '<span class="fb-gast-chip">Gastanfrage offen</span>'
+      : gastMoeglich && r.gastNoetig && r.ohneGaeste ? '<span class="fb-gast-chip zu">Ohne Gäste</span>'
       : gastMoeglich && r.gastNoetig ? `<button type="button" class="fb-abmelden fb-a-aendern" data-waehle="${esc(r.id)}">Als Gast anfragen</button>` : "";
     return `<li class="fb-termin ${farbe(r.serieFarbe)}${r.serieTyp === "event" ? " ist-event" : ""}">
       <div class="fb-termin-datum"><b>${esc(zeitFormat({ day: "2-digit" }).format(start))}</b><small>${esc(zeitFormat({ month: "short" }).format(start).replace(".", ""))}</small></div>
@@ -318,7 +320,7 @@
       if (s.ich) aktion = `<span class="fb-dabei${s.warteliste ? " warten" : ""}"><i aria-hidden="true">${s.warteliste ? "⏳" : "✓"}</i>${s.warteliste ? `Warteliste · Platz ${s.warteliste}` : "Dabei"}</span><button type="button" class="fb-abmelden fb-a-weg" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}">Abmelden</button>`;
       else if (s.anfrage) aktion = anfrageAktion(s);
       else if (s.aufAnfrage && s.anmeldungOffen && profilFertig()) aktion = anfrageAktion(s);
-      else if (s.anmeldungOffen && profilFertig()) aktion = `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen, s.belegung)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Jetzt anmelden</button>${s.typ !== "event" && stand.rennen.some((r) => r.serie === s.id && r.gastNoetig && r.offen) ? `<button type="button" class="fb-abmelden fb-gast-link" data-gast-serie="${esc(s.id)}">oder einzelne Rennen als Gast</button>` : ""}`;
+      else if (s.anmeldungOffen && profilFertig()) aktion = `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen, s.belegung)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Jetzt anmelden</button>${s.typ !== "event" && stand.rennen.some((r) => r.serie === s.id && r.gastNoetig && r.offen && !r.ohneGaeste) ? `<button type="button" class="fb-abmelden fb-gast-link" data-gast-serie="${esc(s.id)}">oder einzelne Rennen als Gast</button>` : ""}`;
       else if (!s.anmeldungOffen) aktion = s.status === "geplant" ? FOLGT : GESCHLOSSEN;
       const info = [s.aufAnfrage && !s.ich ? `Privat${s.voraussetzungen ? `: ${s.voraussetzungen}` : ""}` : "", s.ich ? `${s.warteliste ? `Warteliste Platz ${s.warteliste}` : "Dabei"}${s.fahrzeugklasse ? ` · ${s.fahrzeugklasse}` : ""}` : "", s.einstufungDurchRennleitung ? "Einstufung durch Rennleitung" : s.formulaIratingFehlt ? "Formula-iRating im Profil fehlt" : s.klasse].filter(Boolean).join(" · ");
       return `<li class="${farbe(s.farbe)}${s.ich ? " dabei" : ""}"><span class="fb-serie-bild" ${motiv(bildVon(s.id, s.bildVersion, s))} aria-hidden="true"></span><div>${artBadge(s.typ)} ${katBadge(s.kategorie)} <a href="/liga?serie=${encodeURIComponent(s.id)}">${esc(s.name)}</a>${info ? `<small>${esc(info)}</small>` : ""}</div><div class="fb-serie-aktion">${aktion}</div>${s.ich ? fahrzeugZeile(s) : ""}</li>`;
@@ -1314,7 +1316,7 @@
     if (b.dataset.filter) { filter = b.dataset.filter; auswahl = null; return zeichne(); }
     if (b.dataset.gastSerie) {
       // Zur Season springen und das nächste Rennen zeigen, für das eine Gastanfrage geht
-      const r = stand.rennen.find((x) => x.serie === b.dataset.gastSerie && x.gastNoetig && x.offen);
+      const r = stand.rennen.find((x) => x.serie === b.dataset.gastSerie && x.gastNoetig && x.offen && !x.ohneGaeste);
       ansicht = "rennen"; filter = b.dataset.gastSerie; auswahl = r ? r.id : null; zeichne();
       const h = main.querySelector(".fb-haupt"); if (h) h.scrollIntoView({ block: "start" });
       return;

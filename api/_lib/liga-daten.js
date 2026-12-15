@@ -242,6 +242,8 @@ function pruefeRennen(e, serienIds) {
     passwort: text(e.passwort, 60), briefing: text(e.briefing, 10000),
     // Sichtungsrennen zählen nicht für die Tabelle, ihre Rundenzeiten bestimmen die Klassen.
     sichtung: e.sichtung === true || e.sichtung === "true" || e.sichtung === "on",
+    // Rennen, in denen die Rennleitung keine Gaststarter zulässt (Reglement 2.2), z. B. Saisonauftakt und Finale
+    ohneGaeste: e.ohneGaeste === true || e.ohneGaeste === "true" || e.ohneGaeste === "on",
     // Übertragung dieses Rennens: eigener Link (sonst gilt der Link der Season), Name von Broadcaster oder Kommentatoren,
     // oder ausdrücklich „wird nicht übertragen“, wenn die Season einen Link hat
     uebertragung: pruefeUebertragung(e.uebertragung),

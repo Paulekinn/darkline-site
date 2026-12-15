@@ -495,7 +495,7 @@
     (d.gastAnfragen || []).forEach((a) => {
       const daten = `data-rennen="${esc(a.rennen)}" data-discord="${esc(a.discordId)}" data-name="${esc(a.name || "")}"`;
       const infos = [`${a.serieName} · ${a.rennenTitel}`, datumKurz(a.datum) + (a.startzeit ? ` ${a.startzeit}` : ""), a.irating ? `iRating ${a.irating}` : "", a.fahrzeugklasse, a.plaetze ? `${a.gemeldet} von ${a.plaetze} Plätzen belegt` : "", `angefragt ${zeit(a.seit)}`].filter(Boolean).join(" · ");
-      neu("anfragen", `<div class="a-abschluss ${serienFarbe(a.serie)}"><span>${art("Gast", "blau")}${mitAkte(a.name, a.custId, a.discordId)}<small>${esc(infos)}</small>${a.nachricht ? `<small>„${esc(a.nachricht)}“</small>` : ""}</span>${knoepfe("data-gast-entscheid", daten)}</div>`, a.seit, a.datum);
+      neu("anfragen", `<div class="a-abschluss ${serienFarbe(a.serie)}"><span>${art("Gast", "blau")}${mitAkte(a.name, a.custId, a.discordId)}<small>${esc(infos)}</small>${a.ohneGaeste ? '<small class="a-warn-text">Achtung: Für dieses Rennen habt ihr Gaststarter inzwischen gesperrt. Die Anfrage kam vorher.</small>' : ""}${a.nachricht ? `<small>„${esc(a.nachricht)}“</small>` : ""}</span>${knoepfe("data-gast-entscheid", daten)}</div>`, a.seit, a.datum);
     });
     (d.nummernWuensche || []).forEach((w) => {
       const daten = `data-discord="${esc(w.discordId)}" data-name="${esc(w.name)}" data-nummer="${esc(w.nach)}"`;
@@ -994,7 +994,7 @@
             ${feld("Datum", eingabe("datum", w.datum, `type="date"${w.terminOffen ? " disabled" : ""}`))}
             ${feld("Rennstart (deutsche Zeit)", eingabe("startzeit", w.startzeit, 'type="time"'))}
             ${feld("Startplätze gesamt", eingabe("plaetze", w.plaetze, 'type="number" min="1" title="Für alle Klassen zusammen, z. B. Boxenplätze der Strecke"'))}
-          </div><label class="a-check"><input type="checkbox" name="terminOffen"${w.terminOffen ? " checked" : ""}> Datum steht noch nicht fest: Das Rennen erscheint mit Strecke und „Termin folgt“. Anmeldung, Discord-Event und Erinnerung gibt es erst, wenn das Datum eingetragen ist.</label>${w.sichtung ? '<label class="a-check"><input type="checkbox" name="sichtung" checked> Altes Sichtungsrennen: zählt nicht für die Tabelle. Die Sichtung läuft inzwischen über Garage 61.</label>' : ""}`)}
+          </div><label class="a-check"><input type="checkbox" name="terminOffen"${w.terminOffen ? " checked" : ""}> Datum steht noch nicht fest: Das Rennen erscheint mit Strecke und „Termin folgt“. Anmeldung, Discord-Event und Erinnerung gibt es erst, wenn das Datum eingetragen ist.</label>${(serieVon(w.serie || serieId) || {}).typ === "event" ? "" : `<label class="a-check a-check-gast"><input type="checkbox" name="ohneGaeste"${w.ohneGaeste ? " checked" : ""}> Keine Gaststarter in diesem Rennen: Nur Fahrer der Season können starten, Gastanfragen sind gesperrt (z. B. Saisonauftakt und Finale).</label>`}${w.sichtung ? '<label class="a-check"><input type="checkbox" name="sichtung" checked> Altes Sichtungsrennen: zählt nicht für die Tabelle. Die Sichtung läuft inzwischen über Garage 61.</label>' : ""}`)}
           ${abschnittForm(2, "Ablauf", `<div class="a-felder unten">
             ${ablaufFelder(w)}
             ${feld("Abweichende Fahrzeuge (nur wenn anders als in der Season)", eingabe("fahrzeuge", w.fahrzeuge, 'maxlength="80" placeholder="Leer lassen: Angaben der Season"'), true)}
@@ -1038,7 +1038,7 @@
     return `<article class="a-termin ${serienFarbe(r.serie)}${vorbei ? " vorbei" : ""}">
       <div class="a-datum${m ? "" : " offen"}"><b>${m ? m[3] : "?"}</b><small>${m ? MONATE[+m[2] - 1] : "Termin folgt"}</small></div>
       <div class="a-termin-karte">${r.streckenBild ? `<img src="${esc(kartenUrl(r.streckenBild))}" alt="" loading="lazy">` : ""}</div>
-      <div class="a-termin-text"><b>${esc(r.titel)}</b><small>${esc([s ? s.name : "", r.startzeit ? `${r.startzeit} Uhr` : "", r.strecke, r.plaetze ? `${r.plaetze} Plätze` : ""].filter(Boolean).join(" · "))}</small><span class="a-leiste">${r.sichtung ? '<span class="a-chip hell">Sichtung</span>' : ""}${r.status === "abgesagt" ? statusChip("abgesagt") : ""}${warnungen.map((w) => `<span class="a-chip gelb">${esc(w)}</span>`).join("")}</span></div>
+      <div class="a-termin-text"><b>${esc(r.titel)}</b><small>${esc([s ? s.name : "", r.startzeit ? `${r.startzeit} Uhr` : "", r.strecke, r.plaetze ? `${r.plaetze} Plätze` : ""].filter(Boolean).join(" · "))}</small><span class="a-leiste">${r.sichtung ? '<span class="a-chip hell">Sichtung</span>' : ""}${r.ohneGaeste ? '<span class="a-chip rot" title="Gastanfragen sind für dieses Rennen gesperrt">Ohne Gäste</span>' : ""}${r.status === "abgesagt" ? statusChip("abgesagt") : ""}${warnungen.map((w) => `<span class="a-chip gelb">${esc(w)}</span>`).join("")}</span></div>
       <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-rennen-bearbeiten="${esc(r.id)}">Bearbeiten</button>${r.datum ? `<button type="button" class="a-knopf zweit klein" data-rennen-schieben="${esc(r.id)}" data-titel="${esc(r.titel)}">Verschieben</button>` : ""}<button type="button" class="a-knopf zweit klein" data-rennen-kopie="${esc(r.id)}">Duplizieren</button><button type="button" class="a-knopf gefahr klein" data-rennen-weg="${esc(r.id)}" data-titel="${esc(r.titel)}">Löschen</button></div>
     </article>`;
   }
@@ -2888,6 +2888,7 @@
       w.sichtung = f.elements.sichtung ? f.elements.sichtung.checked : false;
       w.terminOffen = f.elements.terminOffen.checked;
       w.ohneUebertragung = f.elements.ohneUebertragung.checked;
+      w.ohneGaeste = f.elements.ohneGaeste ? f.elements.ohneGaeste.checked : false;
       if (w.terminOffen) w.datum = "";
       dauernSetzen(w);
       form.werte = w;

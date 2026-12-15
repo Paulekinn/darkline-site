@@ -1221,8 +1221,11 @@
     const naechstes = s.status !== "beendet" && offeneRennen(rennen.filter((r) => r.serie === s.id))[0];
     // Gaststart (Reglement 2.2): Wer nicht die ganze Season fährt, fragt im Fahrerbereich für ein einzelnes Rennen an.
     const imFeld = fahrerStand && (fahrerStand.serien || []).some((x) => x.id === s.id && (x.ich || x.anfrage));
-    if (naechstes && s.typ !== "event" && !s.aufAnfrage && s.status !== "geplant" && s.anmeldungOffen !== false && !imFeld)
-      $("liga-cta").insertAdjacentHTML("afterend", `<p class="liga-gast-hinweis">Nur einzelne Rennen fahren? <a href="/fahrerbereich?rennen=${encodeURIComponent(naechstes.id)}">Als Gast anfragen</a><small>Ohne Punkte, die Rennleitung gibt frei</small></p>`);
+    const kommende = s.status !== "beendet" ? offeneRennen(rennen.filter((r) => r.serie === s.id)) : [];
+    const gastRennen = kommende.find((r) => !r.ohneGaeste);
+    const gesperrt = kommende.filter((r) => r.ohneGaeste).map((r) => r.titel || r.strecke);
+    if (gastRennen && s.typ !== "event" && !s.aufAnfrage && s.status !== "geplant" && s.anmeldungOffen !== false && !imFeld)
+      $("liga-cta").insertAdjacentHTML("afterend", `<p class="liga-gast-hinweis">Nur einzelne Rennen fahren? <a href="/fahrerbereich?rennen=${encodeURIComponent(gastRennen.id)}">Als Gast anfragen</a><small>Ohne Punkte, die Rennleitung gibt frei${gesperrt.length ? `. Keine Gäste in: ${esc(gesperrt.join(", "))}` : ""}</small></p>`);
     if (naechstes) $("liga-cta").insertAdjacentHTML("beforebegin", `<p class="liga-naechstes"><span class="lbl">Nächstes Rennen</span><b>${esc(naechstes.titel || naechstes.strecke)}</b><span>${esc(terminText(naechstes).replace(/^ · /, ""))}${naechstes.startzeit ? " Uhr" : ""}${naechstes.strecke && naechstes.titel && !naechstes.titel.includes(naechstes.strecke) ? ` · ${esc(naechstes.strecke)}` : ""}</span>${partnerZeile("presented by", partnerVon(naechstes.partnerRennen), "rennen")}</p>`);
     const d = daten.tabelle;
     if (d && Array.isArray(d.rennen) && d.rennen.length && Array.isArray(d.klassen)) zeige(d, s);

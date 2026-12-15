@@ -133,3 +133,5 @@
 .fb-termin-status .fb-a-aendern{margin-left:6px}
 .fb-gast-chip{display:inline-block;margin-left:6px;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,#ffb020 14%,transparent);color:#ffb020;font:600 .7rem/1.1 var(--f-mono)}
 .fb-gast-link{display:block;margin-top:6px;font-size:.68rem;color:var(--liga-blau,#62bdff)}
+.fb-gast-zu{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;background:color-mix(in srgb,#ff7a80 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#ff7a80 45%,transparent);color:#ff7a80;font:600 .78rem/1.1 var(--f-wide)}
+.fb-gast-chip.zu{background:color-mix(in srgb,#ff7a80 12%,transparent);color:#ff7a80}

@@ -224,7 +224,7 @@ async function anmelden(s, profil, body, alle, kat, communityListe = []) {
   if (stand.anmeldungFolgt) throw new Hinweis("Die Anmeldung für diese Serie ist noch nicht geöffnet.");
   if (stand.anmeldungZu) throw new Hinweis("Die Anmeldung für diese Serie ist geschlossen.");
   if (stand.nurFreigegeben) throw new Hinweis("Diese Season ist privat. Bitte stelle zuerst eine Beitrittsanfrage.");
-  if (stand.gastNoetig) throw new Hinweis("Du bist nicht in dieser Season. Melde dich für die Season an oder stelle für dieses Rennen eine Gastanfrage, die Rennleitung gibt dich dann frei.");
+  if (stand.gastNoetig) throw new Hinweis(rennen.ohneGaeste ? "Du bist nicht in dieser Season, und in diesem Rennen sind keine Gaststarter zugelassen. Melde dich für die Season an." : "Du bist nicht in dieser Season. Melde dich für die Season an oder stelle für dieses Rennen eine Gastanfrage, die Rennleitung gibt dich dann frei.");
   const parallel = A.kollisionen(kat.rennen, rennen.id, alle, optionen(s, kat));
   if (parallel.length) throw new Hinweis(`Dieses Rennen überschneidet sich mit: ${parallel.join(", ")}. Melde dich dort zuerst ab.`);
   // Wer sich abgemeldet hatte und zurückkommt, wird als neue Meldung hinten eingereiht und verdrängt keinen Nachrücker. Die Abmeldung bleibt bestehen.
@@ -299,6 +299,7 @@ async function gastAnfragen(s, profil, body, alle, kat) {
   if (stand.anmeldungZu) throw new Hinweis("Die Anmeldung für diese Serie ist geschlossen.");
   if (stand.nurFreigegeben) throw new Hinweis("Diese Season ist privat. Gäste für einzelne Rennen gibt es dort nicht.");
   if (!stand.gastNoetig) throw new Hinweis("Für dieses Rennen brauchst du keine Gastanfrage.");
+  if (rennen.ohneGaeste) throw new Hinweis("In diesem Rennen sind keine Gaststarter zugelassen. Melde dich für die Season an oder frag für ein anderes Rennen an.");
   if (await Gaeste.anfrageLesen(s.id, rennen.id)) return;
   const parallel = A.kollisionen(kat.rennen, rennen.id, alle, optionen(s, kat));
   if (parallel.length) throw new Hinweis(`Dieses Rennen überschneidet sich mit: ${parallel.join(", ")}. Melde dich dort zuerst ab.`);

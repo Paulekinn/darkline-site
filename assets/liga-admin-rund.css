@@ -213,3 +213,6 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 .a-season-status.st-laeuft i{box-shadow:0 0 7px var(--a-ok)}
 .a-season-status.st-anmeldung{color:#62bdff;background:color-mix(in srgb,#62bdff 14%,transparent)}
 .a-season-status.st-geplant,.a-season-status.st-entwurf{color:var(--a-gelb);background:color-mix(in srgb,var(--a-gelb) 14%,transparent)}
+/* Rennen ohne Gaststarter */
+.a-warn-text{color:var(--a-gelb)!important}
+.a-check-gast{margin-top:6px}
