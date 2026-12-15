@@ -172,3 +172,44 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
   .a-kz{grid-template-columns:minmax(0,1fr) 34px;grid-template-areas:"nr weg" "erk erk" "min min" "max max" "hin hin" "kom kom"}
 }
 @media (max-width:620px){.a-speicherleiste{flex-wrap:nowrap;padding:8px 10px;gap:8px}.a-speicherstatus{font-size:.76rem}.a-speicherleiste:not(.offen) [data-verwerfen]{display:none}.a-speicherleiste .a-knopf{padding-inline:10px}}
+/* Fahrzeuge im Feld (Fahrer einer Season) */
+.a-fzf{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:10px}
+.a-fzf-klasse{padding:12px;border-radius:10px;background:var(--a-seite);box-shadow:inset 0 3px 0 var(--fz)}
+.a-fzf-klasse header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.a-fzf-klasse header .a-fz{margin-left:0}
+.a-fzf-klasse header small{color:var(--a-leise);font-size:.76rem}
+.a-fzf-klasse ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.a-fzf-klasse summary{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:6px;background:var(--a-flaeche2);cursor:pointer;list-style:none;overflow:hidden}
+.a-fzf-klasse summary::-webkit-details-marker{display:none}
+.a-fzf-klasse summary span,.a-fzf-klasse summary b{position:relative;z-index:1}
+.a-fzf-klasse summary span{font-size:.86rem}
+.a-fzf-klasse summary b{font:700 .86rem var(--a-mono);color:var(--fz)}
+.a-fzf-klasse summary i{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--fz) 16%,transparent)}
+.a-fzf-klasse details[open] summary{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fz) 50%,transparent)}
+.a-fzf-klasse details p{margin:6px 10px 4px;font-size:.84rem;line-height:1.6}
+.a-fzf-klasse details p .a-akte-name{display:inline;font-size:inherit}
+.a-fzf-ohne{margin:8px 0 0;padding:7px 10px;border-radius:6px;background:color-mix(in srgb,var(--a-gelb) 12%,transparent);color:var(--a-gelb);font-size:.82rem}
+/* Unterseiten im Fahrer-Menü (Nach Season): farbige Reiter, jeder mit eigener Farbe */
+.a-unterreiter{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 16px;padding:6px;border-radius:12px;background:var(--a-seite)}
+.a-unterreiter button{--u:var(--a-ok);flex:1 1 170px;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;border:1px solid color-mix(in srgb,var(--u) 35%,transparent);border-radius:9px;background:color-mix(in srgb,var(--u) 8%,transparent);color:color-mix(in srgb,var(--u) 75%,var(--a-text));font:800 .86rem/1.2 var(--a-breit);cursor:pointer;transition:background .15s,box-shadow .15s}
+.a-unterreiter button[data-fahrer-seite="fahrzeuge"]{--u:#2fd6c3}
+.a-unterreiter button[data-fahrer-seite="starter"]{--u:var(--a-gelb)}
+.a-unterreiter button:hover{background:color-mix(in srgb,var(--u) 16%,transparent)}
+.a-unterreiter button[aria-selected="true"]{background:color-mix(in srgb,var(--u) 24%,var(--a-flaeche));border-color:var(--u);color:var(--a-text);box-shadow:0 0 0 1px var(--u),0 6px 18px color-mix(in srgb,var(--u) 25%,transparent)}
+.a-unterreiter em{font:700 .74rem var(--a-mono);font-style:normal;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--u) 22%,transparent);color:var(--u)}
+.a-unterreiter button[aria-selected="true"] em{background:var(--u);color:#0b0f10}
+.a-fzf-kopf{margin-bottom:12px}
+/* Season-Auswahl unter dem Kopf der Fahrer-Ansicht: Liste in Serienfarbe mit Status */
+.a-season-wahl{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 12px}
+.a-season-wahl label{font:600 .7rem var(--a-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--a-leise)}
+.a-season-feld{position:relative;flex:0 1 380px;min-width:0}
+.a-season-feld::after{content:"";position:absolute;right:14px;top:50%;width:8px;height:8px;margin-top:-6px;border-right:2px solid var(--s);border-bottom:2px solid var(--s);transform:rotate(45deg);pointer-events:none}
+.a-season-feld select{width:100%;appearance:none;-webkit-appearance:none;padding:11px 40px 11px 14px;border:1px solid color-mix(in srgb,var(--s) 45%,var(--a-linie));border-left:5px solid var(--s);border-radius:9px;background:color-mix(in srgb,var(--s) 10%,var(--a-seite));color:var(--a-text);font:800 .92rem/1.2 var(--a-breit);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.a-season-feld select:hover,.a-season-feld select:focus-visible{border-color:var(--s);box-shadow:0 0 0 3px color-mix(in srgb,var(--s) 22%,transparent);outline:none}
+.a-season-feld option{background:var(--a-flaeche);color:var(--a-text);font-weight:600}
+.a-season-status{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:var(--a-flaeche2);color:var(--a-leise);font:600 .76rem var(--a-mono)}
+.a-season-status i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.a-season-status.st-laeuft{color:var(--a-ok);background:color-mix(in srgb,var(--a-ok) 14%,transparent)}
+.a-season-status.st-laeuft i{box-shadow:0 0 7px var(--a-ok)}
+.a-season-status.st-anmeldung{color:#62bdff;background:color-mix(in srgb,#62bdff 14%,transparent)}
+.a-season-status.st-geplant,.a-season-status.st-entwurf{color:var(--a-gelb);background:color-mix(in srgb,var(--a-gelb) 14%,transparent)}

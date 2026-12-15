@@ -366,6 +366,10 @@
   const plusTage = (iso, tage) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + tage)).toISOString().slice(0, 10) : ""; };
   const serieVon = (id) => d.serien.find((s) => s.id === id);
   const serienFarbe = (id) => { const s = serieVon(id); return `s-${s && s.farbe ? s.farbe : "rot"}`; };
+  // Season-Auswahl im Fahrer-Menü: Liste in der Serienfarbe, Status daneben, Status auch in den Einträgen
+  const SEASON_STATUS = { geplant: "Geplant", anmeldung: "Anmeldung offen", laeuft: "Läuft", beendet: "Beendet" };
+  const seasonStatus = (s) => (s.entwurf ? "Entwurf" : SEASON_STATUS[s.status] || "");
+  const seasonWahl = (serie) => `<div class="a-season-wahl ${serienFarbe(serie.id)}"><label for="a-serie">Season</label><span class="a-season-feld"><select id="a-serie" aria-label="Season wählen">${d.serien.map((s) => `<option value="${esc(s.id)}"${s.id === serieId ? " selected" : ""}>${esc(s.name)}${s.entwurf || s.status === "beendet" ? ` · ${esc(seasonStatus(s))}` : ""}</option>`).join("")}</select></span><span class="a-season-status st-${serie.entwurf ? "entwurf" : esc(serie.status || "")}"><i></i>${esc(seasonStatus(serie))}${serie.typ === "event" ? " · Event" : ""}</span></div>`;
   const kartenUrl = (b) => `api/liga?r=bild&k=${encodeURIComponent(b.k)}&v=${encodeURIComponent(b.v)}`;
   const streckeBild = (s) => (s.kartenVersion ? kartenUrl({ k: `strecke-${s.id}`, v: s.kartenVersion }) : "");
   const streckeLabel = (s) => [s.name, s.variante].filter(Boolean).join(" · ");
@@ -1536,7 +1540,8 @@
   }
 
   /* ---------- Alle registrierten Fahrer, unabhängig von Seasons ---------- */
-  let fahrerAnsicht = "alle";   // "alle" oder "serie"
+  let fahrerAnsicht = "serie";  // "serie" (Standard) oder "alle"; Stewards sehen immer „alle“
+  let fahrerSeite = "liste";    // in „Nach Season“: "liste", "fahrzeuge" oder "starter"
   let alleFilter = "alle";
   let alleFahrer = null;
   let alleFahrerLaedt = false;
@@ -1625,6 +1630,33 @@
     return `${kopf}<p class="a-hinweis">Fahrer gründen Teams im Fahrerbereich und laden per Link ein oder nehmen Anfragen an. Hier kann die Rennleitung umbenennen, Fahrer entfernen und Teams löschen.</p>${teamsDaten.length ? "" : '<p class="a-leer">Noch keine Teams.</p>'}</section>${teamsDaten.map(teamKarte).join("")}`;
   }
 
+  // Welche Fahrzeuge die Fahrer der Season gewählt haben, je Fahrzeugklasse. Klick auf ein Fahrzeug zeigt die Fahrer.
+  function fahrzeugeImFeld(serie, fahrer) {
+    if (!(serie.modelle || []).length || !fahrer.length) return "";
+    const reihe = serie.fahrzeugklassen || [];
+    const je = new Map();
+    fahrer.forEach((f) => { const k = f.fahrzeugklasse || ""; if (!je.has(k)) je.set(k, []); je.get(k).push(f); });
+    const rang = (k) => (reihe.includes(k) ? reihe.indexOf(k) : k ? reihe.length : reihe.length + 1);
+    const name = (f) => `${f.nummer ? `#${f.nummer} ` : ""}${f.name}`;
+    const block = ([k, liste]) => {
+      const autos = new Map();
+      liste.filter((f) => f.modell).forEach((f) => { if (!autos.has(f.modell)) autos.set(f.modell, []); autos.get(f.modell).push(f); });
+      const sortiert = [...autos].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "de"));
+      const ohne = liste.filter((f) => !f.modell);
+      const zeile = ([m, fs]) => `<li><details><summary><span>${esc(m)}</span><b>${fs.length}</b><i aria-hidden="true" style="width:${Math.round((fs.length / liste.length) * 100)}%"></i></summary><p>${fs.map((f) => akteName(f.name, f.custId, f.discordId, esc(name(f)))).join(", ")}</p></details></li>`;
+      return `<div class="a-fzf-klasse" style="--fz:${k ? window.LigaKarte.fahrzeugFarbe(k) : "var(--a-leise)"}">
+        <header>${k ? fahrzeugChip(k) : "<b>Ohne Klasse</b>"}<small>${liste.length} ${liste.length === 1 ? "Fahrer" : "Fahrer"} · ${sortiert.length} ${sortiert.length === 1 ? "Modell" : "Modelle"}</small></header>
+        ${sortiert.length ? `<ul>${sortiert.map(zeile).join("")}</ul>` : ""}
+        ${ohne.length ? `<p class="a-fzf-ohne"><span>Noch kein Fahrzeug: ${ohne.map((f) => esc(name(f))).join(", ")}</span></p>` : ""}
+      </div>`;
+    };
+    const gewaehlt = fahrer.filter((f) => f.modell).length;
+    const offen = fahrer.length - gewaehlt;
+    return `<div class="a-leiste a-fzf-kopf"><span class="a-chip${offen ? "" : " gruen"}">${gewaehlt} von ${fahrer.length} gewählt</span>${offen ? `<button type="button" class="a-knopf zweit klein" data-fahrer-filter="ohneauto">${offen} ohne Fahrzeug in der Liste zeigen</button>` : ""}</div>
+      <div class="a-fzf">${[...je].sort((a, b) => rang(a[0]) - rang(b[0])).map(block).join("")}</div>
+      <p class="a-hinweis">Klick auf ein Fahrzeug zeigt, wer es fährt. Ändern kann die Rennleitung das Fahrzeug in der Fahrerliste in der Spalte „Fahrzeug“, Wechselanträge der Fahrer erscheinen im Cockpit unter „Zu entscheiden“.</p>`;
+  }
+
   function fahrerTab() {
     if (fahrerAnsicht === "alle" || istSteward()) return alleFahrerTab();
     if (!d.serien.length) return `<section class="a-karte">${ansichtSchalter()}<p class="a-leer">Leg zuerst eine Serie an.</p></section>`;
@@ -1632,23 +1664,33 @@
     const det = d.details;
     const ohneProfil = det.fahrer.filter((f) => !f.custId);
     const abweichend = det.fahrer.filter(abweichung);
-    const gruppen = { alle: det.fahrer, season: det.fahrer.filter((f) => f.mitglied), einzeln: det.fahrer.filter((f) => !f.mitglied), profil: ohneProfil, abweichung: abweichend };
+    const ohneAuto = (serie.modelle || []).length ? det.fahrer.filter((f) => !f.modell) : [];
+    const gruppen = { alle: det.fahrer, season: det.fahrer.filter((f) => f.mitglied), einzeln: det.fahrer.filter((f) => !f.mitglied), profil: ohneProfil, abweichung: abweichend, ohneauto: ohneAuto };
     const filter = gruppen[fahrerFilter] || det.fahrer;
-    const chips = [["alle", `Alle ${det.fahrer.length}`], ["profil", `Ohne Profil ${ohneProfil.length}`], ["abweichung", `iRating-Abweichung ${abweichend.length}`]].map(([id, t]) => `<button type="button" class="a-filter" data-fahrer-filter="${id}" aria-pressed="${fahrerFilter === id}">${esc(t)}</button>`).join("");
+    const chips = [["alle", `Alle ${det.fahrer.length}`], ["profil", `Ohne Profil ${ohneProfil.length}`], ["abweichung", `iRating-Abweichung ${abweichend.length}`], ...((serie.modelle || []).length ? [["ohneauto", `Ohne Fahrzeug ${ohneAuto.length}`]] : [])].map(([id, t]) => `<button type="button" class="a-filter" data-fahrer-filter="${id}" aria-pressed="${fahrerFilter === id}">${esc(t)}</button>`).join("");
     // Jede Kachel filtert die Liste, ein zweiter Klick zeigt wieder alle.
     const kachel = (_, t, art, id) => { const w = gruppen[id].length; return `<button type="button" class="a-kennzahl ${w && art ? art : ""}${w === 0 ? " null" : ""}" data-fahrer-filter="${id}" aria-pressed="${fahrerFilter === id}"><b>${w}</b><span>${esc(t)}</span></button>`; };
     const liste = (r, l) => l.map((f, i) => `<li><span>${i + 1}. ${esc(f.name)}</span>${fahrzeugChip(f.fahrzeugklasse)}<button type="button" class="a-weg" data-aus-rennen="${esc(r.id)}" data-fahrer="${esc(f.discordId)}" data-name="${esc(f.name)}" aria-label="${esc(f.name)} aus dem Rennen nehmen">×</button></li>`).join("");
     const rennen = det.rennen.map((r) => `<details class="a-rennen"><summary>${esc(r.titel)} · ${esc(zeit(r.start))} · ${r.starter.length}/${r.plaetze}${r.warteliste.length ? ` · ${r.warteliste.length} warten` : ""}</summary>
         ${r.starter.length ? `<ol class="a-namen">${liste(r, r.starter)}</ol>` : '<p class="a-hinweis" style="padding:0 12px 10px">Noch niemand gemeldet.</p>'}
         ${r.warteliste.length ? `<h4>Warteliste</h4><ol class="a-namen">${liste(r, r.warteliste)}</ol>` : ""}</details>`).join("");
-    return `${akteHtml()}<section class="a-karte"><div class="a-kartenkopf"><h2>Fahrer</h2><div class="a-leiste">${ansichtSchalter()}${serienAuswahl()}</div></div>
+    // Unterseiten statt einer langen Seite: Fahrerliste, Fahrzeuge im Feld, Starterlisten
+    const mitAutos = (serie.modelle || []).length > 0;
+    if (fahrerSeite === "fahrzeuge" && !mitAutos) fahrerSeite = "liste";
+    const gewaehlt = det.fahrer.filter((f) => f.modell).length;
+    const unterReiter = [["liste", "Fahrerliste", det.fahrer.length], ...(mitAutos ? [["fahrzeuge", "Fahrzeuge im Feld", `${gewaehlt}/${det.fahrer.length}`]] : []), ["starter", "Starterlisten", det.rennen.length]];
+    const reiterLeiste = `<div class="a-unterreiter" role="tablist" aria-label="Ansicht der Season">${unterReiter.map(([id, t, n]) => `<button type="button" role="tab" data-fahrer-seite="${id}" aria-selected="${fahrerSeite === id}">${t}<em>${n}</em></button>`).join("")}</div>`;
+    // Umschalter an derselben Stelle wie in „Alle registrierten“, die Season-Auswahl darunter: So springt oben nichts beim Wechsel.
+    const kopf = `${akteHtml()}<section class="a-karte"><div class="a-kartenkopf"><h2>Fahrer</h2>${ansichtSchalter()}</div>${seasonWahl(serie)}${reiterLeiste}`;
+    if (fahrerSeite === "fahrzeuge") return `${kopf}${det.fahrer.length ? fahrzeugeImFeld(serie, det.fahrer) : '<p class="a-leer">Noch keine Fahrer gemeldet.</p>'}</section>`;
+    if (fahrerSeite === "starter") return `${kopf}${rennen || '<p class="a-leer">Keine kommenden Rennen.</p>'}</section>`;
+    return `${kopf}
       <div class="a-kennzahlen">${kachel(0, "Gemeldet", "", "alle")}${kachel(0, "In der Season", "", "season")}${kachel(0, "Einzelmeldungen", "", "einzeln")}${kachel(0, "Ohne Profil", "alarm", "profil")}${kachel(0, "iRating-Abweichung", "warnung", "abweichung")}</div>
       ${det.fahrer.length ? `<div class="a-leiste">${chips}<input type="search" id="a-fahrer-suche" class="a-suche" placeholder="Fahrer, ID oder Team suchen" aria-label="Fahrer suchen"></div>
       ${filter.length ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Meldung</th><th>iRacing-ID</th><th class="rechts" title="Vom Fahrer im Profil angegeben">iRating Profil</th><th class="rechts" title="Aus dem zuletzt eingelesenen Rennergebnis">iRating letztes Rennen</th><th>Klasse</th>${(serie.modelle || []).length ? "<th>Fahrzeug</th>" : ""}<th></th></tr></thead><tbody>${filter.map((f) => fahrerZeile(f, serie)).join("")}</tbody></table></div>` : '<p class="a-leer">Keine Fahrer in dieser Ansicht.</p>'}
       <p class="a-hinweis">„iRating Profil“ hat der Fahrer selbst angegeben. „iRating letztes Rennen“ stammt aus dem zuletzt eingelesenen Ergebnis und ist leer, solange kein Ergebnis dieses Fahrers vorliegt. Ein „!“ zeigt mehr als 150 Punkte Unterschied.</p>` : '<p class="a-leer">Noch keine Fahrer gemeldet.</p>'}
     </section>
-    ${serie.einstufungArt === "sichtung" ? '<section class="a-karte a-karte-info"><div class="a-kartenkopf"><h2>Sichtung</h2><button type="button" class="a-knopf zweit klein" data-tab="sichtung">Zum Stand der Sichtung</button></div><p class="a-hinweis">Einrichtung, Stand je Strecke und Klassenvorschläge stehen im Menüpunkt „Sichtung“.</p></section>' : ""}
-    <section class="a-karte"><h2>Starterlisten</h2>${rennen || '<p class="a-leer">Keine kommenden Rennen.</p>'}</section>`;
+    ${serie.einstufungArt === "sichtung" ? '<section class="a-karte a-karte-info"><div class="a-kartenkopf"><h2>Sichtung</h2><button type="button" class="a-knopf zweit klein" data-tab="sichtung">Zum Stand der Sichtung</button></div><p class="a-hinweis">Einrichtung, Stand je Strecke und Klassenvorschläge stehen im Menüpunkt „Sichtung“.</p></section>' : ""}`;
   }
 
   /* ---------- Ergebnisse und Strafen ---------- */
@@ -2380,7 +2422,9 @@
       return;
     }
     if (b.dataset.akte) return akteOeffnen(b);
-    if (b.dataset.fahrerFilter) { fahrerFilter = fahrerFilter === b.dataset.fahrerFilter && b.classList.contains("a-kennzahl") ? "alle" : b.dataset.fahrerFilter; return zeichne(); }
+    if (b.dataset.fahrerSeite) { fahrerSeite = b.dataset.fahrerSeite; return zeichne(); }
+    // Ein Filter gilt der Fahrerliste: von den anderen Unterseiten dorthin wechseln
+    if (b.dataset.fahrerFilter) { fahrerSeite = "liste"; fahrerFilter = fahrerFilter === b.dataset.fahrerFilter && b.classList.contains("a-kennzahl") ? "alle" : b.dataset.fahrerFilter; return zeichne(); }
     if (b.dataset.fahrerAnsicht) { fahrerAnsicht = b.dataset.fahrerAnsicht; alleFahrer = null; teamsDaten = null; teamEdit = null; return zeichne(); }
     if (b.dataset.teamEdit !== undefined) { teamEdit = b.dataset.teamEdit || null; return zeichne(); }
     if (b.dataset.teamLoeschen) {
