@@ -83,4 +83,4 @@
   .fa-erg-tabelle{display:none}
   .fa-erg-liste{display:block;border-radius:14px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 }
-.fa-abz{border-radius:var(--r-karte);border:var(--rahmen)}
+.fa-abz{border-radius:var(--r-karte)}
