@@ -732,7 +732,7 @@ const aktionen = {
       ],
     }, false);
     const urteil = R.urteilKarte({ serieName: "GT3 Sprint", rennenTitel: "Rennen 3 · Spa", gegen: { name: "Max Beispiel", discordId: s.id } }, { art: "strafpunkte", punkte: 3 });
-    const ergebnis = await R.webhooksTesten(s.name, { Reports: beispiel, Rennleitung: { title: "Beispiel: Startnummer: Änderung beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: "Max Beispiel", inline: true }, { name: "Bisher", value: "#77", inline: true }, { name: "Neu", value: "#7", inline: true }], footer: { text: "Nur ein Test der Rennleitung." } }, Renntag: [renntag, bericht], Urteile: urteil });
+    const ergebnis = await R.webhooksTesten(s.name, { Reports: beispiel, Anfragen: { title: "Beispiel: Startnummer: Änderung beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: "Max Beispiel", inline: true }, { name: "Bisher", value: "#77", inline: true }, { name: "Neu", value: "#7", inline: true }], footer: { text: "Nur ein Test der Rennleitung." } }, Renntag: [renntag, bericht], Urteile: urteil });
     if (ergebnis.every((x) => x.stand === "fehlt")) throw new Hinweis("Es ist noch kein Discord-Webhook eingerichtet.");
     return { discord: ergebnis };
   },

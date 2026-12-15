@@ -290,12 +290,13 @@ function einspruchKarte(d) {
 }
 
 // Meldung in den internen Kanal der Rennleitung, mit Ping der Rolle. Ohne eingetragenen Webhook passiert nichts.
-// Reports und Einsprüche ({ stewards: true }) gehen in den eigenen Report-Kanal (LIGA_DISCORD_WEBHOOK_REPORTS),
-// solange der nicht eingerichtet ist in den Rennleitungs-Kanal. Dabei wird zusätzlich die Steward-Rolle gepingt.
+// Reports und Einsprüche ({ stewards: true }) gehen in den Report-Kanal (LIGA_DISCORD_WEBHOOK_TEAM) und pingen zusätzlich die Stewards.
+// Alles andere (Anfragen, Startnummern, Fahrzeugwechsel, Team) geht in den eigenen Kanal LIGA_DISCORD_WEBHOOK_ANFRAGEN,
+// solange der nicht eingerichtet ist ebenfalls in den Report-Kanal.
 const ersteRolle = (wert) => String(wert || "").split(",").map((s) => s.trim()).find((s) => /^\d+$/.test(s));
-const reportWebhook = () => process.env.LIGA_DISCORD_WEBHOOK_REPORTS || process.env.LIGA_DISCORD_WEBHOOK_TEAM;
-async function teamMelden(karte, { stewards = false } = {}) {
-  const url = stewards ? reportWebhook() : process.env.LIGA_DISCORD_WEBHOOK_TEAM;
+// report: Ziel ist der Report-Kanal (Standard bei stewards); der Test schickt so ein Beispiel dorthin, ohne die Stewards zu pingen.
+async function teamMelden(karte, { stewards = false, report = stewards } = {}) {
+  const url = report ? process.env.LIGA_DISCORD_WEBHOOK_TEAM : process.env.LIGA_DISCORD_WEBHOOK_ANFRAGEN || process.env.LIGA_DISCORD_WEBHOOK_TEAM;
   if (!url) return false;
   const rollen = [ersteRolle(process.env.LIGA_ADMIN_ROLE_IDS), stewards ? ersteRolle(process.env.LIGA_STEWARD_ROLE_IDS) : null].filter(Boolean);
   try {
@@ -309,20 +310,17 @@ async function teamMelden(karte, { stewards = false } = {}) {
 }
 
 // Knopf „Discord testen“: eine Probe an jeden eingerichteten Webhook, Ergebnis je Kanal "ok", "fehlt" oder "fehler".
-// Reports ohne eigenen Kanal landen bei der Rennleitung: dann nur dorthin testen, mit dem Report-Beispiel.
-const TEST_ZIELE = [["Reports", "LIGA_DISCORD_WEBHOOK_REPORTS"], ["Rennleitung", "LIGA_DISCORD_WEBHOOK_TEAM"], ["Renntag", "LIGA_DISCORD_WEBHOOK"], ["Urteile", "LIGA_DISCORD_WEBHOOK_URTEILE"]];
-// beispiele: { Reports, Rennleitung, Renntag, Urteile } mit je einer Karte oder einer Liste von Karten, wie sie im Ernstfall gepostet würden.
+// Ohne eigenen Anfragen-Kanal landet alles im Report-Kanal: dann nur dorthin testen, mit dem Report-Beispiel.
+const TEST_ZIELE = [["Reports", "LIGA_DISCORD_WEBHOOK_TEAM"], ["Anfragen", "LIGA_DISCORD_WEBHOOK_ANFRAGEN"], ["Renntag", "LIGA_DISCORD_WEBHOOK"], ["Urteile", "LIGA_DISCORD_WEBHOOK_URTEILE"]];
+// beispiele: { Reports, Anfragen, Renntag, Urteile } mit je einer Karte oder einer Liste von Karten, wie sie im Ernstfall gepostet würden.
 function webhooksTesten(wer, beispiele = {}) {
-  const eigenerReportKanal = !!process.env.LIGA_DISCORD_WEBHOOK_REPORTS;
-  const ziele = eigenerReportKanal ? TEST_ZIELE : TEST_ZIELE.filter(([k]) => k !== "Reports");
+  const eigenerAnfragenKanal = !!process.env.LIGA_DISCORD_WEBHOOK_ANFRAGEN;
+  const ziele = eigenerAnfragenKanal ? TEST_ZIELE : TEST_ZIELE.filter(([k]) => k !== "Anfragen");
   return Promise.all(ziele.map(async ([kanal, schluessel]) => {
     const url = process.env[schluessel];
     if (!url) return { kanal, stand: "fehlt" };
-    if (schluessel === "LIGA_DISCORD_WEBHOOK_REPORTS") return { kanal, stand: (await teamMelden(beispiele.Reports, { stewards: true })) ? "ok" : "fehler" };
-    if (schluessel === "LIGA_DISCORD_WEBHOOK_TEAM") {
-      const karte = eigenerReportKanal ? beispiele.Rennleitung || { title: "Beispiel: Rennleitung", description: "So kommen Anfragen, Startnummern und Fahrzeugwechsel an.", color: 0xd3121b } : beispiele.Reports;
-      return { kanal: eigenerReportKanal ? kanal : "Rennleitung und Reports", stand: (await teamMelden(karte)) ? "ok" : "fehler" };
-    }
+    if (schluessel === "LIGA_DISCORD_WEBHOOK_TEAM") return { kanal: eigenerAnfragenKanal ? kanal : "Reports und Anfragen", stand: (await teamMelden(beispiele.Reports, { report: true })) ? "ok" : "fehler" };
+    if (schluessel === "LIGA_DISCORD_WEBHOOK_ANFRAGEN") return { kanal, stand: (await teamMelden(beispiele.Anfragen || { title: "Beispiel: Anfrage", description: "So kommen Anfragen, Startnummern und Fahrzeugwechsel an.", color: 0xd3121b })) ? "ok" : "fehler" };
     try {
       const hinweis = `Beispiel, ausgelöst von ${wer} über „Discord testen“. Kann gelöscht werden.`;
       const vorlagen = [].concat(beispiele[kanal] || []);
