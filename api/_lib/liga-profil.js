@@ -263,7 +263,8 @@ async function handler(req, res) {
   const mitCommunity = community && community.starts ? { community } : {};
   // Abzeichen: ein Fehler darin blendet nur den Block aus
   const abzeichen = await abzeichenVon(serien, pid, communityListe, C.wertung).catch((e) => { console.warn("Liga: Abzeichen:", e.message); return null; });
-  const mitAbzeichen = abzeichen ? { abzeichen } : {};
+  // Der Fortschritt gehört nur in den eigenen Fahrerbereich.
+  const mitAbzeichen = abzeichen ? { abzeichen: { ...abzeichen, fortschritt: undefined } } : {};
   if (!akte) {
     // Ohne Rennen öffentlich: mit Zustimmung zur Fahrerübersicht oder als Mitglied eines Teams (der Beitritt schließt die Nennung ein)
     const p = (await alleProfile(false)).find((x) => x.pid === pid);
@@ -278,4 +279,4 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
-Object.assign(module.exports, { profilLoeschen, liste, fahrerListe, bilanzJePid, bildNachziehen, bildVeraltet, oeffentlicheProfile, speichern, angabenVon, fahrerAkte, leseProfil, profilPfad, oeffentlich, avatarUrl, pruefeKonflikte, wunschLesen, wuenscheLesen, wunschLoeschen, wunschSetzen, istBeantragt, nummerEntscheid });
+Object.assign(module.exports, { profilLoeschen, liste, fahrerListe, bilanzJePid, bildNachziehen, bildVeraltet, oeffentlicheProfile, speichern, angabenVon, abzeichenVon, fahrerAkte, leseProfil, profilPfad, oeffentlich, avatarUrl, pruefeKonflikte, wunschLesen, wuenscheLesen, wunschLoeschen, wunschSetzen, istBeantragt, nummerEntscheid });

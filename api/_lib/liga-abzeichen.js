@@ -62,13 +62,14 @@ function ersteRennen(serien, tabellen) {
 }
 
 // Zählt, wie oft eine Serie von n Treffern in Folge erreicht wurde. Danach beginnt die Zählung neu.
+// lauf: der laufende Zähler nach dem letzten Rennen, für den Fortschritt.
 function serienInFolge(liste, treffer, n) {
   let lauf = 0, anzahl = 0, zuletzt = null;
   for (const r of liste) {
     lauf = treffer(r) ? lauf + 1 : 0;
     if (lauf === n) { anzahl++; zuletzt = r.start; lauf = 0; }
   }
-  return { anzahl, zuletzt };
+  return { anzahl, zuletzt, lauf };
 }
 
 // ctx: { serien, tabellen, pid, community: Liste der Community-Rennen, wertung: Funktion für deren Ergebnis, veranstalterPid: (antrag) => pid }
@@ -157,11 +158,43 @@ function berechne({ serien, tabellen, pid, community = [], wertung = () => [], v
     if (veranstalterPid(a) === pid) gib("veranstalter", a.start, a.titel);
   }
 
+  const fortschritt = fortschrittVon({ serien, tabellen, rennen, ligaRennen, erhalten, stufe, hattrick, ankommer });
   const liste = KATALOG.map((k) => {
     const e = erhalten.get(k.id);
     return e ? { ...e, gruppe: k.gruppe, titel: k.titel, text: k.text } : null;
   }).filter(Boolean);
-  return { erhalten: liste, moeglich: KATALOG.length, gruppen: GRUPPEN.map(([id, name]) => ({ id, name })) };
+  return { erhalten: liste, moeglich: KATALOG.length, gruppen: GRUPPEN.map(([id, name]) => ({ id, name })), fortschritt };
+}
+
+// Was als Nächstes erreichbar ist, nur für den eigenen Fahrerbereich. Mit wert und ziel als Balken, ohne als reiner Hinweis.
+// Sortiert: am nächsten am Ziel zuerst, Hinweise zuletzt.
+function fortschrittVon({ serien, tabellen, rennen, ligaRennen, erhalten, stufe, hattrick, ankommer }) {
+  const art = (id) => { const k = KATALOG.find((x) => x.id === id); return { id, titel: k.titel, gruppe: k.gruppe }; };
+  const liste = [];
+  const balken = (id, wert, ziel, text, extra = {}) => { if (wert > 0 && wert < ziel) liste.push({ ...art(id), wert, ziel, text, ...extra }); };
+  if (!rennen.length) return [];
+  // Stammgast: bis zur nächsten Stufe
+  const stufen = KATALOG.find((k) => k.id === "stammgast").stufen;
+  if (stufe < stufen.length) balken("stammgast", rennen.length, stufen[stufe], `${stufen[stufe] - rennen.length} ${stufen[stufe] - rennen.length === 1 ? "Start" : "Starts"} bis ${["Bronze", "Silber", "Gold"][stufe]}`, { stufe: STUFEN[stufe] });
+  balken("ankommer", ankommer.lauf, 10, `${ankommer.lauf} von 10 Rennen in Folge ins Ziel`);
+  balken("hattrick", hattrick.lauf, 3, `${hattrick.lauf} von 3 Siegen in Folge`);
+  // Laufende Seasons: bisher kein Rennen verpasst, bisher ohne Strafe
+  for (const s of serien.filter((x) => istLiga(x) && !beendet(x))) {
+    const t = tabellen.get(s.id);
+    const gefahren = t && Array.isArray(t.rennen) ? t.rennen.length : 0;
+    const eigene = ligaRennen.filter((r) => r.serie === s.id);
+    const gesamt = Math.max(Number(s.rennenGesamt) || 0, gefahren);
+    if (!eigene.length || !gesamt) continue;
+    if (eigene.length >= gefahren) balken("volle-season", eigene.length, gesamt, `${s.name}: bisher kein Rennen verpasst`);
+    if (eigene.every((r) => !r.strafe && !r.zeitstrafe && r.status !== "DSQ")) balken("weisse-weste", eigene.length, Math.max(3, gesamt), `${s.name}: bisher ohne Strafe`);
+  }
+  liste.sort((a, b) => b.wert / b.ziel - a.wert / a.ziel);
+  // Noch kein Podium oder Sieg: das bisher beste Ergebnis als Ansporn
+  const platzierungen = rennen.map((r) => r.platz).filter((p) => p !== null && p !== undefined);
+  const bestes = platzierungen.length ? Math.min(...platzierungen) : null;
+  const ziel = !erhalten.has("erstes-podium") ? "erstes-podium" : !erhalten.has("erster-sieg") ? "erster-sieg" : "";
+  if (ziel && bestes) liste.push({ ...art(ziel), text: `Bestes Ergebnis bisher: P${bestes}` });
+  return liste;
 }
 
 // ?r=abzeichen: alle Abzeichen mit Erklärung für die Übersichtsseite

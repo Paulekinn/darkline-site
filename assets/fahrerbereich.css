@@ -153,8 +153,31 @@
 .fb-gruppe[hidden]{display:none}
 .fb-gruppe-zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;align-items:start}
 .fb-feld-nummer input{max-width:160px;font-size:1.3rem}
+/* Abzeichen im Profil */
+.fb-pkarte-abz{grid-column:1/-1;display:grid;gap:12px}
+.fb-abz-stand{font:700 .78rem/1 var(--f-mono);color:var(--muted)}
+.fb-abz-gesamt,.fb-abz-balken{display:block;height:6px;background:var(--scan,#22282b);border-radius:3px;overflow:hidden}
+.fb-abz-gesamt i,.fb-abz-balken i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#ff4a54,#ffd966)}
+.fb-abz-balken{height:5px;margin-top:5px}
+.fb-abz-balken i{background:var(--a)}
+.fb-abz-medaillen{display:flex;flex-wrap:wrap;gap:12px 10px;margin:2px 0 0;padding:0;list-style:none}
+.fb-abz-medaillen li{--a:#62bdff;position:relative;display:grid;justify-items:center;gap:4px;width:74px;text-align:center}
+.fb-abz-medaillen svg{width:52px;height:52px;filter:drop-shadow(0 3px 8px color-mix(in srgb,var(--a) 40%,transparent))}
+.fb-abz-medaillen span{max-width:100%;overflow-wrap:anywhere;hyphens:auto;font:700 .58rem/1.15 var(--f-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.fb-abz-medaillen em{position:absolute;top:34px;right:6px;padding:1px 5px;border-radius:8px;background:var(--a);color:#0b0d10;font:900 .6rem/1.2 var(--f-wide);font-style:normal}
+.fb-panel .fb-abz-titel{margin:4px 0 0;font:600 .62rem/1.2 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fb-abz-naechste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px;margin:0;padding:0;list-style:none}
+.fb-abz-naechste li{--a:#62bdff;display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--rule);border-left:3px solid var(--a);border-radius:var(--r-klein,6px);background:color-mix(in srgb,var(--a) 5%,transparent)}
+.fb-abz-symbol svg{display:block;width:40px;height:40px}
+.fb-abz-naechste div{flex:1;min-width:0;display:grid;gap:2px}
+.fb-abz-naechste b{font:800 .74rem/1.15 var(--f-wide);text-transform:uppercase}
+.fb-abz-naechste small{font:.68rem/1.3 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
+.fb-abz-zahl{flex:none;font:800 .8rem/1 var(--f-mono);color:var(--a)}
+.fb-abz-links{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0}
 @media (max-width:640px){
   .fb-pkarten,.fb-gruppe-zwei{grid-template-columns:minmax(0,1fr)}
+  .fb-abz-medaillen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .fb-abz-medaillen li{width:auto}
 }
 
 /* Reports */

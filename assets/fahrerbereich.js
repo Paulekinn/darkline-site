@@ -408,9 +408,34 @@
         ${stand.g61 ? `<li><span>Garage-61-Team</span>${stand.g61.imTeam === true ? "<b>Mitglied</b>" : stand.g61.gemeldet ? '<span class="fb-wartet">Wartet auf Freigabe</span>' : g61Knopf("Beitreten")}</li>` : ""}
       </ul></section>`;
     return `<div class="fb-raster">
-      <div class="fb-haupt-spalte"><div class="fb-pkarten">${nummer}${iracing}${oeffentlich}${verknuepfungen}</div></div>
+      <div class="fb-haupt-spalte"><div class="fb-pkarten">${nummer}${iracing}${oeffentlich}${verknuepfungen}${abzeichenKarte(oeffentlichLink ? f.pid : "")}</div></div>
       <aside class="fb-seiten-spalte">${kalenderPanel()}</aside>
     </div>`;
+  }
+
+  // Abzeichen: verdiente Medaillen und was als Nächstes erreichbar ist. Ohne Daten (Fehler) fehlt die Karte.
+  function abzeichenKarte(pid) {
+    const a = stand.abzeichen;
+    const L = window.LigaAbzeichen;
+    if (!a || !L) return "";
+    const anzahl = a.erhalten.length;
+    const neueste = [...a.erhalten].sort((x, y) => String(y.datum).localeCompare(String(x.datum))).slice(0, 8);
+    const farbe = (x) => (L.METALL[x.stufe || L.STUFE[x.id]] || [])[1] || L.FARBE[x.id] || "#62bdff";
+    const medaillen = neueste.length ? `<ul class="fb-abz-medaillen">${neueste.map((x) => `<li style="--a:${farbe(x)}" title="${esc(`${x.titel}${x.stufe ? ` (${L.STUFE_NAME[x.stufe]})` : ""}: ${x.text}`)}">${L.medaille(x)}${x.anzahl > 1 ? `<em>×${esc(x.anzahl)}</em>` : ""}<span>${esc(x.titel)}</span></li>`).join("")}</ul>` : "";
+    const naechste = (a.fortschritt || []).slice(0, 3).map((x) => `<li style="--a:${L.FARBE[x.id] || "#62bdff"}">
+        <span class="fb-abz-symbol">${L.medaille(x, true)}</span>
+        <div><b>${esc(x.titel)}${x.stufe ? ` · ${esc(L.STUFE_NAME[x.stufe])}` : ""}</b><small>${esc(x.text)}</small>
+        ${x.ziel ? `<span class="fb-abz-balken" role="img" aria-label="${esc(`${x.wert} von ${x.ziel}`)}"><i style="width:${Math.round((x.wert / x.ziel) * 100)}%"></i></span>` : ""}</div>
+        ${x.ziel ? `<span class="fb-abz-zahl">${esc(x.wert)}/${esc(x.ziel)}</span>` : ""}
+      </li>`).join("");
+    const leer = anzahl ? "" : '<p class="fb-klein">Noch kein Abzeichen. Mit deinem ersten gewerteten Liga-Rennen bekommst du „Erster Start“.</p>';
+    return `<section class="fb-panel fb-pkarte fb-pkarte-abz" id="pk-abzeichen">
+      <div class="fb-pkarte-kopf"><h3>Abzeichen</h3><span class="fb-abz-stand">${anzahl} von ${esc(a.moeglich)}</span></div>
+      <span class="fb-abz-gesamt" role="img" aria-label="${anzahl} von ${esc(a.moeglich)} Abzeichen"><i style="width:${Math.round((anzahl / a.moeglich) * 100)}%"></i></span>
+      ${medaillen}${leer}
+      ${naechste ? `<h4 class="fb-abz-titel">Als Nächstes</h4><ul class="fb-abz-naechste">${naechste}</ul>` : ""}
+      <p class="fb-abz-links"><a class="fb-abmelden" href="/abzeichen">Alle Abzeichen und wie man sie bekommt →</a>${pid && anzahl ? `<a class="fb-abmelden" href="/fahrer?id=${encodeURIComponent(pid)}">Auf deinem Profil →</a>` : ""}</p>
+    </section>`;
   }
 
   function lizenz(p, bild) {

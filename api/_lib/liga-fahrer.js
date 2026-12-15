@@ -107,6 +107,8 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     Sperren.lesen(s.id).catch(() => null),
   ]);
   const meinTeam = Teams.teamVon(teams, s.id);
+  // Eigene Abzeichen mit Fortschritt. Ein Fehler blendet nur die Karte aus.
+  const abzeichen = pid ? await P.abzeichenVon(kat.serien, pid, community, Community.wertung).catch((e) => { console.warn("Liga: Abzeichen:", e.message); return null; }) : null;
   // Im Garage-61-Team: einmal im Profil vermerken, damit ein späterer Austritt nicht wie eine offene Anfrage aussieht
   if (imTeam === true && Sichtung.g61DrinNoetig(profil)) await Sichtung.g61DrinMerken(A.profilPfad(s.id)).catch(() => {});
   // Rennliste mit Community-Rennen. Intern mit Discord-IDs gebaut, damit Teamrennen das Teamkürzel zeigen können, ausgeliefert ohne.
@@ -137,6 +139,7 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     teamMax: Teams.MAX_MITGLIEDER,
     // Community-Rennen: eigene Anträge und Streckennamen als Vorschläge fürs Formular
     community: { antraege: Community.eigene(community, s.id, alle), vorlaufTage: Community.VORLAUF_TAGE, aenderungVorlaufTage: Community.AENDERUNG_VORLAUF_TAGE, standardPlaetze: Community.STANDARD_PLAETZE, strecken: [...new Set(kat.strecken.map((x) => x.name).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de")) },
+    abzeichen,
     meineKarten: profil ? A.eigeneKarten(kat.serien, tabellen, profil.iracingName, pid) : [],
     serien: A.baueSerien(kat.serien, alle, { discordId: s.id, profil, klasseFuer, anfragen }),
     // Termine beendeter Serien gehören nicht mehr in den Fahrerbereich.
