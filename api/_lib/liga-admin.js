@@ -56,7 +56,7 @@ async function gemeldeteFahrer(kat, serieId, ergebnis) {
 // Details einer Serie: Fahrer mit Profil, Rennen mit Listen, Ergebnisse und Strafen
 async function serienDetails(kat, id) {
   const serie = serieFinden(kat, id);
-  const [alle, ergebnisse, privat, oeffentlich, alleReports, fahrzeuge] = await Promise.all([eintraege(), D.ergebnisseLesen(id), D.privatLesen(id), P.oeffentlicheProfile(), R.alleReports(false), F.derSerie(id).catch(() => new Map())]);
+  const [alle, ergebnisse, privat, oeffentlich, alleReports, fahrzeuge, teams] = await Promise.all([eintraege(), D.ergebnisseLesen(id), D.privatLesen(id), P.oeffentlicheProfile(), R.alleReports(false), F.derSerie(id).catch(() => new Map()), Teams.alle(false).catch(() => [])]);
   const standCtx = { serie, rennen: kat.rennen, reports: alleReports, privat, jetzt: Date.now() };
   const mitglieder = alle.filter((e) => e.typ === "serie" && e.serieId === id);
   const direkt = alle.filter((e) => e.typ === "rennen" && kat.rennen.some((r) => r.id === e.rennenId && r.serie === id));
@@ -74,7 +74,7 @@ async function serienDetails(kat, id) {
     const irating = p ? ausErgebnis.get(p.custId) ?? A.iratingFuer(p, serie.kategorie) : null;
     const auto = sportsCar && irating !== null ? (klasseFuer(irating, serie.klassen) || {}).id || "" : "";
     const pid = p && p.custId ? fahrerKennung(p.custId) : "";
-    return { pid, nummer: p ? p.nummer ?? "" : "", land: p ? p.land || "" : "", team: p ? p.team || "" : "", bild: (pid && oeffentlich[pid] && oeffentlich[pid].bild) || "", discordId: d, name: eintrag.name, mitglied: mitglieder.some((e) => e.discordId === d), warteliste: warten.get(d) || 0, fahrzeugklasse: eintrag.fahrzeugklasse, custId: p ? p.custId : "", iratingAngabe: p ? A.iratingFuer(p, serie.kategorie) ?? (serie.kategorie === "Formula" ? null : p.irating) : null, iratingErgebnis: p && ausErgebnis.has(p.custId) ? ausErgebnis.get(p.custId) : null, klasseAuto: auto, klasseFest: p ? privat.einstufung[p.custId] || "" : "", modell: (fahrzeuge.get(d) || {}).modell || "", wechsel: ((fahrzeuge.get(d) || {}).wechsel || []).length };
+    return { pid, nummer: p ? p.nummer ?? "" : "", land: p ? p.land || "" : "", team: p ? p.team || "" : "", ligaTeam: Teams.teamKurz(Teams.teamVon(teams, d)), bild: (pid && oeffentlich[pid] && oeffentlich[pid].bild) || "", discordId: d, name: eintrag.name, mitglied: mitglieder.some((e) => e.discordId === d), warteliste: warten.get(d) || 0, fahrzeugklasse: eintrag.fahrzeugklasse, custId: p ? p.custId : "", iratingAngabe: p ? A.iratingFuer(p, serie.kategorie) ?? (serie.kategorie === "Formula" ? null : p.irating) : null, iratingErgebnis: p && ausErgebnis.has(p.custId) ? ausErgebnis.get(p.custId) : null, klasseAuto: auto, klasseFest: p ? privat.einstufung[p.custId] || "" : "", modell: (fahrzeuge.get(d) || {}).modell || "", wechsel: ((fahrzeuge.get(d) || {}).wechsel || []).length };
   }).sort((a, b) => a.name.localeCompare(b.name, "de"));
   const opt = { jetzt: Date.now(), schlussMinuten: 60, discordId: "", serien: { [id]: serie }, mitIds: true };
   // Geplante Rennen der Season (auch vergangene) mit Startzeit in UTC: für Titel und fehlende Ergebnisse
@@ -121,9 +121,9 @@ async function gesperrteFahrer() {
 // Alle registrierten Fahrer, unabhängig von Seasons: Profil, Seasons, Fahrerübersicht, Garage 61 und Discord-Stand
 async function alleFahrer(kat) {
   const { blobInhalte } = require("./blob");
-  const [profile, alle, oeffentlich, wuensche, mitglieder, sperren] = await Promise.all([
+  const [profile, alle, oeffentlich, wuensche, mitglieder, sperren, teams] = await Promise.all([
     blobInhalte("liga/fahrer/"), eintraege(), P.oeffentlicheProfile(), P.wuenscheLesen().catch(() => []),
-    Sichtung.teamMitglieder().catch(() => null), Sperren.alle().catch(() => new Map()),
+    Sichtung.teamMitglieder().catch(() => null), Sperren.alle().catch(() => new Map()), Teams.alle(false).catch(() => []),
   ]);
   const serienName = new Map(kat.serien.map((x) => [x.id, x]));
   const imTeam = (name) => (mitglieder ? mitglieder.some((m) => Sichtung.namensKern(m.name) === Sichtung.namensKern(name)) : null);
@@ -141,7 +141,7 @@ async function alleFahrer(kat) {
       .map((x) => ({ id: x.id, name: x.name, farbe: x.farbe || "rot", typ: x.typ || "liga", beendet: x.status === "beendet" }));
     const dc = p.discord || {};
     return {
-      discordId, pid, name: p.iracingName || "", custId: p.custId || "", irating: p.irating ?? null, nummer: p.nummer ?? "", land: p.land || "", team: p.team || "",
+      discordId, pid, name: p.iracingName || "", custId: p.custId || "", irating: p.irating ?? null, nummer: p.nummer ?? "", land: p.land || "", team: p.team || "", ligaTeam: Teams.teamKurz(Teams.teamVon(teams, discordId)),
       bild: (pid && oeffentlich[pid] && oeffentlich[pid].bild) || "", gespeichert: p.gespeichert || "",
       uebersicht: typeof p.uebersicht === "boolean" ? p.uebersicht : null,
       g61: (() => {

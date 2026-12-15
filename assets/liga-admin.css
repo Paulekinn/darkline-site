@@ -123,6 +123,7 @@ div.a-kennzahl.alarm:hover{background:linear-gradient(150deg,color-mix(in srgb,v
 .a-fahrer>div{min-width:0}
 .a-fahrer b{display:block;font:800 .88rem/1.2 var(--a-breit)}
 .a-fahrer small{display:block;margin-top:2px;font:.68rem/1.2 var(--a-mono);color:var(--a-leise)}
+.a-team{display:inline-block;margin-right:5px;padding:1px 4px;border:1px solid currentColor;border-radius:3px;font-weight:700;letter-spacing:.03em}
 /* Name als Link zur Akte */
 .a-akte-name{all:unset;cursor:pointer;display:block;color:var(--a-text)}
 .a-akte-name:hover b,.a-akte-name:focus-visible b{text-decoration:underline;text-decoration-color:var(--a-rot);text-decoration-thickness:2px;text-underline-offset:3px}

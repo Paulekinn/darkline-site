@@ -1317,13 +1317,22 @@
   const fahrzeugChip = (name) => (name ? `<span class="a-fz" style="--fz:${window.LigaKarte.fahrzeugFarbe(name)}">${esc(name)}</span>` : "");
   const abweichung = (f) => f.iratingAngabe !== null && f.iratingErgebnis !== null && Math.abs(f.iratingAngabe - f.iratingErgebnis) > 150;
 
+  // Liga-Team mit Kürzel, ein abweichender Club dahinter. Ohne Liga-Team nur der Club.
+  const teamZeile = (f) => {
+    const t = f.ligaTeam;
+    const club = f.team && (!t || f.team.trim().toLowerCase() !== t.name.trim().toLowerCase()) ? `Club: ${esc(f.team)}` : "";
+    const teil = [t ? `<span class="a-team">${esc(t.kuerzel)}</span>${esc(t.name)}` : "", club].filter(Boolean).join(" · ");
+    return teil ? `<small>${teil}</small>` : "";
+  };
+  const teamSuche = (f) => `${f.team || ""} ${f.ligaTeam ? `${f.ligaTeam.name} ${f.ligaTeam.kuerzel}` : ""}`;
+
   function fahrerZeile(f, serie) {
     const klassenOption = (auto, fest) => `<option value="">${serie.einstufungArt === "sichtung" ? "Nach iRating" : "Automatisch"}${auto ? ` (${esc((serie.klassen.find((k) => k.id === auto) || {}).name || auto)})` : ""}</option>${serie.klassen.map((k) => `<option value="${esc(k.id)}"${k.id === fest ? " selected" : ""}>${esc(k.name)}</option>`).join("")}`;
     const bild = f.bild && f.pid ? `<img class="a-avatar" src="${esc(window.LigaKarte.avatarVon(f.pid, f.bild))}" alt="" width="34" height="34" loading="lazy">` : `<span class="a-avatar leer" aria-hidden="true">${esc(String(f.name).trim().charAt(0).toUpperCase())}</span>`;
     const klasse = f.custId && !serie.ohneKlassen ? `<select data-einstufung="${esc(f.custId)}" aria-label="Klasse von ${esc(f.name)}">${klassenOption(f.klasseAuto, f.klasseFest)}</select>` : "–";
     const abw = abweichung(f);
-    return `<tr data-suche="${esc(`${f.name} ${f.custId} ${f.team || ""} ${f.nummer || ""}`.toLowerCase())}">
-      <td><div class="a-fahrer">${bild}<div>${akteName(f.name, f.custId, f.discordId, `<b>${f.nummer ? `<span class="a-nr">#${esc(f.nummer)}</span> ` : ""}${window.LigaKarte.flagge(f.land)}${esc(f.name)}</b>`)}${f.team ? `<small>${esc(f.team)}</small>` : ""}</div>${fahrzeugChip(f.fahrzeugklasse)}</div></td>
+    return `<tr data-suche="${esc(`${f.name} ${f.custId} ${teamSuche(f)} ${f.nummer || ""}`.toLowerCase())}">
+      <td><div class="a-fahrer">${bild}<div>${akteName(f.name, f.custId, f.discordId, `<b>${f.nummer ? `<span class="a-nr">#${esc(f.nummer)}</span> ` : ""}${window.LigaKarte.flagge(f.land)}${esc(f.name)}</b>`)}${teamZeile(f)}</div>${fahrzeugChip(f.fahrzeugklasse)}</div></td>
       <td>${f.mitglied ? '<span class="a-chip hell">Season</span>' : '<span class="a-chip">Einzeln</span>'}${f.warteliste ? ` <span class="a-chip gold">Warteliste ${esc(f.fahrzeugklasse)} · Platz ${f.warteliste}</span>` : ""}${f.custId ? "" : ' <span class="a-chip rot">Kein Profil</span>'}</td>
       <td>${esc(f.custId) || "–"}</td>
       <td class="rechts">${zahl(f.iratingAngabe)}</td>
@@ -1482,8 +1491,8 @@
     const erledigtKnopf = f.g61 === "gemeldet" && !istSteward() ? ` <button type="button" class="a-knopf zweit klein" data-g61-erledigt="${esc(f.discordId)}" data-name="${esc(f.name)}" title="Anfrage schließen, Status zurücksetzen">Erledigt</button>` : "";
     const g61 = ({ team: '<span class="a-chip gruen">Im Team</span>', gemeldet: `<span class="a-chip gelb"${f.g61Anfrage ? ` title="Angefragt am ${esc(datumKurz(f.g61Anfrage))}"` : ""}>Wartet auf Freigabe</span>`, ausgetreten: '<span class="a-chip" title="War im Team, ist jetzt nicht mehr drin">Ausgetreten</span>', unbekannt: '<span class="a-chip">?</span>' }[f.g61] || '<span class="a-chip">–</span>') + erledigtKnopf;
     const discord = f.discord.rolle ? `<span class="a-chip gruen" title="${esc(f.discord.name ? `Servername: ${f.discord.name}` : "Servername noch nicht gesetzt")}">${f.discord.fahrerRolle ? "Fahrer" : "Interessent"}${f.discord.name ? " · Name" : ""}</span>` : '<span class="a-chip gelb">Offen</span>';
-    return `<tr data-suche="${esc(`${f.name} ${f.custId} ${f.team || ""} ${f.nummer || ""} ${f.serien.map((s) => s.name).join(" ")}`.toLowerCase())}">
-      <td><div class="a-fahrer">${bild}<div>${akteName(f.name, f.custId, f.discordId, `<b>${f.nummer ? `<span class="a-nr">#${esc(f.nummer)}</span> ` : ""}${window.LigaKarte.flagge(f.land)}${esc(f.name)}</b>`)}${f.team ? `<small>${esc(f.team)}</small>` : ""}${f.nummerWunsch ? `<small>Nummernwunsch #${esc(f.nummerWunsch)}</small>` : ""}${f.gesperrt ? ' <span class="a-chip rot">Gesperrt</span>' : ""}</div></div></td>
+    return `<tr data-suche="${esc(`${f.name} ${f.custId} ${teamSuche(f)} ${f.nummer || ""} ${f.serien.map((s) => s.name).join(" ")}`.toLowerCase())}">
+      <td><div class="a-fahrer">${bild}<div>${akteName(f.name, f.custId, f.discordId, `<b>${f.nummer ? `<span class="a-nr">#${esc(f.nummer)}</span> ` : ""}${window.LigaKarte.flagge(f.land)}${esc(f.name)}</b>`)}${teamZeile(f)}${f.nummerWunsch ? `<small>Nummernwunsch #${esc(f.nummerWunsch)}</small>` : ""}${f.gesperrt ? ' <span class="a-chip rot">Gesperrt</span>' : ""}</div></div></td>
       <td>${esc(f.custId) || "–"}</td>
       <td class="rechts">${zahl(f.irating)}</td>
       <td>${serien}</td>
