@@ -5,6 +5,7 @@ const P = require("./liga-profil");
 const { blobPut, blobGet, blobDelete, blobList } = require("./blob");
 const A = require("./liga-anmeldung");
 const D = require("./liga-daten");
+const Aktivitaet = require("./liga-aktivitaet");
 const R = require("./liga-reports");
 const { Hinweis } = D;
 const G = require("./liga-strecken");
@@ -1189,13 +1190,18 @@ function gleicheHerkunft(req) {
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const s = getLigaAdminSession(req);
+  // Zuletzt im Cockpit gesehen (höchstens alle 10 Minuten gespeichert). „status“ fragt auch die Navigation auf der Liga-Seite ab, das zählt nicht.
+  if (s && !(req.method === "GET" && (req.query || {}).nur === "status")) await Aktivitaet.gesehen(s).catch((e) => console.warn("Cockpit-Aktivität:", e.message));
   if (req.method === "GET") {
     if (!s) return res.status(200).json({ angemeldet: false });
     if ((req.query || {}).nur === "status") return res.status(200).json({ angemeldet: true });
     if ((req.query || {}).nur === "stand") return res.status(200).json({ angemeldet: true, stand: await R.stand() });
     if (istSteward(s) && ["protokoll", "teams", "zugang"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
     // Wer Zugriff auf die Rennleitung hat, nur für die volle Rennleitung und nur beim Öffnen des Protokolls
-    if ((req.query || {}).nur === "zugang") return res.status(200).json({ angemeldet: true, zugang: await Dc.zugangLesen() });
+    if ((req.query || {}).nur === "zugang") {
+      const [zugang, aktivitaet] = await Promise.all([Dc.zugangLesen(), Aktivitaet.lesen().catch(() => ({}))]);
+      return res.status(200).json({ angemeldet: true, zugang, aktivitaet });
+    }
     // Das Protokoll wird nur beim Öffnen des Bereichs geholt.
     if ((req.query || {}).nur === "protokoll") return res.status(200).json({ angemeldet: true, protokoll: await protokollLesen().catch(() => []) });
     const kat = await D.katalog(true, true);

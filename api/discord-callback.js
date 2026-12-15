@@ -51,7 +51,10 @@ module.exports = async (req, res) => {
       const steward = !leitung && (member.roles || []).some((r) => stewardRollen.includes(r));
       if (!leitung && !steward) return fail("keine-rolle");
       const admin = member.user || {};
-      createLigaAdminSession(res, { id: admin.id, name: member.nick || admin.global_name || admin.username || "Rennleitung", ...(steward ? { rolle: "steward" } : {}) });
+      const sitzung = { id: admin.id, name: member.nick || admin.global_name || admin.username || "Rennleitung", ...(steward ? { rolle: "steward" } : {}) };
+      createLigaAdminSession(res, sitzung);
+      // Letzter Login fürs Cockpit (Karte „Zugriff auf die Rennleitung“). Ein Fehler hier hält niemanden vom Login ab.
+      await require("./_lib/liga-aktivitaet").login(sitzung).catch((e) => console.warn("Cockpit-Login merken:", e.message));
       return res.redirect(302, ziel);
     }
 

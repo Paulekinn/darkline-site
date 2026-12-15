@@ -1214,6 +1214,7 @@
   let protokoll = null;
   let protokollLaedt = false;
   let zugang = null; // Wer Zugriff auf die Rennleitung hat, frisch aus Discord beim Öffnen des Protokolls
+  let aktivitaet = {}; // Letzter Login und zuletzt gesehen im Cockpit, je Discord-ID
   async function protokollLaden() {
     protokollLaedt = true;
     zugang = null;
@@ -1222,6 +1223,7 @@
     protokollLaedt = false;
     protokoll = (a && a.protokoll) || [];
     zugang = (z && z.zugang) || { fehler: "discord" };
+    aktivitaet = (z && z.aktivitaet) || {};
     if (tab === "protokoll") zeichne();
   }
 
@@ -1239,11 +1241,20 @@
     // Letzte Änderung im Protokoll: neuere Einträge tragen die Discord-ID, ältere nur den Namen
     const zuletzt = (m) => (protokoll || []).find((e) => (e.id ? e.id === m.id : e.wer === m.name));
     const bild = (m) => (m.avatar ? `<img src="https://cdn.discordapp.com/avatars/${esc(m.id)}/${esc(m.avatar)}.png?size=64" alt="" width="36" height="36" loading="lazy">` : `<span aria-hidden="true">${esc((m.name || "?").slice(0, 1).toUpperCase())}</span>`);
-    const person = (m) => { const z = zuletzt(m); return `<li><span class="a-zugang-bild">${bild(m)}</span><div><b>${esc(m.name)}${m.bot ? ' <span class="a-chip">Bot</span>' : ""}</b><small>${esc(m.rollen.join(", "))} · ${z ? `zuletzt im Cockpit ${esc(zeit(z.zeit))}` : "keine Änderung im Protokoll"}</small></div></li>`; };
+    // „heute, 19:42 Uhr“ oder mit Datum
+    const wann = (iso) => { const tag = (d) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(d); const d = new Date(iso); const h = new Date(); const t = tag(d) === tag(h) ? "heute" : tag(d) === tag(new Date(h - 864e5)) ? "gestern" : tag(d); return `${t}, ${new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(d)} Uhr`; };
+    const person = (m) => {
+      const z = zuletzt(m), a = aktivitaet[m.id] || null;
+      // Grün: in den letzten 15 Minuten im Cockpit gesehen
+      const live = a && a.gesehen && Date.now() - Date.parse(a.gesehen) < 15 * 60e3;
+      const zeile = (titel, wert) => `<span><em>${titel}</em> ${wert}</span>`;
+      const daten = m.bot ? "" : `<div class="a-zugang-zeiten">${zeile("Gesehen", a && a.gesehen ? esc(wann(a.gesehen)) : "noch nie")}${zeile("Login", a && a.login ? esc(wann(a.login)) : "noch nie")}${zeile("Änderung", z ? esc(wann(z.zeit)) : "keine")}</div>`;
+      return `<li class="${live ? "live" : ""}"><span class="a-zugang-bild">${bild(m)}${live ? '<i class="a-zugang-punkt" title="Gerade im Cockpit"></i>' : ""}</span><div><b>${esc(m.name)}${m.bot ? ' <span class="a-chip">Bot</span>' : ""}${live ? ' <span class="a-chip gruen">Gerade im Cockpit</span>' : ""}</b><small>${esc(m.rollen.join(", "))}</small>${daten}</div></li>`;
+    };
     const gruppe = (titel, art, text) => { const l = zugang.mitglieder.filter((m) => m.art === art); return `<div class="a-zugang-gruppe"><h3>${titel} <span class="a-chip">${l.length}</span></h3><p class="a-hinweis">${text}</p>${l.length ? `<ul class="a-zugang">${l.map(person).join("")}</ul>` : '<p class="a-leer">Niemand.</p>'}</div>`; };
     const stewards = zugang.rollen.stewards.length ? gruppe("Stewards", "steward", `Nur Reports entscheiden, alles andere lesen. Rolle: ${esc(zugang.rollen.stewards.join(", "))}`) : "";
     return `<section class="a-karte">${kopf}<div class="a-zugang-raster">${gruppe("Rennleitung", "leitung", `Voller Zugriff. Rolle: ${esc(zugang.rollen.leitung.join(", "))}`)}${stewards}</div>
-      <p class="a-hinweis">Zugriff gebt ihr über die Rollen in Discord, nicht hier. Ein Login gilt 12 Stunden: Wird eine Rolle entzogen, endet der Zugriff spätestens dann.</p></section>`;
+      <p class="a-hinweis">Zugriff gebt ihr über die Rollen in Discord, nicht hier. Ein Login gilt 12 Stunden: Wird eine Rolle entzogen, endet der Zugriff spätestens dann. „Gesehen“ wird höchstens alle 10 Minuten aktualisiert, erfasst seit dem 15.12.2026.</p></section>`;
   }
 
   function protokollTab() {

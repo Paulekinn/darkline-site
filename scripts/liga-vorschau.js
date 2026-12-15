@@ -311,7 +311,7 @@ async function bearbeite(req, res) {
     const als = u.searchParams.get("als");
     const cookies = ["dpm_liga=; Path=/; Max-Age=0", "dpm_liga_admin=; Path=/; Max-Age=0"];
     const fake = { getHeader: () => undefined, setHeader: (k, v) => { cookies.push(...[].concat(v)); } };
-    if (COCKPIT[als]) S.createLigaAdminSession(fake, COCKPIT[als]);
+    if (COCKPIT[als]) { S.createLigaAdminSession(fake, COCKPIT[als]); await require("../api/_lib/liga-aktivitaet").login(COCKPIT[als]).catch(() => {}); }
     else if (NUTZER[als]) S.createLigaSession(fake, { id: NUTZER[als].id, name: NUTZER[als].name });
     res.writeHead(302, { "Set-Cookie": cookies, Location: COCKPIT[als] ? "/liga-admin" : u.searchParams.get("ziel") || "/fahrerbereich" });
     return res.end();
