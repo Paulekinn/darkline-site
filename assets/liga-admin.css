@@ -19,6 +19,16 @@ a{color:inherit}
 .a-marke img{display:block;width:100%;max-width:190px;height:auto}
 .a-marke span{font:900 .8rem/1 var(--a-breit);font-variation-settings:"wdth" 116;letter-spacing:.08em;text-transform:uppercase;color:var(--a-gelb)}
 .a-nav{display:grid;gap:14px}
+/* Menüknopf gibt es nur auf dem Handy */
+.a-menue-knopf{all:unset;box-sizing:border-box;display:none;align-items:center;gap:10px;margin-left:auto;padding:8px 10px 8px 12px;min-height:44px;cursor:pointer;background:var(--a-flaeche);border:1px solid var(--a-linie);border-left:3px solid var(--g,var(--a-rot));font:800 .72rem/1 var(--a-breit);text-transform:uppercase;color:var(--a-text)}
+.a-menue-knopf:focus-visible{outline:2px solid var(--a-text);outline-offset:2px}
+.a-menue-knopf.g-rot{--g:var(--a-rot)} .a-menue-knopf.g-blau{--g:#3b82f6} .a-menue-knopf.g-gruen{--g:var(--a-ok)} .a-menue-knopf.g-gelb{--g:var(--a-gelb)}
+.a-menue-ort{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.a-menue-wort{display:flex;align-items:center;gap:6px;padding-left:10px;border-left:1px solid var(--a-linie);color:var(--a-leise)}
+.a-menue-wort em{min-width:20px;padding:3px 5px;background:var(--a-rot);color:#fff;font:900 .7rem/1 var(--a-breit);font-style:normal;text-align:center}
+.a-menue-knopf i{width:16px;height:12px;background:linear-gradient(currentColor 0 0) top/100% 2px no-repeat,linear-gradient(currentColor 0 0) center/100% 2px no-repeat,linear-gradient(currentColor 0 0) bottom/100% 2px no-repeat}
+.a-menue-knopf[aria-expanded="true"] i{background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
+body.a-menue-sperre{overflow:hidden}
 /* Gruppen: Überschrift mit dezentem Farbstrich, Punkte darunter ruhig */
 .a-nav-gruppe{display:grid;gap:2px}
 .a-nav-titel{display:flex;align-items:center;gap:8px;padding:0 12px 4px;font:600 .62rem/1 var(--a-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--a-leise);opacity:.75}
@@ -347,17 +357,24 @@ details.a-rennen summary:focus-visible{outline:2px solid var(--a-text);outline-o
   .a-marke img{width:112px}
   .a-nutzer{display:flex;flex-wrap:wrap;gap:4px 10px;margin:0;padding:0;border:0;font-size:.68rem}
   .a-nutzer b{display:none}
-  .a-nav{flex:1 0 100%;display:flex;gap:0;overflow-x:auto;scrollbar-width:none}
-  .a-nav-gruppe{display:flex;gap:0;padding:0 4px;border-left:2px solid var(--g,var(--a-linie))}
-  .a-nav-gruppe:first-child{border-left:0;padding-left:0}
+  /* Handy-Menü: zu sieht man nur Kopfzeile und Knopf, offen die Gruppen mit Überschrift, je zwei Punkte nebeneinander */
+  .a-menue-knopf{display:flex}
+  .a-marke span{display:none}
+  .a-seite{padding-bottom:9px}
+  .a-nav,.a-nutzer{display:none}
+  .a-seite.menue-offen{max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding-bottom:14px}
+  .a-seite.menue-offen .a-nav{flex:1 0 100%;display:grid;gap:14px;padding-top:12px;border-top:1px solid var(--a-linie)}
+  .a-nav-gruppe{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   .a-nav-gruppe.ohne{padding-top:0;border-top:0}
-  .a-nav-titel{display:none}
-  .a-nav button{border-left:0;border-bottom:3px solid transparent;padding:9px 10px;font-size:.72rem}
-  .a-nav button[aria-current="page"]{background:none;border-bottom-color:var(--a-rot)}
+  .a-nav-titel{grid-column:1/-1;padding:0 2px 2px}
+  .a-nav button{padding:13px 12px;font-size:.74rem;background:var(--a-flaeche);border-left:3px solid var(--g,var(--a-linie));white-space:normal}
+  .a-nav button[aria-current="page"]{border-left-color:var(--a-rot)}
+  .a-nav button{min-width:0;overflow-wrap:anywhere}
+  .a-seite.menue-offen .a-nutzer{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px 18px;padding-top:12px;border-top:1px solid var(--a-linie);font-size:.78rem}
+  .a-seite.menue-offen .a-nutzer b{display:block;flex:1 0 100%}
   .a-inhalt{padding-inline:12px}
   .a-alarm{position:static}
   .a-marke img{width:96px}
-  .a-nav{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
   .a-termin{grid-template-columns:52px minmax(0,1fr);padding:0 10px 10px 0}
   .a-termin-karte{display:none}
   .a-termin>.a-leiste{grid-column:2}

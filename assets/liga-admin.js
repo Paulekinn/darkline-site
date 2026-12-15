@@ -2009,10 +2009,16 @@
       if (!sichtbar.length) return "";
       return `<div class="a-nav-gruppe${farbe ? ` g-${farbe}` : " ohne"}">${titel ? `<span class="a-nav-titel">${titel}</span>` : ""}${sichtbar.map(punkt).join("")}</div>`;
     }).join("");
+    // Handy: Kopfzeile mit aktuellem Bereich und Menüknopf, die Punkte klappen als Liste auf. Die Zahl am Knopf zählt alles, was wartet.
+    const gruppe = NAV.find(([, , punkte]) => punkte.some(([id]) => id === tab)) || NAV[0];
+    const aktuell = (gruppe[2].find(([id]) => id === tab) || [, ""])[1];
+    const wartet = offene + zahlen.fahrer;
+    document.body.classList.remove("a-menue-sperre");
     app.innerHTML = `<div class="a-rahmen">
       <aside class="a-seite">
         <a class="a-marke" href="/liga"><img src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="654" height="165"><span>${steward ? "Stewards" : "Rennleitung"}</span></a>
-        <nav class="a-nav" aria-label="Bereiche">${nav}</nav>
+        <button type="button" class="a-menue-knopf${gruppe[1] ? ` g-${gruppe[1]}` : ""}" aria-expanded="false" aria-controls="a-nav"><span class="a-menue-ort">${aktuell}</span><span class="a-menue-wort">Menü${wartet ? `<em>${wartet}</em>` : ""}</span><i aria-hidden="true"></i></button>
+        <nav class="a-nav" id="a-nav" aria-label="Bereiche">${nav}</nav>
         <div class="a-nutzer"><b>${esc(d.name)}</b><a href="/liga">Zur Liga</a><a href="/fahrerbereich">Fahrerbereich</a><button type="button" id="a-logout">Ausloggen</button></div>
       </aside>
       <main class="a-inhalt">${alarmHtml()}${meldung ? `<p class="a-meldung${meldung.fehler ? " fehler" : ""}" role="status">${esc(meldung.text)}</p>` : ""}${inhalt}</main>
@@ -2044,6 +2050,16 @@
 
   // Knöpfe im Season-Formular (Punkte-Vorlage, Fahrzeuge, Klassen) setzen Werte ohne Eingabe-Ereignis: Checkliste danach neu prüfen.
   app.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#f-serie")) setTimeout(serienCheck, 0); });
+  // Handy-Menü auf- und zuklappen. Ein Punkt darin zeichnet die Seite neu, dann ist es wieder zu.
+  const menueSetzen = (auf) => {
+    const seite = app.querySelector(".a-seite"), knopf = app.querySelector(".a-menue-knopf");
+    if (!seite || !knopf) return;
+    seite.classList.toggle("menue-offen", auf);
+    knopf.setAttribute("aria-expanded", String(auf));
+    document.body.classList.toggle("a-menue-sperre", auf);
+  };
+  app.addEventListener("click", (e) => { if (e.target.closest && e.target.closest(".a-menue-knopf")) menueSetzen(!app.querySelector(".a-seite.menue-offen")); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && app.querySelector(".a-seite.menue-offen")) { menueSetzen(false); app.querySelector(".a-menue-knopf").focus(); } });
   // Rennen-Formular: Checkliste bei jeder Eingabe neu prüfen (auch wenn spätere Handler früh aussteigen)
   app.addEventListener("input", (e) => { if (e.target.closest && e.target.closest("#f-rennen")) rennenCheck(); });
   // Planer: Hinweis, wenn Startplätze und Plätze je Klasse nicht zusammenpassen
