@@ -909,3 +909,19 @@ a.liga-sp-logo:hover{opacity:.8}
 @media (max-width:480px){.liga-eck-kachel{flex-direction:column;gap:7px;padding:10px}.liga-eck-icon{width:26px;height:26px;padding:5px}.liga-eck-kachel b{font-size:.88rem}}
 @media (max-width:300px){.liga-eck-kacheln{grid-template-columns:minmax(0,1fr)}.liga-eck-kachel.breit{grid-column:auto}}
 .liga-season .liga-klassenchip{color:color-mix(in srgb,var(--k) 72%,#fff)}
+
+/* Rennkarten im Kalender: Bildbereich mit Klassenleuchten, kräftiger Nummer, Datumsblock und Markierung des nächsten Rennens */
+.liga-rk-bild{height:112px;background:var(--glanz,none),linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px) 0 0/100% 14px,#0b0e0f}
+.liga-rk-bild img{max-width:62%;max-height:88px;opacity:1;filter:drop-shadow(0 0 6px rgba(255,255,255,.25))}
+.liga-rk-nr{left:12px;bottom:8px;font:900 2.3rem/.9 var(--f-wide);font-variation-settings:"wdth" 120;color:var(--red);transform:skewX(-9deg);opacity:.95;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.liga-rk-datum{position:absolute;right:10px;top:10px;display:grid;justify-items:center;min-width:46px;padding:5px 6px 6px;border-radius:9px;background:rgba(7,9,11,.78);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(4px);line-height:1}
+.liga-rk-datum b{font:800 1.45rem/1.05 var(--f-wide);color:#fff}
+.liga-rk-datum small{font:600 .58rem/1.2 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.liga-rk-datum small:last-child{color:#ff6b72}
+.liga-rk.naechstes{border-color:color-mix(in srgb,var(--red) 70%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--red) 45%,transparent),0 10px 30px -12px rgba(211,18,27,.55)}
+.liga-rk-naechstes{position:absolute;left:10px;top:10px;padding:4px 9px;border-radius:7px;background:var(--red);color:#fff;font:700 .66rem/1.2 var(--f-wide);letter-spacing:.02em;z-index:1}
+.liga-rk:not(.mit-bild) .liga-rk-bild{height:84px}
+.liga-rk:not(.mit-bild) .liga-rk-nr{position:absolute;font-size:2.3rem;color:var(--red)}
+@media (max-width:640px){.liga-rk:not(.mit-bild) .liga-rk-bild{height:72px;padding:0}}
+.liga-rk.vorbei .liga-rk-bild{filter:saturate(.35) brightness(.7)}
+.liga-rk.vorbei .liga-rk-text{opacity:.75}

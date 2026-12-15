@@ -652,8 +652,10 @@
       </div>`));
     }
 
+    // Das nächste anstehende Rennen mit Datum wird im Kalender hervorgehoben.
+    const naechstes = (eigene.find((r) => String(r.datum || "") >= heute && /^\d{4}-/.test(r.datum || "")) || {}).id;
     einfuegen(abschnitt(event ? "Termin" : "Kalender", eigene.length ? `${eigene.length} ${eigene.length === 1 ? "Termin" : "Termine"}` : "Termine folgen", "", eigene.length
-      ? `<div class="liga-rk-liste">${eigene.map((r, i) => rennKarte(r, s, i, { start, ablauf, wetter })).join("")}</div>`
+      ? `<div class="liga-rk-liste">${eigene.map((r, i) => rennKarte(r, s, i, { start, ablauf, wetter, naechstes })).join("")}</div>`
       : `<p class="liga-hinweis">Die Termine werden hier und im Discord angekündigt.</p>`));
 
     if (s.status === "laeuft") einfuegen(abschnitt("Ergebnisse", "In Vorbereitung", "", '<p class="liga-hinweis">Nach dem ersten Rennen stehen hier Tabellen, Rennberichte und Fahrerkarten.</p>'));
@@ -827,7 +829,10 @@
     const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(r.datum || "");
     const tag = d ? `${WOCHENTAGE[new Date(Date.UTC(+d[1], +d[2] - 1, +d[3])).getUTCDay()]} ${d[3]}.${d[2]}.` : "";
     const zeit = r.startzeit && r.startzeit !== gemeinsam.start ? `${r.startzeit} Uhr` : "";
-    const termin = d ? [tag, zeit].filter(Boolean).join(" · ") : `Termin folgt${zeit ? ` · ${zeit}` : ""}`;
+    // Mit Datum steht der Termin groß im Bild, unten nur noch eine abweichende Startzeit. Ohne Datum unten „Termin folgt“.
+    const termin = d ? zeit : `Termin folgt${zeit ? ` · ${zeit}` : ""}`;
+    const datumBlock = d ? `<span class="liga-rk-datum"><small>${esc(tag.split(" ")[0].replace(".", ""))}</small><b>${d[3]}</b><small>${esc(MONATE[+d[2] - 1])}</small></span>` : "";
+    const istNaechstes = r.id && r.id === gemeinsam.naechstes;
     const info = r.streckenInfo || {};
     const name = String(r.strecke || "").split(" · ")[0];
     const variante = info.variante || String(r.strecke || "").split(" · ").slice(1).join(" · ");
@@ -842,14 +847,16 @@
     // Nummer aus dem Titel („Runde 2 · …“), damit sie auch stimmt, wenn ein Rennen ohne Termin ans Ende rutscht
     const nr = +((/^(?:runde|rennen|lauf|round|race)\s*(\d{1,2})\b/i.exec(String(r.titel || "")) || [])[1] || 0) || i + 1;
     const extra = [ablaufText(r) !== gemeinsam.ablauf ? ablaufText(r) : "", r.wetter && r.wetter !== gemeinsam.wetter ? r.wetter : ""].filter(Boolean);
-    return `<article class="liga-rk${r.streckenBild ? " mit-bild" : ""}">
-      <div class="liga-rk-bild">${r.streckenBild ? `<img src="api/liga?r=bild&k=${encodeURIComponent(r.streckenBild.k)}&v=${encodeURIComponent(r.streckenBild.v)}" alt="Streckenkarte ${esc(name)}" loading="lazy">` : ""}<span class="liga-rk-nr" aria-hidden="true">${String(nr).padStart(2, "0")}</span></div>
+    // Hintergrund des Bildbereichs: leichtes Leuchten in den Klassenfarben
+    const glanz = klassen.map((k, j) => `radial-gradient(circle at ${klassen.length > 1 ? 15 + (70 * j) / (klassen.length - 1) : 50}% 120%, color-mix(in srgb, ${window.LigaKarte.fahrzeugFarbe(k)} 22%, transparent), transparent 55%)`).join(",");
+    return `<article class="liga-rk${r.streckenBild ? " mit-bild" : ""}${istNaechstes ? " naechstes" : d && String(r.datum) < heute ? " vorbei" : ""}">
+      <div class="liga-rk-bild"${glanz ? ` style="--glanz:${glanz}"` : ""}>${istNaechstes ? '<span class="liga-rk-naechstes">Nächstes Rennen</span>' : ""}${r.streckenBild ? `<img src="api/liga?r=bild&k=${encodeURIComponent(r.streckenBild.k)}&v=${encodeURIComponent(r.streckenBild.v)}" alt="Streckenkarte ${esc(name)}" loading="lazy">` : ""}<span class="liga-rk-nr" aria-hidden="true">${String(nr).padStart(2, "0")}</span>${datumBlock}</div>
       ${klassen.length ? `<div class="liga-rk-streifen" aria-hidden="true">${klassen.map((k) => `<i style="--k:${window.LigaKarte.fahrzeugFarbe(k)}"></i>`).join("")}</div>` : ""}
       <div class="liga-rk-text">
         <h3>${esc(r.titel || name)}</h3>
         ${zeile ? `<p class="liga-rk-strecke">${flagge}<span>${zeile}</span></p>` : ""}
         ${extra.length ? `<p class="liga-rk-extra">${extra.map(esc).join(" · ")}</p>` : ""}
-        <div class="liga-rk-fuss"><span class="liga-rk-termin${d ? "" : " offen"}">${esc(termin)}</span>${r.sichtung ? '<span class="liga-rk-tag">Sichtung</span>' : ""}<span class="liga-rk-klassen">${esc(eigeneFz || klassen.join(" · "))}</span></div>
+        <div class="liga-rk-fuss">${termin ? `<span class="liga-rk-termin${d ? "" : " offen"}">${esc(termin)}</span>` : ""}${r.sichtung ? '<span class="liga-rk-tag">Sichtung</span>' : ""}<span class="liga-rk-klassen">${esc(eigeneFz || klassen.join(" · "))}</span></div>
         ${r.status !== "abgesagt" && String(r.datum || "") >= heute ? window.LigaKarte.streamPill(window.LigaKarte.stream(r, s)) : ""}
       </div>
     </article>`;
