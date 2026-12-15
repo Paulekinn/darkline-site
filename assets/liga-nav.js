@@ -21,6 +21,55 @@
     return `<details class="liga-nav-menue${aktiv ? " aktiv" : ""}${event ? " event" : ""}"><summary>${esc(titel)}${aktiv ? `<b>${esc(aktiv.name)}</b>` : `<em>${liste.length}</em>`}</summary><div class="liga-nav-liste">${punkte}</div></details>`;
   }
 
+  /* Handy: Kopfzeile mit Menüknopf, darunter ein aufklappbares Menü mit allen Punkten. Am Computer bleibt die Leiste. */
+  const bar = konto.parentElement;
+  const knopf = document.createElement("button");
+  knopf.type = "button";
+  knopf.className = "liga-menue-knopf";
+  knopf.setAttribute("aria-expanded", "false");
+  knopf.setAttribute("aria-controls", "liga-menue");
+  bar.appendChild(knopf);
+  const panel = document.createElement("div");
+  panel.className = "liga-menue";
+  panel.id = "liga-menue";
+  panel.hidden = true;
+  nav.insertAdjacentElement("afterend", panel);
+  const SEITEN = { "/liga": "Übersicht", "/fahrer": "Fahrer", "/teams": "Teams", "/regelwerk": "Regelwerk", "/fahrerbereich": "Fahrerbereich", "/abzeichen": "Abzeichen" };
+  function menueSetzen(auf) {
+    panel.hidden = !auf;
+    knopf.setAttribute("aria-expanded", String(auf));
+    document.body.classList.toggle("liga-menue-sperre", auf);
+  }
+  knopf.addEventListener("click", () => menueSetzen(panel.hidden));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { menueSetzen(false); knopf.focus(); } });
+  // Ein Sprung auf derselben Seite (Partner) schließt das Menü
+  panel.addEventListener("click", (e) => { if (e.target.closest("a")) menueSetzen(false); });
+  // Breiter als das Handy-Layout: Menü zu, damit die Seite nicht gesperrt bleibt
+  window.matchMedia("(min-width:761px)").addEventListener("change", (e) => { if (e.matches) menueSetzen(false); });
+
+  function menueZeichnen(serien, rennleitung, angemeldet, cockpitDrin) {
+    const serie = serien.find((s) => s.id === aktuelleSerie);
+    knopf.innerHTML = `<span class="liga-menue-ort">${esc(serie ? serie.name : SEITEN[pfad] || "Liga")}</span><span class="liga-menue-wort">Menü</span><i aria-hidden="true"></i>`;
+    const kachel = (href, text, aktiv) => `<a class="liga-menue-kachel" href="${esc(href)}"${aktiv ? ' aria-current="page"' : ""}>${esc(text)}</a>`;
+    const gruppe = (titel, liste, event) => (liste.length ? `<div class="liga-menue-gruppe${event ? " event" : ""}"><span class="liga-menue-titel">${esc(titel)}</span>${liste.map((s) => `<a class="liga-menue-serie s-${FARBEN.includes(s.farbe) ? s.farbe : "rot"}" href="/liga?serie=${encodeURIComponent(s.id)}"${s.id === aktuelleSerie ? ' aria-current="page"' : ""}><span>${esc(s.name)}</span><small class="st-${s.status === "anmeldung" && s.anmeldungOffen === false ? "zu" : esc(s.status)}">${esc(s.status === "anmeldung" && s.anmeldungOffen === false ? "Anmeldung geschlossen" : STATUS[s.status] || "")}</small></a>`).join("")}</div>` : "");
+    panel.innerHTML = `<div class="wrap">
+      <div class="liga-menue-raster">
+        ${kachel("/liga", "Übersicht", pfad === "/liga" && !aktuelleSerie)}
+        ${kachel("/fahrer", "Fahrer", pfad === "/fahrer")}
+        ${kachel("/teams", "Teams", pfad === "/teams")}
+        ${kachel("/regelwerk", "Regelwerk", pfad === "/regelwerk")}
+        ${kachel("/liga#partner", "Partner", false)}
+      </div>
+      ${gruppe("Ligen", serien.filter((s) => s.typ !== "event"), false)}
+      ${gruppe("Events", serien.filter((s) => s.typ === "event"), true)}
+      <div class="liga-menue-konto">
+        <a class="liga-menue-haupt" href="/fahrerbereich"${pfad === "/fahrerbereich" ? ' aria-current="page"' : ""}>Fahrerbereich</a>
+        ${rennleitung ? `<a class="liga-menue-leitung" href="${cockpitDrin ? "/liga-admin" : "/api/discord-login?ziel=liga-admin"}">Rennleitung</a>` : ""}
+        ${angemeldet ? '<button type="button" data-liga-logout>Ausloggen</button>' : ""}
+      </div>
+    </div>`;
+  }
+
   function zeichne(serien, rennleitung, angemeldet, cockpitDrin) {
     // Laufende Serien immer, eine beendete nur, solange man sie gerade ansieht
     const sichtbar = serien.filter((s) => s.status !== "beendet" || s.id === aktuelleSerie);
@@ -33,6 +82,7 @@
       ${menue("Events", sichtbar.filter((s) => s.typ === "event"), true)}
       ${eintrag("/liga#partner", "Partner", false, "liga-nav-partner")}
     </div>`;
+    menueZeichnen(sichtbar, rennleitung, angemeldet, cockpitDrin);
     konto.innerHTML = `${eintrag("/fahrerbereich", "Fahrerbereich", pfad === "/fahrerbereich", "haupt")}
       ${rennleitung ? eintrag(cockpitDrin ? "/liga-admin" : "/api/discord-login?ziel=liga-admin", "Rennleitung", false, "leitung") : ""}
       ${angemeldet ? '<button type="button" id="liga-logout">Ausloggen</button>' : ""}`;
@@ -49,8 +99,8 @@
     if (offen) { offen.open = false; offen.querySelector("summary").focus(); }
   });
 
-  konto.addEventListener("click", async (e) => {
-    if (!e.target.closest("#liga-logout")) return;
+  document.addEventListener("click", async (e) => {
+    if (!e.target.closest("#liga-logout, [data-liga-logout]")) return;
     e.target.disabled = true;
     // Beide Logins beenden: Fahrerbereich und Cockpit haben je ein eigenes Cookie
     const raus = (r) => fetch(`api/liga?r=${r}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: "logout" }) }).catch(() => null);

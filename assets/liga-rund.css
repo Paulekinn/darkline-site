@@ -116,3 +116,5 @@
 .liga-pill-klasse>i:last-of-type{margin-right:2px}
 .liga-pill-trenner{opacity:.45}
 .liga-schritte p a{color:var(--ink);text-decoration:underline}
+/* Handy-Menü der Liga: runde Ecken wie die übrigen Knöpfe */
+.liga-menue-knopf,.liga-menue-kachel,.liga-menue-serie,.liga-menue-haupt{border-radius:var(--r-knopf)}

@@ -850,3 +850,47 @@ a.liga-sp-logo:hover{opacity:.8}
 .liga-sp-fuss .lbl{color:#aeb6b3}
 .liga-sp-fuss .liga-sp-logo{opacity:.75}
 .liga-sp-fuss .liga-sp-logo:hover{opacity:1}
+
+/* Handy-Menü der Liga: schmale Kopfzeile mit Menüknopf, alle Punkte im Aufklappmenü.
+   Am Computer gibt es Knopf und Menü nicht, dort bleiben Kontoleiste und Navigation. */
+.liga-menue-knopf,.liga-menue{display:none}
+@media (max-width:760px){
+  .bar:has(nav.liga-nav){position:sticky}
+  .bar .wrap{min-height:56px}
+  .bar nav.liga-nav,.liga-konto,.bar .liga-konto+.back{display:none}
+  .bar>.wrap{flex-wrap:nowrap;align-items:center}
+  .bar .liga-logo{border-right:0;padding-right:8px;margin-right:0;min-width:0}
+  .liga-menue-knopf{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;margin:8px 0 8px auto;padding:0 10px 0 12px;min-height:42px;cursor:pointer;background:#15191c;border:1px solid var(--scan);border-left:3px solid var(--red);font:800 .72rem/1 var(--f-wide);font-variation-settings:"wdth" 108;text-transform:uppercase;color:var(--ink)}
+  .liga-menue-knopf:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+  .liga-menue-ort{max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .liga-menue-wort{padding-left:10px;border-left:1px solid var(--scan);color:var(--muted,#8a9497)}
+  .liga-menue-knopf i{width:16px;height:12px;background:linear-gradient(currentColor 0 0) top/100% 2px no-repeat,linear-gradient(currentColor 0 0) center/100% 2px no-repeat,linear-gradient(currentColor 0 0) bottom/100% 2px no-repeat}
+  .liga-menue-knopf[aria-expanded="true"] i{background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
+  .liga-menue:not([hidden]){display:block;max-height:calc(100dvh - 56px);overflow-y:auto;overscroll-behavior:contain;background:#101315;border-top:1px solid var(--scan);border-bottom:3px solid var(--red)}
+  .liga-menue .wrap{display:grid;gap:16px;min-height:0;padding-block:14px 18px}
+  .liga-menue-raster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .liga-menue a,.liga-menue button{text-decoration:none;color:#dfe4e2}
+  .liga-menue-kachel{display:flex;align-items:center;min-height:48px;padding:0 14px;background:#15191c;border-left:3px solid var(--scan);font:800 .78rem/1.1 var(--f-wide);font-variation-settings:"wdth" 108;text-transform:uppercase}
+  .liga-menue-kachel[aria-current="page"]{border-left-color:var(--red);color:var(--ink);background:linear-gradient(90deg,color-mix(in srgb,var(--red) 22%,#15191c),#15191c)}
+  .liga-menue-gruppe{display:grid;gap:4px}
+  .liga-menue-titel{display:flex;align-items:center;gap:8px;margin-bottom:2px;font:600 .62rem/1 var(--f-mono,monospace);letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#8a9497)}
+  .liga-menue-titel::before{content:"";width:14px;height:3px;background:var(--red)}
+  .liga-menue-gruppe.event .liga-menue-titel::before{background:var(--liga-gold)}
+  .liga-menue-serie{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:3px;align-items:center;padding:10px 12px;background:#15191c;border-left:3px solid transparent}
+  .liga-menue-serie::before{content:"";grid-row:span 2;width:8px;height:8px;background:var(--s);transform:skewX(-12deg)}
+  .liga-menue-gruppe.event .liga-menue-serie::before{content:"★";width:auto;height:auto;background:none;color:var(--liga-gold);font-size:.8rem;transform:none}
+  .liga-menue-serie span{font:800 .8rem/1.2 var(--f-wide);font-variation-settings:"wdth" 104;text-transform:uppercase;color:#fff}
+  .liga-menue-serie small{font:500 .62rem/1.2 var(--f-mono,monospace);letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#8a9497)}
+  .liga-menue-serie small.st-anmeldung{color:var(--liga-gruen,#3fd277)}
+  .liga-menue-serie[aria-current="page"]{border-left-color:var(--s)}
+  .liga-menue-konto{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-top:14px;border-top:1px solid var(--scan)}
+  .liga-menue-haupt{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;background:var(--red);color:#fff!important;font:800 .82rem/1 var(--f-wide);font-variation-settings:"wdth" 108;text-transform:uppercase}
+  .liga-menue-leitung{font:700 .74rem/1 var(--f-wide);text-transform:uppercase;color:var(--liga-gold)!important}
+  .liga-menue button{all:unset;cursor:pointer;font:700 .7rem/1 var(--f-wide);text-transform:uppercase;color:var(--liga-rot,#ff4a54)!important}
+  .liga-menue a:focus-visible,.liga-menue button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+  body.liga-menue-sperre{overflow:hidden}
+}
+@media (max-width:480px){
+  .liga-menue-ort{display:none}
+  .liga-menue-wort{padding-left:0;border-left:0;color:var(--ink)}
+}
