@@ -597,12 +597,26 @@
     const ablauf = gemeinsam(ablaufText);
     const wetter = gemeinsam((r) => r.wetter || "");
     const multi = (s.fahrzeugklassen || []).length > 1;
+    // Eckdaten als Kacheln: kleines Icon, Beschriftung, Wert. Der Ablauf bekommt eine ganze Zeile mit drei Teilwerten.
+    const ersterMit = (f) => eigene.find(f) || {};
+    const ablaufTeile = ablauf ? [["Training", ersterMit((r) => r.training).training], ["Quali", ersterMit((r) => r.qualifying).qualifying], ["Rennen", ersterMit((r) => r.renndauer).renndauer]].filter(([, w]) => w) : [];
+    const schluss = Number(s.anmeldeschlussMinuten);
+    const schlussText = schluss > 0 ? (schluss % 60 === 0 ? `${schluss / 60} Std. vor Start` : `${schluss} Min. vor Start`) : "";
     const eckdaten = [
-      ["flag", event ? "Einzelrennen" : `${s.rennenGesamt} Rennen${s.gewerteteRennen < s.rennenGesamt ? `, beste ${s.gewerteteRennen} zählen` : ""}`],
-      start ? ["uhr", `Start ${start} Uhr`] : null,
-      ablauf ? ["stopp", ablauf] : null,
-      wetter ? ["wetter", wetter] : null,
+      ["flag", event ? "Format" : "Rennen", event ? "Einzelrennen" : `${s.rennenGesamt}${s.gewerteteRennen < s.rennenGesamt ? `, beste ${s.gewerteteRennen} zählen` : ""}`],
+      start ? ["uhr", "Start", `${start} Uhr`] : null,
+      ablaufTeile.length ? ["stopp", "Ablauf", ablaufTeile, true] : null,
+      wetter ? ["wetter", "Wetter", wetter] : null,
+      schlussText && s.status !== "beendet" ? ["schluss", "Anmeldeschluss", schlussText] : null,
     ].filter(Boolean);
+    const ICONS = {
+      flag: '<path d="M5 21V4m0 0h11l-2 4 2 4H5"/>',
+      uhr: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+      stopp: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 3h5M12 3v3"/>',
+      wetter: '<path d="M7 17.5h10a4 4 0 0 0 .4-8A5.5 5.5 0 0 0 6.8 10 3.8 3.8 0 0 0 7 17.5Z"/>',
+      schluss: '<rect x="4.5" y="5.5" width="15" height="14" rx="1.5"/><path d="M4.5 10h15M8.5 3.5v4M15.5 3.5v4M9.5 14.5l2 2 3.5-3.5"/>',
+    };
+    const kachel = ([icon, titel, wert, breit]) => `<div class="liga-eck-kachel${breit ? " breit" : ""}"><svg class="liga-eck-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><div><span>${esc(titel)}</span>${Array.isArray(wert) ? `<b class="liga-eck-teile">${wert.map(([t, w]) => `<em><small>${esc(t)}</small>${esc(w)}</em>`).join("")}</b>` : `<b>${esc(wert)}</b>`}</div></div>`;
     const kopf = `${multi ? '<span class="liga-multiclass" title="Mehrere Fahrzeugklassen fahren gemeinsam, gewertet wird je Klasse">Multiclass</span>' : ""}${fzKlassen}`;
     const karte = `<div class="liga-season">
       <div class="liga-season-feld">
@@ -610,7 +624,7 @@
         ${startfeldHtml(s, eigene)}
       </div>
       <div class="liga-season-eck">
-        <ul>${eckdaten.map(([icon, t]) => `<li class="i-${icon}">${esc(t)}</li>`).join("")}</ul>
+        <div class="liga-eck-kacheln">${eckdaten.map(kachel).join("")}</div>
         ${klassen ? `<div class="liga-season-fahrer"><span>Fahrerklassen</span><span class="liga-poster-klassen">${klassen}</span></div>` : ""}
       </div>
     </div>`;
