@@ -1,18 +1,25 @@
-/* Regelwerk: Reglement, Strafenkatalog und Flaggensignale der Liga */
+/* Regelwerk: Reglement mit den Anlagen A (Strafen), B (Fahrzeugklassen) und C (Flaggensignale), dazu die Fahrerkarte */
 (function () {
   "use strict";
   const inhalt = document.getElementById("rw-inhalt");
   const knoepfe = [...document.querySelectorAll("[data-teil]")];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const PDF = { reglement: ["Reglement_DSRS_1.1.0.pdf", "Reglement 1.1.0 als PDF"], strafen: ["Anhang_A_Strafenkatalog_1.1.0.pdf", "Anhang A als PDF"], flaggen: ["Anhang_B_Flaggensignale_1.0.2.pdf", "Anhang B als PDF"] };
-  const pdfLink = (t) => `<a class="rw-pdf" href="dokumente/${PDF[t][0]}" target="_blank" rel="noopener">${PDF[t][1]} ↓</a>`;
+  // PDFs bis zur überarbeiteten Fassung: noch mit der alten Benennung „Anhang“
+  const PDF = { reglement: ["Reglement_DSRS_1.1.0.pdf", "Reglement 1.1.0 als PDF"], strafen: ["Anhang_A_Strafenkatalog_1.1.0.pdf", "PDF 1.1.0"], flaggen: ["Anhang_B_Flaggensignale_1.0.2.pdf", "PDF 1.0.2"] };
+  const pdfLink = (t) => (PDF[t] ? `<a class="rw-pdf" href="dokumente/${PDF[t][0]}" target="_blank" rel="noopener">${PDF[t][1]} ↓</a>` : "");
+  // Anlagen zum Reglement: Buchstabe, Reiter und Titel
+  const ANLAGEN = [["A", "strafen", "Strafen", "Vergehen, Strafrahmen und Strafpunkte"], ["B", "fahrzeuge", "Fahrzeugklassen und Fahrzeugübersicht", "Klassen und erlaubte Fahrzeuge je Season"], ["C", "flaggen", "Flaggensignale und deren Bedeutung", "Was jede Flagge bedeutet und was zu tun ist"]];
+  const TEILE = new Set(["reglement", "karte", ...ANLAGEN.map(([, t]) => t)]);
+  const anlageZu = Object.fromEntries(ANLAGEN.map(([b, t]) => [b, t]));
   const deDatum = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? `${m[3]}.${m[2]}.${m[1]}` : ""; };
 
   // Fett und Adressen im Reglement. Die Ligaplattform liegt unter /liga.
   const formatiere = (t) => esc(t)
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/https:\/\/[^\s<]+?(?=[.,]?(?:\s|<|$))/g, (u) => `<a href="${u.includes("liga.darklineperformance") ? "/liga" : u}">${u}</a>`)
-    .replace(/kontakt@darklineperformance\.de/g, '<a href="mailto:kontakt@darklineperformance.de">kontakt@darklineperformance.de</a>');
+    .replace(/kontakt@darklineperformance\.de/g, '<a href="mailto:kontakt@darklineperformance.de">kontakt@darklineperformance.de</a>')
+    // „Anlage A“ bis „Anlage C“ führen zum Reiter der Anlage
+    .replace(/\bAnlage ([ABC])\b/g, (m, b) => `<a href="/regelwerk?teil=${anlageZu[b]}" data-teil-link="${anlageZu[b]}">${m}</a>`);
 
   function block(b) {
     if (b.art === "ul") return `<ul>${b.items.map((x) => `<li>${formatiere(x)}</li>`).join("")}</ul>`;
@@ -39,19 +46,24 @@
   function reglementText() {
     const q = suche.trim().toLowerCase();
     let treffer = 0;
-    const html = teile.map((h) => {
+    let html = teile.map((h) => {
       const unter = q ? h.unter.filter((u) => u.text.includes(q)) : h.unter;
       treffer += unter.length;
       if (!unter.length) return "";
       return `<section class="rw-haupt" id="${h.anker}"><h2 class="wide">${esc(h.nr)}. ${esc(h.titel)}</h2>${unter.map((u) => `<article id="${u.anker}"><h3>${esc(u.nr)} ${esc(u.titel)}<a class="rw-anker" href="/regelwerk#${u.anker}" data-anker="${u.anker}" title="Link auf diese Regel kopieren" aria-label="Link auf ${esc(u.nr)} kopieren">Link kopieren</a></h3>${u.bloecke.map(block).join("")}</article>`).join("")}</section>`;
     }).join("");
+    if (!q) html += anlagenUebersicht();
     const info = q ? (treffer ? `<p class="rw-treffer">${treffer} ${treffer === 1 ? "Regel enthält" : "Regeln enthalten"} „${esc(suche.trim())}“</p>` : `<p class="rw-treffer">Keine Regel enthält „${esc(suche.trim())}“.</p>`) : "";
     return info + html;
   }
 
+  // Am Ende des Reglements: die Anlagen als Karten, jede öffnet ihren Reiter
+  const anlagenUebersicht = () => `<section class="rw-haupt rw-anlagen" id="r-anlagen"><h2 class="wide">Anlagen</h2><p class="rw-text-k">Die Anlagen sind Bestandteil dieses Reglements.</p><div class="rw-anlagen-liste">${ANLAGEN.map(([b, t, titel, text]) => `<a class="rw-anlage" href="/regelwerk?teil=${t}" data-teil-link="${t}"><span class="rw-anlage-b">${b}</span><span><b>Anlage ${b} · ${esc(titel)}</b><small>${esc(text)}</small></span><i aria-hidden="true">→</i></a>`).join("")}</div></section>`;
+
   function reglement() {
     const r = reglementTeile();
-    const verzeichnis = teile.map((h) => `<li data-kapitel="${h.anker}"><button type="button" data-ziel="${h.anker}">${esc(h.nr)}. ${esc(h.titel)}</button><ol>${h.unter.map((u) => `<li><button type="button" data-ziel="${u.anker}">${esc(u.nr)} ${esc(u.titel)}</button></li>`).join("")}</ol></li>`).join("");
+    const verzeichnis = teile.map((h) => `<li data-kapitel="${h.anker}"><button type="button" data-ziel="${h.anker}">${esc(h.nr)}. ${esc(h.titel)}</button><ol>${h.unter.map((u) => `<li><button type="button" data-ziel="${u.anker}">${esc(u.nr)} ${esc(u.titel)}</button></li>`).join("")}</ol></li>`).join("")
+      + `<li data-kapitel="r-anlagen"><button type="button" data-ziel="r-anlagen">Anlagen</button><ol>${ANLAGEN.map(([b, t]) => `<li><a href="/regelwerk?teil=${t}" data-teil-link="${t}">Anlage ${b}</a></li>`).join("")}</ol></li>`;
     const sprung = `<select class="rw-sprung" id="rw-sprung" aria-label="Zu einem Kapitel springen"><option value="">Kapitel springen …</option>${teile.map((h) => `<optgroup label="${esc(h.nr)}. ${esc(h.titel)}">${h.unter.map((u) => `<option value="${u.anker}">${esc(u.nr)} ${esc(u.titel)}</option>`).join("")}</optgroup>`).join("")}</select>`;
     return `<div class="rw-kopfzeile"><span class="lbl">${esc(r.titel)} · Version ${esc(r.version)} · Stand ${esc(r.stand)}</span>${pdfLink("reglement")}</div>
       <div class="rw-werkzeug"><input type="search" id="rw-suche" class="rw-suche" placeholder="Im Reglement suchen, z. B. Safety Car" aria-label="Im Reglement suchen" autocomplete="off" value="${esc(suche)}">${sprung}</div>
@@ -113,7 +125,7 @@
       const feld = (titel, wert, chip) => (wert ? `<div><dt>${titel}</dt><dd>${chip ? strafChip(wert) : abk(wert)}</dd></div>` : "");
       return `<article class="rw-strafkarte${x.vergehen ? " start" : ""}"><header><span class="rw-nr">${esc(x.nr)}</span><b>${abk(vergehen)}</b></header>${x.erklaerung ? `<p>${abk(x.erklaerung)}</p>` : ""}<dl class="rw-strafmass">${feld("Mindeststrafe", x.min || "–", true)}${feld("Höchststrafe", x.max || "–", true)}</dl>${x.hinweis || x.kommentar ? `<dl class="rw-strafinfo">${feld("Hinweis", x.hinweis)}${feld("Kommentar", x.kommentar)}</dl>` : ""}</article>`;
     }).join("");
-    return `<div class="rw-kopfzeile"><span class="lbl">Anhang A · Aktueller Stand ${esc(deDatum(k.stand))}</span>${pdfLink("strafen")}</div>
+    return `<div class="rw-kopfzeile"><span class="lbl">Anlage A · Strafen · Aktueller Stand ${esc(deDatum(k.stand))}</span>${pdfLink("strafen")}</div>
       <p class="rw-hinweis">Strafmaße und Punkte kann die Rennleitung anpassen. Maßgeblich ist der hier gezeigte aktuelle Stand, bereits gesprochene Urteile bleiben unverändert. Abkürzungen wie <abbr title="Drive-Through-Strafe" tabindex="0">DT</abbr> erklären sich beim Antippen.</p>
       <h2 class="wide rw-unter">Vergehen und Strafrahmen</h2>
       <div class="rw-scroll rw-nur-breit"><table class="rw-katalog"><thead><tr><th>Nr</th><th>Vergehen</th><th>Erklärung</th><th>Mindeststrafe</th><th>Höchststrafe</th><th>Hinweis</th><th>Kommentar</th></tr></thead><tbody>${zeilen}</tbody></table></div>
@@ -125,21 +137,42 @@
   }
 
   const FLAGGEN = [
-    ["gruen", "B.2 Grüne Flagge", "Die Strecke ist frei und kann unter normalen Rennbedingungen befahren werden."],
-    ["gelb", "B.3 Gelbe Flagge", "Gefahr auf oder unmittelbar neben der Strecke. Fahrweise und Geschwindigkeit sind anzupassen; Überholmanöver sind grundsätzlich untersagt. Ein zur Kollisionsvermeidung notwendiges Vorbeifahren ist zulässig, die Position muss anschließend unverzüglich zurückgegeben werden."],
-    ["blau", "B.4 Blaue Flagge", "Ein schnelleres Fahrzeug nähert sich zum Überrunden. Das Überrunden ist zeitnah, sicher und vorhersehbar bei der nächstmöglichen Gelegenheit zu ermöglichen. Ein Positionskampf ist erforderlichenfalls zu unterbrechen."],
-    ["schwarzweiss", "B.5 Schwarz-Weiße Flagge", "Die Schwarz-Weiße Flagge stellt eine förmliche Verwarnung durch die Rennleitung dar. Der Teilnehmer muss das beanstandete Verhalten unverzüglich einstellen. Weitere oder wiederholte Verstöße können mit einer zusätzlichen Strafe geahndet werden."],
-    ["schwarz", "B.6 Schwarze Flagge", "Der Teilnehmer wurde durch die Simulation oder Rennleitung disqualifiziert oder darf das Rennen nicht fortsetzen. Den Anweisungen der Rennleitung ist unverzüglich Folge zu leisten."],
-    ["orange", "B.7 Schwarz-Orange Flagge", "Hinweis auf einen technischen Defekt oder eine Beschädigung. Das Fahrzeug ist schnellstmöglich und sicher an die Box zu bringen."],
-    ["weiss", "B.8 Weiße Flagge", "Ein deutlich langsameres Fahrzeug befindet sich auf der Strecke. Alle Teilnehmer müssen ihre Fahrweise entsprechend anpassen."],
-    ["ziel", "B.9 Zielflagge", "Das Rennen endet für den jeweiligen Teilnehmer. Nach dem Überqueren der Ziellinie ist das Tempo angemessen zu reduzieren; unnötige oder gefährliche Fahrmanöver sind zu vermeiden."],
+    ["gruen", "C.2 Grüne Flagge", "Die Strecke ist frei und kann unter normalen Rennbedingungen befahren werden."],
+    ["gelb", "C.3 Gelbe Flagge", "Gefahr auf oder unmittelbar neben der Strecke. Fahrweise und Geschwindigkeit sind anzupassen; Überholmanöver sind grundsätzlich untersagt. Ein zur Kollisionsvermeidung notwendiges Vorbeifahren ist zulässig, die Position muss anschließend unverzüglich zurückgegeben werden."],
+    ["blau", "C.4 Blaue Flagge", "Ein schnelleres Fahrzeug nähert sich zum Überrunden. Das Überrunden ist zeitnah, sicher und vorhersehbar bei der nächstmöglichen Gelegenheit zu ermöglichen. Ein Positionskampf ist erforderlichenfalls zu unterbrechen."],
+    ["schwarzweiss", "C.5 Schwarz-Weiße Flagge", "Die Schwarz-Weiße Flagge stellt eine förmliche Verwarnung durch die Rennleitung dar. Der Teilnehmer muss das beanstandete Verhalten unverzüglich einstellen. Weitere oder wiederholte Verstöße können mit einer zusätzlichen Strafe geahndet werden."],
+    ["schwarz", "C.6 Schwarze Flagge", "Der Teilnehmer wurde durch die Simulation oder Rennleitung disqualifiziert oder darf das Rennen nicht fortsetzen. Den Anweisungen der Rennleitung ist unverzüglich Folge zu leisten."],
+    ["orange", "C.7 Schwarz-Orange Flagge", "Hinweis auf einen technischen Defekt oder eine Beschädigung. Das Fahrzeug ist schnellstmöglich und sicher an die Box zu bringen."],
+    ["weiss", "C.8 Weiße Flagge", "Ein deutlich langsameres Fahrzeug befindet sich auf der Strecke. Alle Teilnehmer müssen ihre Fahrweise entsprechend anpassen."],
+    ["ziel", "C.9 Zielflagge", "Das Rennen endet für den jeweiligen Teilnehmer. Nach dem Überqueren der Ziellinie ist das Tempo angemessen zu reduzieren; unnötige oder gefährliche Fahrmanöver sind zu vermeiden."],
   ];
 
   function flaggen() {
-    return `<div class="rw-kopfzeile"><span class="lbl">Anhang B · Bestandteil des Serienreglements 2026</span>${pdfLink("flaggen")}</div>
-      <p class="rw-hinweis"><b>B.1 Allgemeines.</b> Die Flaggensignale dienen der Sicherheit aller Teilnehmer und sind jederzeit zu beachten. Die in iRacing angezeigten Flaggensignale sowie die Anweisungen der Rennleitung sind verbindlich. Verstöße können entsprechend dem Hauptreglement und Anhang A geahndet werden.</p>
+    return `<div class="rw-kopfzeile"><span class="lbl">Anlage C · Flaggensignale und deren Bedeutung · Bestandteil des Serienreglements 2026</span>${pdfLink("flaggen")}</div>
+      <p class="rw-hinweis"><b>C.1 Allgemeines.</b> Die Flaggensignale dienen der Sicherheit aller Teilnehmer und sind jederzeit zu beachten. Die in iRacing angezeigten Flaggensignale sowie die Anweisungen der Rennleitung sind verbindlich. Verstöße können entsprechend dem Hauptreglement und ${formatiere("Anlage A")} geahndet werden.</p>
       <div class="rw-flaggen">${FLAGGEN.map(([art, titel, text]) => `<article><div class="rw-flagge ${art}" aria-hidden="true"></div><div><h3>${esc(titel)}</h3><p>${esc(text)}</p></div></article>`).join("")}</div>
-      <p class="rw-hinweis"><b>B.10 Missachtung von Flaggensignalen.</b> Die Missachtung von Flaggensignalen stellt einen Verstoß gegen das Reglement dar. Verstöße werden durch die Rennleitung entsprechend der Art und Schwere des Vergehens geahndet.</p>`;
+      <p class="rw-hinweis"><b>C.10 Missachtung von Flaggensignalen.</b> Die Missachtung von Flaggensignalen stellt einen Verstoß gegen das Reglement dar. Verstöße werden durch die Rennleitung entsprechend der Art und Schwere des Vergehens geahndet.</p>`;
+  }
+
+  /* ---------- Anlage B: Fahrzeugklassen und Fahrzeugübersicht ---------- */
+  // Klassenfarben wie in assets/liga-karte.js (FAHRZEUG_FARBEN)
+  const KLASSEN_FARBE = { GTP: "#ff4a54", LMP2: "#62bdff", LMP3: "#2fd6c3", GT3: "#ffb020", GTD: "#ffb020", GT4: "#3fd277", TCR: "#c58bff" };
+  const klassenFarbe = (k) => KLASSEN_FARBE[Object.keys(KLASSEN_FARBE).find((x) => String(k || "").toUpperCase().replace(/\s+/g, "").startsWith(x))] || "#9aa3a0";
+  const STATUS = { geplant: "Geplant", anmeldung: "Anmeldung offen", laeuft: "Läuft" };
+  let fahrzeugSeason = "";
+  function fahrzeuge(liste) {
+    const kopf = '<div class="rw-kopfzeile"><span class="lbl">Anlage B · Fahrzeugklassen und Fahrzeugübersicht · Bestandteil des Serienreglements 2026</span></div>';
+    if (!liste) return `${kopf}<p class="rw-hinweis">Die Fahrzeugübersicht wird geladen …</p>`;
+    const hinweis = '<p class="rw-hinweis">Welche Fahrzeuge erlaubt sind, legt jede Season fest. Die Übersicht kommt direkt aus der Ausschreibung und ist immer aktuell: Bringt iRacing ein neues Fahrzeug einer Klasse, erscheint es hier automatisch. Maßgeblich ist die Liste der Season, in der du startest.</p>';
+    if (!liste.length) return `${kopf}${hinweis}<p class="rw-text-k">Gerade ist keine Season mit Fahrzeugliste ausgeschrieben.</p>`;
+    const s = liste.find((x) => x.id === fahrzeugSeason) || liste[0];
+    const wahl = liste.length > 1 ? `<div class="rw-season-wahl" role="group" aria-label="Season wählen">${liste.map((x) => `<button type="button" data-fz-season="${esc(x.id)}" aria-pressed="${x.id === s.id}">${esc(x.name)}<small>${esc(STATUS[x.status] || "")}</small></button>`).join("")}</div>` : "";
+    const gesamt = s.klassen.reduce((n, k) => n + k.modelle.length, 0);
+    const klassen = s.klassen.map((k) => `<section class="rw-fz-klasse" style="--k:${klassenFarbe(k.klasse)}"><header><span class="rw-fz-chip">${esc(k.klasse)}</span><small>${k.modelle.length} ${k.modelle.length === 1 ? "Fahrzeug" : "Fahrzeuge"}</small></header><ul>${k.modelle.map((m) => `<li>${esc(m)}</li>`).join("")}</ul></section>`).join("");
+    return `${kopf}${hinweis}${wahl}
+      <h2 class="wide rw-unter">${esc(s.name)}</h2>
+      <p class="rw-text-k">${s.klassen.length > 1 ? `Multiclass mit ${s.klassen.length} Klassen` : "Eine Fahrzeugklasse"} · ${gesamt} erlaubte ${gesamt === 1 ? "Fahrzeug" : "Fahrzeuge"}. Bei der Anmeldung wählst du dein Fahrzeug aus dieser Liste.</p>
+      <div class="rw-fz-raster">${klassen}</div>`;
   }
 
   // Erklärung der Fahrerkarte: was in Rating, Werte und Abzeichen einfließt (ohne genaue Formeln)
@@ -177,10 +210,11 @@
 
   let katalog = null;
   let reglementDaten = null;
+  let fahrzeugDaten = null;
   // Ein Link wie /regelwerk#r-5.10 öffnet das Reglement an dieser Regel
   const zielAusLink = /^#r-/.test(location.hash) ? decodeURIComponent(location.hash.slice(1)) : "";
   let teil = new URLSearchParams(location.search).get("teil");
-  if ((!PDF[teil] && teil !== "karte") || zielAusLink) teil = "reglement";
+  if (!TEILE.has(teil) || zielAusLink) teil = "reglement";
 
   function springen(id, sanft) {
     const el = document.getElementById(id);
@@ -198,26 +232,33 @@
     knoepfe.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.teil === teil)));
     if (teil === "reglement") { inhalt.innerHTML = reglement(); markieren(); aktuellesKapitel(); }
     else if (teil === "flaggen") inhalt.innerHTML = flaggen();
+    else if (teil === "fahrzeuge") inhalt.innerHTML = fahrzeuge(fahrzeugDaten);
     else if (teil === "karte") inhalt.innerHTML = karte();
     else inhalt.innerHTML = katalog ? strafen(katalog) : '<p class="rw-hinweis">Der Strafenkatalog wird geladen …</p>';
   }
 
-  knoepfe.forEach((b) => b.addEventListener("click", () => {
-    if (b.dataset.teil === teil) return;
-    teil = b.dataset.teil;
-    // Neuer Verlaufseintrag, damit „Zurück“ zum vorigen Reiter führt. Wegen <base href="/"> braucht die Adresse den vollen Pfad.
+  // Neuer Verlaufseintrag, damit „Zurück“ zum vorigen Reiter führt. Wegen <base href="/"> braucht die Adresse den vollen Pfad.
+  function wechsle(neu, nachOben) {
+    if (neu === teil || !TEILE.has(neu)) return;
+    teil = neu;
     history.pushState({ teil }, "", `${location.pathname}?teil=${teil}`);
     zeige();
-  }));
+    if (nachOben) document.querySelector(".rw-reiter").scrollIntoView({ block: "start" });
+  }
+  knoepfe.forEach((b) => b.addEventListener("click", () => wechsle(b.dataset.teil)));
   window.addEventListener("popstate", (e) => {
     const t = (e.state && e.state.teil) || new URLSearchParams(location.search).get("teil") || "reglement";
-    if (t === teil || (!PDF[t] && t !== "karte")) return;
+    if (t === teil || !TEILE.has(t)) return;
     teil = t;
     zeige();
   });
   inhalt.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-ziel]");
     if (b) return springen(b.dataset.ziel, true);
+    const l = e.target.closest("[data-teil-link]");
+    if (l && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); return wechsle(l.dataset.teilLink, true); }
+    const fs = e.target.closest("[data-fz-season]");
+    if (fs) { fahrzeugSeason = fs.dataset.fzSeason; return zeige(); }
     const a = e.target.closest("[data-anker]");
     if (a) {
       e.preventDefault();
@@ -263,7 +304,7 @@
   zeige();
   if (zielAusLink) springen(zielAusLink);
   fetch("api/liga?r=regeln", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => {
-    katalog = d.katalog; reglementDaten = d.reglement;
-    if (teil === "strafen" || (teil === "reglement" && reglementDaten)) { zeige(); if (zielAusLink) springen(zielAusLink); }
-  }).catch(() => { if (teil === "strafen") inhalt.innerHTML = '<p class="rw-hinweis">Der Strafenkatalog ist gerade nicht erreichbar.</p>'; });
+    katalog = d.katalog; reglementDaten = d.reglement; fahrzeugDaten = d.fahrzeuge || [];
+    if (teil === "strafen" || teil === "fahrzeuge" || (teil === "reglement" && reglementDaten)) { zeige(); if (zielAusLink) springen(zielAusLink); }
+  }).catch(() => { if (teil === "strafen" || teil === "fahrzeuge") inhalt.innerHTML = '<p class="rw-hinweis">Dieser Teil ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.</p>'; });
 })();

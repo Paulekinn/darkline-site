@@ -102,11 +102,28 @@ async function reglementLesen() {
 }
 const reglementSpeichern = (r) => blobPut(REGLEMENT_PFAD, JSON.stringify(r), "application/json");
 
+// Anlage B: erlaubte Fahrzeuge je Season, nach Fahrzeugklasse gruppiert. Beendete Seasons und Entwürfe fehlen.
+// Die Liste kommt aus der Season (automatisch aus Garage 61 oder von Hand), sie muss hier nicht gepflegt werden.
+function fahrzeugUebersicht(serien) {
+  const { zuordnen } = require("./fahrzeugklassen");
+  return serien.filter((s) => !s.entwurf && s.status !== "beendet" && (s.modelle || []).length).map((s) => {
+    const klassen = s.fahrzeugklassen || [];
+    const zu = zuordnen(klassen, s.modelle);
+    const je = new Map(klassen.map((k) => [k, []]));
+    s.modelle.forEach((m) => {
+      const k = klassen.length === 1 ? klassen[0] : zu[m] || "Weitere Fahrzeuge";
+      if (!je.has(k)) je.set(k, []);
+      je.get(k).push(m);
+    });
+    return { id: s.id, name: s.name, typ: s.typ || "liga", status: s.status, klassen: [...je].filter(([, l]) => l.length).map(([klasse, modelle]) => ({ klasse, modelle: modelle.sort((a, b) => a.localeCompare(b, "de")) })) };
+  });
+}
+
 async function regeln(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120");
-  const [katalog, reglement] = await Promise.all([katalogLesen(), reglementLesen()]);
-  return res.status(200).json({ katalog, reglement });
+  const [katalog, reglement, fahrzeuge] = await Promise.all([katalogLesen(), reglementLesen(), require("./liga-daten").katalog(false).then((k) => fahrzeugUebersicht(k.serien)).catch(() => [])]);
+  return res.status(200).json({ katalog, reglement, fahrzeuge });
 }
 
-module.exports = { STANDARD, pruefeKatalog, pruefeReglement, katalogLesen, katalogSpeichern, reglementLesen, reglementSpeichern, regeln };
+module.exports = { STANDARD, pruefeKatalog, pruefeReglement, katalogLesen, katalogSpeichern, reglementLesen, reglementSpeichern, regeln, fahrzeugUebersicht };
