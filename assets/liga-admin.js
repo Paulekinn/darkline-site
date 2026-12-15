@@ -1798,13 +1798,61 @@
     return `${vorlage ? `<b>${esc(strafrahmen(vorlage))}</b>` : ""}${faelle.length ? `<b>Frühere Fälle dieser Art</b>${faelle.map((x) => `<span>${esc(urteilKurz(x.urteil))} · ${esc(x.gegen.name)} · ${esc(x.rennenTitel)}</span>`).join("")}` : ""}`;
   }
 
+  /* ---------- Reglement und Strafenkatalog: gemeinsame Teile ---------- */
+  // Ungespeicherte Änderungen je Editor. Ein Wechsel des Reiters behält den Entwurf, beim Schließen der Seite warnt der Browser.
+  const regelnOffen = { reglement: false, katalog: false };
+  let rgSuche = "", kSuche = "";
+  const MUELL = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+  const speicherLeiste = (art, knopf) => `<div class="a-speicherleiste${regelnOffen[art] ? " offen" : ""}" data-leiste="${art}"><span class="a-speicherstatus"><i aria-hidden="true"></i><b class="ja">Ungespeicherte Änderungen</b><b class="nein">Alles gespeichert</b></span><div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-verwerfen="${art}">Verwerfen</button><button type="submit" class="a-knopf">${knopf}</button></div></div>`;
+  const suchFeld = (id, wert, text) => `<div class="a-regel-suche"><input type="search" id="${id}" value="${esc(wert)}" placeholder="${text}" aria-label="${text}" autocomplete="off"><small id="${id}-treffer" aria-live="polite"></small></div>`;
+  function alsGeaendert(art) {
+    regelnOffen[art] = true;
+    const l = app.querySelector(`[data-leiste="${art}"]`);
+    if (l) l.classList.add("offen");
+    const nav = app.querySelector(`nav [data-tab="${art}"]`);
+    if (nav && !nav.querySelector(".a-ungespeichert")) nav.insertAdjacentHTML("beforeend", '<i class="a-ungespeichert" title="Ungespeicherte Änderungen"></i>');
+  }
+  // Textfelder wachsen mit dem Inhalt, statt in sich zu scrollen
+  const textHoehe = (t) => { if (!t.offsetParent) return; t.style.height = "auto"; t.style.height = `${t.scrollHeight + 2}px`; };
+  const alleTextHoehen = (wurzel) => wurzel.querySelectorAll("textarea.a-wachsen").forEach(textHoehe);
+  // Vor einem Wechsel des Reiters: Eingaben in den Entwurf übernehmen, sonst gingen sie beim Neuzeichnen verloren
+  function regelnSichern() {
+    const r = document.getElementById("f-reglement");
+    if (r && regelnOffen.reglement) reglementEntwurf = { ...reglementAusFormular(r), stand: reglementAktuell().stand };
+    const k = document.getElementById("f-katalog");
+    if (k && regelnOffen.katalog) katalogEntwurf = { ...katalogAusFormular(k), stand: d.katalog.stand };
+  }
+
   /* ---------- Strafenkatalog bearbeiten ---------- */
   let katalogEntwurf = null;
-  const KATALOG_FELDER = [["nr", "Nr", 7], ["vergehen", "Vergehen", 22], ["erklaerung", "Erklärung", 36], ["min", "Mindeststrafe", 16], ["max", "Höchststrafe", 13], ["hinweis", "Hinweis", 14], ["kommentar", "Kommentar", 20]];
+  const KATALOG_LEER = { nr: "", vergehen: "", erklaerung: "", min: "", max: "", hinweis: "", kommentar: "" };
 
+  // Felder tragen data-k (Zeile) und data-feld. Der Name des Vergehens steht im Kopf der Karte, gehört aber zur ersten Zeile.
   function katalogAusFormular(f) {
-    const zeilen = (attr) => [...f.querySelectorAll(`tr[${attr}]`)].map((z) => Object.fromEntries([...z.querySelectorAll("input")].map((i) => [i.dataset.feld, i.value])));
-    return { eintraege: zeilen("data-k-zeile"), strafpunkte: zeilen("data-p-zeile") };
+    const je = new Map();
+    f.querySelectorAll("[data-k][data-feld]").forEach((x) => { const i = x.dataset.k; if (!je.has(i)) je.set(i, { ...KATALOG_LEER }); je.get(i)[x.dataset.feld] = x.value; });
+    const strafpunkte = [...f.querySelectorAll("tr[data-p-zeile]")].map((z) => Object.fromEntries([...z.querySelectorAll("input")].map((i) => [i.dataset.feld, i.value])));
+    return { eintraege: [...je.values()], strafpunkte };
+  }
+  // 01.2 → 01.3, 7 → 7.1
+  const naechsteStufe = (nr) => { const m = /^(.*?)(\d+)$/.exec(String(nr || "").trim()); return m && m[1] ? `${m[1]}${String(Number(m[2]) + 1).padStart(m[2].length, "0")}` : `${String(nr || "").trim() || "0"}.1`; };
+  function naechstesVergehen(liste) {
+    const h = Math.max(0, ...liste.map((x) => parseInt(String(x.nr || "").split(".")[0], 10) || 0)) + 1;
+    return `${String(h).padStart(2, "0")}.0`;
+  }
+  function kFiltern() {
+    const f = document.getElementById("f-katalog");
+    if (!f) return;
+    const q = kSuche.trim().toLowerCase();
+    let n = 0;
+    f.querySelectorAll(".a-kg").forEach((g) => {
+      const ok = !q || [...g.querySelectorAll("input,textarea")].some((x) => x.value.toLowerCase().includes(q));
+      g.hidden = !ok;
+      if (ok) n++;
+    });
+    const t = document.getElementById("k-suche-treffer");
+    if (t) t.textContent = q ? (n ? `${n} Vergehen gefunden` : "Nichts gefunden") : "";
+    if (q) alleTextHoehen(f);
   }
 
   /* ---------- Reglement bearbeiten ---------- */
@@ -1817,47 +1865,117 @@
     return {
       titel: f.elements.rg_titel.value, version: f.elements.rg_version.value,
       abschnitte: [...f.querySelectorAll("details[data-rg-haupt]")].map((h) => ({
-        offen: h.open,
+        offen: h.open && !h.dataset.suchAuf,
         nr: h.querySelector("[data-rg='nr']").value, titel: h.querySelector("[data-rg='titel']").value,
-        unter: [...h.querySelectorAll("[data-rg-unter]")].map((u) => ({ nr: u.querySelector("[data-rgu='nr']").value, titel: u.querySelector("[data-rgu='titel']").value, text: u.querySelector("textarea").value })),
+        unter: [...h.querySelectorAll("[data-rg-unter]")].map((u) => ({ offen: u.open && !u.dataset.suchAuf, nr: u.querySelector("[data-rgu='nr']").value, titel: u.querySelector("[data-rgu='titel']").value, text: u.querySelector("textarea").value })),
       })),
     };
   }
 
+  // Vorschau wie im öffentlichen Regelwerk (Fett, Aufzählung, Zeilen, Tabelle, Bild)
+  const rgFormat = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  function rgVorschau(text) {
+    const bloecke = window.LigaReglementFormat.textZuBloecke(text);
+    if (!bloecke.length) return '<p class="a-leer">Noch kein Text.</p>';
+    return bloecke.map((b) => {
+      if (b.art === "ul") return `<ul>${b.items.map((x) => `<li>${rgFormat(x)}</li>`).join("")}</ul>`;
+      if (b.art === "zeilen") return `<p>${b.items.map(rgFormat).join("<br>")}</p>`;
+      if (b.art === "tabelle") return `<div class="a-scroll"><table><thead><tr>${b.kopf.map((k) => `<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${b.zeilen.map((z) => `<tr>${z.map((w) => `<td>${esc(w)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      if (b.art === "bild") return `<figure><img src="${esc(b.src)}" alt="${esc(b.alt)}" loading="lazy"><figcaption>${esc(b.text)}</figcaption></figure>`;
+      return `<p>${rgFormat(b.text)}</p>`;
+    }).join("");
+  }
+  // Erste Zeile ohne Zeichen für die Formatierung, für den zugeklappten Punkt
+  const anriss = (text) => { const z = String(text || "").split("\n").map((x) => x.replace(/\*\*/g, "").replace(/^[-|]\s*/, "").replace(/\|/g, " ").trim()).find(Boolean) || "Noch kein Text"; return z.length > 110 ? `${z.slice(0, 108)}…` : z; };
+  function rgFiltern() {
+    const f = document.getElementById("f-reglement");
+    if (!f) return;
+    const q = rgSuche.trim().toLowerCase();
+    let n = 0;
+    const auf = (el, ja) => { if (ja && !el.open) { el.dataset.suchAuf = "1"; el.open = true; } if (!ja && el.dataset.suchAuf) { delete el.dataset.suchAuf; el.open = false; } };
+    f.querySelectorAll("details[data-rg-haupt]").forEach((h) => {
+      const kopf = !!q && [...h.querySelectorAll("[data-rg]")].some((x) => x.value.toLowerCase().includes(q));
+      let treffer = 0;
+      h.querySelectorAll("[data-rg-unter]").forEach((u) => {
+        const ok = !q || kopf || [...u.querySelectorAll("input,textarea")].some((x) => x.value.toLowerCase().includes(q));
+        u.hidden = !ok;
+        // Bei einem Treffer im Text den Punkt aufklappen, damit man die Stelle sieht
+        auf(u, !!q && ok && !kopf);
+        if (ok && q) treffer++;
+      });
+      h.hidden = !!q && !treffer;
+      auf(h, !!q && treffer > 0);
+      n += q ? treffer : 0;
+    });
+    const t = document.getElementById("rg-suche-treffer");
+    if (t) t.textContent = q ? (n ? `${n} ${n === 1 ? "Punkt" : "Punkte"} gefunden` : "Nichts gefunden") : "";
+    alleTextHoehen(f);
+  }
+  const WERKZEUGE = [["fett", "<b>F</b> Fett", "Markierten Text fett machen"], ["liste", "• Aufzählung", "Markierte Zeilen als Aufzählung"], ["tabelle", "▦ Tabelle", "Tabelle einfügen"], ["absatz", "¶ Absatz", "Neuen Absatz beginnen"]];
+
   function reglementTab() {
     const r = reglementAktuell();
+    const punkt = (u, i, j) => `<details class="a-rg-punkt" data-rg-unter="${j}"${u.offen ? " open" : ""}>
+      <summary><b data-rg-sum="nr">${esc(u.nr)}</b><span data-rg-sum="titel">${esc(u.titel)}</span><small data-rg-sum="text">${esc(anriss(u.text))}</small></summary>
+      <div class="a-rg-body">
+        <div class="a-rg-kopf"><input data-rgu="nr" value="${esc(u.nr)}" aria-label="Nummer"><input data-rgu="titel" value="${esc(u.titel)}" aria-label="Titel"><button type="button" class="a-loeschen" data-rgu-weg="${i}:${j}" title="Punkt ${esc(u.nr)} löschen" aria-label="Punkt ${esc(u.nr)} löschen">${MUELL}</button></div>
+        <div class="a-rg-editor">
+          <div class="a-rg-schreiben"><div class="a-werkzeuge" role="toolbar" aria-label="Formatierung">${WERKZEUGE.map(([w, t, titel]) => `<button type="button" data-rg-werkzeug="${w}" title="${titel}">${t}</button>`).join("")}</div><textarea class="a-wachsen" rows="4" maxlength="20000" aria-label="Text von ${esc(u.nr)}">${esc(u.text)}</textarea></div>
+          <div class="a-rg-vorschau"><span class="a-beschriftung">Vorschau</span><div data-rg-vorschau>${rgVorschau(u.text)}</div></div>
+        </div>
+      </div>
+    </details>`;
     const abschnitte = r.abschnitte.map((h, i) => `<details class="a-rennen a-rg" data-rg-haupt="${i}"${h.offen ? " open" : ""}>
-      <summary>${esc(h.nr)}. ${esc(h.titel)} <small>${h.unter.length} Punkte</small></summary>
+      <summary><span data-rg-sum="h-nr">${esc(h.nr)}</span>. <span data-rg-sum="h-titel">${esc(h.titel)}</span> <small>${h.unter.length} Punkte</small></summary>
       <div class="a-rg-inhalt">
-        <div class="a-rg-kopf"><input data-rg="nr" value="${esc(h.nr)}" aria-label="Nummer des Abschnitts"><input data-rg="titel" value="${esc(h.titel)}" aria-label="Titel des Abschnitts"><button type="button" class="a-knopf gefahr klein" data-rg-weg="${i}">Abschnitt löschen</button></div>
-        ${h.unter.map((u, j) => `<div class="a-rg-punkt" data-rg-unter="${j}"><div class="a-rg-kopf"><input data-rgu="nr" value="${esc(u.nr)}" aria-label="Nummer"><input data-rgu="titel" value="${esc(u.titel)}" aria-label="Titel"><button type="button" class="a-knopf gefahr klein" data-rgu-weg="${i}:${j}">Löschen</button></div><textarea rows="${Math.min(14, Math.max(4, u.text.split("\n").length + 1))}" maxlength="20000" aria-label="Text von ${esc(u.nr)}">${esc(u.text)}</textarea></div>`).join("")}
+        <div class="a-rg-kopf"><input data-rg="nr" value="${esc(h.nr)}" aria-label="Nummer des Abschnitts"><input data-rg="titel" value="${esc(h.titel)}" aria-label="Titel des Abschnitts"><button type="button" class="a-loeschen mit-text" data-rg-weg="${i}" title="Abschnitt ${esc(h.nr)} mit allen Punkten löschen">${MUELL}<span>Abschnitt löschen</span></button></div>
+        ${h.unter.map((u, j) => punkt(u, i, j)).join("")}
         <div><button type="button" class="a-knopf zweit klein" data-rgu-neu="${i}">Punkt hinzufügen</button></div>
       </div>
     </details>`).join("");
+    setTimeout(rgFiltern);
     return `<form id="f-reglement" novalidate><section class="a-karte">
       <div class="a-kartenkopf"><h2>Reglement bearbeiten</h2><div class="a-leiste"><span class="a-chip">Stand ${esc(r.stand || "")}</span><a class="a-knopf zweit klein" href="/regelwerk" target="_blank" rel="noopener">Öffentliche Ansicht</a></div></div>
       <div class="a-felder">${feld("Titel", `<input name="rg_titel" value="${esc(r.titel)}" maxlength="120">`, true)}${feld("Version", `<input name="rg_version" value="${esc(r.version)}" maxlength="20">`)}</div>
-      <p class="a-hinweis">Leerzeile = neuer Absatz. <b>**Text**</b> = fett. Zeilen mit „- “ am Anfang = Aufzählung. Zeilen wie „| A | B |“ = Tabelle. Änderst du eine Nummer, rutscht der Punkt automatisch an die richtige Stelle. Der Stand wird beim Speichern gesetzt.</p>
+      <p class="a-hinweis">Klick auf einen Punkt öffnet ihn: links schreiben, rechts siehst du, wie es im Regelwerk aussieht. Fett, Aufzählung und Tabelle gehen über die Knöpfe über dem Text. Änderst du eine Nummer, rutscht der Punkt automatisch an die richtige Stelle. Der Stand wird beim Speichern gesetzt.</p>
+      ${suchFeld("rg-suche", rgSuche, "Im Reglement suchen, z. B. Safety Car")}
       ${abschnitte}
-      <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-rg-neu="1">Abschnitt hinzufügen</button><button type="submit" class="a-knopf">Reglement speichern</button></div>
+      <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-rg-neu="1">Abschnitt hinzufügen</button></div>
+      ${speicherLeiste("reglement", "Reglement speichern")}
     </section></form>`;
   }
 
   function katalogTab() {
     const k = katalogEntwurf || d.katalog;
     const zelle = (feld, wert, breite, art) => `<td><input data-feld="${feld}" value="${esc(wert ?? "")}" size="${breite}"${art ? ` type="${art}" min="0"` : ""} aria-label="${esc(feld)}"></td>`;
-    const zeilen = k.eintraege.map((x, i) => `<tr data-k-zeile="${i}">${KATALOG_FELDER.map(([f, , b]) => zelle(f, x[f], b)).join("")}<td><button type="button" class="a-weg" data-k-weg="${i}" aria-label="Eintrag ${esc(x.nr)} entfernen">×</button></td></tr>`).join("");
-    const punkte = k.strafpunkte.map((x, i) => `<tr data-p-zeile="${i}">${zelle("strafe", x.strafe, 20)}${zelle("punkte", x.punkte, 5, "number")}<td><button type="button" class="a-weg" data-p-weg="${i}" aria-label="Strafe entfernen">×</button></td></tr>`).join("");
+    // Ein Vergehen beginnt mit einer Zeile, die einen Namen trägt. Folgezeilen sind seine Stufen.
+    const gruppen = [];
+    k.eintraege.forEach((x, i) => { if (x.vergehen || !gruppen.length) gruppen.push([]); gruppen[gruppen.length - 1].push(i); });
+    // Vorschläge für Mindest- und Höchststrafe: was im Katalog schon steht, dazu die Strafen aus der Punkte-Tabelle
+    const strafen = [...new Set([...k.eintraege.flatMap((x) => [x.min, x.max]), ...k.strafpunkte.map((x) => x.strafe)].map((s) => String(s || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+    const kf = (i, f, titel, wert, art, max) => `<label class="a-kf a-kf-${f}"><span>${titel}</span>${art === "text"
+      ? `<textarea class="a-wachsen" rows="1" data-k="${i}" data-feld="${f}" maxlength="${max}">${esc(wert ?? "")}</textarea>`
+      : `<input data-k="${i}" data-feld="${f}" value="${esc(wert ?? "")}" maxlength="${max}"${art === "strafe" ? ' list="k-strafen" autocomplete="off"' : ""}>`}</label>`;
+    const zeile = (i) => { const x = k.eintraege[i]; return `<div class="a-kz">${kf(i, "nr", "Nr", x.nr, "", 10)}${kf(i, "erklaerung", "Erklärung", x.erklaerung, "text", 200)}${kf(i, "min", "Mindeststrafe", x.min, "strafe", 40)}${kf(i, "max", "Höchststrafe", x.max, "strafe", 40)}${kf(i, "hinweis", "Hinweis", x.hinweis, "text", 80)}${kf(i, "kommentar", "Kommentar", x.kommentar, "text", 120)}<button type="button" class="a-loeschen" data-k-weg="${i}" title="Zeile ${esc(x.nr)} löschen" aria-label="Zeile ${esc(x.nr)} löschen">${MUELL}</button></div>`; };
+    const karten = gruppen.map((g) => { const e = k.eintraege[g[0]]; const nr = String(e.nr || "").split(".")[0].trim(); return `<section class="a-kg">
+      <div class="a-kg-kopf"><span class="a-kg-nr">${esc(nr || "–")}</span><input class="a-kg-name" data-k="${g[0]}" data-feld="vergehen" value="${esc(e.vergehen || "")}" maxlength="80" placeholder="Name des Vergehens" aria-label="Name des Vergehens"><span class="a-chip">${g.length} ${g.length === 1 ? "Stufe" : "Stufen"}</span><button type="button" class="a-knopf zweit klein" data-k-stufe="${g[g.length - 1]}">Stufe hinzufügen</button></div>
+      <div class="a-kg-zeilen">${g.map(zeile).join("")}</div>
+    </section>`; }).join("");
+    const punkte = k.strafpunkte.map((x, i) => `<tr data-p-zeile="${i}">${zelle("strafe", x.strafe, 20)}${zelle("punkte", x.punkte, 5, "number")}<td><button type="button" class="a-loeschen" data-p-weg="${i}" title="Strafe löschen" aria-label="Strafe löschen">${MUELL}</button></td></tr>`).join("");
+    setTimeout(() => { kFiltern(); alleTextHoehen(app); });
     return `<form id="f-katalog" novalidate>
-      <section class="a-karte"><div class="a-kartenkopf"><h2>Vergehen und Strafrahmen</h2><div class="a-leiste"><span class="a-chip">Stand ${esc(datumKurz(k.stand || d.katalog.stand))}</span><a class="a-knopf zweit klein" href="/regelwerk?teil=strafen" target="_blank" rel="noopener">Öffentliche Ansicht</a></div></div>
-        <p class="a-hinweis">Änderungen erscheinen sofort im Regelwerk und in den Vorlagen bei Urteilen. Bereits gesprochene Urteile bleiben unverändert. Bleibt „Vergehen“ leer, gehört die Zeile zum Vergehen darüber.</p>
-        <div class="a-scroll a-katalog"><table><thead><tr>${KATALOG_FELDER.map(([, t]) => `<th>${t}</th>`).join("")}<th></th></tr></thead><tbody>${zeilen}</tbody></table></div>
-        <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-k-neu="1">Zeile hinzufügen</button></div>
+      <section class="a-karte"><div class="a-kartenkopf"><h2>Vergehen und Strafrahmen</h2><div class="a-leiste"><span class="a-chip">${gruppen.length} Vergehen</span><span class="a-chip">Stand ${esc(datumKurz(k.stand || d.katalog.stand))}</span><a class="a-knopf zweit klein" href="/regelwerk?teil=strafen" target="_blank" rel="noopener">Öffentliche Ansicht</a></div></div>
+        <p class="a-hinweis">Jede Karte ist ein Vergehen, die Zeilen darin sind seine Stufen. Änderungen erscheinen nach dem Speichern im Regelwerk und in den Vorlagen bei Urteilen. Bereits gesprochene Urteile bleiben unverändert. Bei Mindest- und Höchststrafe schlägt das Feld die bisher verwendeten Strafen vor.</p>
+        ${suchFeld("k-suche", kSuche, "Im Strafenkatalog suchen, z. B. Kollision")}
+        <datalist id="k-strafen">${strafen.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
+        <div class="a-kg-liste">${karten}</div>
+        <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-k-neu="1">Vergehen hinzufügen</button></div>
       </section>
       <section class="a-karte"><h2>Strafpunkte je Strafe</h2>
         <div class="a-scroll a-katalog a-katalog-klein"><table><thead><tr><th>Strafe</th><th>Punkte</th><th></th></tr></thead><tbody>${punkte}</tbody></table></div>
-        <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-p-neu="1">Strafe hinzufügen</button><button type="submit" class="a-knopf">Strafenkatalog speichern</button></div>
+        <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-p-neu="1">Strafe hinzufügen</button></div>
       </section>
+      ${speicherLeiste("katalog", "Strafenkatalog speichern")}
     </form>`;
   }
 
@@ -2055,6 +2173,7 @@
     const z = e.state || { tab: /^#[a-z]+$/.test(location.hash) ? location.hash.slice(1) : "cockpit", akte: false };
     // Eine geschlossene Akte lässt sich ohne neues Laden nicht zurückholen: dann gilt der Reiter
     if (!z.akte || !akte) { akte = null; akteAusCockpit = false; }
+    regelnSichern();
     tab = z.tab; form = null; planer = null; reportId = null; setzeMeldung("");
     verlaufStand = JSON.stringify({ tab, akte: !!akte });
     zeichne();
@@ -2070,7 +2189,7 @@
     const offene = d.reports.filter(braucht).length;
     // Zahlen an den Punkten, wo etwas wartet
     const zahlen = { reports: offene, fahrer: steward ? 0 : (d.nummernWuensche || []).length };
-    const punkt = ([id, t]) => `<button type="button" data-tab="${id}"${tab === id ? ' aria-current="page"' : ""}>${t}${id === "reports" ? `<em id="a-zaehler"${offene ? "" : " hidden"}>${offene}</em>` : zahlen[id] ? `<em>${zahlen[id]}</em>` : ""}</button>`;
+    const punkt = ([id, t]) => `<button type="button" data-tab="${id}"${tab === id ? ' aria-current="page"' : ""}>${t}${regelnOffen[id] ? '<i class="a-ungespeichert" title="Ungespeicherte Änderungen"></i>' : ""}${id === "reports" ? `<em id="a-zaehler"${offene ? "" : " hidden"}>${offene}</em>` : zahlen[id] ? `<em>${zahlen[id]}</em>` : ""}</button>`;
     const nav = NAV.map(([titel, farbe, punkte]) => {
       const sichtbar = punkte.filter(([id]) => tabErlaubt(id));
       if (!sichtbar.length) return "";
@@ -2128,6 +2247,64 @@
     teil.open = true;
     teil.scrollIntoView({ block: "start", behavior: "smooth" });
   });
+  // Reglement und Strafenkatalog: Vorschau, Kopfzeilen, wachsende Felder, Suche, ungespeicherte Änderungen
+  app.addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.id === "rg-suche") { rgSuche = t.value; return rgFiltern(); }
+    if (t.id === "k-suche") { kSuche = t.value; return kFiltern(); }
+    const f = t.closest && t.closest("#f-reglement, #f-katalog");
+    if (!f) return;
+    alsGeaendert(f.id === "f-reglement" ? "reglement" : "katalog");
+    if (t.tagName === "TEXTAREA") textHoehe(t);
+    const p = t.closest("[data-rg-unter]");
+    if (p) {
+      if (t.tagName === "TEXTAREA") { p.querySelector("[data-rg-vorschau]").innerHTML = rgVorschau(t.value); p.querySelector('[data-rg-sum="text"]').textContent = anriss(t.value); }
+      if (t.dataset.rgu) p.querySelector(`[data-rg-sum="${t.dataset.rgu}"]`).textContent = t.value;
+      return;
+    }
+    const h = t.dataset.rg && t.closest("details[data-rg-haupt]");
+    if (h) h.querySelector(`[data-rg-sum="h-${t.dataset.rg}"]`).textContent = t.value;
+  });
+  app.addEventListener("toggle", (e) => { if (e.target.closest && e.target.closest("#f-reglement")) alleTextHoehen(e.target); }, true);
+  app.addEventListener("click", (e) => {
+    const v = e.target.closest && e.target.closest("[data-verwerfen]");
+    if (v) {
+      if (!window.confirm("Alle ungespeicherten Änderungen verwerfen?")) return;
+      if (v.dataset.verwerfen === "reglement") reglementEntwurf = null; else katalogEntwurf = null;
+      regelnOffen[v.dataset.verwerfen] = false;
+      return zeichne();
+    }
+    const w = e.target.closest && e.target.closest("[data-rg-werkzeug]");
+    if (!w) return;
+    const t = w.closest(".a-rg-schreiben").querySelector("textarea");
+    const v0 = t.value, a = t.selectionStart, z = t.selectionEnd;
+    let neu = v0, von = a, bis = z;
+    if (w.dataset.rgWerkzeug === "fett") {
+      const innen = v0.slice(a, z) || "Text";
+      neu = `${v0.slice(0, a)}**${innen}**${v0.slice(z)}`; von = a + 2; bis = von + innen.length;
+    } else if (w.dataset.rgWerkzeug === "liste") {
+      // Ganze Zeilen der Auswahl. Sind schon alle Aufzählung, wird sie wieder entfernt.
+      const s = v0.lastIndexOf("\n", a - 1) + 1;
+      let ende = v0.indexOf("\n", z > a && v0[z - 1] === "\n" ? z - 1 : z); if (ende < 0) ende = v0.length;
+      const zeilen = v0.slice(s, ende).split("\n");
+      const alle = zeilen.every((l) => l.startsWith("- "));
+      const block = zeilen.map((l) => (alle ? l.slice(2) : l.startsWith("- ") ? l : `- ${l}`)).join("\n");
+      neu = v0.slice(0, s) + block + v0.slice(ende); von = s; bis = s + block.length;
+    } else if (w.dataset.rgWerkzeug === "tabelle") {
+      const vor = v0.slice(0, a), nach = v0.slice(z);
+      const davor = !vor || vor.endsWith("\n\n") ? "" : vor.endsWith("\n") ? "\n" : "\n\n";
+      const danach = !nach || nach.startsWith("\n\n") ? "" : nach.startsWith("\n") ? "\n" : "\n\n";
+      const tabelle = "| Spalte 1 | Spalte 2 |\n| Wert | Wert |";
+      neu = vor + davor + tabelle + danach + nach; von = a + davor.length; bis = von + tabelle.length;
+    } else if (w.dataset.rgWerkzeug === "absatz") {
+      neu = `${v0.slice(0, a)}\n\n${v0.slice(z)}`; von = bis = a + 2;
+    }
+    t.value = neu;
+    t.focus();
+    t.setSelectionRange(von, bis);
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  window.addEventListener("beforeunload", (e) => { if (regelnOffen.reglement || regelnOffen.katalog) { e.preventDefault(); e.returnValue = ""; } });
   app.addEventListener("toggle", (e) => {
     const x = e.target;
     if (!form || !x.matches || !x.matches("#f-serie details[data-teil]")) return;
@@ -2289,7 +2466,7 @@
       if (await aktion({ aktion: "sichtung-zuordnen", serie: serieId, slug, discordId: wahl }, wahl ? "Zugeordnet." : "Zuordnung gelöst.")) sichtungLaden();
       return;
     }
-    if (b.dataset.tab) { tab = b.dataset.tab; protokoll = null; alleFahrer = null; teamsDaten = null; teamEdit = null; sichtung = null; sichtungForm = null; form = null; planer = null; reportId = null; akte = null; setzeMeldung(""); if (tab === "reports") reportsAlsGesehen(); zeichne(); return window.scrollTo(0, 0); }
+    if (b.dataset.tab) { regelnSichern(); tab = b.dataset.tab; protokoll = null; alleFahrer = null; teamsDaten = null; teamEdit = null; sichtung = null; sichtungForm = null; form = null; planer = null; reportId = null; akte = null; setzeMeldung(""); if (tab === "reports") reportsAlsGesehen(); zeichne(); return window.scrollTo(0, 0); }
     if (b.dataset.report) {
       const r = d.reports.find((x) => x.id === b.dataset.report);
       tab = "reports"; reportId = r.id; setzeMeldung("");
@@ -2357,13 +2534,24 @@
       if (b.dataset.rgWeg) { if (!window.confirm("Diesen Abschnitt mit allen Punkten löschen?")) return; liste.splice(Number(b.dataset.rgWeg), 1); }
       if (b.dataset.rguNeu) { const h = liste[Number(b.dataset.rguNeu)]; h.unter.push({ nr: `${h.nr}.${h.unter.length + 1}`, titel: "Neuer Punkt", text: "" }); }
       if (b.dataset.rguWeg) { const [i, j] = b.dataset.rguWeg.split(":").map(Number); if (!window.confirm("Diesen Punkt löschen?")) return; liste[i].unter.splice(j, 1); }
+      if (b.dataset.rguNeu) { const h = liste[Number(b.dataset.rguNeu)]; h.offen = true; h.unter[h.unter.length - 1].offen = true; }
+      regelnOffen.reglement = true;
       return zeichne();
     }
-    if (b.dataset.kNeu || b.dataset.kWeg || b.dataset.pNeu || b.dataset.pWeg) {
+    if (b.dataset.kNeu || b.dataset.kStufe || b.dataset.kWeg || b.dataset.pNeu || b.dataset.pWeg) {
       // Eingaben zuerst übernehmen, sonst gingen sie beim Neuzeichnen verloren.
       katalogEntwurf = { ...katalogAusFormular(b.form), stand: d.katalog.stand };
-      if (b.dataset.kNeu) katalogEntwurf.eintraege.push({ nr: "", vergehen: "", erklaerung: "", min: "", max: "", hinweis: "", kommentar: "" });
-      if (b.dataset.kWeg) katalogEntwurf.eintraege.splice(Number(b.dataset.kWeg), 1);
+      const liste = katalogEntwurf.eintraege;
+      if (b.dataset.kNeu) liste.push({ ...KATALOG_LEER, nr: naechstesVergehen(liste), vergehen: "Neues Vergehen" });
+      if (b.dataset.kStufe) { const i = Number(b.dataset.kStufe); liste.splice(i + 1, 0, { ...KATALOG_LEER, nr: naechsteStufe(liste[i].nr) }); }
+      if (b.dataset.kWeg) {
+        const i = Number(b.dataset.kWeg), x = liste[i];
+        if ((x.vergehen || x.erklaerung) && !window.confirm(`Zeile ${x.nr || ""} löschen?`)) return;
+        // Trägt die Zeile den Namen des Vergehens, geht er an die nächste Stufe über
+        if (x.vergehen && liste[i + 1] && !liste[i + 1].vergehen) liste[i + 1].vergehen = x.vergehen;
+        liste.splice(i, 1);
+      }
+      regelnOffen.katalog = true;
       if (b.dataset.pNeu) katalogEntwurf.strafpunkte.push({ strafe: "", punkte: 0 });
       if (b.dataset.pWeg) katalogEntwurf.strafpunkte.splice(Number(b.dataset.pWeg), 1);
       return zeichne();
@@ -2599,14 +2787,14 @@
       const reglement = reglementAusFormular(f);
       reglementEntwurf = { ...reglement, stand: reglementAktuell().stand };
       const a = await aktion({ aktion: "reglement-speichern", reglement }, "Reglement gespeichert.");
-      if (a) { reglementEntwurf = null; zeichne(); }
+      if (a) { reglementEntwurf = null; regelnOffen.reglement = false; zeichne(); }
       return;
     }
     if (f.id === "f-katalog") {
       const katalog = katalogAusFormular(f);
       katalogEntwurf = { ...katalog, stand: d.katalog.stand };
       const a = await aktion({ aktion: "katalog-speichern", katalog }, "Strafenkatalog gespeichert.");
-      if (a) { katalogEntwurf = null; zeichne(); }
+      if (a) { katalogEntwurf = null; regelnOffen.katalog = false; zeichne(); }
       return;
     }
     if (f.id === "f-stimme") {
@@ -2728,11 +2916,13 @@
     if (t.dataset.feld === "nr" && t.form && t.form.id === "f-katalog") {
       katalogEntwurf = { ...katalogAusFormular(t.form), stand: d.katalog.stand };
       nachNummer(katalogEntwurf.eintraege);
+      regelnOffen.katalog = true;
       return zeichne();
     }
     if ((t.dataset.rg === "nr" || t.dataset.rgu === "nr") && t.form && t.form.id === "f-reglement") {
       const stand = reglementAktuell().stand;
       reglementEntwurf = window.LigaReglementFormat.ordneReglement({ ...reglementAusFormular(t.form), stand });
+      regelnOffen.reglement = true;
       return zeichne();
     }
     if (t.id === "u-katalog") {
