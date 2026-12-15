@@ -125,3 +125,11 @@
 .fb-status.eingang{background:var(--liga-gelb);color:#1a1204}
 .fb-status.pruefung{background:var(--liga-blau);color:#04121c}
 .fb-status.endgueltig{filter:saturate(.55) brightness(.85)}
+/* Gaststart (Reglement 2.2): sichtbarer Knopf statt Textlink */
+.fb-gast{display:inline-flex;flex-direction:column;align-items:flex-start;gap:4px}
+.fb-gast small{font:500 .7rem/1.3 var(--f-mono);color:#aeb6b3}
+.fb-gast-knopf{--g:var(--liga-blau,#62bdff);background:color-mix(in srgb,var(--g) 14%,transparent)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--g) 60%,transparent)!important;color:var(--g)!important}
+.fb-gast-knopf:hover{background:color-mix(in srgb,var(--g) 26%,transparent)!important}
+.fb-termin-status .fb-a-aendern{margin-left:6px}
+.fb-gast-chip{display:inline-block;margin-left:6px;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,#ffb020 14%,transparent);color:#ffb020;font:600 .7rem/1.1 var(--f-mono)}
+.fb-gast-link{display:block;margin-top:6px;font-size:.68rem;color:var(--liga-blau,#62bdff)}

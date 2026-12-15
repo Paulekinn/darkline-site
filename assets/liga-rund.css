@@ -118,3 +118,8 @@
 .liga-schritte p a{color:var(--ink);text-decoration:underline}
 /* Handy-Menü der Liga: runde Ecken wie die übrigen Knöpfe */
 .liga-menue-knopf,.liga-menue-kachel,.liga-menue-serie,.liga-menue-haupt{border-radius:var(--r-knopf)}
+/* Gaststart-Hinweis auf der Season-Seite */
+.liga-gast-hinweis{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:10px 0 0;font:500 .8rem/1.4 var(--f-mono,monospace);color:#aeb6b3}
+.liga-gast-hinweis a{color:#62bdff;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.liga-gast-hinweis a:hover{color:#fff}
+.liga-gast-hinweis small{flex-basis:100%;font-size:.7rem;opacity:.75}
