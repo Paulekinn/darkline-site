@@ -290,10 +290,12 @@ function einspruchKarte(d) {
 }
 
 // Meldung in den internen Kanal der Rennleitung, mit Ping der Rolle. Ohne eingetragenen Webhook passiert nichts.
-// Bei Reports und Einsprüchen ({ stewards: true }) wird zusätzlich die Steward-Rolle gepingt.
+// Reports und Einsprüche ({ stewards: true }) gehen in den eigenen Report-Kanal (LIGA_DISCORD_WEBHOOK_REPORTS),
+// solange der nicht eingerichtet ist in den Rennleitungs-Kanal. Dabei wird zusätzlich die Steward-Rolle gepingt.
 const ersteRolle = (wert) => String(wert || "").split(",").map((s) => s.trim()).find((s) => /^\d+$/.test(s));
+const reportWebhook = () => process.env.LIGA_DISCORD_WEBHOOK_REPORTS || process.env.LIGA_DISCORD_WEBHOOK_TEAM;
 async function teamMelden(karte, { stewards = false } = {}) {
-  const url = process.env.LIGA_DISCORD_WEBHOOK_TEAM;
+  const url = stewards ? reportWebhook() : process.env.LIGA_DISCORD_WEBHOOK_TEAM;
   if (!url) return false;
   const rollen = [ersteRolle(process.env.LIGA_ADMIN_ROLE_IDS), stewards ? ersteRolle(process.env.LIGA_STEWARD_ROLE_IDS) : null].filter(Boolean);
   try {
@@ -307,13 +309,20 @@ async function teamMelden(karte, { stewards = false } = {}) {
 }
 
 // Knopf „Discord testen“: eine Probe an jeden eingerichteten Webhook, Ergebnis je Kanal "ok", "fehlt" oder "fehler".
-const TEST_ZIELE = [["Reports", "LIGA_DISCORD_WEBHOOK_TEAM"], ["Renntag", "LIGA_DISCORD_WEBHOOK"], ["Urteile", "LIGA_DISCORD_WEBHOOK_URTEILE"]];
-// beispiele: { Reports, Renntag, Urteile } mit je einer Karte oder einer Liste von Karten, wie sie im Ernstfall gepostet würden.
+// Reports ohne eigenen Kanal landen bei der Rennleitung: dann nur dorthin testen, mit dem Report-Beispiel.
+const TEST_ZIELE = [["Reports", "LIGA_DISCORD_WEBHOOK_REPORTS"], ["Rennleitung", "LIGA_DISCORD_WEBHOOK_TEAM"], ["Renntag", "LIGA_DISCORD_WEBHOOK"], ["Urteile", "LIGA_DISCORD_WEBHOOK_URTEILE"]];
+// beispiele: { Reports, Rennleitung, Renntag, Urteile } mit je einer Karte oder einer Liste von Karten, wie sie im Ernstfall gepostet würden.
 function webhooksTesten(wer, beispiele = {}) {
-  return Promise.all(TEST_ZIELE.map(async ([kanal, schluessel]) => {
+  const eigenerReportKanal = !!process.env.LIGA_DISCORD_WEBHOOK_REPORTS;
+  const ziele = eigenerReportKanal ? TEST_ZIELE : TEST_ZIELE.filter(([k]) => k !== "Reports");
+  return Promise.all(ziele.map(async ([kanal, schluessel]) => {
     const url = process.env[schluessel];
     if (!url) return { kanal, stand: "fehlt" };
-    if (schluessel === "LIGA_DISCORD_WEBHOOK_TEAM") return { kanal, stand: (await teamMelden(beispiele.Reports)) ? "ok" : "fehler" };
+    if (schluessel === "LIGA_DISCORD_WEBHOOK_REPORTS") return { kanal, stand: (await teamMelden(beispiele.Reports, { stewards: true })) ? "ok" : "fehler" };
+    if (schluessel === "LIGA_DISCORD_WEBHOOK_TEAM") {
+      const karte = eigenerReportKanal ? beispiele.Rennleitung || { title: "Beispiel: Rennleitung", description: "So kommen Anfragen, Startnummern und Fahrzeugwechsel an.", color: 0xd3121b } : beispiele.Reports;
+      return { kanal: eigenerReportKanal ? kanal : "Rennleitung und Reports", stand: (await teamMelden(karte)) ? "ok" : "fehler" };
+    }
     try {
       const hinweis = `Beispiel, ausgelöst von ${wer} über „Discord testen“. Kann gelöscht werden.`;
       const vorlagen = [].concat(beispiele[kanal] || []);

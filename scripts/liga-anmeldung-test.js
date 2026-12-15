@@ -1557,6 +1557,24 @@ const tests = {
     assert.strictEqual(R.urteilKarte({ rennenTitel: "R", gegen: { name: "X", discordId: "123456789012345678" } }, { art: "dsq" }).fields[0].value, "<@123456789012345678>");
     assert.strictEqual(R.urteilKarte({ rennenTitel: "R", gegen: { name: "X", discordId: "<@&1>" } }, { art: "dsq" }).fields[0].value, "X");
   },
+  "Eigener Report-Kanal: Reports und Einsprüche dorthin, alles andere zur Rennleitung": async () => {
+    const alt = { fetch: global.fetch, env: { ...process.env } };
+    Object.assign(process.env, { LIGA_DISCORD_WEBHOOK_TEAM: "https://hook.example/team", LIGA_DISCORD_WEBHOOK_REPORTS: "https://hook.example/reports", LIGA_ADMIN_ROLE_IDS: "100", LIGA_STEWARD_ROLE_IDS: "200" });
+    const gesendet = [];
+    global.fetch = async (url, init) => { gesendet.push([url, JSON.parse(init.body)]); return { ok: true }; };
+    try {
+      await R.teamMelden({ title: "Report" }, { stewards: true });
+      await R.teamMelden({ title: "Nummernwunsch" });
+      assert.deepStrictEqual(gesendet.map(([u, b]) => [u, b.embeds[0].title, b.content]), [["https://hook.example/reports", "Report", "<@&100> <@&200>"], ["https://hook.example/team", "Nummernwunsch", "<@&100>"]]);
+      gesendet.length = 0;
+      const ergebnis = await R.webhooksTesten("Leitung", { Reports: { title: "Beispiel Report" }, Rennleitung: { title: "Beispiel Nummer" } });
+      assert.deepStrictEqual(ergebnis.slice(0, 2), [{ kanal: "Reports", stand: "ok" }, { kanal: "Rennleitung", stand: "ok" }]);
+      assert.deepStrictEqual(gesendet.slice(0, 2).map(([u, b]) => [u, b.embeds[0].title]), [["https://hook.example/reports", "Beispiel Report"], ["https://hook.example/team", "Beispiel Nummer"]]);
+    } finally {
+      global.fetch = alt.fetch;
+      for (const k of ["LIGA_DISCORD_WEBHOOK_TEAM", "LIGA_DISCORD_WEBHOOK_REPORTS", "LIGA_DISCORD_WEBHOOK", "LIGA_DISCORD_WEBHOOK_URTEILE", "LIGA_ADMIN_ROLE_IDS", "LIGA_STEWARD_ROLE_IDS"]) { if (alt.env[k] === undefined) delete process.env[k]; else process.env[k] = alt.env[k]; }
+    }
+  },
   "Discord testen: jeder Webhook meldet ok, fehlt oder fehler": async () => {
     const alt = { fetch: global.fetch, env: { ...process.env } };
     Object.assign(process.env, { LIGA_DISCORD_WEBHOOK_TEAM: "https://hook.example/team", LIGA_DISCORD_WEBHOOK: "https://hook.example/renntag" });
@@ -1567,7 +1585,7 @@ const tests = {
     console.error = () => {};
     try {
       const ergebnis = await R.webhooksTesten("Leitung", { Reports: { title: "Beispiel" }, Renntag: [{ title: "Heute Renntag: Runde 3", fields: [], footer: { text: "Session in iRacing" } }, { title: "Ergebnis: Runde 3" }] });
-      assert.deepStrictEqual(ergebnis, [{ kanal: "Reports", stand: "ok" }, { kanal: "Renntag", stand: "fehler" }, { kanal: "Urteile", stand: "fehlt" }]);
+      assert.deepStrictEqual(ergebnis, [{ kanal: "Rennleitung und Reports", stand: "ok" }, { kanal: "Renntag", stand: "fehler" }, { kanal: "Urteile", stand: "fehlt" }]);
       assert.strictEqual(gesendet.length, 2);
       assert.deepStrictEqual(gesendet[1][1].embeds.map((k) => k.title), ["Test · Heute Renntag: Runde 3", "Test · Ergebnis: Runde 3"]);
       assert.match(gesendet[1][1].embeds[0].footer.text, /^Session in iRacing\n.*Leitung/);
