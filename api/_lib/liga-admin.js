@@ -517,6 +517,8 @@ const aktionen = {
     const profil = await D.jsonAendern(A.profilPfad(discordId), (aktuell) => ({ ...(aktuell || bisher), ...felder }));
     // Hat die Rennleitung die Nummer selbst geändert, ist ein offener Antrag erledigt.
     if (geaendert) await P.wunschLoeschen(discordId);
+    // Name und Nummer im Liga-Team mitziehen. Ein Fehler hier darf das Speichern nicht verhindern.
+    await Teams.mitgliedAktualisieren(discordId, profil).catch((e) => console.warn("Liga: Team aktualisieren:", e.message));
     await Dc.abgleichen(discordId, profil, await eintraege(), kat.serien);
     if (entscheid) await Dc.nachricht(discordId, entscheid.text);
     return { custId: profil.custId };
@@ -534,6 +536,7 @@ const aktionen = {
     await P.speichern({ id: discordId, avatar: "" }, { ...bisher, ...felder }, extras);
     const profil = await D.jsonAendern(A.profilPfad(discordId), (aktuell) => ({ ...(aktuell || bisher), ...felder }));
     await P.wunschLoeschen(discordId);
+    await Teams.mitgliedAktualisieren(discordId, profil).catch((e) => console.warn("Liga: Team aktualisieren:", e.message));
     await Dc.abgleichen(discordId, profil, await eintraege(), kat.serien);
     await Dc.nachricht(discordId, entscheid.text);
     return {};

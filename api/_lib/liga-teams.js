@@ -54,7 +54,8 @@ function mitgliedAus(discordId, profil) {
 function oeffentlich(team, profile = {}) {
   const mitglieder = (team.mitglieder || []).map((m) => {
     const p = (m.pid && profile[m.pid]) || {};
-    return { pid: m.pid, name: m.name, nummer: m.nummer || null, land: p.land || "", bild: p.bild || "", chef: m.discordId === team.chef };
+    // Die Startnummer aus dem aktuellen Profil, die Kopie im Team kann veraltet sein
+    return { pid: m.pid, name: m.name, nummer: p.nummer || m.nummer || null, land: p.land || "", bild: p.bild || "", chef: m.discordId === team.chef };
   }).sort((a, b) => Number(b.chef) - Number(a.chef) || (a.nummer || 1000) - (b.nummer || 1000));
   return { id: team.id, name: team.name, kuerzel: team.kuerzel, farbe: team.farbe, logo: team.logo || "", erstellt: team.erstellt, mitglieder };
 }
