@@ -4,26 +4,26 @@
 
 // Reihenfolge und Texte. stufen: Grenzen für Bronze, Silber, Gold.
 const KATALOG = [
-  { id: "erster-start", gruppe: "meilenstein", titel: "Erster Start", text: "Das erste Liga-Rennen gefahren." },
-  { id: "stammgast", gruppe: "meilenstein", titel: "Stammgast", text: "Viele Liga-Rennen gefahren.", stufen: [10, 25, 50] },
-  { id: "erste-punkte", gruppe: "meilenstein", titel: "Erste Punkte", text: "Zum ersten Mal in die Punkte gefahren." },
-  { id: "erstes-podium", gruppe: "meilenstein", titel: "Erstes Podium", text: "Zum ersten Mal auf dem Podium." },
-  { id: "erster-sieg", gruppe: "meilenstein", titel: "Erster Sieg", text: "Das erste Rennen gewonnen." },
-  { id: "volle-season", gruppe: "meilenstein", titel: "Volle Season", text: "Jedes Rennen einer Season gefahren." },
-  { id: "saubere-weste", gruppe: "fahrkoennen", titel: "Saubere Weste", text: "Ein Rennen ohne Incident beendet." },
-  { id: "weisse-weste", gruppe: "fahrkoennen", titel: "Weiße Weste", text: "Eine ganze Season ohne Strafe." },
-  { id: "schnellste-runde", gruppe: "fahrkoennen", titel: "Schnellste Runde", text: "Die schnellste Runde der Klasse gefahren." },
-  { id: "aufholjagd", gruppe: "fahrkoennen", titel: "Aufholjagd", text: "10 oder mehr Plätze im Rennen gutgemacht." },
-  { id: "start-ziel-sieg", gruppe: "fahrkoennen", titel: "Start-Ziel-Sieg", text: "Von der Pole aus gewonnen." },
-  { id: "hattrick", gruppe: "fahrkoennen", titel: "Hattrick", text: "Drei Siege hintereinander." },
-  { id: "ankommer", gruppe: "fahrkoennen", titel: "Ankommer", text: "10 Rennen in Folge ins Ziel gekommen." },
-  { id: "champion", gruppe: "saison", titel: "Champion", text: "Eine Klasse einer Season gewonnen." },
-  { id: "vizemeister", gruppe: "saison", titel: "Vizemeister", text: "Zweiter einer Klasse in einer Season." },
-  { id: "rookie", gruppe: "saison", titel: "Rookie of the Season", text: "Bester Neuling einer Klasse in seiner ersten Season." },
-  { id: "fairplay", gruppe: "saison", titel: "Fairplay-Preis", text: "Die wenigsten Incidents pro Runde einer Season." },
-  { id: "teamplayer", gruppe: "gemeinschaft", titel: "Teamplayer", text: "Mit dem eigenen Liga-Team ein Teamrennen gefahren." },
-  { id: "veranstalter", gruppe: "gemeinschaft", titel: "Veranstalter", text: "Ein eigenes Community-Rennen ausgerichtet." },
-  { id: "gruendungsmitglied", gruppe: "gemeinschaft", titel: "Gründungsmitglied", text: "In der ersten Season der Liga dabei." },
+  { id: "erster-start", gruppe: "meilenstein", titel: "Erster Start", text: "Das erste Liga-Rennen gefahren.", erklaerung: "Gibt es für dein erstes gewertetes Rennen, in einer Season oder bei einem Event." },
+  { id: "stammgast", gruppe: "meilenstein", titel: "Stammgast", text: "Viele Liga-Rennen gefahren.", stufen: [10, 25, 50], erklaerung: "Zählt alle gewerteten Starts in Seasons und Events. Bronze ab 10, Silber ab 25 und Gold ab 50 Starts." },
+  { id: "erste-punkte", gruppe: "meilenstein", titel: "Erste Punkte", text: "Zum ersten Mal in die Punkte gefahren.", erklaerung: "Das erste Rennen, in dem du Punkte holst." },
+  { id: "erstes-podium", gruppe: "meilenstein", titel: "Erstes Podium", text: "Zum ersten Mal auf dem Podium.", erklaerung: "Das erste Mal unter den ersten drei deiner Klasse." },
+  { id: "erster-sieg", gruppe: "meilenstein", titel: "Erster Sieg", text: "Das erste Rennen gewonnen.", erklaerung: "Dein erster Sieg in deiner Klasse." },
+  { id: "volle-season", gruppe: "meilenstein", titel: "Volle Season", text: "Jedes Rennen einer Season gefahren.", erklaerung: "Jedes Rennen einer Season gefahren. Kommt, sobald die Season beendet ist. Events zählen nicht." },
+  { id: "saubere-weste", gruppe: "fahrkoennen", titel: "Saubere Weste", text: "Ein Rennen ohne Incident beendet.", erklaerung: "Ein Rennen ohne einen einzigen Incident beendet. Gibt es für jedes solche Rennen." },
+  { id: "weisse-weste", gruppe: "fahrkoennen", titel: "Weiße Weste", text: "Eine ganze Season ohne Strafe.", erklaerung: "Eine Season mit mindestens 3 Rennen ohne Strafpunkte, Zeitstrafe oder Disqualifikation. Kommt, sobald die Season beendet ist." },
+  { id: "schnellste-runde", gruppe: "fahrkoennen", titel: "Schnellste Runde", text: "Die schnellste Runde der Klasse gefahren.", erklaerung: "Die schnellste Rennrunde deiner Klasse gefahren. Gibt es für jedes solche Rennen." },
+  { id: "aufholjagd", gruppe: "fahrkoennen", titel: "Aufholjagd", text: "10 oder mehr Plätze im Rennen gutgemacht.", erklaerung: "Mindestens 10 Plätze weiter vorn ins Ziel gekommen, als du gestartet bist. Gezählt wird über das ganze Feld." },
+  { id: "start-ziel-sieg", gruppe: "fahrkoennen", titel: "Start-Ziel-Sieg", text: "Von der Pole aus gewonnen.", erklaerung: "Von der Pole Position deiner Klasse gestartet und gewonnen." },
+  { id: "hattrick", gruppe: "fahrkoennen", titel: "Hattrick", text: "Drei Siege hintereinander.", erklaerung: "Drei Siege in drei Rennen hintereinander, über alle Serien. Danach beginnt die Zählung neu." },
+  { id: "ankommer", gruppe: "fahrkoennen", titel: "Ankommer", text: "10 Rennen in Folge ins Ziel gekommen.", erklaerung: "Zehn Rennen in Folge ohne Ausfall und ohne Disqualifikation beendet. Danach beginnt die Zählung neu." },
+  { id: "champion", gruppe: "saison", titel: "Champion", text: "Eine Klasse einer Season gewonnen.", erklaerung: "Die Wertung deiner Klasse in einer Season gewonnen. Kommt, sobald die Season beendet ist." },
+  { id: "vizemeister", gruppe: "saison", titel: "Vizemeister", text: "Zweiter einer Klasse in einer Season.", erklaerung: "Zweiter der Wertung deiner Klasse in einer Season. Kommt, sobald die Season beendet ist." },
+  { id: "rookie", gruppe: "saison", titel: "Rookie of the Season", text: "Bester Neuling einer Klasse in seiner ersten Season.", erklaerung: "Der bestplatzierte Fahrer einer Klasse, dessen erstes Liga-Rennen in dieser Season war. In der ersten Season der Liga gibt es keinen Rookie, weil dort alle neu sind." },
+  { id: "fairplay", gruppe: "saison", titel: "Fairplay-Preis", text: "Die wenigsten Incidents pro Runde einer Season.", erklaerung: "Die wenigsten Incidents pro gefahrener Runde einer Season, über alle Klassen. Du musst mindestens die Hälfte der Rennen gefahren sein, und es müssen mindestens drei Fahrer infrage kommen." },
+  { id: "teamplayer", gruppe: "gemeinschaft", titel: "Teamplayer", text: "Mit dem eigenen Liga-Team ein Teamrennen gefahren.", erklaerung: "Mit deinem Liga-Team ein Community-Rennen in der Teamwertung gefahren." },
+  { id: "veranstalter", gruppe: "gemeinschaft", titel: "Veranstalter", text: "Ein eigenes Community-Rennen ausgerichtet.", erklaerung: "Ein eigenes Community-Rennen ausgerichtet, das freigegeben wurde und ein Ergebnis hat." },
+  { id: "gruendungsmitglied", gruppe: "gemeinschaft", titel: "Gründungsmitglied", text: "In der ersten Season der Liga dabei.", erklaerung: "In der ersten Season der Liga mindestens ein Rennen gefahren. Dieses Abzeichen kann später niemand mehr bekommen." },
 ];
 const GRUPPEN = [["meilenstein", "Meilensteine"], ["fahrkoennen", "Fahrkönnen"], ["saison", "Saison und Titel"], ["gemeinschaft", "Gemeinschaft"]];
 const STUFEN = ["bronze", "silber", "gold"];
@@ -161,8 +161,14 @@ function berechne({ serien, tabellen, pid, community = [], wertung = () => [], v
     const e = erhalten.get(k.id);
     return e ? { ...e, gruppe: k.gruppe, titel: k.titel, text: k.text } : null;
   }).filter(Boolean);
-  const offen = KATALOG.filter((k) => !erhalten.has(k.id)).map(({ id, gruppe, titel, text }) => ({ id, gruppe, titel, text }));
-  return { erhalten: liste, offen, gruppen: GRUPPEN.map(([id, name]) => ({ id, name })) };
+  return { erhalten: liste, moeglich: KATALOG.length, gruppen: GRUPPEN.map(([id, name]) => ({ id, name })) };
 }
 
-module.exports = { KATALOG, GRUPPEN, berechne, rennenVon, serienInFolge };
+// ?r=abzeichen: alle Abzeichen mit Erklärung für die Übersichtsseite
+function katalog(req, res) {
+  if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });
+  res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
+  return res.status(200).json({ gruppen: GRUPPEN.map(([id, name]) => ({ id, name })), abzeichen: KATALOG });
+}
+
+module.exports = { KATALOG, GRUPPEN, berechne, rennenVon, serienInFolge, katalog };

@@ -160,13 +160,16 @@
 .fa-abz b{font:800 .84rem/1.15 var(--f-wide);text-transform:uppercase;color:var(--ink)}
 .fa-abz small{font:.7rem/1.25 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
 .fa-abz small.fa-abz-datum{color:color-mix(in srgb,var(--a) 70%,var(--muted))}
-.fa-abz-offen{margin-top:18px}
-.fa-abz-offen summary{cursor:pointer;font:700 .78rem/1 var(--f-mono);color:var(--muted)}
-.fa-abz-offen ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:6px 14px;margin:12px 0 0;padding:0;list-style:none}
-.fa-abz-offen li{display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:10px;align-items:center;padding:4px 0;opacity:.6}
-.fa-abz-offen li .fa-abz-medaille{grid-row:span 2;width:34px;height:34px}
-.fa-abz-offen b{font:700 .74rem/1.2 var(--f-wide);text-transform:uppercase}
-.fa-abz-offen span{font:.68rem/1.25 var(--f-mono);color:var(--muted)}
+.fa-abz-mehr{margin:16px 0 0;font:700 .8rem/1.3 var(--f-mono)}
+.fa-abz-mehr a{color:var(--ink);text-underline-offset:3px}
+/* Übersicht /abzeichen: Medaille, Titel und Erklärung */
+.abz-einleitung{max-width:68ch;color:var(--muted)}
+.abz-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px;margin:0;padding:0;list-style:none}
+.abz-liste .fa-abz{align-items:flex-start}
+.abz-liste .fa-abz p{margin:2px 0 0;font:.76rem/1.45 var(--f-mono);color:var(--muted)}
+.abz-stufen{display:flex;gap:4px;margin-top:6px}
+.abz-stufen span{display:flex;align-items:center;gap:4px;font:.66rem/1 var(--f-mono);color:var(--muted)}
+.abz-stufen svg{width:24px;height:24px}
 /* Handy: zwei Medaillen nebeneinander, Medaille über dem Text, ohne Datum */
 @media (max-width:620px){
   .fa-abz-liste{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -175,4 +178,7 @@
   .fa-abz>div{justify-items:center}
   .fa-abz b{font-size:.74rem}
   .fa-abz small.fa-abz-datum{display:none}
+  .abz-liste .fa-abz{flex-direction:row;align-items:flex-start;text-align:left;background:radial-gradient(120% 140% at 0% 50%,color-mix(in srgb,var(--a) 16%,transparent),transparent 60%),var(--paper)}
+  .abz-liste .fa-abz>div{justify-items:start}
+  .abz-liste{grid-template-columns:minmax(0,1fr)}
 }
