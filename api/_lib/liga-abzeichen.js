@@ -1,6 +1,7 @@
 // Abzeichen auf dem Fahrerprofil. Alles wird bei jedem Abruf aus den öffentlichen Tabellen und den Community-Rennen gerechnet,
 // es gibt also nichts zu speichern und nichts zu vergeben: Ein neues Ergebnis oder eine Strafe ändert die Abzeichen sofort mit.
 // Season-Abzeichen (Champion, Rookie, Fairplay, Weiße Weste, Volle Season) gibt es erst, wenn die Season beendet ist.
+// Serien mit Haken „Testlauf“ bleiben ganz außen vor.
 
 // Reihenfolge und Texte. stufen: Grenzen für Bronze, Silber, Gold.
 const KATALOG = [
@@ -73,7 +74,9 @@ function serienInFolge(liste, treffer, n) {
 }
 
 // ctx: { serien, tabellen, pid, community: Liste der Community-Rennen, wertung: Funktion für deren Ergebnis, veranstalterPid: (antrag) => pid }
-function berechne({ serien, tabellen, pid, community = [], wertung = () => [], veranstalterPid = () => null }) {
+function berechne({ serien: alleSerien, tabellen, pid, community = [], wertung = () => [], veranstalterPid = () => null }) {
+  // Testläufe (Pre-Test) zählen nicht: weder ihre Rennen noch als erste Season der Liga.
+  const serien = alleSerien.filter((s) => !s.testlauf);
   const rennen = rennenVon(serien, tabellen, pid);
   const ligaRennen = rennen.filter((r) => istLiga(r.s));
   const erhalten = new Map();

@@ -84,6 +84,8 @@ function pruefeSerie(e) {
     aufAnfrage: e.typ !== "event" && (e.aufAnfrage === true || e.aufAnfrage === "true"),
     // Entwurf: nur im Cockpit sichtbar, sonst nirgends (Liga-Seite, Fahrerbereich, Discord, Kalender)
     entwurf: e.entwurf === true || e.entwurf === "true",
+    // Testlauf (Pre-Test): echter Ligabetrieb, zählt aber nicht für die Abzeichen und nicht als erste Season der Liga
+    testlauf: e.testlauf === true || e.testlauf === "true",
     voraussetzungen: e.typ !== "event" && (e.aufAnfrage === true || e.aufAnfrage === "true") ? text(e.voraussetzungen, 400) : "",
     farbe: FARBEN.includes(e.farbe) ? e.farbe : "rot",
     beschreibung: text(e.beschreibung, 400),
