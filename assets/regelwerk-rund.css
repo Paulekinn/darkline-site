@@ -35,6 +35,21 @@
 #rw-inhalt th{font-family:var(--f-wide);letter-spacing:0;text-transform:none;font-size:.76rem;font-weight:600}
 #rw-inhalt tr:last-child td{border-bottom:0}
 #rw-inhalt abbr.offen::after{border-radius:7px}
+/* Wie die Ligatabellen: dunkler Grund, ruhiger Kopf, Zebra-Streifen, Zahlen in einer hellen Spalte */
+#rw-inhalt .rw-scroll{background:var(--monitor)}
+#rw-inhalt th{padding:12px;background:none;border-bottom:1px solid var(--rule);color:var(--muted);vertical-align:bottom}
+#rw-inhalt td{padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.045);line-height:1.5}
+#rw-inhalt tbody tr:nth-child(even) td{background:rgba(255,255,255,.022)}
+#rw-inhalt tbody tr:hover td{background:rgba(255,255,255,.05)}
+#rw-inhalt td:first-child{font-family:var(--f-wide);font-weight:600;color:var(--ink)}
+#rw-inhalt td.rw-nr{font:600 .8rem/1.5 var(--f-mono);color:var(--muted)}
+#rw-inhalt .rw-zahl{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+#rw-inhalt td.rw-zahl{font-weight:700;font-size:.95rem;color:var(--ink)}
+#rw-inhalt td.rw-zahl,#rw-inhalt th.rw-zahl,#rw-inhalt tbody tr:nth-child(even) td.rw-zahl{background:rgba(255,255,255,.035)}
+#rw-inhalt th.rw-zahl{color:var(--ink)}
+/* Strafenkatalog: Linie vor jeder neuen Regelgruppe, Nebenspalten leiser */
+.rw-katalog tr.start td{border-top:1px solid rgba(255,255,255,.16)}
+.rw-katalog td:nth-child(3),.rw-katalog td:nth-child(6),.rw-katalog td:nth-child(7){color:#a9b1ae;font-size:.84rem}
 
 /* Strafmaß-Chips nach Schwere */
 .rw-chip{display:inline-block;padding:3px 9px;border-radius:999px;font:600 .8rem/1.3 var(--f-wide);white-space:nowrap;background:rgba(255,255,255,.07);color:#d8ddda}
