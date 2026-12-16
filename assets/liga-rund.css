@@ -131,15 +131,19 @@
 .liga-tabelle .liga-pos{border-radius:6px;transform:none;width:28px}
 .liga-tabelle .liga-pos b{transform:none}
 
-/* Gesamtwertung: ruhigere Zeilen, Ergebnis-Kacheln je Rennen, Punkte-Spalte hervorgehoben */
-.liga-gesamt td{padding-block:8px;border-bottom-color:rgba(255,255,255,.045)}
-.liga-gesamt tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--monitor) 96%,#fff)}
-.liga-gesamt tbody tr:hover td{background:color-mix(in srgb,var(--monitor) 91%,#fff)}
-.liga-gesamt tbody tr.liga-top td{background:color-mix(in srgb,var(--monitor) 95%,var(--liga-gold))}
-.liga-gesamt tbody tr.liga-top:hover td{background:color-mix(in srgb,var(--monitor) 90%,var(--liga-gold))}
-.liga-gesamt tbody tr.liga-top-ende td{border-bottom:1px solid rgba(255,255,255,.16)}
+/* Alle Tabellen: ruhigere Zeilen mit Zebra-Streifen, Top 3 leicht golden, Linie nach Platz 3 */
+.liga-tabelle td{padding-block:8px;border-bottom-color:rgba(255,255,255,.045)}
+.liga-tabelle tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--monitor) 96%,#fff)}
+.liga-tabelle tbody tr:hover td{background:color-mix(in srgb,var(--monitor) 91%,#fff)}
+.liga-tabelle tbody tr.liga-top td{background:color-mix(in srgb,var(--monitor) 95%,var(--liga-gold))}
+.liga-tabelle tbody tr.liga-top:hover td{background:color-mix(in srgb,var(--monitor) 90%,var(--liga-gold))}
+.liga-tabelle tbody tr.liga-top-ende td{border-bottom:1px solid rgba(255,255,255,.16)}
 /* Klassenfarbe als schmaler Streifen links an der Zeile */
-.liga-gesamt.mit-klasse tbody td:first-child{box-shadow:inset 3px 0 0 var(--k)}
+.liga-tabelle.mit-klasse tbody td:first-child{box-shadow:inset 3px 0 0 var(--k)}
+/* Einzelrennen: Sieger golden, Ausfall rot */
+.liga-tabelle td.liga-sieger-zelle{font-family:var(--f-wide);font-weight:600;color:var(--liga-gold)}
+.liga-tabelle .liga-punkte b.liga-aus{font-size:.78rem;letter-spacing:.04em;color:color-mix(in srgb,var(--liga-rot) 80%,#fff)}
+.liga-tabelle .liga-punkte .liga-abstand{display:flex;justify-content:flex-end;gap:4px}
 .liga-gesamt th.liga-rkopf{text-align:center;min-width:58px}
 .liga-gesamt th.liga-rkopf small{font-family:var(--f-wide)}
 .liga-gesamt td.liga-rennen,.liga-gesamt td.liga-leerzelle.nur-breit{text-align:center;padding-inline:5px}
@@ -161,16 +165,17 @@
 .liga-gesamt .liga-rennen.gestrichen .liga-rz b{text-decoration:line-through}
 .liga-gesamt .liga-rennen.gestrichen .liga-rz::after{display:none}
 /* Nebenspalten leiser */
-.liga-gesamt td.liga-neben{color:#8a9491;font-size:.8rem}
-.liga-gesamt td.liga-neben.liga-strafe{color:var(--liga-rot)}
-.liga-gesamt td.liga-leerzelle.liga-neben{color:#4a5250}
-/* Punkte: eigene, leicht helle Spalte mit Abstand zur Spitze */
-.liga-gesamt th:last-child{color:var(--ink)}
-.liga-gesamt td.liga-punkte,.liga-gesamt th:last-child{background:rgba(255,255,255,.035)!important;min-width:76px;padding-inline:16px}
-.liga-gesamt td.liga-punkte b{font-size:1.15rem;line-height:1.1}
+.liga-tabelle td.liga-neben{color:#8a9491;font-size:.8rem}
+.liga-tabelle td.liga-neben.liga-strafe{color:var(--liga-rot)}
+.liga-tabelle td.liga-neben.liga-bestzeit{color:var(--liga-lila)}
+.liga-tabelle td.liga-leerzelle,.liga-tabelle .liga-leerzelle{color:#4a5250}
+/* Punkte: eigene, leicht helle Spalte (Gesamtwertung mit Abstand zur Spitze) */
+.liga-tabelle th.liga-punkte{color:var(--ink)}
+.liga-tabelle td.liga-punkte,.liga-tabelle th.liga-punkte{background:rgba(255,255,255,.035)!important;min-width:76px;padding-inline:16px}
+.liga-tabelle td.liga-punkte b{display:block;font-size:1.15rem;font-weight:700;line-height:1.1}
 .liga-abstand{display:block;margin-top:1px;font:500 .66rem/1.2 var(--f-mono);color:#7d8784}
 .liga-abstand.spitze{font-family:var(--f-wide);color:var(--liga-gold)}
 @media (max-width:640px){
   .liga-tabelle .liga-fahrer{font-size:.84rem}
-  #liga-tabelle-bereich:not(.alle-spalten) .liga-gesamt td.liga-punkte,#liga-tabelle-bereich:not(.alle-spalten) .liga-gesamt th:last-child{min-width:0;padding-inline:10px}
+  #liga-tabelle-bereich:not(.alle-spalten) .liga-tabelle td.liga-punkte,#liga-tabelle-bereich:not(.alle-spalten) .liga-tabelle th.liga-punkte{min-width:0;padding-inline:10px}
 }
