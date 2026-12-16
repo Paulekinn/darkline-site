@@ -16,6 +16,9 @@
   const logo = (t, klasse) => (t.logo ? `<img class="fa-t-logo ${klasse || ""}" src="${esc(logoUrl(t))}" alt="Logo ${esc(t.name)}" loading="lazy">` : "");
   const initialen = (n) => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map((t) => t[0]).join("").toUpperCase();
 
+  // Zahlenleiste wie im Fahrerprofil; Nullen leise, Siege in Gold
+  const bilanz = (l) => `<dl class="fa-bilanz n${l.length}">${l.map(([w, t, kl]) => `<div class="${!w ? "null" : kl || ""}"><dt>${t}</dt><dd>${esc(w)}</dd></div>`).join("")}</dl>`;
+
   const avatar = (m) => (m.bild && m.pid ? `<img class="fa-t-ava" src="${esc(K.avatarVon(m.pid, m.bild))}" alt="" width="34" height="34" loading="lazy">` : `<span class="fa-t-ava fa-t-ava-leer" aria-hidden="true">${esc(initialen(m.name))}</span>`);
 
   function teamKachel(t) {
@@ -32,7 +35,7 @@
 
   function zeigeAlle(teams) {
     const fahrer = teams.reduce((n, t) => n + t.mitglieder.length, 0);
-    main.innerHTML = `${held(window.LigaKarte.banner(null), "Darkline Simracing Series", "<h1>Teams</h1>", `<div class="fa-zahlen fa-l-zahlen"><div><b>${teams.length}</b><span>Teams</span></div><div><b>${fahrer}</b><span>Fahrer in Teams</span></div></div><div class="fa-t-aktion"><a class="hbtn" href="/fahrerbereich#team">Team gründen oder beitreten</a><span class="fa-l-satz">Im Fahrerbereich, mit deinem Discord-Login.</span></div>`, "fa-t-held")}
+    main.innerHTML = `${held(window.LigaKarte.banner(null), "Darkline Simracing Series", "<h1>Teams</h1>", `${bilanz([[teams.length, "Teams"], [fahrer, "Fahrer in Teams"]])}<div class="fa-t-aktion"><a class="hbtn" href="/fahrerbereich#team">Team gründen oder beitreten</a><span class="fa-l-satz">Im Fahrerbereich, mit deinem Discord-Login.</span></div>`, "fa-t-held")}
       <section class="sheet fa-t-sheet"><div class="wrap">
         ${teams.length ? `<ul class="fa-t-liste">${teams.map(teamKachel).join("")}</ul>` : '<div class="liga-leer"><h3>Noch keine Teams</h3><p>Das erste Team gründest du im Fahrerbereich.</p><a class="hbtn" href="/fahrerbereich">Zum Fahrerbereich</a></div>'}
       </div></section>`;
@@ -64,8 +67,14 @@
     const tr = t.teamrennen || [];
     const siege = tr.filter((r) => r.platz === 1).length;
     const gegruendet = t.erstellt ? new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", month: "short", year: "numeric" }).format(new Date(t.erstellt)) : "";
-    const zahlen = [[t.mitglieder.length, "Fahrer"], ...(tr.length ? [[tr.length, "Teamrennen"], [siege, siege === 1 ? "Sieg" : "Siege"]] : []), ...(gegruendet ? [[gegruendet, "Gegründet", "fa-t-datum"]] : [])];
-    main.innerHTML = `${held(window.LigaKarte.banner(null), "Team", `<div class="fa-identitaet ${farbe(t.farbe)}">${t.logo ? logo(t, "fa-t-logo-gross") : `<span class="fa-t-kz fa-t-gross">${esc(t.kuerzel)}</span>`}<div><h1>${esc(t.name)}</h1></div></div>`, `<div class="fa-zahlen fa-l-zahlen">${zahlen.map(([w, txt, kl]) => `<div${kl ? ` class="${kl}"` : ""}><b>${esc(w)}</b><span>${txt}</span></div>`).join("")}</div><div class="fa-t-aktion" id="fa-t-beitritt"><a class="hbtn" href="/fahrerbereich#team">Beitritt anfragen</a><span class="fa-l-satz">Im Fahrerbereich, mit deinem Discord-Login. Der Teamchef entscheidet.</span></div>`, `fa-t-held fa-t-detail ${farbe(t.farbe)}`)}
+    const podien = tr.filter((r) => !r.dsq && r.platz && r.platz <= 3).length;
+    const zahlen = [[t.mitglieder.length, "Fahrer"], ...(tr.length ? [[tr.length, "Teamrennen"], [siege, siege === 1 ? "Sieg" : "Siege", "sieg"], [podien, podien === 1 ? "Podium" : "Podien"]] : [])];
+    // Wie im Fahrerprofil: Kürzel über dem Namen, Teamchef und Gründung darunter, Zahlen in einer Leiste
+    const chef = t.mitglieder.find((m) => m.chef);
+    const meta = [chef ? `<span>Teamchef ${chef.pid ? `<a class="fa-team-link" href="/fahrer?id=${encodeURIComponent(chef.pid)}">${esc(chef.name)}</a>` : esc(chef.name)}</span>` : "", gegruendet ? `<span>Gegründet ${esc(gegruendet)}</span>` : ""].filter(Boolean).join('<span aria-hidden="true">·</span>');
+    const ident = `<div class="fa-identitaet fa-ident-profil ${farbe(t.farbe)}">${t.logo ? logo(t, "fa-t-logo-gross") : `<span class="fa-avatar fa-avatar-leer" aria-hidden="true">${esc(t.kuerzel)}</span>`}
+      <div class="fa-ident-text"><div class="fa-ident-oben"><span class="fa-t-marke">${esc(t.kuerzel)}</span></div><h1>${esc(t.name)}</h1>${meta ? `<div class="fa-meta">${meta}</div>` : ""}</div></div>`;
+    main.innerHTML = `${held(window.LigaKarte.banner(null), "Team", ident, `${bilanz(zahlen)}<div class="fa-t-aktion" id="fa-t-beitritt"><a class="hbtn" href="/fahrerbereich#team">Beitritt anfragen</a><span class="fa-l-satz">Im Fahrerbereich, mit deinem Discord-Login. Der Teamchef entscheidet.</span></div>`, `fa-t-held fa-t-detail ${farbe(t.farbe)}`)}
       <section class="sheet fa-t-sheet"><div class="wrap">
         <div class="doc-head fa-t-kopfzeile"><h2 class="wide">Fahrer</h2><div class="doc-meta lbl">${t.mitglieder.length} im Team</div></div>
         <ul class="fa-t-mitglieder ${farbe(t.farbe)}">${t.mitglieder.map(mitgliedKachel).join("")}</ul>
