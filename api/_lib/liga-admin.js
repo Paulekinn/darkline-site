@@ -244,7 +244,12 @@ async function protokollText(b, kat) {
     "community-absagen": () => `Community-Rennen abgesagt: ${b.titel || b.id}`,
     "community-ergebnis-loeschen": () => `Ergebnis eines Community-Rennens gelöscht: ${b.titel || b.id}`,
     "community-banner-weg": () => `Banner eines Community-Rennens entfernt: ${b.titel || b.id}`,
-    "fahrzeug-entscheiden": () => `Fahrzeugwechsel ${b.ja === true ? "bestätigt" : "abgelehnt"} in ${serie(b.serie)}`,
+    "fahrzeug-entscheiden": () => {
+      const p = b.protokoll || {};
+      const wer = p.name || b.discordId || "";
+      const wechsel = p.von || p.nach ? `${p.von || "?"} → ${p.nach || "?"}` : "";
+      return `Fahrzeugwechsel ${b.ja === true ? "bestätigt" : "abgelehnt"} in ${serie(b.serie)}${wer ? `: ${wer}` : ""}${wechsel ? `, ${wechsel}` : ""}`;
+    },
     "fahrzeug-setzen": () => `Fahrzeug gesetzt in ${serie(b.serie)}: ${b.modell}`,
     "fahrzeug-streichen": () => `Ergebnis wegen Fahrzeug gestrichen in ${serie(b.serie)}`,
     "sichtung-uebernehmen": () => `Klassen aus der Sichtung übernommen: ${serie(b.serie)}`,
@@ -572,6 +577,8 @@ const aktionen = {
     const grund = String(b.grund || "").trim().slice(0, 300);
     await F.entscheiden(serie, discordId, ja);
     const nach = vorher && vorher.antrag ? vorher.antrag.nach : "";
+    // Für das Änderungsprotokoll: wer, von welchem auf welches Fahrzeug. Vom Server gelesen, nicht vom Browser übernommen.
+    b.protokoll = { name: (vorher && vorher.name) || "", von: (vorher && vorher.modell) || "", nach };
     await Dc.nachricht(discordId, ja ? `✅ Dein Fahrzeugwechsel in **${serie.name}** ist bestätigt: Ab dem nächsten Rennen fährst du den **${nach}**.` : `❌ Dein Fahrzeugwechsel in **${serie.name}** auf den ${nach} wurde abgelehnt. Du fährst weiter den **${vorher ? vorher.modell : ""}**.${grund ? `\nGrund: ${grund}` : ""}`);
     return {};
   },
