@@ -194,3 +194,32 @@
   .liga-tabelle .liga-fahrer{font-size:.84rem}
   #liga-tabelle-bereich:not(.alle-spalten) .liga-tabelle td.liga-punkte,#liga-tabelle-bereich:not(.alle-spalten) .liga-tabelle th.liga-punkte{min-width:0;padding-inline:10px}
 }
+
+/* Fahrerkarte: runde Karte ohne schräge Ecken, feiner Rahmen und Lichtkante in der Rangfarbe,
+   runde Balken, Abschnitte durch feine Linien getrennt, Abzeichen als weiche Plaketten */
+.liga-fk{clip-path:none;border-top:0;padding:18px 18px 18px;gap:14px;
+  background:radial-gradient(120% 70% at 100% 0,color-mix(in srgb,var(--rang) 22%,transparent),transparent 60%),linear-gradient(180deg,color-mix(in srgb,var(--paper) 88%,#fff 2%),color-mix(in srgb,var(--paper) 92%,#000));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rang) 34%,rgba(255,255,255,.06)),inset 0 2px 0 color-mix(in srgb,var(--rang) 80%,transparent),0 18px 40px rgba(0,0,0,.35)}
+.liga-fk-bild{height:170px;opacity:.26}
+.liga-fk-kopf{align-items:center}
+.liga-fk-rating{gap:5px}
+.liga-fk-rating b{font-size:3.4rem;text-shadow:0 0 28px color-mix(in srgb,var(--rang) 40%,transparent)}
+.liga-fk-rating span{color:#aab3b0}
+.liga-fk-klasse{padding:5px 10px;border-radius:999px;font-size:.7rem;letter-spacing:.02em}
+.liga-fk-fahrer{gap:12px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)}
+.liga-fk-avatar{clip-path:none;border-radius:10px}
+.liga-fk-name strong{font-size:1.25rem}
+.liga-fk-name small{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.74rem;color:#9aa3a0}
+.liga-fk-werte{gap:8px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07);font-family:var(--f-wide);font-size:.78rem}
+.liga-fk-werte>div{grid-template-columns:84px minmax(0,1fr) 26px;gap:10px}
+.liga-fk-werte>div>span:first-child{color:#aab3b0;font-weight:500}
+.liga-fk-werte b{font-weight:800;color:var(--ink)}
+.liga-fk-balken{height:7px;border-radius:999px;background:rgba(255,255,255,.07);transform:none;overflow:hidden}
+.liga-fk-balken i{border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--w) 70%,transparent),var(--w));box-shadow:0 0 10px color-mix(in srgb,var(--w) 45%,transparent)}
+.liga-fk-form-zeile{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:14px;border-top:1px solid rgba(255,255,255,.07)}
+.liga-fk-unter{font:500 .74rem/1.2 var(--f-wide);color:#aab3b0;white-space:nowrap}
+.liga-fk-form{gap:4px}
+.liga-fk-form i{min-width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,.07);font:800 .72rem/1 var(--f-wide)}
+.liga-fk-form i.leer{outline:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);background:transparent}
+.liga-fk-abzeichen{gap:6px}
+.liga-fk-abzeichen span{padding:4px 9px;border:0;border-radius:999px;background:color-mix(in srgb,var(--a) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 40%,transparent);font-size:.7rem;font-weight:600}

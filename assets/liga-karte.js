@@ -52,7 +52,7 @@
       <div class="liga-fk-kopf"><div class="liga-fk-rating" title="${c.rating !== null ? "Gesamtwert aus Speed, Sauberkeit, Racecraft und Konstanz" : "Das Darkline Rating erscheint ab 3 gefahrenen Rennen"}"><b>${c.rating === null ? "–" : c.rating}</b><span>${esc(hinweis)}</span></div><span class="liga-fk-ecke"><span class="liga-fk-klasse" title="iRating-Klasse in dieser Wertung">${esc(d.klasse)}</span>${d.hilfe ? `<a class="liga-fk-hilfe" href="${HILFE}" title="Was bedeutet die Fahrerkarte?" aria-label="Erklärung der Fahrerkarte">?</a>` : ""}</span></div>
       <div class="liga-fk-fahrer">${avatar}<div class="liga-fk-name"><strong>${p.nummer ? `<span class="liga-fk-nummer">#${esc(p.nummer)}</span> ` : ""}${esc(d.name)}</strong><small>${flagge(p.land)}${esc(d.serieName)} · P${d.pos}${d.serieTyp === "event" ? "" : ` · ${d.punkte} Punkte`}</small></div></div>
       ${werte(c)}
-      <div class="liga-fk-form" aria-label="Ergebnisse der letzten Rennen">${d.rennen.slice(-6).map(formKasten).join("")}</div>
+      <div class="liga-fk-form-zeile"><span class="liga-fk-unter">Letzte Rennen</span><div class="liga-fk-form" aria-label="Ergebnisse der letzten Rennen">${d.rennen.slice(-6).map(formKasten).join("")}</div></div>
       ${c.abzeichen.length ? `<div class="liga-fk-abzeichen">${c.abzeichen.map((a) => `<span class="a-${esc(a.art)}"${ABZEICHEN_INFO[a.art] ? ` title="${esc(ABZEICHEN_INFO[a.art])}"` : ""}>${esc(a.text)}</span>`).join("")}</div>` : ""}`;
   }
 
