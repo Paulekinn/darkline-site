@@ -1177,6 +1177,10 @@
     const ansichtKnoepfe = [...document.querySelectorAll("[data-ansicht]")];
     // Ein einzelnes Event hat keine Saison, dort zählt nur das Rennergebnis.
     let ansicht = (d.rennenGesamt === 1 || d.istEvent) && rennenMitErgebnis.length ? String(rennenMitErgebnis[0].nr) : "saison";
+    // Link aus dem Fahrerprofil: ?rennen=<nr> öffnet gleich das Ergebnis dieses Rennens, ?fahrer=<kennung> hebt die Zeile hervor
+    const linkRennen = verweis.get("rennen");
+    const linkFahrer = verweis.get("fahrer");
+    if (linkRennen && rennenMitErgebnis.some((x) => String(x.nr) === linkRennen)) ansicht = linkRennen;
     let aktiv = (alleReiter.find((k) => k.fahrer.length) || alleReiter[0]).id;
     const zeichne = () => {
       const k = alleReiter.find((x) => x.id === aktiv);
@@ -1189,6 +1193,9 @@
       const hinweis = r ? (r.vorlaeufig ? vorlaeufigHinweis("Strafen der Rennleitung können dieses Ergebnis noch ändern.") : "") : offeneRunden ? vorlaeufigHinweis(`${offeneRunden} noch nicht endgültig. Strafen der Rennleitung können die Wertung noch ändern.`) : "";
       $("liga-tabelle").innerHTML = r ? `${hinweis}<p class="liga-renninfo"><b>R${r.nr}</b>${esc([r.strecke, r.variante, datum(r.start)].filter(Boolean).join(" · "))}</p>${rennTabelle(k, r, d)}` : `${hinweis}${tabelle(k, d)}`;
       $("liga-legende").style.display = r ? "none" : "";
+      if (linkFahrer) document.querySelectorAll("#liga-tabelle a.liga-fahrerlink").forEach((a) => {
+        if (new URL(a.href, location.href).searchParams.get("id") === linkFahrer) a.closest("tr").classList.add("liga-ich");
+      });
     };
     const waehle = (id) => { aktiv = id; zeichne(); };
     reiter.forEach((b) => b.addEventListener("click", () => waehle(b.dataset.k)));
@@ -1199,11 +1206,13 @@
       $("liga-tabelle-bereich").scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
     }));
     zeichne();
+    if (linkRennen || linkFahrer) $("liga-tabelle-bereich").scrollIntoView();
     fahrerDialog(besetzt, regeln, d);
   }
 
   const lade = (pfad) => fetch(pfad, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const kennung = new URLSearchParams(location.search).get("serie");
+  const verweis = new URLSearchParams(location.search);
+  const kennung = verweis.get("serie");
   Promise.all([lade(`api/liga?r=oeffentlich${kennung ? `&serie=${encodeURIComponent(kennung)}` : ""}`), lade("api/liga?r=fahrer")]).then(([daten, fahrer]) => {
     fahrerStand = fahrer;
     // Wer noch nicht eingeloggt ist, bekommt auf der Übersicht den Link zur Vorschau des Fahrerbereichs.

@@ -33,12 +33,17 @@
   const tagsVon = (r) => (r.pole ? '<span class="liga-tag pp" title="Pole-Position" tabindex="0">PP</span>' : "") + (r.schnellsteRunde ? '<span class="liga-tag sr" title="Schnellste Runde" tabindex="0">SR</span>' : "") + (r.zeitstrafe ? `<span class="liga-tag minus" title="Zeitstrafe">+${r.zeitstrafe}s</span>` : "") + (r.strafe ? `<span class="liga-tag minus" title="Strafpunkte">−${r.strafe}</span>` : "");
   const wertung = (r) => (r.status === "OK" ? `<b>${r.event ? `P${r.platz}` : r.punkte}</b>` : `<b><span class="liga-tag aus">${esc(r.status)}</span></b>`);
 
+  // Ein Klick auf das Rennen öffnet sein Ergebnis auf der Serienseite, die Zeile dieses Fahrers hervorgehoben
+  let profilPid = "";
+  const rennLink = (r) => `/liga?serie=${encodeURIComponent(r.serie)}${r.nr ? `&rennen=${encodeURIComponent(r.nr)}` : ""}${profilPid ? `&fahrer=${encodeURIComponent(profilPid)}` : ""}`;
+  const rennName = (r) => `<a class="fa-rennlink" href="${esc(rennLink(r))}" title="Ergebnis dieses Rennens ansehen">${esc(r.strecke || `Rennen ${r.nr}`)}</a>`;
+
   // Handy: eine kompakte Zeile je Rennen statt der breiten Tabelle
   function zeileHandy(r) {
     const ok = r.status === "OK";
     const tags = tagsVon(r);
     return `<li class="fa-erg${r.gestrichen ? " gestrichen" : ""}"><span class="liga-pos ${ok ? podium(r.platz) : ""}"><b>${ok ? r.platz : "–"}</b></span>
-      <div class="fa-erg-text"><b>${esc(r.strecke || `Rennen ${r.nr}`)}</b><small>${esc(datum(r.start))} · <a class="fa-serie s-${esc(r.serieFarbe)}" href="/liga?serie=${encodeURIComponent(r.serie)}">${esc(r.serieName)}</a>${r.klasse ? ` · ${esc(r.klasse)}` : ""}</small></div>
+      <div class="fa-erg-text"><b>${rennName(r)}</b><small>${esc(datum(r.start))} · <a class="fa-serie s-${esc(r.serieFarbe)}" href="/liga?serie=${encodeURIComponent(r.serie)}">${esc(r.serieName)}</a>${r.klasse ? ` · ${esc(r.klasse)}` : ""}</small></div>
       <div class="fa-erg-punkte liga-rennen${r.gestrichen ? " gestrichen" : ""}">${wertung(r)}${tags ? `<small>${tags}</small>` : ""}</div></li>`;
   }
 
@@ -47,7 +52,7 @@
     const tags = (r.pole ? '<span class="liga-tag pp" title="Pole-Position" tabindex="0">PP</span>' : "") + (r.schnellsteRunde ? '<span class="liga-tag sr" title="Schnellste Runde" tabindex="0">SR</span>' : "") + (r.zeitstrafe ? `<span class="liga-tag minus">+${r.zeitstrafe}s</span>` : "") + (r.strafe ? `<span class="liga-tag minus">−${r.strafe}</span>` : "");
     // Wie die Ligatabellen: Podium leicht golden hinterlegt, Punkte in der hellen Spalte, Nebenangaben leiser
     return `<tr${ok && r.platz <= 3 ? ' class="liga-top"' : ""}>
-      <td><span class="liga-fahrer"><span class="liga-pos ${ok ? podium(r.platz) : ""}"><b>${ok ? r.platz : "–"}</b></span>${esc(r.strecke || `Rennen ${r.nr}`)}</span></td>
+      <td><span class="liga-fahrer"><span class="liga-pos ${ok ? podium(r.platz) : ""}"><b>${ok ? r.platz : "–"}</b></span>${rennName(r)}</span></td>
       <td class="liga-neben">${esc(datum(r.start))}</td>
       <td><a class="fa-serie s-${esc(r.serieFarbe)}" href="/liga?serie=${encodeURIComponent(r.serie)}">${esc(r.serieName)}</a></td>
       <td class="liga-neben">${esc(r.klasse)}</td>
@@ -117,6 +122,7 @@
   }
 
   function zeige(d) {
+    profilPid = d.pid || "";
     const p = d.profil || {};
     d.karten = kartenOrdnen(d.karten || []);
     const haupt = d.karten[0];

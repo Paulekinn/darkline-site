@@ -138,6 +138,15 @@
 .liga-tabelle tbody tr.liga-top td{background:color-mix(in srgb,var(--monitor) 95%,var(--liga-gold))}
 .liga-tabelle tbody tr.liga-top:hover td{background:color-mix(in srgb,var(--monitor) 90%,var(--liga-gold))}
 .liga-tabelle tbody tr.liga-top-ende td{border-bottom:1px solid rgba(255,255,255,.16)}
+/* Fahrerprofil: Rennen verlinkt zum Ergebnis */
+.fa-rennlink{color:inherit;text-decoration:none;border-bottom:1px dotted rgba(255,255,255,.25)}
+.fa-rennlink:hover{color:var(--liga-gold);border-bottom-color:var(--liga-gold)}
+.fa-rennlink:focus-visible{outline:2px solid var(--liga-gold);outline-offset:2px}
+/* Beim Sprung zur Tabelle bleibt die Rennauswahl unter der festen Kopfleiste sichtbar */
+#liga-tabelle-bereich{scroll-margin-top:125px}
+/* Zeile des Fahrers, von dessen Profil man kommt (?fahrer=…) */
+.liga-tabelle tbody tr.liga-ich td,.liga-tabelle tbody tr.liga-ich:hover td{background:color-mix(in srgb,var(--monitor) 82%,#62bdff)}
+.liga-tabelle tbody tr.liga-ich td:first-child{box-shadow:inset 3px 0 0 #62bdff}
 /* Klassenfarbe als schmaler Streifen links an der Zeile */
 .liga-tabelle.mit-klasse tbody td:first-child{box-shadow:inset 3px 0 0 var(--k)}
 /* Einzelrennen: Sieger golden, Ausfall rot */
