@@ -813,13 +813,13 @@ a.liga-stream:hover em{color:#ff5a61}
 .liga-sp-by{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font:500 .66rem/1.2 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:#aeb6b3}
 .liga-sp-by span{white-space:nowrap}
 .liga-sp-logo{display:inline-flex;align-items:center;color:var(--ink);text-decoration:none}
-.liga-sp-logo img{display:block;height:22px;width:auto;max-width:160px;object-fit:contain}
+.liga-sp-logo img{display:block;height:26px;width:auto;max-width:180px;object-fit:contain}
 .liga-sp-logo b{font:900 .95rem/1 var(--f-wide);font-variation-settings:"wdth" 112;text-transform:uppercase;letter-spacing:.02em}
 a.liga-sp-logo:hover{opacity:.8}
 .liga-sp-by.kopf{width:max-content;max-width:100%;margin-top:6px;padding:10px 14px;border:1px solid rgba(255,255,255,.1);border-left:3px solid var(--red,#d3121b);background:rgba(7,9,10,.55)}
-.liga-sp-by.kopf img{height:28px;max-width:200px}
+.liga-sp-by.kopf img{height:36px;max-width:220px}
 .liga-sp-by.serie{margin:-4px 0 4px}
-.liga-sp-by.serie img{height:26px}
+.liga-sp-by.serie img{height:36px;max-width:220px}
 .liga-poster .liga-sp-by{margin:-2px 0 10px}
 .liga-sp-by.rennen{flex-basis:100%;margin-top:2px}
 .liga-sp-by.klasse{margin:12px 0 2px}
