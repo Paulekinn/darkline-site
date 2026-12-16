@@ -142,13 +142,15 @@
         <div class="wrap">
           <div class="fa-held-text">
             <div class="lbl liga-kicker">Fahrerprofil</div>
-            <div class="fa-identitaet">
+            <div class="fa-identitaet fa-ident-profil">
               ${p.bild ? `<img class="fa-avatar" src="${esc(K.avatarVon(d.pid, p.bild))}" alt="" width="120" height="120">` : `<span class="fa-avatar fa-avatar-leer s-${esc((d.team && d.team.farbe) || "rot")}" aria-hidden="true">${esc(initialen(d.name))}</span>`}
-              <div class="fa-name">${p.nummer ? `<span class="fa-nummer">#${esc(p.nummer)}</span>` : ""}<h1>${esc(d.name)}</h1></div>
+              <div class="fa-ident-text">
+                ${p.nummer || d.karten.length ? `<div class="fa-ident-oben">${p.nummer ? `<span class="fa-nummer"><small>#</small>${esc(p.nummer)}</span>` : ""}${seasonChips(d.karten)}</div>` : ""}
+                <h1>${esc(d.name)}</h1>
+                ${meta ? `<div class="fa-meta">${meta}</div>` : ""}
+              </div>
             </div>
-            ${meta ? `<div class="fa-meta">${meta}</div>` : ""}
-            ${seasonChips(d.karten)}
-            <div class="fa-zahlen">${zahlen.map(([w, t]) => `<div><b>${w}</b><span>${t}</span></div>`).join("")}</div>
+            <dl class="fa-bilanz">${zahlen.map(([w, t], i) => `<div class="${!w ? "null" : i === 1 ? "sieg" : ""}"><dt>${t}</dt><dd>${w}</dd></div>`).join("")}</dl>
             ${p.kanal ? `<a class="hbtn ghost fa-kanal" href="${esc(p.kanal)}" target="_blank" rel="noopener noreferrer">${kanalName(p.kanal)} ansehen ↗</a>` : ""}
           </div>
           ${haupt ? karteHtml(haupt, p) : ""}
