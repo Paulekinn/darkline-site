@@ -216,3 +216,17 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 /* Rennen ohne Gaststarter */
 .a-warn-text{color:var(--a-gelb)!important}
 .a-check-gast{margin-top:6px}
+
+/* Tabellen wie auf der Ligaseite: runder Rahmen, ruhiger Kopf, Zebra-Streifen, feine Linien, Zahlen mit gleich breiten Ziffern */
+.a-scroll{border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.a-scroll table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+.a-scroll th{padding:10px 12px;color:var(--a-leise);border-bottom:1px solid var(--a-linie);vertical-align:bottom}
+.a-scroll td{padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.045)}
+.a-scroll tbody tr:nth-child(even) td{background:rgba(255,255,255,.022)}
+.a-scroll tbody tr:hover td{background:rgba(255,255,255,.05)}
+.a-scroll tbody tr:last-child td{border-bottom:0}
+/* Bearbeitbarer Strafenkatalog bleibt eng, damit die Felder Platz haben */
+.a-katalog td{padding:4px 6px}
+/* Report-Umfeld: Markierung von Melder und Gemeldetem bleibt über den Zebra-Streifen */
+.a-scroll.a-kontext tbody tr.a-rolle-gemeldet td,.a-kontext .a-scroll tbody tr.a-rolle-gemeldet td{background:rgba(255,74,84,.1)}
+.a-scroll.a-kontext tbody tr.a-rolle-melder td,.a-kontext .a-scroll tbody tr.a-rolle-melder td{background:rgba(255,255,255,.06)}
