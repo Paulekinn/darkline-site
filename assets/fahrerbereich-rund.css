@@ -135,3 +135,8 @@
 .fb-gast-link{display:block;margin-top:6px;font-size:.68rem;color:var(--liga-blau,#62bdff)}
 .fb-gast-zu{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;background:color-mix(in srgb,#ff7a80 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#ff7a80 45%,transparent);color:#ff7a80;font:600 .78rem/1.1 var(--f-wide)}
 .fb-gast-chip.zu{background:color-mix(in srgb,#ff7a80 12%,transparent);color:#ff7a80}
+/* Gastanfrage neben der Season-Anmeldung: gleich hoch wie der rote Knopf, der Hinweis steht darunter über die ganze Zeile */
+.fb-aktion .fb-gast{display:contents}
+.fb-aktion .fb-gast small{flex-basis:100%;margin-top:-2px;font:500 .76rem/1.4 var(--f-wide);color:#9aa3a0}
+.fb-aktion .fb-knopf.fb-gast-knopf{align-self:stretch;display:inline-flex;align-items:center;justify-content:center;padding:15px 24px;font-size:.92rem;font-weight:800}
+@media (max-width:600px){.fb-aktion .fb-knopf.fb-gast-knopf{width:100%}}
