@@ -123,3 +123,53 @@
 .liga-gast-hinweis a{color:#62bdff;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .liga-gast-hinweis a:hover{color:#fff}
 .liga-gast-hinweis small{flex-basis:100%;font-size:.7rem;opacity:.75}
+
+/* Tabellen: Namen in der normalen Schrift, Zahlen bleiben Mono mit gleich breiten Ziffern */
+.liga-tabelle .liga-fahrer{font-family:var(--f-wide);font-weight:600;font-size:.92rem;letter-spacing:0}
+.liga-tabelle .liga-fahrerlink{border-bottom-color:rgba(255,255,255,.18)}
+.liga-tabelle .liga-tab-nr{min-width:2.4em;color:#7d8784}
+.liga-tabelle .liga-pos{border-radius:6px;transform:none;width:28px}
+.liga-tabelle .liga-pos b{transform:none}
+
+/* Gesamtwertung: ruhigere Zeilen, Ergebnis-Kacheln je Rennen, Punkte-Spalte hervorgehoben */
+.liga-gesamt td{padding-block:8px;border-bottom-color:rgba(255,255,255,.045)}
+.liga-gesamt tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--monitor) 96%,#fff)}
+.liga-gesamt tbody tr:hover td{background:color-mix(in srgb,var(--monitor) 91%,#fff)}
+.liga-gesamt tbody tr.liga-top td{background:color-mix(in srgb,var(--monitor) 95%,var(--liga-gold))}
+.liga-gesamt tbody tr.liga-top:hover td{background:color-mix(in srgb,var(--monitor) 90%,var(--liga-gold))}
+.liga-gesamt tbody tr.liga-top-ende td{border-bottom:1px solid rgba(255,255,255,.16)}
+/* Klassenfarbe als schmaler Streifen links an der Zeile */
+.liga-gesamt.mit-klasse tbody td:first-child{box-shadow:inset 3px 0 0 var(--k)}
+.liga-gesamt th.liga-rkopf{text-align:center;min-width:58px}
+.liga-gesamt th.liga-rkopf small{font-family:var(--f-wide)}
+.liga-gesamt td.liga-rennen,.liga-gesamt td.liga-leerzelle.nur-breit{text-align:center;padding-inline:5px}
+/* Kachel je Rennen */
+.liga-rz{position:relative;display:inline-grid;justify-items:center;align-content:center;gap:1px;min-width:50px;min-height:38px;padding:4px 7px;border-radius:8px;background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);vertical-align:middle}
+.liga-gesamt .liga-rennen .liga-rz b{display:block;margin:0;font-size:.95rem;font-weight:700;line-height:1.1;color:var(--ink)}
+.liga-gesamt .liga-rennen .liga-rz small{display:flex;justify-content:center;gap:4px;margin:0;font-size:.6rem;line-height:1.2;color:#8a9491}
+.liga-rz.p1{background:color-mix(in srgb,var(--liga-gold) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--liga-gold) 55%,transparent)}
+.liga-rz.p2{background:color-mix(in srgb,var(--liga-silber) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--liga-silber) 45%,transparent)}
+.liga-rz.p3{background:color-mix(in srgb,var(--liga-bronze) 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--liga-bronze) 50%,transparent)}
+.liga-gesamt .liga-rennen .liga-rz.p1 b{color:var(--liga-gold)}
+.liga-gesamt .liga-rennen .liga-rz.p2 b{color:var(--liga-silber)}
+.liga-gesamt .liga-rennen .liga-rz.p3 b{color:var(--liga-bronze)}
+.liga-rz.aus{background:color-mix(in srgb,var(--liga-rot) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--liga-rot) 35%,transparent)}
+.liga-gesamt .liga-rennen .liga-rz.aus b{font-size:.68rem;letter-spacing:.04em;color:var(--liga-rot)}
+.liga-rz.leer{min-height:0;background:none;box-shadow:none;color:#4a5250;font-size:1.1rem}
+.liga-rz-strafe{position:absolute;top:-6px;right:-6px;padding:1px 4px;border-radius:5px;background:var(--liga-rot);color:#fff;font:700 .56rem/1.2 var(--f-mono);font-style:normal}
+.liga-gesamt .liga-rennen.gestrichen .liga-rz{opacity:.45;background:none;box-shadow:none;outline:1px dashed rgba(255,255,255,.25);outline-offset:-1px}
+.liga-gesamt .liga-rennen.gestrichen .liga-rz b{text-decoration:line-through}
+/* Nebenspalten leiser */
+.liga-gesamt td.liga-neben{color:#8a9491;font-size:.8rem}
+.liga-gesamt td.liga-neben.liga-strafe{color:var(--liga-rot)}
+.liga-gesamt td.liga-leerzelle.liga-neben{color:#4a5250}
+/* Punkte: eigene, leicht helle Spalte mit Abstand zur Spitze */
+.liga-gesamt th:last-child{color:var(--ink)}
+.liga-gesamt td.liga-punkte,.liga-gesamt th:last-child{background:rgba(255,255,255,.035)!important;min-width:76px;padding-inline:16px}
+.liga-gesamt td.liga-punkte b{font-size:1.15rem;line-height:1.1}
+.liga-abstand{display:block;margin-top:1px;font:500 .66rem/1.2 var(--f-mono);color:#7d8784}
+.liga-abstand.spitze{font-family:var(--f-wide);color:var(--liga-gold)}
+@media (max-width:640px){
+  .liga-tabelle .liga-fahrer{font-size:.84rem}
+  #liga-tabelle-bereich:not(.alle-spalten) .liga-gesamt td.liga-punkte,#liga-tabelle-bereich:not(.alle-spalten) .liga-gesamt th:last-child{min-width:0;padding-inline:10px}
+}

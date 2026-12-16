@@ -371,12 +371,15 @@
 
   /* ---------- Tabelle ---------- */
   function zelle(r) {
-    if (!r) return '<td class="zahl liga-leerzelle nur-breit">–</td>';
-    const strafe = (r.zeitstrafe ? `<span class="liga-tag minus">+${r.zeitstrafe}s</span>` : "") + (r.strafe ? `<span class="liga-tag minus">−${r.strafe}</span>` : "");
+    // Jedes Ergebnis als kleine Kachel: Punkte groß, Platz klein, Strafen als Abzeichen in der Ecke
+    if (!r) return '<td class="zahl liga-leerzelle nur-breit"><span class="liga-rz leer" title="Nicht gestartet">·</span></td>';
+    const strafeText = [r.zeitstrafe ? `+${r.zeitstrafe}s` : "", r.strafe ? `−${r.strafe}` : ""].filter(Boolean).join(" ");
+    const strafe = strafeText ? `<i class="liga-rz-strafe" title="Strafe der Rennleitung">${strafeText}</i>` : "";
     const gestrichen = r.gestrichen ? " gestrichen" : "";
-    if (r.status !== "OK") return `<td class="zahl liga-rennen nur-breit${gestrichen}"><b><span class="liga-tag aus">${esc(r.status)}</span></b><small>${strafe}</small></td>`;
+    const titel = r.gestrichen ? ' title="Streichergebnis"' : "";
+    if (r.status !== "OK") return `<td class="zahl liga-rennen nur-breit${gestrichen}"><span class="liga-rz aus"${titel}><b>${esc(r.status)}</b>${strafe}</span></td>`;
     const tags = (r.pole ? '<span class="liga-tag pp" title="Pole-Position" tabindex="0">PP</span>' : "") + (r.schnellsteRunde ? '<span class="liga-tag sr" title="Schnellste Runde" tabindex="0">SR</span>' : "");
-    return `<td class="zahl liga-rennen nur-breit ${podium(r.platz)}${gestrichen}"><b>${r.punkte}</b><small>P${r.platz}${tags}${strafe}</small></td>`;
+    return `<td class="zahl liga-rennen nur-breit ${podium(r.platz)}${gestrichen}"><span class="liga-rz ${podium(r.platz)}"${titel}><b>${r.punkte}</b><small>P${r.platz}${tags}</small>${strafe}</span></td>`;
   }
 
   // Öffentliche Zusatzangaben je anonymer Kennung
@@ -504,18 +507,25 @@
 
   function tabelle(k, d) {
     if (!k.fahrer.length) return `<div class="liga-scroll ${farbe(k)}"><p class="liga-hinweis">In dieser Klasse ist noch niemand gewertet.</p></div>`;
-    const maximal = Math.max(1, ...k.fahrer.map((f) => f.punkte));
-    const kopfzeile = d.rennen.map((r) => `<th class="zahl nur-breit" title="${esc([r.strecke, r.variante].filter(Boolean).join(" · "))}">R${r.nr}<small>${esc(datum(r.start))}</small></th>`).join("");
-    const zeilen = k.fahrer.map((f) => `<tr>
+    const spitze = Math.max(0, ...k.fahrer.map((f) => f.punkte));
+    // Strafspalte nur, wenn in dieser Wertung überhaupt jemand Strafpunkte hat
+    const mitStrafe = k.fahrer.some((f) => f.strafpunkte);
+    const kopfzeile = d.rennen.map((r) => `<th class="zahl nur-breit liga-rkopf" title="${esc([r.strecke, r.variante].filter(Boolean).join(" · "))}">R${r.nr}<small>${esc(datum(r.start))}</small></th>`).join("");
+    const abstand = (f) => (f.punkte === spitze ? '<small class="liga-abstand spitze">Spitze</small>' : `<small class="liga-abstand">−${spitze - f.punkte}</small>`);
+    const zeilen = k.fahrer.map((f) => {
+      const gruppe = k.gesamt ? d.klassen.find((x) => x.id === f.klasse.id) : null;
+      const klassen = [gruppe ? farbe(gruppe) : "", f.pos <= 3 ? "liga-top" : "", f.pos === 3 ? "liga-top-ende" : ""].filter(Boolean).join(" ");
+      return `<tr${klassen ? ` class="${klassen}"` : ""}>
       <td><span class="liga-fahrer"><span class="liga-pos ${podium(f.pos)}"><b>${f.pos}</b></span>${k.gesamt ? fahrerLink(f.klasse.id, f.klassenPos, f.name, f.pid) : f.karte ? fahrerLink(k.id, f.pos, f.name, f.pid) : esc(f.name)}</span></td>
       ${k.gesamt ? `<td>${klassenChip(f.klasse.id, k, d)}</td>` : ""}      ${f.rennen.map(zelle).join("")}
-      <td class="zahl nur-breit">${f.siege}</td>
-      <td class="zahl nur-breit">${f.incidentsProRunde === null ? "–" : f.incidentsProRunde.toLocaleString("de-DE", { minimumFractionDigits: 2 })}</td>
-      <td class="zahl nur-breit ${f.strafpunkte ? "liga-strafe" : "liga-leerzelle"}">${f.strafpunkte ? "−" + f.strafpunkte : "–"}</td>
-      <td class="zahl liga-punkte"><b>${f.punkte}</b><span class="liga-balken"><i style="width:${Math.max(0, Math.round((f.punkte / maximal) * 100))}%"></i></span></td>
-    </tr>`).join("");
-    return `<div class="liga-scroll ${farbe(k)}" tabindex="0" role="region" aria-label="Tabelle ${esc(k.name)}"><table class="liga-tabelle">
-      <thead><tr><th>Fahrer</th>${k.gesamt ? "<th>Klasse</th>" : ""}${kopfzeile}<th class="zahl nur-breit">Siege</th><th class="zahl nur-breit">Inc/Runde</th><th class="zahl nur-breit">Strafe</th><th class="zahl">Punkte</th></tr></thead>
+      <td class="zahl nur-breit liga-neben${f.siege ? "" : " liga-leerzelle"}">${f.siege || "·"}</td>
+      <td class="zahl nur-breit liga-neben">${f.incidentsProRunde === null ? "·" : f.incidentsProRunde.toLocaleString("de-DE", { minimumFractionDigits: 2 })}</td>
+      ${mitStrafe ? `<td class="zahl nur-breit liga-neben ${f.strafpunkte ? "liga-strafe" : "liga-leerzelle"}">${f.strafpunkte ? "−" + f.strafpunkte : "·"}</td>` : ""}
+      <td class="zahl liga-punkte"><b>${f.punkte}</b>${abstand(f)}</td>
+    </tr>`;
+    }).join("");
+    return `<div class="liga-scroll ${farbe(k)}" tabindex="0" role="region" aria-label="Tabelle ${esc(k.name)}"><table class="liga-tabelle liga-gesamt${k.gesamt ? " mit-klasse" : ""}">
+      <thead><tr><th>Fahrer</th>${k.gesamt ? "<th>Klasse</th>" : ""}${kopfzeile}<th class="zahl nur-breit">Siege</th><th class="zahl nur-breit">Inc/Runde</th>${mitStrafe ? '<th class="zahl nur-breit">Strafe</th>' : ""}<th class="zahl">Punkte</th></tr></thead>
       <tbody>${zeilen}</tbody>
     </table></div>`;
   }
