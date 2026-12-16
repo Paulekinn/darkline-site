@@ -144,6 +144,12 @@
 .liga-tabelle td.liga-sieger-zelle{font-family:var(--f-wide);font-weight:600;color:var(--liga-gold)}
 .liga-tabelle .liga-punkte b.liga-aus{font-size:.78rem;letter-spacing:.04em;color:color-mix(in srgb,var(--liga-rot) 80%,#fff)}
 .liga-tabelle .liga-punkte .liga-abstand{display:flex;justify-content:flex-end;gap:4px}
+/* Platz als Text in der Punkte-Spalte (Fahrerprofil, Teamseite): Podium farbig */
+.liga-tabelle td.liga-punkte b.p1{color:var(--liga-gold)}
+.liga-tabelle td.liga-punkte b.p2{color:var(--liga-silber)}
+.liga-tabelle td.liga-punkte b.p3{color:var(--liga-bronze)}
+/* Streichergebnis in der Punkte-Spalte */
+.liga-tabelle td.liga-punkte.gestrichen b,.liga-tabelle td.liga-punkte.gestrichen .liga-tag{color:#5c6563;text-decoration:line-through}
 .liga-gesamt th.liga-rkopf{text-align:center;min-width:58px}
 .liga-gesamt th.liga-rkopf small{font-family:var(--f-wide)}
 .liga-gesamt td.liga-rennen,.liga-gesamt td.liga-leerzelle.nur-breit{text-align:center;padding-inline:5px}

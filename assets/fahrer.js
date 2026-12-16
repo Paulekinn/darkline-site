@@ -45,27 +45,31 @@
   function zeileVerlauf(r) {
     const ok = r.status === "OK";
     const tags = (r.pole ? '<span class="liga-tag pp" title="Pole-Position" tabindex="0">PP</span>' : "") + (r.schnellsteRunde ? '<span class="liga-tag sr" title="Schnellste Runde" tabindex="0">SR</span>' : "") + (r.zeitstrafe ? `<span class="liga-tag minus">+${r.zeitstrafe}s</span>` : "") + (r.strafe ? `<span class="liga-tag minus">−${r.strafe}</span>` : "");
-    return `<tr>
+    // Wie die Ligatabellen: Podium leicht golden hinterlegt, Punkte in der hellen Spalte, Nebenangaben leiser
+    return `<tr${ok && r.platz <= 3 ? ' class="liga-top"' : ""}>
       <td><span class="liga-fahrer"><span class="liga-pos ${ok ? podium(r.platz) : ""}"><b>${ok ? r.platz : "–"}</b></span>${esc(r.strecke || `Rennen ${r.nr}`)}</span></td>
-      <td>${esc(datum(r.start))}</td>
+      <td class="liga-neben">${esc(datum(r.start))}</td>
       <td><a class="fa-serie s-${esc(r.serieFarbe)}" href="/liga?serie=${encodeURIComponent(r.serie)}">${esc(r.serieName)}</a></td>
-      <td>${esc(r.klasse)}</td>
-      <td class="zahl liga-rennen${r.gestrichen ? " gestrichen" : ""}">${ok ? `<b>${r.event ? `P${r.platz}` : r.punkte}</b>` : `<b><span class="liga-tag aus">${esc(r.status)}</span></b>`}${tags ? `<small>${tags}</small>` : ""}</td>
+      <td class="liga-neben">${esc(r.klasse)}</td>
+      <td class="zahl liga-punkte${r.gestrichen ? " gestrichen" : ""}">${ok ? `<b>${r.event ? `P${r.platz}` : r.punkte}</b>` : `<b class="liga-aus">${esc(r.status)}</b>`}${tags ? `<small class="liga-abstand">${tags}</small>` : ""}</td>
     </tr>`;
   }
 
   const ohneRennen = '<section class="sheet"><div class="wrap"><div class="liga-leer"><h3>Noch keine Rennen</h3><p>Dieser Fahrer ist registriert, aber noch kein gewertetes Rennen gefahren. Ergebnisse und Fahrerkarte erscheinen hier nach dem ersten Start.</p><a class="hbtn" href="/fahrer">Alle Fahrer</a></div></div></section>';
+
+  // Platz in Community-Rennen: Podium in Gold, Silber, Bronze, DSQ rot
+  const platzZelle = (r) => (r.dsq ? '<b class="liga-aus">DSQ</b>' : r.platz ? `<b class="${podium(r.platz)}">P${r.platz}</b>` : '<span class="liga-leerzelle">·</span>');
 
   // Community-Rennen: eigener Block, getrennt von Liga-Bilanz und Fahrerkarte
   function communityBlock(c) {
     if (!c || !c.starts) return "";
     const datum = (s) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(s));
     const zahlen = [[c.starts, c.starts === 1 ? "Start" : "Starts"], [c.siege, c.siege === 1 ? "Sieg" : "Siege"], [c.podien, c.podien === 1 ? "Podium" : "Podien"]];
-    const zeilen = c.rennen.map((r) => `<tr><td class="umbruch">${esc(r.titel)}${r.vorlaeufig ? ' <span class="liga-vorlaeufig">Vorläufig</span>' : ""}</td><td>${esc(datum(r.start))}</td><td class="umbruch">${esc(r.strecke)}</td><td class="umbruch">${esc(r.team || "–")}</td><td class="zahl">${r.dsq ? "DSQ" : r.platz ? `P${r.platz}` : "–"}</td></tr>`).join("");
+    const zeilen = c.rennen.map((r) => `<tr${!r.dsq && r.platz && r.platz <= 3 ? ' class="liga-top"' : ""}><td class="umbruch">${esc(r.titel)}${r.vorlaeufig ? ' <span class="liga-vorlaeufig">Vorläufig</span>' : ""}</td><td class="liga-neben">${esc(datum(r.start))}</td><td class="umbruch liga-neben">${esc(r.strecke)}</td><td class="umbruch${r.team ? "" : " liga-leerzelle"}">${r.team ? esc(r.team) : "·"}</td><td class="zahl liga-punkte">${platzZelle(r)}</td></tr>`).join("");
     return `<section class="sheet fa-p-sheet"><div class="wrap">
       ${kopfzeile("Community-Rennen", zahlen.map(([w, t]) => `${w} ${t}`).join(" · "), "<p>Eigene Rennen unserer Fahrer. Sie zählen nicht für die Seasons und die Fahrerkarte.</p>")}
       <div class="liga-abschnitt-inhalt"><div class="liga-scroll k-ges" tabindex="0" role="region" aria-label="Community-Rennen"><table class="liga-tabelle">
-        <thead><tr><th>Rennen</th><th>Datum</th><th>Strecke</th><th>Team</th><th class="zahl">Platz</th></tr></thead><tbody>${zeilen}</tbody>
+        <thead><tr><th>Rennen</th><th>Datum</th><th>Strecke</th><th>Team</th><th class="zahl liga-punkte">Platz</th></tr></thead><tbody>${zeilen}</tbody>
       </table></div></div>
     </div></section>`;
   }
@@ -152,7 +156,7 @@
         ${kopfzeile("Ergebnisse", `${b.starts} ${b.starts === 1 ? "Rennen" : "Rennen"}`)}
         ${formkurve(d.verlauf)}
         <div class="liga-abschnitt-inhalt"><div class="liga-scroll k-ges fa-erg-tabelle" tabindex="0" role="region" aria-label="Ergebnisse von ${esc(d.name)}"><table class="liga-tabelle">
-          <thead><tr><th>Rennen</th><th>Datum</th><th>Serie</th><th>Klasse</th><th class="zahl">Punkte</th></tr></thead>
+          <thead><tr><th>Rennen</th><th>Datum</th><th>Serie</th><th>Klasse</th><th class="zahl liga-punkte">Punkte</th></tr></thead>
           <tbody>${d.verlauf.map(zeileVerlauf).join("")}</tbody>
         </table></div>
         <ol class="fa-erg-liste" aria-label="Ergebnisse von ${esc(d.name)}">${d.verlauf.map(zeileHandy).join("")}</ol></div>

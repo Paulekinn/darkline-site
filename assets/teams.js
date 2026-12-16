@@ -52,9 +52,11 @@
     if (!l.length) return `<div class="doc-head fa-t-kopfzeile" style="margin-top:28px"><h2 class="wide">Teamrennen</h2></div>
       <div class="fa-t-leer"><b>Noch keine Teamrennen</b><span>Als Team zählen Community-Rennen, die ihr gemeinsam in einem Auto fahrt. Die Zahlen auf den Fahrerkacheln sind die Einzelrennen.</span></div>`;
     const datum = (s) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(s));
-    const zeilen = l.map((r) => `<tr><td class="umbruch">${esc(r.titel)}${r.vorlaeufig ? ' <span class="liga-vorlaeufig">Vorläufig</span>' : ""}</td><td>${esc(datum(r.start))}</td><td class="umbruch">${esc(r.fahrer.join(", "))}</td><td class="zahl">${r.dsq ? "DSQ" : r.platz ? `P${r.platz}` : "–"}</td></tr>`).join("");
+    // Wie die Ligatabellen: Podium leicht golden hinterlegt, Platz in der hellen Spalte in Gold, Silber, Bronze
+    const platz = (r) => (r.dsq ? '<b class="liga-aus">DSQ</b>' : r.platz ? `<b class="${r.platz <= 3 ? `p${r.platz}` : ""}">P${r.platz}</b>` : '<span class="liga-leerzelle">·</span>');
+    const zeilen = l.map((r) => `<tr${!r.dsq && r.platz && r.platz <= 3 ? ' class="liga-top"' : ""}><td class="umbruch">${esc(r.titel)}${r.vorlaeufig ? ' <span class="liga-vorlaeufig">Vorläufig</span>' : ""}</td><td class="liga-neben">${esc(datum(r.start))}</td><td class="umbruch">${esc(r.fahrer.join(", "))}</td><td class="zahl liga-punkte">${platz(r)}</td></tr>`).join("");
     return `<div class="doc-head fa-t-kopfzeile" style="margin-top:28px"><h2 class="wide">Teamrennen</h2><div class="doc-meta lbl">${l.length} ${l.length === 1 ? "Rennen" : "Rennen"}</div></div>
-      <div class="liga-scroll k-ges" tabindex="0" role="region" aria-label="Teamrennen von ${esc(t.name)}"><table class="liga-tabelle"><thead><tr><th>Rennen</th><th>Datum</th><th>Fahrer</th><th class="zahl">Platz</th></tr></thead><tbody>${zeilen}</tbody></table></div>${hinweis}`;
+      <div class="liga-scroll k-ges" tabindex="0" role="region" aria-label="Teamrennen von ${esc(t.name)}"><table class="liga-tabelle"><thead><tr><th>Rennen</th><th>Datum</th><th>Fahrer</th><th class="zahl liga-punkte">Platz</th></tr></thead><tbody>${zeilen}</tbody></table></div>${hinweis}`;
   }
 
   function zeigeTeam(t) {
