@@ -134,7 +134,7 @@
     const H = 1240;
     const R = 60;
     const c = f.karte;
-    await Promise.all(["900 80px Archivo", "800 40px Archivo", "500 30px 'IBM Plex Mono'", "600 30px 'IBM Plex Mono'"].map((x) => document.fonts.load(x, "Darkline 0123456789")));
+    await Promise.all(["900 80px Archivo", "800 40px Archivo", "600 30px Archivo", "500 30px Archivo"].map((x) => document.fonts.load(x, "Darkline 0123456789")));
     const profil = (f.pid && fahrerProfile[f.pid]) || {};
     const flaggenQuelle = window.LigaFlaggen.quelle(profil.land);
     const [motiv, logo, avatar, flaggenBild] = await Promise.all([ladeBild(kartenBild(s)), ladeBild("img/brand/dsrs-logo.png"), profil.bild ? ladeBild(window.LigaKarte.avatarVon(f.pid, profil.bild)) : null, flaggenQuelle ? ladeBild(flaggenQuelle) : null]);
@@ -145,129 +145,187 @@
     const rangFarbe = cssFarbe(RANG_FARBE[rang(c.rating)]);
     const schrift = (gew, groesse, fam) => { x.font = `${gew} ${groesse}px ${fam === "mono" ? "'IBM Plex Mono'" : "Archivo"}`; };
 
-    // Abgeschrägte Ecken wie auf der Website
-    x.beginPath();
-    [[0, 0], [B - 60, 0], [B, 60], [B, H], [60, H], [0, H - 60]].forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b)));
-    x.closePath();
+    // Runde Karte wie auf der Website: Motiv oben, Schimmer in der Rangfarbe, feiner Rahmen und Lichtkante
+    const rund = (a, b, w, h, r) => { x.beginPath(); if (x.roundRect) x.roundRect(a, b, w, h, r); else x.rect(a, b, w, h); };
+    // Farbe mit Deckkraft; Hex und rgb() werden umgerechnet, weil nicht jeder Browser color-mix auf der Leinwand kennt
+    const alpha = (farbeWert, wert) => {
+      const f = String(farbeWert).trim();
+      let rgb = null;
+      const hex = f.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+      if (hex) { const h = hex[1].length === 3 ? [...hex[1]].map((z) => z + z).join("") : hex[1]; rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); }
+      const fkt = f.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i);
+      if (fkt) rgb = fkt.slice(1, 4).map(Number);
+      return rgb ? `rgba(${rgb.join(",")},${wert})` : f;
+    };
+    const papier = cssFarbe("--paper");
+    rund(0, 0, B, H, 56);
     x.clip();
-    x.fillStyle = cssFarbe("--paper");
+    x.fillStyle = papier;
     x.fillRect(0, 0, B, H);
 
     if (motiv) {
-      const bildH = 500;
+      const bildH = 520;
       const faktor = Math.max(B / motiv.width, bildH / motiv.height);
-      x.globalAlpha = 0.34;
+      x.globalAlpha = 0.3;
       x.drawImage(motiv, (B - motiv.width * faktor) / 2, (bildH - motiv.height * faktor) / 2, motiv.width * faktor, motiv.height * faktor);
       x.globalAlpha = 1;
-      const blende = x.createLinearGradient(0, 120, 0, 500);
+      const blende = x.createLinearGradient(0, 120, 0, bildH);
       blende.addColorStop(0, "rgba(17,20,22,0)");
-      blende.addColorStop(1, cssFarbe("--paper"));
+      blende.addColorStop(1, papier);
       x.fillStyle = blende;
       x.fillRect(0, 0, B, bildH);
       // Das Motiv kann höher sein als sein Bereich, darunter bleibt die Karte einfarbig.
-      x.fillStyle = cssFarbe("--paper");
+      x.fillStyle = papier;
       x.fillRect(0, bildH, B, H - bildH);
     }
-    x.globalAlpha = 0.2;
-    const schimmer = x.createLinearGradient(0, 0, B, H * 0.7);
+    // Schimmer oben rechts in der Rangfarbe
+    const schimmer = x.createRadialGradient(B, 0, 0, B, 0, B * 0.95);
     schimmer.addColorStop(0, rangFarbe);
     schimmer.addColorStop(1, "rgba(0,0,0,0)");
+    x.globalAlpha = 0.24;
     x.fillStyle = schimmer;
     x.fillRect(0, 0, B, H);
     x.globalAlpha = 1;
-    x.fillStyle = rangFarbe;
-    x.fillRect(0, 0, B, 12);
+    // Rahmen und Lichtkante
+    x.strokeStyle = alpha(rangFarbe, 0.45);
+    x.lineWidth = 3;
+    rund(1.5, 1.5, B - 3, H - 3, 55);
+    x.stroke();
+    x.fillStyle = alpha(rangFarbe, 0.85);
+    x.fillRect(0, 0, B, 6);
+    const trenner = (y) => { x.fillStyle = "rgba(255,255,255,.08)"; x.fillRect(R, y, B - 2 * R, 2); };
 
-    // Rating und Klasse
+    // Rating mit leichtem Leuchten, darunter die Beschriftung
     x.textBaseline = "alphabetic";
+    x.save();
+    x.shadowColor = alpha(rangFarbe, 0.45);
+    x.shadowBlur = 60;
     x.fillStyle = rangFarbe;
     schrift(900, 190);
-    x.fillText(c.rating === null ? "–" : String(c.rating), R, 225);
-    x.fillStyle = "#c3cac7";
-    schrift(500, 28, "mono");
-    x.fillText((c.rating === null ? (d.rennenGesamt < 3 ? "Einzelwertung" : "Noch in Wertung") : "Darkline Rating").toUpperCase(), R, 275);
-
-    const klassenText = k.name.toUpperCase();
-    schrift(900, 34);
-    const textB = x.measureText(klassenText).width;
-    x.save();
-    x.translate(B - R - textB - 40, 62);
-    x.transform(1, 0, -0.18, 1, 0, 0);
-    x.fillStyle = (k.farbe && window.LigaKarte.klassenFarbwert(k.farbe)) || cssFarbe(KLASSEN_FARBE[farbe(k)] || "--ink");
-    x.fillRect(0, 0, textB + 40, 58);
-    x.fillStyle = "#08090a";
-    x.fillText(klassenText, 20, 42);
+    x.fillText(c.rating === null ? "–" : String(c.rating), R, 220);
     x.restore();
+    x.fillStyle = "#aab3b0";
+    schrift(500, 32);
+    x.fillText(c.rating === null ? (d.rennenGesamt < 3 ? "Einzelwertung" : "Noch in Wertung") : "Darkline Rating", R, 272);
 
-    // Name: wird kleiner, bis er in die Zeile passt
-    const name = `${profil.nummer ? `#${profil.nummer} ` : ""}${f.name}`.toUpperCase();
-    const avatarBreite = avatar ? 150 : 0;
+    // Klasse als runde Plakette oben rechts
+    const klassenText = k.name.toUpperCase();
+    schrift(800, 32);
+    const textB = x.measureText(klassenText).width;
+    const klassenFarbe = (k.farbe && window.LigaKarte.klassenFarbwert(k.farbe)) || cssFarbe(KLASSEN_FARBE[farbe(k)] || "--ink");
+    x.fillStyle = klassenFarbe;
+    rund(B - R - textB - 48, 64, textB + 48, 60, 30);
+    x.fill();
+    x.fillStyle = "#08090a";
+    x.fillText(klassenText, B - R - textB - 24, 105);
+
+    trenner(318);
+
+    // Name: wird kleiner, bis er in die Zeile passt; Nummer in der Rangfarbe
+    const nummer = profil.nummer ? `#${profil.nummer} ` : "";
+    const name = f.name.toUpperCase();
+    const avatarBreite = avatar ? 160 : 0;
     let groesse = 76;
-    do { schrift(900, groesse); groesse -= 2; } while (x.measureText(name).width > B - 2 * R - avatarBreite && groesse > 30);
+    do { schrift(900, groesse); groesse -= 2; } while (x.measureText(nummer + name).width > B - 2 * R - avatarBreite && groesse > 30);
+    x.fillStyle = rangFarbe;
+    x.fillText(nummer, R, 418);
     x.fillStyle = cssFarbe("--ink");
-    x.fillText(name, R, 370);
+    x.fillText(name, R + x.measureText(nummer).width, 418);
     if (avatar) {
       const seite = Math.min(avatar.width, avatar.height);
-      x.drawImage(avatar, (avatar.width - seite) / 2, (avatar.height - seite) / 2, seite, seite, B - R - 130, 305, 130, 130);
+      x.save();
+      rund(B - R - 130, 345, 130, 130, 26);
+      x.clip();
+      x.drawImage(avatar, (avatar.width - seite) / 2, (avatar.height - seite) / 2, seite, seite, B - R - 130, 345, 130, 130);
+      x.restore();
     }
     let textX = R;
-    if (flaggenBild) { x.drawImage(flaggenBild, R, 395, 40, 30); textX += 52; }
-    x.fillStyle = cssFarbe("--muted");
-    schrift(500, 30, "mono");
-    x.fillText(`${s.name} · P${f.pos} · ${f.punkte} Punkte`, textX, 420);
+    if (flaggenBild) { x.drawImage(flaggenBild, R, 444, 40, 30); textX += 54; }
+    x.fillStyle = "#9aa3a0";
+    schrift(500, 30);
+    x.fillText(`${s.name} · P${f.pos} · ${f.punkte} Punkte`, textX, 469);
 
-    // Vier Werte
+    trenner(512);
+
+    // Vier Werte mit runden Balken
     const FARBEN_WERTE = { speed: "--liga-rot", sauberkeit: "--liga-gruen", racecraft: "--liga-gelb", konstanz: "--liga-blau" };
     WERTE.forEach(([label, feld], i) => {
-      const y = 500 + i * 66;
+      const y = 556 + i * 64;
       const wert = c[feld];
-      x.fillStyle = cssFarbe("--muted");
-      schrift(500, 32, "mono");
+      x.fillStyle = "#aab3b0";
+      schrift(500, 32);
       x.textAlign = "left";
-      x.fillText(label, R, y + 22);
-      x.fillStyle = "#2a2f33";
-      x.fillRect(300, y, 560, 22);
-      if (wert !== null) { x.fillStyle = cssFarbe(FARBEN_WERTE[feld]); x.fillRect(300, y, 560 * (wert / 100), 22); }
+      x.fillText(label, R, y + 20);
+      x.fillStyle = "rgba(255,255,255,.07)";
+      rund(300, y, 560, 20, 10);
+      x.fill();
+      if (wert !== null && wert > 0) {
+        const wf = cssFarbe(FARBEN_WERTE[feld]);
+        const verlauf = x.createLinearGradient(300, 0, 300 + 560 * (wert / 100), 0);
+        verlauf.addColorStop(0, alpha(wf, 0.7));
+        verlauf.addColorStop(1, wf);
+        x.save();
+        x.shadowColor = alpha(wf, 0.5);
+        x.shadowBlur = 18;
+        x.fillStyle = verlauf;
+        rund(300, y, Math.max(20, 560 * (wert / 100)), 20, 10);
+        x.fill();
+        x.restore();
+      }
       x.fillStyle = cssFarbe("--ink");
-      schrift(600, 34, "mono");
+      schrift(800, 36);
       x.textAlign = "right";
-      x.fillText(wert === null ? "–" : String(wert), B - R, y + 24);
+      x.fillText(wert === null ? "–" : String(wert), B - R, y + 22);
     });
     x.textAlign = "left";
 
-    // Form der letzten Rennen
-    f.rennen.slice(-8).forEach((r, i) => {
-      const a = R + i * 84;
-      const y = 790;
+    trenner(818);
+
+    // Letzte Rennen: Beschriftung links, runde Plätze rechtsbündig
+    x.fillStyle = "#aab3b0";
+    schrift(500, 32);
+    x.fillText("Letzte Rennen", R, 884);
+    const form = f.rennen.slice(-6);
+    form.forEach((r, i) => {
+      const a = B - R - (form.length - i) * 78 + 8;
+      const y = 840;
       const text = !r ? "–" : r.status !== "OK" ? r.status : String(r.platz);
-      const farbeKasten = !r ? "#1a1d20" : r.status !== "OK" ? "#4b2428" : r.platz === 1 ? cssFarbe("--liga-gold") : r.platz === 2 ? cssFarbe("--liga-silber") : r.platz === 3 ? cssFarbe("--liga-bronze") : "#2a2f33";
+      const farbeKasten = !r ? "rgba(255,255,255,0)" : r.status !== "OK" ? "#4b2428" : r.platz === 1 ? cssFarbe("--liga-gold") : r.platz === 2 ? cssFarbe("--liga-silber") : r.platz === 3 ? cssFarbe("--liga-bronze") : "rgba(255,255,255,.08)";
       x.fillStyle = farbeKasten;
-      x.fillRect(a, y, 74, 62);
-      x.fillStyle = r && r.status === "OK" && r.platz <= 3 ? "#12100a" : "#e8ecea";
-      schrift(600, r && r.status !== "OK" ? 22 : 30, "mono");
+      rund(a, y, 70, 64, 16);
+      x.fill();
+      if (!r) { x.strokeStyle = "rgba(255,255,255,.12)"; x.lineWidth = 2; rund(a + 1, y + 1, 68, 62, 15); x.stroke(); }
+      x.fillStyle = r && r.status === "OK" && r.platz <= 3 ? "#12100a" : !r ? "#7d8784" : "#e8ecea";
+      schrift(800, r && r.status !== "OK" ? 22 : 30);
       x.textAlign = "center";
-      x.fillText(text, a + 37, y + 42);
+      x.fillText(text, a + 35, y + 43);
       x.textAlign = "left";
     });
 
-    // Abzeichen, bei Bedarf in mehreren Zeilen
+    // Abzeichen als weiche Plaketten, bei Bedarf in mehreren Zeilen
     const FARBEN_ABZEICHEN = { sauber: "--liga-gruen", ziel: "--liga-gruen", comeback: "--liga-blau" };
     let a = R;
-    let y = 890;
-    schrift(600, 26, "mono");
+    let y = 950;
+    schrift(600, 28);
     c.abzeichen.forEach((z) => {
-      const breite = x.measureText(z.text).width + 34;
-      if (a + breite > B - R) { a = R; y += 66; }
-      x.strokeStyle = x.fillStyle = cssFarbe(FARBEN_ABZEICHEN[z.art] || "--liga-gold");
+      const breite = x.measureText(z.text).width + 44;
+      if (a + breite > B - R) { a = R; y += 64; }
+      const af = cssFarbe(FARBEN_ABZEICHEN[z.art] || "--liga-gold");
+      x.fillStyle = alpha(af, 0.14);
+      rund(a, y, breite, 52, 26);
+      x.fill();
+      x.strokeStyle = alpha(af, 0.45);
       x.lineWidth = 2;
-      x.strokeRect(a, y, breite, 52);
-      x.fillText(z.text, a + 17, y + 35);
+      rund(a + 1, y + 1, breite - 2, 50, 25);
+      x.stroke();
+      x.fillStyle = af;
+      x.fillText(z.text, a + 22, y + 36);
       a += breite + 12;
     });
 
     if (logo) x.drawImage(logo, R, H - 145, 352, 89);
-    x.fillStyle = cssFarbe("--muted");
-    schrift(500, 26, "mono");
+    x.fillStyle = "#7d8784";
+    schrift(500, 28);
     x.textAlign = "right";
     x.fillText("darklineperformance.de/liga", B - R, H - 76);
     return leinwand;
