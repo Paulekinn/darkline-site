@@ -250,7 +250,11 @@ async function protokollText(b, kat) {
       const wechsel = p.von || p.nach ? `${p.von || "?"} → ${p.nach || "?"}` : "";
       return `Fahrzeugwechsel ${b.ja === true ? "bestätigt" : "abgelehnt"} in ${serie(b.serie)}${wer ? `: ${wer}` : ""}${wechsel ? `, ${wechsel}` : ""}`;
     },
-    "fahrzeug-setzen": () => `Fahrzeug gesetzt in ${serie(b.serie)}: ${b.modell}`,
+    "fahrzeug-setzen": () => {
+      const p = b.protokoll || {};
+      const wer = p.name || b.discordId || "";
+      return `Fahrzeug gesetzt in ${serie(b.serie)}${wer ? `: ${wer}` : ""}, ${p.von && p.von !== p.nach ? `${p.von} → ` : ""}${p.nach || b.modell}`;
+    },
     "fahrzeug-streichen": () => `Ergebnis wegen Fahrzeug gestrichen in ${serie(b.serie)}`,
     "sichtung-uebernehmen": () => `Klassen aus der Sichtung übernommen: ${serie(b.serie)}`,
     "sichtung-einrichten": () => `Sichtung eingerichtet: ${serie(b.serie)}`,
@@ -697,7 +701,12 @@ const aktionen = {
   },
   // Die Rennleitung setzt das Fahrzeug direkt, etwa nach einem im Rennen festgestellten Wechsel.
   async "fahrzeug-setzen"(b, kat) {
-    await F.setzen(serieFinden(kat, b.serie), D.brauchtId(b.discordId), String(b.modell || ""));
+    const serie = serieFinden(kat, b.serie);
+    const discordId = D.brauchtId(b.discordId);
+    const vorher = await F.lesen(serie.id, discordId);
+    const neu = await F.setzen(serie, discordId, String(b.modell || ""));
+    // Für das Änderungsprotokoll: wer, von welchem auf welches Fahrzeug, vom Server gelesen.
+    b.protokoll = { name: (neu && neu.name) || (vorher && vorher.name) || "", von: (vorher && vorher.modell) || "", nach: (neu && neu.modell) || String(b.modell || "") };
     return {};
   },
   // Anderes Auto als gemeldet und nicht genehmigt: Das Ergebnis dieses Fahrers wird gestrichen (gewertet wie eine Disqualifikation).

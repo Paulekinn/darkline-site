@@ -114,7 +114,7 @@ function setzen(serie, discordId, modell) {
   if (!nach) throw new Hinweis("In dieser Season gibt es keine Fahrzeugwahl.");
   return D.jsonAendern(pfad(serie.id, discordId), (alt) => {
     if (alt && alt.modell === nach) return alt.antrag ? { ...alt, antrag: null } : undefined;
-    return { modell: nach, seit: (alt && alt.seit) || new Date().toISOString(), antrag: null, wechsel: alt ? [...(alt.wechsel || []), { von: alt.modell, nach, zeit: new Date().toISOString(), art: "rennleitung" }] : [] };
+    return { ...(alt || {}), modell: nach, seit: (alt && alt.seit) || new Date().toISOString(), antrag: null, wechsel: alt ? [...(alt.wechsel || []), { von: alt.modell, nach, zeit: new Date().toISOString(), art: "rennleitung" }] : [] };
   });
 }
 
