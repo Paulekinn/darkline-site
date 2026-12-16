@@ -143,22 +143,23 @@
 .liga-gesamt th.liga-rkopf{text-align:center;min-width:58px}
 .liga-gesamt th.liga-rkopf small{font-family:var(--f-wide)}
 .liga-gesamt td.liga-rennen,.liga-gesamt td.liga-leerzelle.nur-breit{text-align:center;padding-inline:5px}
-/* Kachel je Rennen */
-.liga-rz{position:relative;display:inline-grid;justify-items:center;align-content:center;gap:1px;min-width:50px;min-height:38px;padding:4px 7px;border-radius:8px;background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);vertical-align:middle}
-.liga-gesamt .liga-rennen .liga-rz b{display:block;margin:0;font-size:.95rem;font-weight:700;line-height:1.1;color:var(--ink)}
-.liga-gesamt .liga-rennen .liga-rz small{display:flex;justify-content:center;gap:4px;margin:0;font-size:.6rem;line-height:1.2;color:#8a9491}
-.liga-rz.p1{background:color-mix(in srgb,var(--liga-gold) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--liga-gold) 55%,transparent)}
-.liga-rz.p2{background:color-mix(in srgb,var(--liga-silber) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--liga-silber) 45%,transparent)}
-.liga-rz.p3{background:color-mix(in srgb,var(--liga-bronze) 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--liga-bronze) 50%,transparent)}
-.liga-gesamt .liga-rennen .liga-rz.p1 b{color:var(--liga-gold)}
-.liga-gesamt .liga-rennen .liga-rz.p2 b{color:var(--liga-silber)}
-.liga-gesamt .liga-rennen .liga-rz.p3 b{color:var(--liga-bronze)}
-.liga-rz.aus{background:color-mix(in srgb,var(--liga-rot) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--liga-rot) 35%,transparent)}
-.liga-gesamt .liga-rennen .liga-rz.aus b{font-size:.68rem;letter-spacing:.04em;color:var(--liga-rot)}
-.liga-rz.leer{min-height:0;background:none;box-shadow:none;color:#4a5250;font-size:1.1rem}
-.liga-rz-strafe{position:absolute;top:-6px;right:-6px;padding:1px 4px;border-radius:5px;background:var(--liga-rot);color:#fff;font:700 .56rem/1.2 var(--f-mono);font-style:normal}
-.liga-gesamt .liga-rennen.gestrichen .liga-rz{opacity:.45;background:none;box-shadow:none;outline:1px dashed rgba(255,255,255,.25);outline-offset:-1px}
+/* Ergebnis je Rennen: ohne Kasten, Punkte groß, Platz klein darunter; Podium nur über die Farbe und einen feinen Strich */
+.liga-rz{position:relative;display:inline-grid;justify-items:center;gap:2px;min-width:44px;vertical-align:middle}
+.liga-gesamt .liga-rennen .liga-rz b{display:block;margin:0;font-size:.95rem;font-weight:600;line-height:1.1;color:#dfe5e2}
+.liga-gesamt .liga-rennen .liga-rz small{display:flex;justify-content:center;gap:4px;margin:0;font-size:.6rem;line-height:1.2;color:#76807d}
+.liga-gesamt .liga-rennen .liga-rz.p1 b{color:var(--liga-gold);font-weight:800}
+.liga-gesamt .liga-rennen .liga-rz.p2 b{color:var(--liga-silber);font-weight:800}
+.liga-gesamt .liga-rennen .liga-rz.p3 b{color:var(--liga-bronze);font-weight:800}
+.liga-rz.p1::after,.liga-rz.p2::after,.liga-rz.p3::after{content:"";position:absolute;left:50%;bottom:-5px;width:16px;height:2px;margin-left:-8px;border-radius:1px;background:var(--liga-gold)}
+.liga-rz.p2::after{background:var(--liga-silber)}
+.liga-rz.p3::after{background:var(--liga-bronze)}
+.liga-gesamt .liga-rennen .liga-rz.aus b{font-size:.7rem;font-weight:700;letter-spacing:.04em;color:color-mix(in srgb,var(--liga-rot) 80%,#fff)}
+.liga-rz.leer{color:#3e4644;font-size:1.1rem}
+/* Strafe: kleine rote Zahl oben rechts an den Punkten */
+.liga-rz-strafe{position:absolute;top:-5px;left:calc(50% + 11px);color:var(--liga-rot);font:700 .58rem/1 var(--f-mono);font-style:normal;white-space:nowrap}
+.liga-gesamt .liga-rennen.gestrichen .liga-rz{opacity:.4}
 .liga-gesamt .liga-rennen.gestrichen .liga-rz b{text-decoration:line-through}
+.liga-gesamt .liga-rennen.gestrichen .liga-rz::after{display:none}
 /* Nebenspalten leiser */
 .liga-gesamt td.liga-neben{color:#8a9491;font-size:.8rem}
 .liga-gesamt td.liga-neben.liga-strafe{color:var(--liga-rot)}
