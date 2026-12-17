@@ -105,8 +105,8 @@ function staendeSetzen(tabelle, ctx) {
 const STIMMEN_NOETIG = 2;
 
 function pruefeStimme(e) {
-  const { art, punkte, sekunden } = pruefeUrteil({ ...e, begruendung: "Stimme" });
-  return { art, ...(punkte ? { punkte } : {}), ...(sekunden ? { sekunden } : {}), notiz: text(e.notiz, 300) };
+  const { art, punkte, sekunden, vergehen } = pruefeUrteil({ ...e, begruendung: "Stimme" });
+  return { art, ...(punkte ? { punkte } : {}), ...(sekunden ? { sekunden } : {}), ...(vergehen ? { vergehen } : {}), notiz: text(e.notiz, 300) };
 }
 
 // Eine Stimme je Steward, eine neue ersetzt die alte. Reine Änderung am übergebenen Objekt.
@@ -133,13 +133,13 @@ function uebernehmen(report, wer, bisher, abgeben) {
 
 const haeufigster = (werte) => { const je = new Map(); werte.forEach((w) => je.set(w, (je.get(w) || 0) + 1)); return [...je.entries()].sort((a, b) => b[1] - a[1]); };
 
-// Mehrheit: eine Entscheidung mit genügend Stimmen und ohne Gleichstand. Das Strafmaß ist der häufigste Vorschlag.
+// Mehrheit: eine Entscheidung mit genügend Stimmen und ohne Gleichstand. Strafmaß und Vergehen aus dem Katalog sind der häufigste Vorschlag.
 function mehrheit(stimmen) {
   const [erste, zweite] = haeufigster(stimmen.map((s) => s.art));
   if (!erste || erste[1] < STIMMEN_NOETIG || (zweite && zweite[1] === erste[1])) return null;
   const dafuer = stimmen.filter((s) => s.art === erste[0]);
   const wert = (feld) => { const liste = dafuer.map((s) => s[feld]).filter(Boolean); return liste.length ? haeufigster(liste)[0][0] : undefined; };
-  return { art: erste[0], anzahl: erste[1], punkte: wert("punkte"), sekunden: wert("sekunden") };
+  return { art: erste[0], anzahl: erste[1], punkte: wert("punkte"), sekunden: wert("sekunden"), vergehen: wert("vergehen") };
 }
 
 // Solange jemand nicht selbst abgestimmt hat, sieht er nur die Anzahl. So beeinflussen sich die Stewards nicht.

@@ -594,7 +594,6 @@
       <h2 class="a-bereichskopf">Überblick</h2>
       <div class="a-kennzahlen">
         ${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "", "reports")}
-        ${einsprueche.length ? kachel(einsprueche.length, "Einsprüche", "alarm", "reports") : ""}
         ${unfertig.length ? kachel(unfertig.length, unfertig.length === 1 ? "Rennen unvollständig" : "Rennen unvollständig", "warnung", "rennen") : ""}
         ${gesperrt.length ? kachel(gesperrt.length, gesperrt.length === 1 ? "Fahrer gesperrt" : "Fahrer gesperrt", "alarm", "fahrer") : ""}
         ${kachel(laufend.length, "Aktive Serien", "", "serien")}
@@ -1823,6 +1822,7 @@
 
   // Vorlagen aus dem Strafenkatalog. Folgezeilen übernehmen den Namen des Vergehens von der Zeile darüber.
   // Für die Auswahl beim Urteil: Vorlagen nach Vergehen gruppiert, damit man nicht durch 40 Zeilen scrollen muss
+  const katalogAuswahl = (name, id, gewaehlt) => `<select name="${name}" id="${id}"><option value="">Keins ausgewählt</option>${katalogGruppen().map(([gruppe, liste]) => `<optgroup label="${esc(gruppe)}">${liste.map((k) => `<option value="${esc(k.nr)}"${k.nr === gewaehlt ? " selected" : ""}>${esc(`${k.nr} ${k.erklaerung}`)}</option>`).join("")}</optgroup>`).join("")}</select>`;
   const katalogGruppen = () => [...katalogVorlagen().reduce((m, k) => { const g = `${String(k.nr).split(".")[0]} ${k.gruppe}`; m.set(g, [...(m.get(g) || []), k]); return m; }, new Map())];
   function katalogVorlagen() {
     let gruppe = "";
@@ -2072,12 +2072,15 @@
   function abstimmung(r) {
     if (r.ichBeteiligt) return "";
     const s = r.stimmen;
-    const stimmeText = (x) => [(URTEILE.find(([a]) => a === x.art) || [])[1], x.punkte ? `${x.punkte} Punkte` : "", x.sekunden ? `${x.sekunden} s` : ""].filter(Boolean).join(", ");
+    const vergehenText = (nr) => { const k = nr && katalogVorlagen().find((x) => x.nr === nr); return nr ? `nach ${k ? `${k.nr} ${k.gruppe}: ${k.erklaerung}` : nr}` : ""; };
+    const stimmeText = (x) => [(URTEILE.find(([a]) => a === x.art) || [])[1], x.punkte ? `${x.punkte} Punkte` : "", x.sekunden ? `${x.sekunden} s` : "", vergehenText(x.vergehen)].filter(Boolean).join(", ");
     const liste = s.liste ? `<ul class="a-stimmen">${s.liste.map((x) => `<li><b>${esc(x.name)}</b><span>${esc(stimmeText(x))}</span>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="a-hinweis">${s.anzahl ? "Die anderen Stimmen siehst du, sobald du selbst abgestimmt hast." : "Noch keine Stimme abgegeben."}</p>`;
     const ergebnis = s.mehrheit ? `<p class="a-meldung">Mehrheit: ${esc(stimmeText(s.mehrheit))} (${s.mehrheit.anzahl} Stimmen). Die Entscheidung unten ist damit vorbelegt.</p>` : "";
     const e = s.eigene || {};
     const erklaerung = r.urteil ? "" : `<p class="a-hinweis">Jeder Steward gibt eine Stimme ab und kann sie bis zum Urteil ändern. Die Stimmen der anderen siehst du erst nach deiner eigenen. Ab ${s.noetig} gleichen Stimmen ist das Urteil vorbelegt.</p>`;
     const form = r.urteil ? "" : `<form id="f-stimme" class="a-felder" novalidate>
+        ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
+        <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${(() => { const k = e.vergehen && katalogVorlagen().find((x) => x.nr === e.vergehen); return k ? esc(strafrahmen(k)) : "Wählst du ein Vergehen, wird die Stimme mit dem Mindeststrafmaß vorbelegt."; })()}</small></div>
         ${feld("Deine Stimme", `<select name="art">${e.art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(r).map(([v, t]) => `<option value="${v}"${v === e.art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
         <div class="a-feld" data-stimme-wert${e.art === "strafpunkte" || e.art === "zeitstrafe" ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
         ${feld("Kurze Notiz (optional, nur intern)", `<input name="notiz" maxlength="300" value="${esc(e.notiz || "")}">`, true)}
@@ -2102,7 +2105,7 @@
   function urteilForm(r) {
     if (r.ichBeteiligt) return '<p class="a-meldung fehler">Du bist an diesem Vorfall beteiligt. Die Entscheidung muss jemand anderes aus dem League Team treffen.</p>';
     const m = r.urteil ? null : r.stimmen.mehrheit;
-    const u = r.urteil || (m ? { art: m.art, punkte: m.punkte, sekunden: m.sekunden } : {});
+    const u = r.urteil || (m ? { art: m.art, punkte: m.punkte, sekunden: m.sekunden, vergehen: m.vergehen } : {});
     const art = u.art || "";
     // Community-Rennen: das vom Veranstalter hochgeladene Ergebnis
     const det = r.communityErgebnis ? { ergebnisse: [r.communityErgebnis] } : d.details && d.details.serie === r.serie ? d.details : { ergebnisse: [] };
@@ -2112,7 +2115,7 @@
       <h2>${r.urteil ? "Urteil ändern" : "Urteil"}</h2>
       <p class="a-hinweis">${r.urteil ? "Eine Änderung gilt sofort und ändert auch die Tabelle." : `${m ? "Vorbelegt mit der Mehrheit der Stimmen. Du kannst davon abweichen." : "Noch keine Mehrheit der Stimmen. Am besten erst abstimmen lassen."} Das Urteil gilt sofort, ein Einspruch ist nicht möglich.`}</p>
       <div class="a-felder">
-        ${feld("Vergehen laut Strafenkatalog (optional)", `<select name="vergehen" id="u-katalog"><option value="">Keins ausgewählt</option>${katalogGruppen().map(([gruppe, liste]) => `<optgroup label="${esc(gruppe)}">${liste.map((k) => `<option value="${esc(k.nr)}"${k.nr === u.vergehen ? " selected" : ""}>${esc(`${k.nr} ${k.erklaerung}`)}</option>`).join("")}</optgroup>`).join("")}</select>`, true)}
+        ${feld("Vergehen laut Strafenkatalog (optional)", katalogAuswahl("vergehen", "u-katalog", u.vergehen), true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle(u.vergehen, r.id)}</div>
         ${feld("Urteil", `<select name="art" id="u-art">${art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(r).map(([v, t]) => `<option value="${v}"${v === art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
         <div class="a-feld" data-nur="strafpunkte"${art === "strafpunkte" ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(u.punkte ?? "")}"></div>
@@ -2923,7 +2926,7 @@
     }
     if (f.id === "f-stimme") {
       const wert = Number(w.wert) || undefined;
-      return aktion({ aktion: "report-stimme", id: reportId, stimme: { art: w.art, notiz: w.notiz, punkte: w.art === "strafpunkte" ? wert : undefined, sekunden: w.art === "zeitstrafe" ? wert : undefined } }, "Stimme gespeichert.");
+      return aktion({ aktion: "report-stimme", id: reportId, stimme: { art: w.art, vergehen: w.vergehen, notiz: w.notiz, punkte: w.art === "strafpunkte" ? wert : undefined, sekunden: w.art === "zeitstrafe" ? wert : undefined } }, "Stimme gespeichert.");
     }
     if (f.id === "f-urteil") {
       const offen = d.reports.find((x) => x.id === reportId);
@@ -3049,6 +3052,17 @@
       reglementEntwurf = window.LigaReglementFormat.ordneReglement({ ...reglementAusFormular(t.form), stand });
       regelnOffen.reglement = true;
       return zeichne();
+    }
+    if (t.id === "s-katalog") {
+      const k = katalogVorlagen().find((x) => x.nr === t.value);
+      document.getElementById("s-rahmen").textContent = k ? strafrahmen(k) : "Wählst du ein Vergehen, wird die Stimme mit dem Mindeststrafmaß vorbelegt.";
+      const v = k && vorlageAus(k);
+      if (!v) return;
+      const f = t.form;
+      f.elements.art.value = v.art;
+      f.elements.art.dispatchEvent(new Event("change", { bubbles: true }));
+      f.elements.wert.value = v.sekunden || "";
+      return;
     }
     if (t.id === "u-katalog") {
       const k = katalogVorlagen().find((x) => x.nr === t.value);
