@@ -732,6 +732,16 @@ const aktionen = {
     await Dc.nachricht(discordId, entscheid.text);
     return {};
   },
+  // Nur der Anfragen-Kanal: ein Beispiel mit den Knöpfen „Ich kümmere mich“ und „Erledigt“, ohne Ping und ohne andere Kanäle
+  async "discord-knopf-test"(b, kat, s) {
+    if (!Meldungen.mitBot()) throw new Hinweis("Der Liga-Bot ist noch nicht eingerichtet (LIGA_BOT_TOKEN und LIGA_DISCORD_KANAL_ANFRAGEN in Vercel).");
+    const karte = { title: "Test: Anfrage mit Knöpfen", color: 0xd3121b, description: "So kommen ab jetzt alle Anfragen an. Probiert „Ich kümmere mich“ und „Erledigt“ aus.", fields: [{ name: "Ausgelöst von", value: s.name || "Rennleitung", inline: true }], footer: { text: "Nur ein Test, keine echte Anfrage." } };
+    const ok = await Meldungen.melden(`test:${Date.now()}`, karte, [], { linkText: "Cockpit öffnen" });
+    if (!ok) throw new Hinweis("Der Test kam nicht an. Bitte prüfe, ob der Bot im Anfragen-Kanal schreiben darf.");
+    const art = (Object.values((await Meldungen.lesen()).eintraege).sort((x, y) => (x.zeit < y.zeit ? 1 : -1))[0] || {}).art;
+    if (art !== "bot") throw new Hinweis("Der Bot konnte nicht posten, der Test kam über den alten Webhook ohne Knöpfe. Bitte prüfe die Rechte des Bots im Anfragen-Kanal.");
+    return {};
+  },
   // Testet alle drei Webhooks: Reports, Renntag und Urteile.
   async "discord-test"(b, kat, s) {
     const beispiel = R.reportKarte({ serie: "GT3 Sprint", rennen: "Rennen 3 · Spa", session: "rennen", zeitstempel: "24:17", stelle: "Runde 5, Kurve 3", von: "Max Beispiel", gegen: "Tom Muster", beschreibung: `Beim Anbremsen auf Kurve 3 wurde ich von hinten getroffen und habe mich gedreht. Ausgelöst von ${s.name} über den Knopf „Discord testen“.`, clip: "https://www.twitch.tv/videos/beispiel" }, true);

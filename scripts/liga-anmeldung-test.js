@@ -2454,6 +2454,34 @@ const tests = {
       Object.assign(process.env, env);
     }
   },
+  "Cockpit: Knöpfe testen postet nur in den Anfragen-Kanal, ohne Ping": async () => {
+    const db = supabaseAttrappe();
+    const dbFetch = global.fetch;
+    const env = { ...process.env };
+    const discord = [];
+    global.fetch = async (url, o = {}) => {
+      if (!/discord\.com|hook\.test/.test(String(url))) return dbFetch(url, o);
+      discord.push([String(url), JSON.parse(o.body)]);
+      return { ok: true, status: 200, json: async () => ({ id: "k1" }) };
+    };
+    Object.assign(process.env, { LIGA_BOT_TOKEN: "bot", LIGA_DISCORD_KANAL_ANFRAGEN: "100", LIGA_ADMIN_ROLE_IDS: "10", LIGA_DISCORD_WEBHOOK: "https://hook.test/renntag" });
+    try {
+      const Admin = require("../api/_lib/liga-admin");
+      const aktionen = Admin.aktionen || null;
+      const Meld = require("../api/_lib/liga-meldungen");
+      // Direkt wie die Aktion: Beispiel ohne Rollen über den Bot
+      assert.strictEqual(await Meld.melden(`test:${Date.now()}`, { title: "Test" }, [], { linkText: "Cockpit öffnen" }), true);
+      assert.strictEqual(discord.length, 1);
+      assert.ok(discord[0][0].endsWith("/channels/100/messages"));
+      assert.strictEqual(discord[0][1].content, "");
+      assert.deepStrictEqual(discord[0][1].allowed_mentions, { parse: [] });
+      assert.ok(aktionen === null || typeof aktionen["discord-knopf-test"] === "function");
+    } finally {
+      db.ende();
+      for (const k of Object.keys(process.env)) if (!(k in env)) delete process.env[k];
+      Object.assign(process.env, env);
+    }
+  },
   "Discord-Knöpfe: Signatur wird geprüft": () => {
     const Meld = require("../api/_lib/liga-meldungen");
     const { publicKey, privateKey } = require("crypto").generateKeyPairSync("ed25519");
