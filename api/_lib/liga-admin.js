@@ -1108,6 +1108,13 @@ const aktionen = {
     const report = await R.lesen(b.id);
     darfEntscheiden(report, s);
     const urteil = R.pruefeUrteil(b.urteil || {});
+    // Stewards entscheiden nur nach einer Mehrheit der Stimmen und nur in deren Sinn. Direkt (ohne Mehrheit) oder ein bestehendes Urteil ändern darf nur ein Liga-Admin.
+    if (istSteward(s)) {
+      if (report.urteil) throw new Hinweis("Ein gesprochenes Urteil kann nur ein Liga-Admin ändern.");
+      const m = R.mehrheit(report.stimmen || []);
+      if (!m) throw new Hinweis("Als Steward kannst du erst entscheiden, wenn mindestens 2 Stimmen gleich sind. Ohne Mehrheit entscheidet ein Liga-Admin.");
+      if (m.art !== urteil.art) throw new Hinweis("Als Steward musst du so entscheiden, wie die Mehrheit abgestimmt hat.");
+    }
     keinePunkteBeiEvents(kat, report.serie, urteil.art);
     // Community-Rennen: Das Urteil wirkt auf das hochgeladene Ergebnis des Rennens, eine Season-Tabelle gibt es nicht.
     const cId = Community.idAusRennen(report.serie);

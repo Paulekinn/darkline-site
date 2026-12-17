@@ -2105,6 +2105,12 @@
   function urteilForm(r) {
     if (r.ichBeteiligt) return '<p class="a-meldung fehler">Du bist an diesem Vorfall beteiligt. Die Entscheidung muss jemand anderes aus dem League Team treffen.</p>';
     const m = r.urteil ? null : r.stimmen.mehrheit;
+    // Stewards entscheiden nur nach einer Mehrheit und in deren Sinn. Direkt oder nachträglich ändern darf nur ein Liga-Admin.
+    if (istSteward() && (r.urteil || !m)) {
+      const text = r.urteil ? "Ein gesprochenes Urteil kann nur ein Liga-Admin ändern."
+        : `Als Steward kannst du entscheiden, sobald mindestens ${r.stimmen.noetig} Stimmen gleich sind. ${r.stimmen.eigene ? "Bisher gibt es keine Mehrheit." : "Gib zuerst deine Stimme ab, dann siehst du, ob es eine Mehrheit gibt."} Ohne Mehrheit entscheidet ein Liga-Admin.`;
+      return `<section class="a-karte"><h2>Urteil</h2><p class="a-hinweis">${esc(text)}</p></section>`;
+    }
     const u = r.urteil || (m ? { art: m.art, punkte: m.punkte, sekunden: m.sekunden, vergehen: m.vergehen } : {});
     const art = u.art || "";
     // Community-Rennen: das vom Veranstalter hochgeladene Ergebnis
@@ -2113,11 +2119,11 @@
     const strafend = art === "strafpunkte" || art === "zeitstrafe" || art === "dsq";
     return `<form id="f-urteil" class="a-karte" novalidate>
       <h2>${r.urteil ? "Urteil ändern" : "Urteil"}</h2>
-      <p class="a-hinweis">${r.urteil ? "Eine Änderung gilt sofort und ändert auch die Tabelle." : `${m ? "Vorbelegt mit der Mehrheit der Stimmen. Du kannst davon abweichen." : "Noch keine Mehrheit der Stimmen. Am besten erst abstimmen lassen."} Das Urteil gilt sofort, ein Einspruch ist nicht möglich.`}</p>
+      <p class="a-hinweis">${r.urteil ? "Eine Änderung gilt sofort und ändert auch die Tabelle." : `${m ? (istSteward() ? "Vorbelegt mit der Mehrheit der Stimmen. Als Steward entscheidest du so, wie die Mehrheit abgestimmt hat. Das Strafmaß kannst du anpassen." : "Vorbelegt mit der Mehrheit der Stimmen. Du kannst davon abweichen.") : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."} Das Urteil gilt sofort, ein Einspruch ist nicht möglich.`}</p>
       <div class="a-felder">
         ${feld("Vergehen laut Strafenkatalog (optional)", katalogAuswahl("vergehen", "u-katalog", u.vergehen), true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle(u.vergehen, r.id)}</div>
-        ${feld("Urteil", `<select name="art" id="u-art">${art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(r).map(([v, t]) => `<option value="${v}"${v === art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
+        ${feld("Urteil", `<select name="art" id="u-art">${art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(r).filter(([v]) => !istSteward() || v === art).map(([v, t]) => `<option value="${v}"${v === art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
         <div class="a-feld" data-nur="strafpunkte"${art === "strafpunkte" ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(u.punkte ?? "")}"></div>
         <div class="a-feld" data-nur="zeitstrafe"${art === "zeitstrafe" ? "" : " hidden"}><label>Sekunden</label><input name="sekunden" type="number" min="1" value="${esc(u.sekunden ?? "")}"></div>
         <div class="a-feld" data-nur="strafe"${strafend ? "" : " hidden"}><label>Eingelesenes Ergebnis</label><select name="ergebnis" id="u-ergebnis">${det.ergebnisse.map((e) => `<option value="${esc(e.id)}"${naechstes && e.id === naechstes.id ? " selected" : ""}>${esc(e.strecke)} · ${esc(zeit(e.start))}</option>`).join("")}</select></div>
