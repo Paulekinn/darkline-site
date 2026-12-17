@@ -69,7 +69,9 @@ function knoepfe(e) {
   const offen = e.status === "offen";
   const nehmen = { type: 2, style: offen ? 1 : 2, label: offen ? (e.typ === "report" ? "Ich übernehme" : "Ich kümmere mich") : "Übernehmen", custom_id: `m:n:${e.nr}` };
   const fertig = e.typ === "report" || e.typ === "einspruch" ? [] : [{ type: 2, style: 3, label: "Erledigt", custom_id: `m:f:${e.nr}` }];
-  return [{ type: 1, components: [nehmen, ...fertig, link] }];
+  // Versehentlich übernommen: Nur wer den Report gerade hat, kann ihn wieder freigeben (geprüft beim Klick).
+  const abgeben = e.typ === "report" && e.status === "bearbeitung" ? [{ type: 2, style: 4, label: "Abgeben", custom_id: `m:a:${e.nr}` }] : [];
+  return [{ type: 1, components: [nehmen, ...abgeben, ...fertig, link] }];
 }
 
 function nachricht(e, { mitKnoepfen = e.art === "bot" } = {}) {
@@ -233,7 +235,7 @@ function reportStand(report) {
   const stimmen = (report.stimmen || []).length;
   if (report.urteil) return { status: "erledigt", ergebnisText: `Entschieden: ${urteilText(report)}`, farbe: urteilFarbe(report.urteil), wer: report.urteil.von || "", erledigt: report.urteil.zeit, zusatz: "" };
   const zusatz = stimmen ? `🗳️ ${stimmen} von ${R.STIMMEN_NOETIG} Stimmen` : "";
-  return report.bearbeiter ? { status: "bearbeitung", wer: report.bearbeiter.name, zusatz } : { status: "offen", wer: "", zusatz };
+  return report.bearbeiter ? { status: "bearbeitung", wer: report.bearbeiter.name, werId: report.bearbeiter.id, zusatz } : { status: "offen", wer: "", werId: "", zusatz };
 }
 // Nach jeder Änderung im Cockpit: Report-Nachricht und, falls ein Einspruch entschieden wurde, dessen Nachricht nachziehen.
 async function reportAbgleichen(report) {
@@ -368,12 +370,18 @@ async function g61Frisch(name) {
 }
 
 // „Ich übernehme“ bei einem Report: derselbe Bearbeiter wie im Cockpit. Wer am Vorfall beteiligt ist, darf nicht.
-async function reportUebernehmen(e, member) {
+// abgeben: wie „Abgeben“ im Cockpit, nur für den aktuellen Bearbeiter.
+async function reportUebernehmen(e, member, abgeben = false) {
   const R = require("./liga-reports");
   const id = e.schluessel.slice("report:".length);
   const wer = { id: idVon(member), name: nameVon(member) };
   try {
     const report = await R.aendern(id, (r) => {
+      if (abgeben) {
+        if (!r.bearbeiter || r.bearbeiter.id !== wer.id) throw new D.Hinweis(r.bearbeiter ? `Den Report hat gerade ${r.bearbeiter.name}. Abgeben kann nur, wer ihn übernommen hat.` : "Diesen Report hat gerade niemand übernommen.");
+        R.uebernehmen(r, wer, undefined, true);
+        return;
+      }
       if (R.beteiligt(r, wer.id)) throw new D.Hinweis("Du bist an diesem Vorfall beteiligt und kannst ihn nicht übernehmen.");
       R.uebernehmen(r, wer);
     });
@@ -387,7 +395,7 @@ async function reportUebernehmen(e, member) {
 
 // Verarbeitet einen Knopfdruck und liefert die Antwort an Discord.
 async function knopf(i) {
-  const [, was, nr] = /^m:([nf]):([0-9a-f]+)$/.exec((i.data && i.data.custom_id) || "") || [];
+  const [, was, nr] = /^m:([nfa]):([0-9a-f]+)$/.exec((i.data && i.data.custom_id) || "") || [];
   if (!was) return kurz("Diesen Knopf kenne ich nicht.");
   const e = Object.values((await lesen()).eintraege).find((x) => x.nr === nr);
   if (!e) return darf(i.member, "report") ? kurz("Diese Meldung ist nicht mehr gespeichert.") : kurz("Das kann nur die Rennleitung.");
@@ -395,9 +403,17 @@ async function knopf(i) {
   if (e.status === "erledigt") return { type: 7, data: nachricht(e) };
   const wer = nameVon(i.member);
   // Test-Reports haben keinen echten Report dahinter, dort ändert sich nur die Nachricht
-  if (was === "n" && e.typ === "report" && e.schluessel.startsWith("report:")) return reportUebernehmen(e, i.member);
+  const echterReport = e.typ === "report" && e.schluessel.startsWith("report:");
+  if (was === "n" && echterReport) return reportUebernehmen(e, i.member);
+  if (was === "a" && echterReport) return reportUebernehmen(e, i.member, true);
+  if (was === "a") {
+    if (e.status !== "bearbeitung") return kurz("Das hat gerade niemand übernommen.");
+    if (e.werId && e.werId !== idVon(i.member)) return kurz(`Das hat gerade ${e.wer}. Abgeben kann nur, wer es übernommen hat.`);
+    const frei = (await setzen(e.schluessel, { status: "offen", wer: "", werId: "" })) || { ...e, status: "offen", wer: "", werId: "" };
+    return { type: 7, data: nachricht(frei) };
+  }
   if (was === "n") {
-    const neu = (await setzen(e.schluessel, { status: "bearbeitung", wer })) || { ...e, status: "bearbeitung", wer };
+    const neu = (await setzen(e.schluessel, { status: "bearbeitung", wer, werId: idVon(i.member) })) || { ...e, status: "bearbeitung", wer, werId: idVon(i.member) };
     return { type: 7, data: nachricht(neu) };
   }
   if (e.typ !== "anfrage") return kurz("Entschieden wird im Cockpit.");

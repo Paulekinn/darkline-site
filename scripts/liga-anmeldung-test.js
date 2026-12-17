@@ -2510,6 +2510,15 @@ const tests = {
       const genommen = await klick({ roles: ["11"], nick: "Sam", user: { id: "7" } });
       assert.strictEqual(genommen.data.embeds[0].author.name, "🟡 Übernommen von Sam");
       assert.deepStrictEqual((await R.lesen(id)).bearbeiter.name, "Sam", "Im Cockpit derselbe Bearbeiter");
+      // Abgeben: nur Sam selbst, danach wieder offen (Cockpit und Discord)
+      const abgebenId = genommen.data.components[0].components.find((k) => k.label === "Abgeben").custom_id;
+      const abgeben = (member) => Meld.knopf({ type: 3, data: { custom_id: abgebenId }, member });
+      assert.match((await abgeben({ roles: ["11"], nick: "Lea", user: { id: "8" } })).data.content, /hat gerade Sam/, "Andere können nicht abgeben");
+      const frei = await abgeben({ roles: ["11"], nick: "Sam", user: { id: "7" } });
+      assert.strictEqual(frei.data.embeds[0].author, undefined, "Wieder offen, ohne Statuszeile");
+      assert.deepStrictEqual(frei.data.components[0].components.map((k) => k.label), ["Ich übernehme", "Im Cockpit öffnen"]);
+      assert.strictEqual((await R.lesen(id)).bearbeiter, undefined, "Im Cockpit ebenfalls frei");
+      await klick({ roles: ["11"], nick: "Sam", user: { id: "7" } });
       // Stimme im Cockpit: die Nachricht zeigt die Anzahl
       await R.aendern(id, (r) => R.stimmeSetzen(r, { id: "8", name: "Lea" }, { art: "verwarnung" }));
       await Meld.nachAktion({ aktion: "report-stimme", id }, "Lea");
