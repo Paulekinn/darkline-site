@@ -454,21 +454,20 @@
   const regelnLesen = () => { const z = `/regelwerk${{ katalog: "?teil=strafen", flaggen: "?teil=flaggen" }[tab] || ""}`; return `<section class="a-karte"><div class="a-kartenkopf"><h2>Reglement und Anlagen</h2><a class="a-knopf zweit klein" href="${z}" target="_blank" rel="noopener">In neuem Tab öffnen</a></div><iframe class="a-regeln-lesen" src="${z}" title="Reglement und Anlagen"></iframe></section>`; };
 
   // Stewards sehen im Cockpit nur, was Reports betrifft.
-  // Offene Reports: Einsprüche zuerst, sonst der am längsten wartende oben (überall gleich: Cockpit, Reports, Stewards)
-  const nachWartezeit = (liste) => [...liste].sort((a, b) => Number(einspruchOffen(b)) - Number(einspruchOffen(a)) || String(a.erstellt).localeCompare(String(b.erstellt)));
-  function stewardCockpit(offene, einsprueche) {
+  // Offene Reports: der am längsten wartende oben (überall gleich: Cockpit, Reports, Stewards)
+  const nachWartezeit = (liste) => [...liste].sort((a, b) => String(a.erstellt).localeCompare(String(b.erstellt)));
+  function stewardCockpit(offene) {
     offene = nachWartezeit(offene);
     const kachel = (wert, text, art) => `<button type="button" class="a-kennzahl ${art}${+wert === 0 ? " null" : ""}" data-tab="reports"><b>${wert}</b><span>${esc(text)}</span></button>`;
     return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Stewards · ${esc(d.name)}</span><h1>Cockpit</h1><p>${offene.length ? `${offene.length} ${offene.length === 1 ? "Report wartet" : "Reports warten"} auf eine Entscheidung.` : "Keine offenen Reports, alles erledigt."}</p></div></section>
-      <div class="a-kennzahlen">${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "")}${einsprueche.length ? kachel(einsprueche.length, "Einsprüche", "alarm") : ""}</div>
+      <div class="a-kennzahlen">${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "")}</div>
       <section class="a-karte"><h2>Zu entscheiden</h2>${offene.length ? `<div class="a-liste">${offene.slice(0, 8).map(reportZeile).join("")}</div>` : '<p class="a-leer">Aktuell liegt kein Report vor.</p>'}</section>
       <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports. Fahrer-Akten, Ergebnisse, Reglement, Strafenkatalog und Flaggen kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
   }
 
   function cockpitTab() {
     const offene = d.reports.filter(braucht);
-    const einsprueche = d.reports.filter(einspruchOffen);
-    if (istSteward()) return stewardCockpit(offene, einsprueche);
+    if (istSteward()) return stewardCockpit(offene);
     const laufend = d.serien.filter((s) => s.status !== "beendet");
     const kommend = [...d.rennen].filter((r) => r.status !== "abgesagt" && String(r.datum) >= heute()).sort((a, b) => `${a.datum} ${a.startzeit}`.localeCompare(`${b.datum} ${b.startzeit}`));
     const unfertig = kommend.filter((r) => rennenWarnungen(r).length);
@@ -486,8 +485,7 @@
     // Reihenfolge: betrifft ein Rennen in den nächsten 7 Tagen, dann Reports, dann der Rest. Innerhalb davon das Älteste zuerst.
     const eingang = [];
     const neu = (gruppe, html, seit, datum, report = false) => eingang.push({ gruppe, html, seit: String(seit || ""), prio: datum && String(datum) <= bald ? 0 : report ? 1 : 2 });
-    const reportFaelle = [...new Map([...offene, ...einsprueche].map((r) => [r.id, r])).values()];
-    reportFaelle.forEach((r) => neu("reports", reportZeile(r).replace('<span class="a-fall-kopf">', `<span class="a-fall-kopf">${art(einspruchOffen(r) ? "Einspruch" : "Report", "rot")}`), r.erstellt, null, true));
+    offene.forEach((r) => neu("reports", reportZeile(r).replace('<span class="a-fall-kopf">', `<span class="a-fall-kopf">${art("Report", "rot")}`), r.erstellt, null, true));
     (d.beitrittsAnfragen || []).forEach((a) => {
       const daten = `data-serie="${esc(a.serie)}" data-discord="${esc(a.discordId)}" data-name="${esc(a.name || "")}"`;
       const infos = [a.serieName, a.irating ? `iRating ${a.irating}` : "", a.modell, a.fahrzeugklasse, `angefragt ${zeit(a.seit)}`].filter(Boolean).join(" · ");
@@ -1422,8 +1420,8 @@
   // „Circuit de Spa-Francorchamps · Grand Prix“ → „Spa-Francorchamps“, damit drei Strecken nebeneinander passen
   const kurzerStreckenname = (s) => { const n = s.split(" · ")[0].replace(/^(Circuit de |Circuit |Autodromo Nazionale |Autodromo Internazionale |Autodromo |Autódromo |Circuito de |Circuito )/i, "").replace(/ (Circuit|Raceway|Speedway|Motorsport Park)$/i, ""); return n.length > 16 ? `${n.slice(0, 15)}…` : n; };
   // Ort eines Vorfalls: Session, Zeit im Replay und Stelle. Ältere Reports haben nur die Stelle.
-  const SESSIONEN = { training: "Training", qualifying: "Qualifying", rennen: "Rennen" };
-  const vorfallOrt = (r) => [SESSIONEN[r.session], r.zeitstempel && `Replay ${r.zeitstempel}`, r.stelle].filter(Boolean).join(" · ");
+  const SESSIONEN = { training: "im Training", qualifying: "im Qualifying", rennen: "im Rennen" };
+  const vorfallOrt = (r) => [SESSIONEN[r.session], r.zeitstempel && `im Replay bei ${r.zeitstempel}`, r.stelle].filter(Boolean).join(" · ");
   const WERTUNG = { beste: "Beste Runde", schnitt: "Durchschnitt der sauberen Runden" };
   // Feste Auswahl statt Freitext, damit alle Fahrer dasselbe einstellen. In Klammern der Begriff aus iRacing.
   const STECKBRIEF = [
@@ -1737,7 +1735,7 @@
         const st = strafenHier.filter((x) => String(x.cust) === String(f.cust)).map((x) => (x.typ === "zeit" ? `+${x.sekunden} s` : x.typ === "dsq" ? "DSQ" : `−${x.punkte} P.`));
         return `<tr><td class="rechts">${f.gesamt ? `P${f.gesamt}` : "–"}</td><td class="umbruch">${esc(f.name)}${f.gast ? ' <span class="a-chip hell">Gast</span>' : ""}</td><td class="rechts a-nur-breit-zelle">${f.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${f.runden ?? "–"}</td><td class="rechts">${f.incidents ?? "–"}</td><td class="rechts">${f.punkte ?? "–"}${f.status && f.status !== "OK" ? ` <small>${esc(f.status)}</small>` : ""}</td><td>${st.length ? `<span class="a-chip rot">${esc(st.join(", "))}</span>` : ""}</td></tr>`;
       }).join("");
-      return `<div class="a-erg-ansicht"><div class="a-scroll"><table><thead><tr><th class="rechts">Ziel</th><th>Fahrer</th><th class="rechts a-nur-breit-zelle">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Inc.</th><th class="rechts">Punkte</th><th>Strafe</th></tr></thead><tbody>${zeilen}</tbody></table></div><a class="a-knopf zweit klein" href="/liga?serie=${encodeURIComponent(serieId)}" target="_blank" rel="noopener">Öffentliche Tabelle ↗</a></div>`;
+      return `<div class="a-erg-ansicht"><div class="a-scroll"><table><thead><tr><th class="rechts">Ziel</th><th>Fahrer</th><th class="rechts a-nur-breit-zelle">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Incidents</th><th class="rechts">Punkte</th><th>Strafe</th></tr></thead><tbody>${zeilen}</tbody></table></div><a class="a-knopf zweit klein" href="/liga?serie=${encodeURIComponent(serieId)}" target="_blank" rel="noopener">Öffentliche Tabelle ↗</a></div>`;
     };
     const fehlendHtml = (det.fehlend || []).map((r) => `<li class="a-erg a-erg-fehlt"><div class="a-erg-kopf"><div class="a-erg-text"><b>${esc(r.titel || r.strecke)}</b><small>${esc(zeit(r.start))}</small></div><span class="a-chip rot">Ergebnis fehlt</span>${lesen ? "" : '<button type="button" class="a-knopf klein" data-datei-waehlen="1">Ergebnis einlesen</button>'}</div></li>`).join("");
     const ergebnisse = [...det.ergebnisse].reverse().map((e) => {
@@ -1777,15 +1775,14 @@
   const fahrerOptionen = (e, gewaehlt) => e.fahrer.map((f) => `<option value="${esc(f.cust)}"${f.cust === gewaehlt ? " selected" : ""}>${esc(f.name)}</option>`).join("");
 
   /* ---------- Reports ---------- */
-  const einspruchOffen = (r) => r.einsprueche.length > 0 && !r.endgueltig;
-  const braucht = (r) => r.status !== "entschieden" || einspruchOffen(r);
+  // Ein Einspruch ist laut Reglement 8.6 ausgeschlossen: Ein gespeichertes Urteil gilt sofort.
+  const braucht = (r) => r.status !== "entschieden";
   const urteilKurz = (u) => (u.art === "strafpunkte" ? `−${u.punkte} Punkte` : u.art === "zeitstrafe" ? `+${u.sekunden} s` : (URTEILE.find(([a]) => a === u.art) || [])[1] || "");
   function reportChip(r) {
-    if (einspruchOffen(r)) return '<span class="a-chip rot">Einspruch</span>';
-    if (r.urteil) return `<span class="a-chip">${esc(urteilKurz(r.urteil))}${r.endgueltig ? " · endgültig" : ""}</span>`;
+    if (r.urteil) return `<span class="a-chip">${esc(urteilKurz(r.urteil))}</span>`;
     // Übernommen heißt: jemand ist federführend. Ohne Namen (ältere Reports) bleibt es „In Prüfung“.
     if (r.bearbeiter) return `<span class="a-chip blau" title="Übernommen ${esc(zeit(r.bearbeiter.zeit))}">${r.ichBearbeiter ? "Bei dir" : `Bei ${esc(r.bearbeiter.name)}`}</span>`;
-    return r.status === "pruefung" ? '<span class="a-chip blau">In Prüfung</span>' : '<span class="a-chip gelb" title="Noch hat niemand diesen Report übernommen">Offen · frei</span>';
+    return r.status === "pruefung" ? '<span class="a-chip blau">In Prüfung</span>' : '<span class="a-chip gelb" title="Noch hat niemand diesen Fall übernommen">Offen · noch niemand dran</span>';
   }
 
   function reportZeile(r) {
@@ -1794,7 +1791,7 @@
     const neu = braucht(r) && String(r.erstellt) > grenze;
     const tage = Math.floor((Date.now() - new Date(r.erstellt).getTime()) / 864e5);
     const alter = braucht(r) ? `<span class="a-chip${tage >= 3 ? " rot" : ""}" title="Eingang ${esc(zeit(r.erstellt))}">${tage < 1 ? "seit heute" : tage === 1 ? "seit 1 Tag" : `seit ${tage} Tagen`}</span>` : "";
-    return `<button type="button" class="a-fall ${serienFarbe(r.serie)}${einspruchOffen(r) ? " einspruch" : ""}" data-report="${esc(r.id)}">
+    return `<button type="button" class="a-fall ${serienFarbe(r.serie)}" data-report="${esc(r.id)}">
       <span class="a-fall-kopf">${neu ? '<span class="a-chip neu">Neu</span>' : ""}${reportChip(r)}${alter}<time>${esc(zeit(r.erstellt))}</time></span>
       <b>${esc(r.von.name)} <span>meldet</span> ${esc(r.gegen.name)}</b>
       <small>${esc([r.serieName, r.rennenTitel, vorfallOrt(r)].filter(Boolean).join(" · "))}</small>
@@ -1814,7 +1811,7 @@
     const uhrzeit = (iso) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
     const tag = (iso) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
     const SCHWERE = { "kein-vergehen": "gruen", verwarnung: "", strafpunkte: "rot", zeitstrafe: "orange", dsq: "rot stark" };
-    const entscheidung = (r) => r.urteil ? `<span class="a-chip a-urteil ${SCHWERE[r.urteil.art] ?? ""}">${esc(urteilKurz(r.urteil))}</span>${r.endgueltig ? '<small class="a-r-endg">endgültig</small>' : ""}` : reportChip(r);
+    const entscheidung = (r) => r.urteil ? `<span class="a-chip a-urteil ${SCHWERE[r.urteil.art] ?? ""}">${esc(urteilKurz(r.urteil))}</span>` : reportChip(r);
     const zeilen = erledigt.map((r) => `<tr class="a-r-zeile" data-r-oeffnen data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><td><div class="a-r-zwei"><b>${esc(r.gegen.name)}</b><small>gemeldet von ${esc(r.von.name)}</small></div></td><td><div class="a-r-rennen ${serienFarbe(r.serie)}"><i aria-hidden="true"></i><div class="a-r-zwei"><b>${esc(r.rennenTitel)}</b><small>${esc(r.serieName)}</small></div></div></td><td><div class="a-r-urteil">${entscheidung(r)}</div></td><td><div class="a-r-zwei a-r-datum"><b>${esc(tag(r.erstellt))}</b><small>${esc(uhrzeit(r.erstellt))} Uhr</small></div></td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-report="${esc(r.id)}">Öffnen</button></td></tr>`).join("");
     return `<section class="a-karte ${offen.length ? "a-karte-alarm" : ""}"><div class="a-kartenkopf"><h2>Zu entscheiden</h2><div class="a-leiste">${umschalter}<span class="a-chip ${alleOffen.length ? "rot" : "gruen"}">${alleOffen.length} offen</span></div></div>${offen.length ? `<div class="a-liste">${offen.map(reportZeile).join("")}</div>` : '<p class="a-leer">Alles entschieden, aktuell liegt kein Report vor.</p>'}</section>
       ${erledigt.length ? `<section class="a-karte" id="a-entschieden"><div class="a-kartenkopf"><h2>Entschieden</h2><span class="a-chip" id="a-entschieden-zahl">${erledigt.length}</span></div>
@@ -1825,6 +1822,8 @@
   }
 
   // Vorlagen aus dem Strafenkatalog. Folgezeilen übernehmen den Namen des Vergehens von der Zeile darüber.
+  // Für die Auswahl beim Urteil: Vorlagen nach Vergehen gruppiert, damit man nicht durch 40 Zeilen scrollen muss
+  const katalogGruppen = () => [...katalogVorlagen().reduce((m, k) => { const g = `${String(k.nr).split(".")[0]} ${k.gruppe}`; m.set(g, [...(m.get(g) || []), k]); return m; }, new Map())];
   function katalogVorlagen() {
     let gruppe = "";
     return d.katalog.eintraege.map((k) => { gruppe = k.vergehen || gruppe; return { ...k, gruppe }; }).filter((k) => k.min || k.max);
@@ -2077,13 +2076,15 @@
     const liste = s.liste ? `<ul class="a-stimmen">${s.liste.map((x) => `<li><b>${esc(x.name)}</b><span>${esc(stimmeText(x))}</span>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="a-hinweis">${s.anzahl ? "Die anderen Stimmen siehst du, sobald du selbst abgestimmt hast." : "Noch keine Stimme abgegeben."}</p>`;
     const ergebnis = s.mehrheit ? `<p class="a-meldung">Mehrheit: ${esc(stimmeText(s.mehrheit))} (${s.mehrheit.anzahl} Stimmen). Die Entscheidung unten ist damit vorbelegt.</p>` : "";
     const e = s.eigene || {};
+    const erklaerung = r.urteil ? "" : `<p class="a-hinweis">Jeder Steward gibt eine Stimme ab und kann sie bis zum Urteil ändern. Die Stimmen der anderen siehst du erst nach deiner eigenen. Ab ${s.noetig} gleichen Stimmen ist das Urteil vorbelegt.</p>`;
     const form = r.urteil ? "" : `<form id="f-stimme" class="a-felder" novalidate>
-        ${feld("Deine Stimme", `<select name="art">${urteileFuer(r).map(([v, t]) => `<option value="${v}"${v === (e.art || "kein-vergehen") ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
+        ${feld("Deine Stimme", `<select name="art">${e.art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(r).map(([v, t]) => `<option value="${v}"${v === e.art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
         <div class="a-feld" data-stimme-wert${e.art === "strafpunkte" || e.art === "zeitstrafe" ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
-        ${feld("Kurze Notiz", `<input name="notiz" maxlength="300" value="${esc(e.notiz || "")}">`, true)}
+        ${feld("Kurze Notiz (optional, nur intern)", `<input name="notiz" maxlength="300" value="${esc(e.notiz || "")}">`, true)}
+        <p class="a-meldung fehler breit" data-art-fehler hidden>Bitte wähle zuerst deine Stimme.</p>
         <div><button type="submit" class="a-knopf zweit klein">${s.eigene ? "Stimme ändern" : "Stimme abgeben"}</button></div>
       </form>`;
-    return `<section class="a-karte"><div class="a-kartenkopf"><h2>Abstimmung</h2><span class="a-chip${s.anzahl >= s.noetig ? " gruen" : ""}">${s.anzahl} von ${s.noetig} Stimmen</span></div>${liste}${ergebnis}${form}</section>`;
+    return `<section class="a-karte"><div class="a-kartenkopf"><h2>Abstimmung</h2><span class="a-chip${s.anzahl >= s.noetig ? " gruen" : ""}">${s.anzahl} von ${s.noetig} Stimmen</span></div>${erklaerung}${liste}${ergebnis}${form}</section>`;
   }
 
   function rennKontextHtml(r) {
@@ -2092,7 +2093,7 @@
     if (k.umfeld && k.umfeld.length) {
       const rolle = { melder: "Melder", gemeldet: "Gemeldet" };
       const zeilen = k.umfeld.map((f) => `<tr class="${f.rolle ? `a-rolle-${f.rolle}` : "a-umfeld"}"><td class="rechts">P${f.ziel}</td><td class="umbruch">${esc(f.name)}${f.rolle ? ` <span class="a-chip${f.rolle === "gemeldet" ? " rot" : ""}">${rolle[f.rolle]}</span>` : ""}</td><td class="rechts">${f.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${f.runden}</td><td class="rechts">${f.incidents}</td></tr>`).join("");
-      return `<div class="a-kontext"><span class="a-beschriftung">Ergebnis rund um die Beteiligten</span><div class="a-scroll"><table><thead><tr><th class="rechts">Ziel</th><th>Fahrer</th><th class="rechts">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Inc.</th></tr></thead><tbody>${zeilen}</tbody></table></div></div>`;
+      return `<div class="a-kontext"><span class="a-beschriftung">Ergebnis rund um die Beteiligten</span><div class="a-scroll"><table><thead><tr><th class="rechts">Ziel</th><th>Fahrer</th><th class="rechts">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Incidents</th></tr></thead><tbody>${zeilen}</tbody></table></div></div>`;
     }
     const zeile = (rolle, f) => (f ? `<tr><td>${esc(rolle)}</td><td class="umbruch">${esc(f.name)}</td><td class="rechts">${f.start ?? "–"}</td><td class="rechts">${f.ziel}</td><td class="rechts">${f.runden}</td><td class="rechts">${f.incidents}</td></tr>` : "");
     return `<div class="a-scroll"><table><thead><tr><th></th><th>Fahrer</th><th class="rechts">Start</th><th class="rechts">Ziel</th><th class="rechts">Runden</th><th class="rechts">Incidents</th></tr></thead><tbody>${zeile("Melder", k.von)}${zeile("Gemeldet", k.gegen)}</tbody></table></div>`;
@@ -2102,25 +2103,26 @@
     if (r.ichBeteiligt) return '<p class="a-meldung fehler">Du bist an diesem Vorfall beteiligt. Die Entscheidung muss jemand anderes aus dem League Team treffen.</p>';
     const m = r.urteil ? null : r.stimmen.mehrheit;
     const u = r.urteil || (m ? { art: m.art, punkte: m.punkte, sekunden: m.sekunden } : {});
-    const art = u.art || "kein-vergehen";
+    const art = u.art || "";
     // Community-Rennen: das vom Veranstalter hochgeladene Ergebnis
     const det = r.communityErgebnis ? { ergebnisse: [r.communityErgebnis] } : d.details && d.details.serie === r.serie ? d.details : { ergebnisse: [] };
     const naechstes = u.rennen ? det.ergebnisse.find((e) => e.id === u.rennen) : [...det.ergebnisse].sort((a, b) => Math.abs(new Date(a.start) - new Date(r.start)) - Math.abs(new Date(b.start) - new Date(r.start)))[0];
     const strafend = art === "strafpunkte" || art === "zeitstrafe" || art === "dsq";
     return `<form id="f-urteil" class="a-karte" novalidate>
-      <h2>${einspruchOffen(r) ? "Einspruch entscheiden" : r.urteil ? "Urteil ändern" : "Entscheidung"}</h2>
-      ${einspruchOffen(r) ? '<p class="a-hinweis">Nach dieser Entscheidung ist der Fall endgültig. Soll das Urteil bestehen bleiben, speichere es unverändert.</p>' : ""}
+      <h2>${r.urteil ? "Urteil ändern" : "Urteil"}</h2>
+      <p class="a-hinweis">${r.urteil ? "Eine Änderung gilt sofort und ändert auch die Tabelle." : `${m ? "Vorbelegt mit der Mehrheit der Stimmen. Du kannst davon abweichen." : "Noch keine Mehrheit der Stimmen. Am besten erst abstimmen lassen."} Das Urteil gilt sofort, ein Einspruch ist nicht möglich.`}</p>
       <div class="a-felder">
-        ${feld("Vorlage aus dem Strafkatalog", `<select name="vergehen" id="u-katalog"><option value="">Keine Vorlage</option>${katalogVorlagen().map((k) => `<option value="${esc(k.nr)}"${k.nr === u.vergehen ? " selected" : ""}>${esc(`${k.nr} ${k.gruppe}: ${k.erklaerung}`)}</option>`).join("")}</select>`, true)}
+        ${feld("Vergehen laut Strafenkatalog (optional)", `<select name="vergehen" id="u-katalog"><option value="">Keins ausgewählt</option>${katalogGruppen().map(([gruppe, liste]) => `<optgroup label="${esc(gruppe)}">${liste.map((k) => `<option value="${esc(k.nr)}"${k.nr === u.vergehen ? " selected" : ""}>${esc(`${k.nr} ${k.erklaerung}`)}</option>`).join("")}</optgroup>`).join("")}</select>`, true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle(u.vergehen, r.id)}</div>
-        ${feld("Entscheidung", `<select name="art" id="u-art">${urteileFuer(r).map(([v, t]) => `<option value="${v}"${v === art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
+        ${feld("Urteil", `<select name="art" id="u-art">${art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(r).map(([v, t]) => `<option value="${v}"${v === art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
         <div class="a-feld" data-nur="strafpunkte"${art === "strafpunkte" ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(u.punkte ?? "")}"></div>
         <div class="a-feld" data-nur="zeitstrafe"${art === "zeitstrafe" ? "" : " hidden"}><label>Sekunden</label><input name="sekunden" type="number" min="1" value="${esc(u.sekunden ?? "")}"></div>
         <div class="a-feld" data-nur="strafe"${strafend ? "" : " hidden"}><label>Eingelesenes Ergebnis</label><select name="ergebnis" id="u-ergebnis">${det.ergebnisse.map((e) => `<option value="${esc(e.id)}"${naechstes && e.id === naechstes.id ? " selected" : ""}>${esc(e.strecke)} · ${esc(zeit(e.start))}</option>`).join("")}</select></div>
         <div class="a-feld" data-nur="strafe"${strafend ? "" : " hidden"}><label>Fahrer</label><select name="cust" id="u-fahrer">${naechstes ? fahrerOptionen(naechstes, u.cust || r.gegen.cust) : ""}</select></div>
-        ${feld("Begründung (sehen alle angemeldeten Fahrer)", `<textarea name="begruendung" maxlength="2000">${esc(u.begruendung || "")}</textarea>`, true)}
+        ${feld("Begründung (sehen alle angemeldeten Fahrer, deinen Namen nicht)", `<textarea name="begruendung" maxlength="2000">${esc(u.begruendung || "")}</textarea>`, true)}
       </div>
       <p class="a-hinweis" data-nur="strafe"${strafend ? "" : " hidden"}>${String(r.serie).startsWith("c-") ? (det.ergebnisse.length ? "Community-Rennen: Die Strafe ändert das Ergebnis des Rennens. Zeitstrafen wirken nur in der Führungsrunde, bei Überrundeten bitte disqualifizieren oder verwarnen." : "Für eine Strafe muss der Veranstalter zuerst das Ergebnis hochladen.") : det.ergebnisse.length ? "Zeitstrafen wirken nur bei Fahrern in der Führungsrunde. Bei Überrundeten bitte Strafpunkte vergeben." : "Für eine Strafe muss das Rennergebnis zuerst unter „Ergebnisse“ eingelesen werden."}</p>
+      <p class="a-meldung fehler" data-art-fehler hidden>Bitte wähle zuerst das Urteil.</p>
       <div class="a-leiste"><button type="submit" class="a-knopf">Urteil speichern</button></div>
     </form>`;
   }
@@ -2155,7 +2157,7 @@
   }
 
   const naechsterOffener = (r) => {
-    const offen = [...d.reports].filter((x) => braucht(x) && x.id !== r.id && !x.ichBeteiligt).sort((a, b) => Number(einspruchOffen(b)) - Number(einspruchOffen(a)) || String(a.erstellt).localeCompare(String(b.erstellt)));
+    const offen = [...d.reports].filter((x) => braucht(x) && x.id !== r.id && !x.ichBeteiligt).sort((a, b) => String(a.erstellt).localeCompare(String(b.erstellt)));
     return offen[0] || null;
   };
 
@@ -2165,8 +2167,7 @@
     const clip = r.clip ? `<div class="a-clip">${einbettung ? `<div class="a-clip-rahmen" data-clip-rahmen><button type="button" class="a-knopf zweit" data-clip-laden="${esc(einbettung)}">▶ Clip hier abspielen</button><small>Lädt den Player von ${einbettung.includes("youtube") ? "YouTube" : "Twitch"}.</small></div>` : ""}<a href="${esc(r.clip)}" target="_blank" rel="noopener noreferrer">Clip in neuem Tab öffnen ↗</a></div>` : "";
     const naechster = naechsterOffener(r);
     const weiter = naechster ? `<button type="button" class="a-knopf zweit klein" data-report="${esc(naechster.id)}" title="${esc(`${naechster.von.name} meldet ${naechster.gegen.name}`)}">Nächster offener →</button>` : "";
-    const historie = `<div class="a-vorgeschichte"><span class="a-beschriftung">Bisher in dieser Season</span><ul>${vorgeschichte(r, r.gegen)}${vorgeschichte(r, r.von)}</ul></div>`;
-    const einsprueche = r.einsprueche.map((e) => `<div class="a-einspruch"><b>Einspruch von ${esc(e.name)} · ${esc(zeit(e.zeit))}</b><p>${esc(e.text)}</p></div>`).join("");
+    const historie = `<div class="a-vorgeschichte"><span class="a-beschriftung">Bisherige Urteile in dieser Season</span><ul>${vorgeschichte(r, r.gegen)}${vorgeschichte(r, r.von)}</ul></div>`;
     const urteil = r.urteil ? `<p class="a-hinweis">Aktuelles Urteil: ${esc(urteilKurz(r.urteil))} · von ${esc(r.urteil.von)} · ${esc(zeit(r.urteil.zeit))}</p>` : "";
     // Übernehmen statt „In Prüfung nehmen“: Der Name ist nur intern im Cockpit zu sehen.
     const b = r.bearbeiter;
@@ -2175,14 +2176,20 @@
         : `<button type="button" class="a-knopf klein" data-report-uebernehmen="nehmen" data-bisher="${esc(b ? b.id : "")}"${b ? ` data-bisher-name="${esc(b.name)}"` : ""}>${b ? "Selbst übernehmen" : "Übernehmen"}</button>`;
     const bearbeiterHinweis = b && !r.urteil ? `<p class="a-hinweis a-bearbeiter">${r.ichBearbeiter ? "Du hast diesen Report" : `<b>${esc(b.name)}</b> hat diesen Report`} am ${esc(zeit(b.zeit))} übernommen. Abstimmen und Notizen bleiben für alle offen. Nur intern sichtbar.</p>`
       : b && r.urteil ? `<p class="a-hinweis a-bearbeiter">Federführend war ${r.ichBearbeiter ? "du" : `<b>${esc(b.name)}</b>`}. Nur intern sichtbar.</p>`
-        : !r.urteil && !r.ichBeteiligt ? '<p class="a-hinweis a-bearbeiter">Noch hat niemand diesen Report übernommen.</p>' : "";
+        : !r.urteil && !r.ichBeteiligt ? '<p class="a-hinweis a-bearbeiter">Noch hat niemand diesen Fall übernommen. Wer übernimmt, kümmert sich darum, dass er entschieden wird. Abstimmen können trotzdem alle.</p>' : "";
+    // Ablauf für Neulinge: was ist schon passiert, was kommt als Nächstes
+    const schritte = [["Übernehmen (freiwillig)", !!b], ["Clip und Ergebnis ansehen", !!(b || r.stimmen.eigene)], ["Abstimmen", !!r.stimmen.eigene], ["Urteil speichern", false]];
+    // Übernehmen ist freiwillig: Hat man schon abgestimmt, geht es mit dem Urteil weiter
+    const zuletzt = schritte.map(([, fertig]) => fertig).lastIndexOf(true);
+    const jetzt = schritte.findIndex(([, fertig], i) => !fertig && i > zuletzt);
+    const ablauf = r.urteil || r.ichBeteiligt ? "" : `<ol class="a-ablauf" aria-label="Ablauf eines Reports">${schritte.map(([t, fertig], i) => `<li class="${fertig ? "fertig" : i === jetzt ? "jetzt" : ""}"${i === jetzt ? ' aria-current="step"' : ""}><b>${fertig ? "✓" : i + 1}</b>${esc(t)}</li>`).join("")}</ol>`;
     const notizen = r.ichBeteiligt ? "" : `<form id="f-notiz" class="a-karte" novalidate><h2>Interne Notizen</h2><textarea name="notizen" maxlength="5000" aria-label="Interne Notizen">${esc(entwurf ? entwurf.text : r.notizen)}</textarea>${entwurf && entwurf.konflikt ? `<p class="a-hinweis">Neuer Stand von jemand anderem:</p><pre class="a-notiz-stand">${esc(r.notizen || "(leer)")}</pre>` : ""}<div><button type="submit" class="a-knopf zweit">Notizen speichern</button></div></form>`;
     const fertig = r.urteil && naechster ? `<div class="a-weiter"><span>Entschieden. ${((n) => (n === 1 ? "Noch 1 Report ist offen." : `Noch ${n} Reports sind offen.`))(d.reports.filter((x) => braucht(x) && !x.ichBeteiligt).length)}</span><button type="button" class="a-knopf" data-report="${esc(naechster.id)}">Nächster offener Report →</button></div>` : "";
     const fall = `<section class="a-karte"><div class="a-kartenkopf"><div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-report-zurueck="1">Zurück</button><h2>${esc(r.rennenTitel)}</h2>${reportChip(r)}</div><div class="a-leiste">${status}${weiter}</div></div>
-      <p class="a-hinweis">${esc(r.serieName)} · Eingang ${esc(zeit(r.erstellt))}</p>${bearbeiterHinweis}
+      <p class="a-hinweis">${esc(r.serieName)} · Eingang ${esc(zeit(r.erstellt))}</p>${ablauf}${bearbeiterHinweis}
       <p><b>${esc(r.von.name)}</b> meldet <b>${esc(r.gegen.name)}</b> · ${esc(vorfallOrt(r))}</p>
-      <div class="a-leiste"><span class="a-beschriftung">Akte</span>${akteKnopf(r.von.name, r.von.cust, r.von.discordId).replace(">Akte<", `>${esc(r.von.name)}<`)}${akteKnopf(r.gegen.name, r.gegen.cust, r.gegen.discordId).replace(">Akte<", `>${esc(r.gegen.name)}<`)}</div>
-      <p class="a-text">${esc(r.beschreibung)}</p>${clip}${rennKontextHtml(r)}${historie}${urteil}${einsprueche}</section>`;
+      <div class="a-leiste"><span class="a-beschriftung">Vorgeschichte ansehen</span>${akteKnopf(r.von.name, r.von.cust, r.von.discordId).replace(">Akte<", `>${esc(r.von.name)}<`)}${akteKnopf(r.gegen.name, r.gegen.cust, r.gegen.discordId).replace(">Akte<", `>${esc(r.gegen.name)}<`)}</div>
+      <p class="a-text">${esc(r.beschreibung)}</p>${clip}${rennKontextHtml(r)}${historie}${urteil}</section>`;
     return `${fertig}<div class="a-report-raster"><div class="a-report-spalte">${fall}${notizen}</div><div class="a-report-spalte">${abstimmung(r)}${urteilForm(r)}</div></div>`;
   }
 
@@ -2211,9 +2218,8 @@
   function alarmHtml() {
     const offene = d.reports.filter(braucht).length;
     if (!offene || tab === "reports" || (tab === "cockpit" && !akte)) return '<div id="a-alarm" hidden></div>';
-    const einsprueche = d.reports.filter(einspruchOffen).length;
     const neu = tab === "reports" ? 0 : d.reports.filter((r) => braucht(r) && String(r.erstellt) > gesehenLesen()).length;
-    const teile = [`${offene} ${offene === 1 ? "offener Report" : "offene Reports"}`, einsprueche ? `${einsprueche} ${einsprueche === 1 ? "Einspruch" : "Einsprüche"}` : "", neu ? `${neu} neu` : ""].filter(Boolean).join(" · ");
+    const teile = [`${offene} ${offene === 1 ? "offener Report" : "offene Reports"}`, neu ? `${neu} neu` : ""].filter(Boolean).join(" · ");
     return `<div id="a-alarm" class="a-alarm${neu ? " neu" : ""}" role="status"><i aria-hidden="true"></i><span>${esc(teile)}</span><button type="button" class="a-knopf klein" data-tab="reports">Jetzt ansehen</button></div>`;
   }
 
@@ -2909,6 +2915,12 @@
       if (a) { katalogEntwurf = null; regelnOffen.katalog = false; zeichne(); }
       return;
     }
+    if ((f.id === "f-stimme" || f.id === "f-urteil") && !w.art) {
+      const h = f.querySelector("[data-art-fehler]");
+      if (h) h.hidden = false;
+      f.elements.art.focus();
+      return;
+    }
     if (f.id === "f-stimme") {
       const wert = Number(w.wert) || undefined;
       return aktion({ aktion: "report-stimme", id: reportId, stimme: { art: w.art, notiz: w.notiz, punkte: w.art === "strafpunkte" ? wert : undefined, sekunden: w.art === "zeitstrafe" ? wert : undefined } }, "Stimme gespeichert.");
@@ -3045,7 +3057,7 @@
       const f = t.form;
       // Bei Strafen, die sich nicht abbilden lassen, darf keine Entscheidung der vorherigen Vorlage stehen bleiben.
       const v = vorlageAus(k);
-      f.elements.art.value = v ? v.art : "kein-vergehen";
+      f.elements.art.value = v ? v.art : "";
       f.elements.punkte.value = "";
       f.elements.sekunden.value = (v && v.sekunden) || "";
       f.elements.art.dispatchEvent(new Event("change", { bubbles: true }));

@@ -257,3 +257,13 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 .a-chip.a-urteil.stark{background:color-mix(in srgb,var(--a-rot-hell) 34%,var(--a-flaeche));color:#ffd0d3}
 .a-r-zeile:hover .a-knopf{background:rgba(255,255,255,.08)}
 .a-chip.a-urteil:not(.rot):not(.gruen):not(.orange){background:rgba(255,255,255,.07);color:var(--a-text)}
+
+/* Ablauf eines Reports: Schritt für Schritt, erledigte Schritte mit Haken */
+.a-ablauf{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px;padding:0;counter-reset:none}
+.a-ablauf li{display:flex;align-items:center;gap:7px;padding:5px 11px 5px 5px;border-radius:999px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--a-linie);font:600 .78rem/1.2 var(--a-breit);color:var(--a-leise)}
+.a-ablauf li b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.07);font:700 .7rem/1 var(--a-mono);color:var(--a-leise)}
+.a-ablauf li.fertig{color:var(--a-text)}
+.a-ablauf li.fertig b{background:color-mix(in srgb,var(--a-ok) 22%,transparent);color:var(--a-ok)}
+.a-ablauf li.jetzt{color:var(--a-text);background:color-mix(in srgb,var(--a-rot) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a-rot-hell) 55%,transparent)}
+.a-ablauf li.jetzt b{background:var(--a-rot);color:#fff}
+@media (max-width:640px){.a-ablauf li{font-size:.72rem}}
