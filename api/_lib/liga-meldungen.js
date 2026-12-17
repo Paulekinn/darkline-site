@@ -72,7 +72,8 @@ function nachricht(e, { mitKnoepfen = e.art === "bot" } = {}) {
 
 async function discord(methode, pfad, body) {
   const antwort = await fetch(`${API}${pfad}`, { method: methode, headers: { Authorization: `Bot ${botToken()}`, "Content-Type": "application/json" }, signal: AbortSignal.timeout(4000), ...(body ? { body: JSON.stringify(body) } : {}) });
-  if (!antwort.ok) throw new Error(`Discord ${methode} ${pfad.split("/")[1]}: ${antwort.status}`);
+  // Discord nennt den Grund im Text, z. B. 50001 „Missing Access“ (Kanal nicht sichtbar) oder 50013 „Missing Permissions“
+  if (!antwort.ok) throw new Error(`Discord ${methode} ${pfad.split("/")[1]}: ${antwort.status} ${await antwort.text().then((t) => t.slice(0, 200), () => "")}`);
   return antwort.status === 204 ? null : antwort.json();
 }
 
