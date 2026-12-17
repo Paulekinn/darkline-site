@@ -946,3 +946,29 @@ a.liga-sp-logo:hover{opacity:.8}
 .liga-sf-name small{grid-column:1/-1;font:500 .74rem/1.3 var(--f-wide);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .liga-sf-klasse li.warte{opacity:.65}
 .liga-sf-warte{flex:none;padding:3px 7px;border-radius:6px;background:color-mix(in srgb,var(--liga-gelb) 16%,transparent);color:var(--liga-gelb);font:700 .68rem/1.2 var(--f-mono)}
+.liga-sf-klapp{border:1px solid rgba(255,255,255,.08);border-radius:14px;background:var(--paper)}
+.liga-sf-klapp>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;cursor:pointer;list-style:none}
+.liga-sf-klapp>summary::-webkit-details-marker{display:none}
+.liga-sf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.liga-sf-chip{display:inline-flex;align-items:baseline;gap:6px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--k,#888) 14%,transparent);border:1px solid color-mix(in srgb,var(--k,#888) 35%,transparent);font:600 .8rem/1 var(--f-mono);color:var(--muted)}
+.liga-sf-chip b{font:800 .85rem/1 var(--f-wide);color:color-mix(in srgb,var(--k) 72%,#fff)}
+.liga-sf-chip.wl{--k:var(--liga-gelb);color:var(--liga-gelb)}
+.liga-sf-auf{flex:none;font:700 .82rem/1 var(--f-wide);color:#fff;display:inline-flex;align-items:center;gap:6px}
+.liga-sf-auf::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.liga-sf-klapp[open] .liga-sf-auf::after{transform:translateY(2px) rotate(-135deg)}
+.liga-sf-klapp .offen,.liga-sf-klapp[open] .zu{display:none}
+.liga-sf-klapp[open] .offen{display:inline}
+.liga-sf-klapp[open]>summary{border-bottom:1px solid rgba(255,255,255,.06)}
+.liga-sf-klapp>.liga-sf{padding:12px}
+.liga-sf-klapp>.liga-hinweis{padding:0 14px 12px;margin:0}
+.liga-sf-reiter{display:none}
+@media (max-width:640px){
+  .liga-sf-reiter{display:flex;gap:6px;padding:12px 12px 0}
+  .liga-sf-reiter button{flex:1;padding:9px 6px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:transparent;color:var(--muted);font:800 .85rem/1 var(--f-wide);cursor:pointer}
+  .liga-sf-reiter button small{margin-left:4px;font:600 .75rem/1 var(--f-mono);opacity:.8}
+  .liga-sf-reiter button[aria-selected="true"]{background:color-mix(in srgb,var(--k) 18%,transparent);border-color:var(--k);color:color-mix(in srgb,var(--k) 72%,#fff)}
+  .liga-sf-klapp .liga-sf-klasse{display:none}
+  .liga-sf-klapp .liga-sf-klasse.aktiv{display:block}
+  .liga-sf-klapp>summary{padding:12px}
+  .liga-sf-auf{width:100%;justify-content:center;padding-top:2px}
+}

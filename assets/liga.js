@@ -900,6 +900,15 @@
     return `${zahl ? `<p class="liga-season-zahl">${zahl}</p>` : ""}${balken}${plaetzeHtml(s, true)}`;
   }
 
+  // Reiter im Starterfeld (nur am Handy sichtbar): zeigt die gewählte Klasse.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sf-reiter]");
+    if (!b) return;
+    const box = b.closest(".liga-sf-klapp");
+    box.querySelectorAll("[data-sf-reiter]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+    box.querySelectorAll("[data-sf-klasse]").forEach((x) => x.classList.toggle("aktiv", x.dataset.sfKlasse === b.dataset.sfReiter));
+  });
+
   // Starterfeld während der Anmeldung: je Fahrzeugklasse eine Spalte mit Startnummer, Land, Name und Fahrzeug.
   function starterfeldHtml(s, feld) {
     const kp = ((s.fahrzeugklassen || []).length > 1 && s.klassenPlaetze) || {};
@@ -907,11 +916,16 @@
       const name = f.pid ? `<a href="/fahrer?id=${encodeURIComponent(f.pid)}">${esc(f.name)}</a>` : esc(f.name);
       return `<li class="${f.warteliste ? "warte" : ""}"><span class="liga-sf-nr">${f.nummer ? `#${esc(f.nummer)}` : "–"}</span><span class="liga-sf-name">${f.land && window.LigaFlaggen ? window.LigaKarte.flagge(f.land) : ""}<b>${name}</b>${f.modell ? `<small>${esc(f.modell)}</small>` : ""}</span>${f.warteliste ? `<span class="liga-sf-warte" title="Platz ${f.warteliste} auf der Warteliste">WL ${f.warteliste}</span>` : ""}</li>`;
     };
-    return `<div class="liga-sf">${feld.klassen.map((k) => {
+    const klassen = feld.klassen.map((k, i) => {
       const fest = k.fahrer.filter((f) => !f.warteliste).length;
       const farbe = k.klasse ? window.LigaKarte.fahrzeugFarbe(k.klasse) : "var(--red)";
-      return `<section class="liga-sf-klasse" style="--k:${farbe}"><h3><span>${esc(k.klasse || "Fahrer")}</span><small>${fest}${kp[k.klasse] > 0 ? ` / ${kp[k.klasse]}` : ""}</small></h3><ol>${k.fahrer.map(zeile).join("")}</ol></section>`;
-    }).join("")}</div><p class="liga-hinweis">Fahrzeuge wie bei der Anmeldung gewählt. „WL“ heißt Warteliste: Wird in der Klasse ein Platz frei, rückt der Nächste automatisch nach.</p>`;
+      return { k, i, fest, farbe, name: esc(k.klasse || "Fahrer"), stand: `${fest}${kp[k.klasse] > 0 ? ` / ${kp[k.klasse]}` : ""}` };
+    });
+    const warten = feld.klassen.reduce((t, k) => t + k.fahrer.filter((f) => f.warteliste).length, 0);
+    // Zugeklappt zeigt die Kopfzeile nur die Belegung je Klasse; am Handy wählt man die Klasse über Reiter.
+    const chips = klassen.map((x) => `<span class="liga-sf-chip" style="--k:${x.farbe}"><b>${x.name}</b>${x.stand}</span>`).join("");
+    const reiter = klassen.length > 1 ? `<div class="liga-sf-reiter" role="tablist">${klassen.map((x) => `<button type="button" role="tab" data-sf-reiter="${x.i}" aria-selected="${x.i === 0}" style="--k:${x.farbe}">${x.name} <small>${x.fest}</small></button>`).join("")}</div>` : "";
+    return `<details class="liga-sf-klapp"><summary><span class="liga-sf-chips">${chips}${warten ? `<span class="liga-sf-chip wl">${warten} Warteliste</span>` : ""}</span><span class="liga-sf-auf"><span class="zu">Fahrer anzeigen</span><span class="offen">Zuklappen</span></span></summary>${reiter}<div class="liga-sf">${klassen.map((x) => `<section class="liga-sf-klasse${x.i === 0 ? " aktiv" : ""}" data-sf-klasse="${x.i}" style="--k:${x.farbe}"><h3><span>${x.name}</span><small>${x.stand}</small></h3><ol>${x.k.fahrer.map(zeile).join("")}</ol></section>`).join("")}</div><p class="liga-hinweis">Fahrzeuge wie bei der Anmeldung gewählt. „WL“ heißt Warteliste: Wird in der Klasse ein Platz frei, rückt der Nächste automatisch nach.</p></details>`;
   }
 
   // Rennkarte im Kalender der Season-Vorschau: Streckenbild, Strecke mit Land und Länge, Termin und Klassen.
