@@ -1996,7 +1996,8 @@ const tests = {
     const eigen = teilen.baueSeite({ ...TEILEN_SERIE, bildVersion: 5 }, TEILEN_GRUPPE, teilenFahrer());
     assert.ok(eigen.includes("/api/liga?r=bild&amp;k=serie-gt3&amp;v=5"));
     assert.ok(eigen.includes('url=/liga?serie=gt3#fahrer/pro/Lena%20Beispiel"'));
-    assert.ok(/img\/cars\/(porsche|ferrari|bmw|amg|ford)\.webp/.test(teilen.baueSeite(TEILEN_SERIE, TEILEN_GRUPPE, teilenFahrer())));
+    // Ohne eigenes Bild das Banner zur Art der Season
+    assert.ok(/img\/liga\/banner-[a-z0-9-]+\.webp/.test(teilen.baueSeite(TEILEN_SERIE, TEILEN_GRUPPE, teilenFahrer())));
   },
   "Teilen: Namen werden sicher ausgegeben": () => {
     const html = teilen.baueSeite(TEILEN_SERIE, TEILEN_GRUPPE, { ...teilenFahrer(), name: '<script>"x"' });
@@ -2046,7 +2047,9 @@ const tests = {
   },
   "Season-Warteliste je Klasse und Nachrücken nach Austritt": () => {
     const m = (id, ms, fz) => A.leseEintrag({ pathname: A.mitgliedPfad("s1", id, fz, `F${id}`), uploadedAt: iso(ms) });
-    const serie = { id: "s1", klassenPlaetze: { GT3: 2 } };
+    // Plätze je Klasse gelten nur bei Multiclass, mit einer Klasse zählen allein die Startplätze
+    const serie = { id: "s1", fahrzeugklassen: ["GT3", "GT4"], klassenPlaetze: { GT3: 2 } };
+    assert.strictEqual(A.serienWarteliste({ ...serie, fahrzeugklassen: ["GT3"] }, [m("1", 100, "GT3"), m("2", 200, "GT3"), m("3", 300, "GT3")]).size, 0);
     const alle = [m("1", 100, "GT3"), m("2", 200, "GT3"), m("3", 300, "GT3"), m("4", 400, "GT3"), m("5", 150, "GT4")];
     assert.deepStrictEqual([...A.serienWarteliste(serie, alle)], [["3", 1], ["4", 2]]);
     assert.deepStrictEqual([...A.serienWarteliste(serie, alle.filter((e) => e.discordId !== "1"))], [["4", 1]]);
