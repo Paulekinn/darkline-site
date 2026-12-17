@@ -166,13 +166,14 @@ async function reportMelden(s, profil, body, alle, kat) {
   if (reports.filter((r) => r.rennen === stand.id && r.von.discordId === s.id).length >= R.MAX_JE_RENNEN) throw new Hinweis("Du hast für dieses Rennen die höchste Anzahl an Reports erreicht. Bitte wende dich an die Rennleitung.");
   const gegnerProfilText = await blobGet(A.profilPfad(gegner.discordId));
   const gegnerProfil = gegnerProfilText ? JSON.parse(gegnerProfilText) : null;
+  const reportId = R.neueId();
   await R.speichern({
-    id: R.neueId(), rennen: stand.id, rennenTitel: stand.titel, serie: stand.serie, serieName: stand.serieName, serieFarbe: stand.serieFarbe, start: stand.start, erstellt: new Date().toISOString(),
+    id: reportId, rennen: stand.id, rennenTitel: stand.titel, serie: stand.serie, serieName: stand.serieName, serieFarbe: stand.serieFarbe, start: stand.start, erstellt: new Date().toISOString(),
     von: { discordId: s.id, name: profil.iracingName, cust: profil.custId },
     gegen: { discordId: gegner.discordId, name: gegner.name, cust: gegnerProfil ? gegnerProfil.custId : "" },
     ...daten, status: "offen", notizen: "", urteil: null, endgueltig: false,
   });
-  await R.teamMelden(R.reportKarte({ serie: stand.serieName, rennen: stand.titel, session: daten.session, zeitstempel: daten.zeitstempel, stelle: daten.stelle, von: profil.iracingName, gegen: gegner.name, beschreibung: daten.beschreibung, clip: daten.clip }), { stewards: true });
+  await R.teamMelden(R.reportKarte({ serie: stand.serieName, rennen: stand.titel, session: daten.session, zeitstempel: daten.zeitstempel, stelle: daten.stelle, von: profil.iracingName, gegen: gegner.name, beschreibung: daten.beschreibung, clip: daten.clip }), { stewards: true, schluessel: `report:${reportId}`, extra: { typ: "report", link: "https://darklineperformance.de/liga-admin#reports" } });
 }
 
 async function reportEinspruch(s, profil, body, kat) {
@@ -183,7 +184,7 @@ async function reportEinspruch(s, profil, body, kat) {
   const text = String(body.text || "").trim().slice(0, 2000);
   if (text.length < 10) throw new Hinweis("Bitte begründe deinen Einspruch in mindestens einem Satz.");
   await R.einspruchSpeichern(report.id, s.id, { discordId: s.id, name: profil ? profil.iracingName : s.name, text, zeit: new Date().toISOString() });
-  await R.teamMelden(R.einspruchKarte({ serie: report.serieName, rennen: report.rennenTitel, von: profil ? profil.iracingName : s.name, gegen: report.gegen.name, text }), { stewards: true });
+  await R.teamMelden(R.einspruchKarte({ serie: report.serieName, rennen: report.rennenTitel, von: profil ? profil.iracingName : s.name, gegen: report.gegen.name, text }), { stewards: true, schluessel: `einspruch:${report.id}`, extra: { typ: "einspruch", link: "https://darklineperformance.de/liga-admin#reports" } });
 }
 
 // Schreibende Anfragen müssen von der eigenen Seite kommen.

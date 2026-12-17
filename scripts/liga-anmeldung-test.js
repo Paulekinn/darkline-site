@@ -2482,6 +2482,63 @@ const tests = {
       Object.assign(process.env, env);
     }
   },
+  "Reports im Discord: Übernehmen per Knopf, Stimmen, Urteil ins Archiv, Erinnerung nach 24 Stunden": async () => {
+    const db = supabaseAttrappe();
+    const dbFetch = global.fetch;
+    const env = { ...process.env };
+    const discord = [];
+    let nr = 0;
+    global.fetch = async (url, o = {}) => {
+      if (!String(url).startsWith("https://discord.com")) return dbFetch(url, o);
+      discord.push([o.method, String(url).replace("https://discord.com/api/v10", ""), o.body ? JSON.parse(o.body) : null]);
+      return { ok: true, status: o.method === "DELETE" ? 204 : 200, json: async () => ({ id: `d${++nr}` }) };
+    };
+    Object.assign(process.env, { LIGA_BOT_TOKEN: "bot", LIGA_DISCORD_KANAL_REPORTS: "300", LIGA_DISCORD_KANAL_REPORT_ARCHIV: "400", LIGA_ADMIN_ROLE_IDS: "10", LIGA_STEWARD_ROLE_IDS: "11" });
+    try {
+      const Meld = require("../api/_lib/liga-meldungen");
+      const id = R.neueId();
+      await R.speichern({ id, serie: "s1", rennen: "r1", rennenTitel: "Spa", start: iso(0), erstellt: iso(0), von: { discordId: "1", name: "Melder" }, gegen: { discordId: "2", name: "Tom Muster" }, stelle: "T1", beschreibung: "x", status: "offen", notizen: "", urteil: null, endgueltig: false });
+      await R.teamMelden({ title: "Neuer Report" }, { stewards: true, schluessel: `report:${id}`, extra: { typ: "report", link: "https://darklineperformance.de/liga-admin#reports" } });
+      const [m, u, body] = discord[0];
+      assert.deepStrictEqual([m, u], ["POST", "/channels/300/messages"]);
+      assert.strictEqual(body.content, "<@&10> <@&11>");
+      assert.deepStrictEqual(body.components[0].components.map((k) => k.label), ["Ich übernehme", "Im Cockpit öffnen"], "Kein Erledigt: entschieden wird im Cockpit");
+      const knopfId = body.components[0].components[0].custom_id;
+      const klick = (member) => Meld.knopf({ type: 3, data: { custom_id: knopfId }, member });
+      assert.strictEqual((await klick({ roles: ["99"], user: { id: "5" } })).data.flags, 64, "Ohne Rolle nur ein Hinweis");
+      assert.match((await klick({ roles: ["11"], user: { id: "2", username: "Tom" } })).data.content, /beteiligt/, "Beteiligte dürfen nicht übernehmen");
+      const genommen = await klick({ roles: ["11"], nick: "Sam", user: { id: "7" } });
+      assert.strictEqual(genommen.data.embeds[0].author.name, "🟡 Übernommen von Sam");
+      assert.deepStrictEqual((await R.lesen(id)).bearbeiter.name, "Sam", "Im Cockpit derselbe Bearbeiter");
+      // Stimme im Cockpit: die Nachricht zeigt die Anzahl
+      await R.aendern(id, (r) => R.stimmeSetzen(r, { id: "8", name: "Lea" }, { art: "verwarnung" }));
+      await Meld.nachAktion({ aktion: "report-stimme", id }, "Lea");
+      assert.strictEqual(discord[discord.length - 1][2].embeds[0].author.name, "🟡 Übernommen von Sam · 🗳️ 1 von 2 Stimmen");
+      // Urteil im Cockpit: ins Report-Archiv, mit Strafe und Namen
+      await R.aendern(id, (r) => { r.urteil = { art: "strafpunkte", punkte: 3, von: "Sam", zeit: iso(5000) }; r.status = "entschieden"; });
+      await Meld.nachAktion({ aktion: "report-urteil", id }, "Sam");
+      const archiv = discord.find(([mm, uu]) => mm === "POST" && uu === "/channels/400/messages");
+      assert.match(archiv[2].embeds[0].author.name, /^⚖️ Entschieden: 3 Strafpunkte gegen Tom Muster · Sam · /);
+      assert.strictEqual(archiv[2].embeds[0].color, 0xd3121b);
+      assert.deepStrictEqual(archiv[2].components[0].components.map((k) => k.label), ["Im Cockpit öffnen"]);
+      // Erinnerung: nur offene Reports ohne Bearbeiter, nach 24 Stunden, einmal
+      const id2 = R.neueId();
+      await R.speichern({ id: id2, serie: "s1", rennen: "r1", rennenTitel: "Spa", start: iso(0), erstellt: iso(0), von: { discordId: "1", name: "Melder" }, gegen: { discordId: "3", name: "Max" }, stelle: "T2", beschreibung: "y", status: "offen", notizen: "", urteil: null, endgueltig: false });
+      await R.teamMelden({ title: "Report Max" }, { stewards: true, schluessel: `report:${id2}`, extra: { typ: "report" } });
+      const morgen = Date.now() + 24 * 3600e3 + 1000;
+      assert.deepStrictEqual(await Meld.erinnern(Date.now()), [], "Noch keine 24 Stunden");
+      assert.deepStrictEqual(await Meld.erinnern(morgen), [`report:${id2}`], "Der entschiedene Report erinnert nicht");
+      const erinnerung = discord[discord.length - 1];
+      assert.strictEqual(erinnerung[1], "/channels/300/messages");
+      assert.ok(erinnerung[2].message_reference.message_id);
+      assert.match(erinnerung[2].content, /^<@&10> <@&11> ⏰ .*24 Stunden ohne Bearbeiter/);
+      assert.deepStrictEqual(await Meld.erinnern(morgen + 3600e3), [], "Nur einmal");
+    } finally {
+      db.ende();
+      for (const k of Object.keys(process.env)) if (!(k in env)) delete process.env[k];
+      Object.assign(process.env, env);
+    }
+  },
   "Discord-Knöpfe: Signatur wird geprüft": () => {
     const Meld = require("../api/_lib/liga-meldungen");
     const { publicKey, privateKey } = require("crypto").generateKeyPairSync("ed25519");

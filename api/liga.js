@@ -14,12 +14,13 @@ const wachhalten = async (req, res) => {
   await require("./_lib/liga-fahrzeuge").alleAbgleichen().catch((e) => console.error("Fahrzeuglisten:", e.message));
   // Wer den Discord verlassen hat und zurückkommt, bekommt Rolle und Namen wieder.
   await require("./_lib/liga-discord").alleAbgleichen().catch((e) => console.error("Discord-Rollen:", e.message));
-  // Garage-61-Anfragen im Discord als erledigt markieren, wenn der Fahrer inzwischen im Team ist
-  await require("./_lib/liga-meldungen").g61Abgleichen(require("./_lib/liga-sichtung").teamMitglieder).catch((e) => console.error("Garage-61-Anfragen:", e.message));
+  // Report-Erinnerungen und Garage-61-Anfragen im Discord (läuft zusätzlich stündlich über ?r=stuendlich)
+  await require("./_lib/liga-meldungen").regelmaessig().catch((e) => console.error("Liga-Meldungen:", e.message));
   return res.status(200).json({ ok: true });
 };
 // discord: Knöpfe an den Anfragen im Discord (Interactions Endpoint URL der Discord-Anwendung)
-const bereiche = { discord: require("./_lib/liga-meldungen").interaktion, wach: wachhalten, kalender: Renntag.kalender, regeln: require("./_lib/liga-regeln").regeln, bild: require("./_lib/liga-bild"), oeffentlich: require("./_lib/liga-oeffentlich"), teilen: require("./_lib/liga-teilen"), profil: require("./_lib/liga-profil"), fahrerliste: require("./_lib/liga-profil").liste, teams: require("./_lib/liga-teams"), abzeichen: require("./_lib/liga-abzeichen").katalog, fahrer: require("./_lib/liga-fahrer"), admin: require("./_lib/liga-admin") };
+// stuendlich: Erinnerung an Reports ohne Bearbeiter, Garage-61-Abgleich (GitHub Actions, .github/workflows/liga-stuendlich.yml)
+const bereiche = { discord: require("./_lib/liga-meldungen").interaktion, stuendlich: require("./_lib/liga-meldungen").regelmaessig, wach: wachhalten, kalender: Renntag.kalender, regeln: require("./_lib/liga-regeln").regeln, bild: require("./_lib/liga-bild"), oeffentlich: require("./_lib/liga-oeffentlich"), teilen: require("./_lib/liga-teilen"), profil: require("./_lib/liga-profil"), fahrerliste: require("./_lib/liga-profil").liste, teams: require("./_lib/liga-teams"), abzeichen: require("./_lib/liga-abzeichen").katalog, fahrer: require("./_lib/liga-fahrer"), admin: require("./_lib/liga-admin") };
 
 // Texte aus Eingabe- und Dateiprüfung sind für den Nutzer gedacht, technische Fehler nicht.
 const FUER_NUTZER = /^(Bitte|Die iRacing|Diese iRacing|Die Startnummer|Regeln:|Einstufung:|Das ist keine|In der Datei|Die Rennsession|Teamrennen|Unerwartete|Ein Rennen)/;

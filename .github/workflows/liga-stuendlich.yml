@@ -1,0 +1,16 @@
+# Stündlich: Die Website erinnert an Reports, die seit 24 Stunden niemand übernommen hat,
+# und schließt Garage-61-Anfragen im Discord, sobald der Fahrer im Team ist.
+# Vercel erlaubt im kostenlosen Tarif nur einen täglichen Lauf, deshalb übernimmt GitHub das Anstoßen.
+name: Liga stündlich
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+jobs:
+  anstossen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl -fsS --max-time 60 "https://darklineperformance.de/api/liga?r=stuendlich"

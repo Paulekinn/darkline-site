@@ -298,7 +298,8 @@ const ersteRolle = (wert) => String(wert || "").split(",").map((s) => s.trim()).
 // schluessel: Anfrage mit Status und Knöpfen, siehe liga-meldungen.js (extra: Link und Name für Garage 61).
 async function teamMelden(karte, { stewards = false, report = stewards, schluessel = "", extra = {} } = {}) {
   const rollen = [ersteRolle(process.env.LIGA_ADMIN_ROLE_IDS), stewards ? ersteRolle(process.env.LIGA_STEWARD_ROLE_IDS) : null].filter(Boolean);
-  if (schluessel && !report) return require("./liga-meldungen").melden(schluessel, karte, rollen, extra);
+  // Reports und Einsprüche gehen in den Report-Kanal, alles andere in den Anfragen-Kanal
+  if (schluessel) return require("./liga-meldungen").melden(schluessel, karte, rollen, { ...(report ? { bereich: "reports" } : {}), ...extra });
   const url = report ? process.env.LIGA_DISCORD_WEBHOOK_TEAM : process.env.LIGA_DISCORD_WEBHOOK_ANFRAGEN || process.env.LIGA_DISCORD_WEBHOOK_TEAM;
   if (!url) return false;
   try {
@@ -394,4 +395,4 @@ async function discordMelden(report, urteil, vorher) {
   }
 }
 
-module.exports = { SESSIONEN, vorfallOrt, cooldownBis, naechstesFenster, REPORT_STUNDEN, ergebnisStand, staendeSetzen, pruefeStimme, stimmeSetzen, uebernehmen, mehrheit, stimmenSicht, rennKontext, reportKarte, einspruchKarte, teamMelden, webhooksTesten, fahrerAkte, stand, derSerieLoeschen, MAX_JE_RENNEN, pruefeMeldung, pruefeUrteil, istStrafend, urteilAnwenden, beteiligt, meldbareRennen, sichtFahrer, einspruchStunden, alleReports, lesen, speichern, aendern, einspruchSpeichern, neueId, discordMelden, urteilKarte };
+module.exports = { STIMMEN_NOETIG, strafeText, SESSIONEN, vorfallOrt, cooldownBis, naechstesFenster, REPORT_STUNDEN, ergebnisStand, staendeSetzen, pruefeStimme, stimmeSetzen, uebernehmen, mehrheit, stimmenSicht, rennKontext, reportKarte, einspruchKarte, teamMelden, webhooksTesten, fahrerAkte, stand, derSerieLoeschen, MAX_JE_RENNEN, pruefeMeldung, pruefeUrteil, istStrafend, urteilAnwenden, beteiligt, meldbareRennen, sichtFahrer, einspruchStunden, alleReports, lesen, speichern, aendern, einspruchSpeichern, neueId, discordMelden, urteilKarte };
