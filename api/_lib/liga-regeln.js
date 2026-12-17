@@ -38,7 +38,7 @@ const STANDARD = {
     z("10.1", "", "Zurückfallen in der Formation", VW, "5 Sek."),
     z("11.0", "Startphase", "Startformation verlassen", "10 Sek.", "DT"),
     z("11.1", "", "Bewegung vor Startsignal", "10 Sek.", "DT"),
-    z("12.0", "Chat / Voice", "Beleidigung, Bedrohung", VW, "30 Sek."),
+    z("12.0", "Chat / Voice", "Beleidigung, Bedrohung", VW, "30 Sek.", "", "Je nach Härte / Wiederholung DQ"),
     z("12.1", "", "Benutzung im Rennen", VW, "DT"),
     z("13.0", "Boxenstopp", "Kein ordnungsgemäßer Räderwechsel", "30 Sek."),
     z("13.1", "", "Pflichtstopp außerhalb des Boxenstoppfensters", "30 Sek."),
@@ -49,8 +49,7 @@ const STANDARD = {
     z("15.1", "Full Course Yellow", "Pit-Limiter nicht aktiviert", VW, "30 Sek.", "", "RT berücksichtigen"),
     z("15.2", "", "Pflichtboxenstopp während FCY", "30 Sek."),
     z("15.3", "", "Strafe/n während FCY angetreten", "15 Sek."),
-    z("16.0", "Chat / Voice", "Beleidigung, Bedrohung", VW, "30 Sek.", "", "Je nach Härte / Wiederholung DQ"),
-    z("16.1", "", "Benutzung im Rennen", VW, "DT"),
+    // 16 war eine Doppelung von 12 (Chat / Voice), seit 2026-12-17 entfernt. Die Nummern danach bleiben wie im PDF.
     z("17.0", "Track Limits", "Nichteinhaltung der Streckenbegrenzung", VW, "DQ", "17x DT, 25x DQ"),
     z("17.1", "", "mit Vorteil", "10 Sek."),
     z("18.0", "Verwarnungen", "2 Verwarnungen", "10 Sek.", "", "", "Verwarnung nur Renntag"),
