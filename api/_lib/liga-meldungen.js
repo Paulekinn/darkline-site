@@ -229,13 +229,25 @@ function urteilText(report) {
   const gegen = u.name || (report.gegen && report.gegen.name) || "";
   return URTEIL_TEXT[u.art] || `${R.strafeText(u)}${gegen ? ` gegen ${gegen}` : ""}`;
 }
-// Was die Report-Nachricht zeigen soll, abgeleitet aus dem Report im Cockpit
+// Stand der Abstimmung als kurzer Text für die Nachricht: Anzahl, Mehrheit oder keine Mehrheit
+function stimmenZusatz(report) {
+  const R = require("./liga-reports");
+  const stimmen = report.stimmen || [];
+  if (!stimmen.length) return "";
+  const m = R.mehrheit(stimmen);
+  if (m) return `🗳️ Mehrheit: ${URTEIL_TEXT[m.art] || R.strafeText(m)} (${m.anzahl} von ${stimmen.length} Stimmen), Urteil kann gespeichert werden`;
+  if (stimmen.length < R.STIMMEN_NOETIG) return `🗳️ ${stimmen.length} von ${R.STIMMEN_NOETIG} Stimmen`;
+  return `🗳️ ${stimmen.length} Stimmen, keine Mehrheit: weitere Stimmen oder ein Liga-Admin entscheidet`;
+}
+// Was die Report-Nachricht zeigen soll, abgeleitet aus dem Report im Cockpit.
+// „stimmen“ und „mehrheit“ merkt sich der Eintrag für die Erinnerung.
 function reportStand(report) {
   const R = require("./liga-reports");
   const stimmen = (report.stimmen || []).length;
-  if (report.urteil) return { status: "erledigt", ergebnisText: `Entschieden: ${urteilText(report)}`, farbe: urteilFarbe(report.urteil), wer: report.urteil.von || "", erledigt: report.urteil.zeit, zusatz: "" };
-  const zusatz = stimmen ? `🗳️ ${stimmen} von ${R.STIMMEN_NOETIG} Stimmen` : "";
-  return report.bearbeiter ? { status: "bearbeitung", wer: report.bearbeiter.name, werId: report.bearbeiter.id, zusatz } : { status: "offen", wer: "", werId: "", zusatz };
+  const mehrheit = !!R.mehrheit(report.stimmen || []);
+  if (report.urteil) return { status: "erledigt", ergebnisText: `Entschieden: ${urteilText(report)}`, farbe: urteilFarbe(report.urteil), wer: report.urteil.von || "", erledigt: report.urteil.zeit, zusatz: "", stimmen, mehrheit };
+  const zusatz = stimmenZusatz(report);
+  return report.bearbeiter ? { status: "bearbeitung", wer: report.bearbeiter.name, werId: report.bearbeiter.id, zusatz, stimmen, mehrheit } : { status: "offen", wer: "", werId: "", zusatz, stimmen, mehrheit };
 }
 // Nach jeder Änderung im Cockpit: Report-Nachricht und, falls ein Einspruch entschieden wurde, dessen Nachricht nachziehen.
 async function reportAbgleichen(report) {
@@ -276,26 +288,56 @@ async function nachAktion(body, wer) {
   }
 }
 
-// Erinnerung: Reports, die seit 24 Stunden niemand übernommen hat, einmal erneut melden (mit Ping, als Antwort auf die Nachricht).
-async function erinnern(jetzt = Date.now()) {
+// Erinnerungen zu Reports, die seit 24 Stunden offen sind. Jede Art höchstens einmal je Report, als Antwort auf die Nachricht:
+// - bearbeiter: niemand hat übernommen → League Team und Liga-Admins
+// - stimmen: noch keine 2 Stimmen → League Team und Liga-Admins
+// - admin: genug Stimmen, aber keine Mehrheit → nur die Liga-Admins, die dann direkt entscheiden
+// Ältere Einträge ohne Angaben zu den Stimmen bekommen nur die Erinnerung an den Bearbeiter.
+function faelligeErinnerungen(eintraege, jetzt = Date.now()) {
+  const R = require("./liga-reports");
   const grenze = jetzt - ERINNERN_STUNDEN * 3600e3;
-  const faellig = Object.values((await lesen()).eintraege).filter((e) => e.typ === "report" && e.schluessel.startsWith("report:") && e.status === "offen" && !e.erinnert && new Date(e.zeit).getTime() <= grenze);
+  const liste = [];
+  for (const e of Object.values(eintraege)) {
+    if (e.typ !== "report" || !e.schluessel.startsWith("report:") || e.status === "erledigt" || new Date(e.zeit).getTime() > grenze) continue;
+    const bekannt = typeof e.stimmen === "number";
+    const ohneMehrheit = bekannt && !e.mehrheit;
+    const art = e.status === "offen" && !e.erinnert ? "bearbeiter"
+      : ohneMehrheit && e.stimmen < R.STIMMEN_NOETIG && !e.erinnertStimmen ? "stimmen"
+        : ohneMehrheit && e.stimmen >= R.STIMMEN_NOETIG && !e.erinnertAdmin ? "admin" : "";
+    if (art) liste.push({ e, art });
+  }
+  return liste;
+}
+const ERINNERT_FELD = { bearbeiter: "erinnert", stimmen: "erinnertStimmen", admin: "erinnertAdmin" };
+async function erinnern(jetzt = Date.now()) {
+  const R = require("./liga-reports");
+  const faellig = faelligeErinnerungen((await lesen()).eintraege, jetzt);
   const erledigt = [];
-  for (const e of faellig) {
+  for (const { e, art } of faellig) {
     // Erst merken, dann posten: Zwei gleichzeitige Läufe erinnern nicht doppelt.
-    const gemerkt = await setzenStill(e.schluessel, { erinnert: new Date(jetzt).toISOString() }, (x) => x.status === "offen" && !x.erinnert);
+    const feld = ERINNERT_FELD[art];
+    // Wer an den Bearbeiter erinnert wird und noch Stimmen braucht, bekommt beides in einer Nachricht.
+    const auchStimmen = art === "bearbeiter" && typeof e.stimmen === "number" && !e.mehrheit && e.stimmen < R.STIMMEN_NOETIG;
+    const gemerkt = await setzenStill(e.schluessel, { [feld]: new Date(jetzt).toISOString(), ...(auchStimmen ? { erinnertStimmen: new Date(jetzt).toISOString() } : {}) }, (x) => x.status !== "erledigt" && !x[feld]);
     if (!gemerkt) continue;
-    const rollen = e.rollen || [];
+    const admins = rollenAus("LIGA_ADMIN_ROLE_IDS").slice(0, 1);
+    const rollen = art === "admin" ? (admins.length ? admins : e.rollen || []) : e.rollen || [];
     const titel = (e.karte && e.karte.title) || "Report";
     const gilde = process.env.DISCORD_GUILD_ID;
     const sprung = gilde && e.kanal && e.id ? ` → https://discord.com/channels/${gilde}/${e.kanal}/${e.id}` : "";
-    const text = `${rollen.map((r) => `<@&${r}>`).join(" ")} ⏰ Dieser Report liegt seit ${ERINNERN_STUNDEN} Stunden ohne Bearbeiter: **${titel}**. Wer übernimmt?`.trim();
+    const fehlen = R.STIMMEN_NOETIG - (e.stimmen || 0);
+    const satz = {
+      bearbeiter: `⏰ Dieser Report liegt seit ${ERINNERN_STUNDEN} Stunden ohne Bearbeiter: **${titel}**. Wer übernimmt?${auchStimmen ? ` Außerdem fehlen noch Stimmen (${e.stimmen || 0} von ${R.STIMMEN_NOETIG}).` : ""}`,
+      stimmen: `🗳️ Bei diesem Report fehlen noch Stimmen (${e.stimmen || 0} von ${R.STIMMEN_NOETIG}): **${titel}**. Bitte im Cockpit abstimmen, noch ${fehlen === 1 ? "1 Stimme" : `${fehlen} Stimmen`} bis zur Mehrheit.`,
+      admin: `⚖️ Bei diesem Report gibt es keine Mehrheit (${e.stimmen} Stimmen): **${titel}**. Bitte entscheidet als Liga-Admin direkt im Cockpit.`,
+    }[art];
+    const text = `${rollen.map((r) => `<@&${r}>`).join(" ")} ${satz}`.trim();
     try {
       if (e.art === "bot") await discord("POST", `/channels/${e.kanal}/messages`, { content: text, message_reference: { message_id: e.id, fail_if_not_exists: false }, allowed_mentions: { roles: rollen } });
       else await webhookPosten(e.ziel || bereich(e).webhook(), { content: `${text}${sprung}`, allowed_mentions: { roles: rollen } });
       erledigt.push(e.schluessel);
     } catch (err) {
-      console.warn("Report-Erinnerung:", err.message);
+      console.warn(`Report-Erinnerung (${art}):`, err.message);
     }
   }
   return erledigt;
@@ -450,4 +492,4 @@ async function regelmaessig(req, res) {
   return res ? res.status(200).json({ ok: true, erinnert: erinnert.length, g61: g61.length }) : { erinnert, g61 };
 }
 
-module.exports = { melden, abschliessen, setzen, nachAktion, reportStand, reportAbgleichen, erinnern, regelmaessig, g61Abgleichen, interaktion, knopf, nachricht, karteMitStatus, signaturOk, darf, mitBot, lesen, PFAD, NACH_AKTION, ERINNERN_STUNDEN };
+module.exports = { melden, abschliessen, setzen, nachAktion, reportStand, reportAbgleichen, erinnern, faelligeErinnerungen, regelmaessig, g61Abgleichen, interaktion, knopf, nachricht, karteMitStatus, signaturOk, darf, mitBot, lesen, PFAD, NACH_AKTION, ERINNERN_STUNDEN };

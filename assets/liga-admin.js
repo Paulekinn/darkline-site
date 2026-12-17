@@ -1784,6 +1784,17 @@
     return r.status === "pruefung" ? '<span class="a-chip blau">In Prüfung</span>' : '<span class="a-chip gelb" title="Noch hat niemand diesen Fall übernommen">Offen · noch niemand dran</span>';
   }
 
+  // Stand der Abstimmung aus Sicht des Angemeldeten: fehlt die eigene Stimme, steht die Mehrheit oder gibt es keine
+  function stimmChip(r) {
+    if (!braucht(r) || r.ichBeteiligt || !r.stimmen) return "";
+    const s = r.stimmen;
+    // Liga-Admins müssen nicht abstimmen, für sie ist es nur ein Hinweis
+    if (!s.eigene) return istSteward() ? '<span class="a-chip rot" title="Du hast bei diesem Report noch nicht abgestimmt">Deine Stimme fehlt</span>' : `<span class="a-chip" title="Du hast noch nicht abgestimmt. Als Liga-Admin kannst du auch direkt entscheiden.">Nicht abgestimmt${s.anzahl ? ` · ${s.anzahl} ${s.anzahl === 1 ? "Stimme" : "Stimmen"}` : ""}</span>`;
+    if (s.mehrheit) return '<span class="a-chip gruen" title="Mindestens 2 Stimmen sind gleich, das Urteil kann gespeichert werden">Mehrheit steht</span>';
+    if (s.anzahl >= s.noetig) return `<span class="a-chip gelb" title="Genug Stimmen, aber keine gleiche Mehrheit">${istSteward() ? "Keine Mehrheit" : "Keine Mehrheit · du entscheidest"}</span>`;
+    return `<span class="a-chip" title="Abgestimmt, es fehlen noch Stimmen anderer">${s.anzahl} von ${s.noetig} Stimmen</span>`;
+  }
+
   function reportZeile(r) {
     // Im Bereich Reports zählt, was beim Öffnen neu war, sonst der zuletzt gesehene Stand.
     const grenze = tab === "reports" && neuSeit !== null ? neuSeit : gesehenLesen();
@@ -1791,7 +1802,7 @@
     const tage = Math.floor((Date.now() - new Date(r.erstellt).getTime()) / 864e5);
     const alter = braucht(r) ? `<span class="a-chip${tage >= 3 ? " rot" : ""}" title="Eingang ${esc(zeit(r.erstellt))}">${tage < 1 ? "seit heute" : tage === 1 ? "seit 1 Tag" : `seit ${tage} Tagen`}</span>` : "";
     return `<button type="button" class="a-fall ${serienFarbe(r.serie)}" data-report="${esc(r.id)}">
-      <span class="a-fall-kopf">${neu ? '<span class="a-chip neu">Neu</span>' : ""}${reportChip(r)}${alter}<time>${esc(zeit(r.erstellt))}</time></span>
+      <span class="a-fall-kopf">${neu ? '<span class="a-chip neu">Neu</span>' : ""}${reportChip(r)}${stimmChip(r)}${alter}<time>${esc(zeit(r.erstellt))}</time></span>
       <b>${esc(r.von.name)} <span>meldet</span> ${esc(r.gegen.name)}</b>
       <small>${esc([r.serieName, r.rennenTitel, vorfallOrt(r)].filter(Boolean).join(" · "))}</small>
     </button>`;
