@@ -5,7 +5,7 @@ const R = require("./liga-reports");
 const { eventReihe } = require("./liga-events");
 const Community = require("./liga-community");
 const A = require("./liga-anmeldung");
-const { blobList } = require("./blob");
+const { blobList, blobInhalte } = require("./blob");
 
 // Wie viele Fahrer gemeldet sind, nur als Zahl und je Fahrzeugklasse. Seasons zählen die Season-Anmeldungen,
 // Events die Anmeldungen zu ihren Rennen (ohne Abmeldungen). Namen bleiben intern.
@@ -38,6 +38,7 @@ async function startfeld(serie) {
   const [fahrzeuge, profile] = await Promise.all([require("./liga-fahrzeuge").derSerie(serie.id).catch(() => new Map()), P.alleProfile(false).catch(() => [])]);
   const profilVon = new Map(profile.map((p) => [p.o, p]));
   const warte = A.serienWarteliste(serie, eintraege);
+  const wertung = await wertungsklassen(serie).catch((e) => { console.warn("Starterfeld-Klassen:", e.message); return null; });
   const reihenfolge = (serie.fahrzeugklassen || []);
   const je = new Map();
   for (const e of [...eintraege].sort((a, b) => a.zeit - b.zeit)) {
@@ -45,12 +46,39 @@ async function startfeld(serie) {
     const o = P.oeffentlich(p) || {};
     const k = e.fahrzeugklasse || "";
     if (!je.has(k)) je.set(k, []);
-    je.get(k).push({ name: (p && p.m) || e.name || "Fahrer", nummer: o.nummer || null, land: o.land || "", modell: (fahrzeuge.get(e.discordId) || {}).modell || "", ...(o.uebersicht && p ? { pid: p.pid } : {}), ...(warte.has(e.discordId) ? { warteliste: warte.get(e.discordId) } : {}) });
+    je.get(k).push({ name: (p && p.m) || e.name || "Fahrer", nummer: o.nummer || null, land: o.land || "", modell: (fahrzeuge.get(e.discordId) || {}).modell || "", ...(o.uebersicht && p ? { pid: p.pid } : {}), ...(warte.has(e.discordId) ? { warteliste: warte.get(e.discordId) } : {}), ...(wertung && wertung(e.discordId) ? { wk: wertung(e.discordId) } : {}) });
   }
   // Fahrer nach Startnummer, ohne Nummer nach Name; die Warteliste in der Reihenfolge, in der sie nachrückt.
   const sortiert = (liste) => [...liste.filter((f) => !f.warteliste).sort((a, b) => (a.nummer ?? 1e9) - (b.nummer ?? 1e9) || a.name.localeCompare(b.name, "de")), ...liste.filter((f) => f.warteliste).sort((a, b) => a.warteliste - b.warteliste)];
   const klassen = [...je.keys()].sort((a, b) => (reihenfolge.indexOf(a) + 1 || 99) - (reihenfolge.indexOf(b) + 1 || 99) || a.localeCompare(b)).map((k) => ({ klasse: k, fahrer: sortiert(je.get(k)) }));
-  return { klassen };
+  return { klassen, ...(wertung ? { wertung: wertung.art } : {}) };
+}
+
+// Wertungsklasse je Fahrer wie im Cockpit: eine feste Einstufung der Rennleitung geht vor, sonst bei Sports Car und
+// Formula das iRating (erstes Ergebnis vor Profilangabe). Bei Sichtung zählt nur die feste Einstufung.
+// Das iRating selbst bleibt intern, öffentlich ist nur die Klasse. Ohne Wertungsklassen gibt es nichts.
+async function wertungsklassen(serie) {
+  if (serie.ohneKlassen || (serie.klassen || []).length < 2) return null;
+  const { klasseFuer } = require("../../assets/liga-wertung.js");
+  const [dateien, privat, ergebnisse] = await Promise.all([blobInhalte("liga/fahrer/"), D.privatLesen(serie.id).catch(() => ({ einstufung: {} })), D.ergebnisseLesen(serie.id).catch(() => [])]);
+  const profile = new Map(dateien.map(([pfad, t]) => { try { return [pfad.slice("liga/fahrer/".length).replace(/\.json$/, ""), JSON.parse(t)]; } catch (e) { return null; } }).filter(Boolean));
+  const ausErgebnis = new Map();
+  // Wie in der Wertung: maßgeblich ist das iRating beim ersten gewerteten Auftreten.
+  [...ergebnisse].sort((a, b) => String(a.start).localeCompare(String(b.start))).forEach((e) => e.fahrer.forEach((f) => { if (f.irating > 0 && !ausErgebnis.has(f.cust)) ausErgebnis.set(f.cust, f.irating); }));
+  const sichtung = serie.einstufungArt === "sichtung";
+  const mitIrating = !sichtung && (serie.kategorie === "Sports_Car" || serie.kategorie === "Formula" || !serie.kategorie);
+  const fest = (privat && privat.einstufung) || {};
+  const gueltig = new Set(serie.klassen.map((k) => k.id));
+  const fn = (discordId) => {
+    const p = profile.get(discordId);
+    if (!p) return "";
+    if (p.custId && gueltig.has(fest[p.custId])) return fest[p.custId];
+    if (!mitIrating) return "";
+    const irating = ausErgebnis.get(p.custId) ?? A.iratingFuer(p, serie.kategorie);
+    return irating === null || irating === undefined ? "" : (klasseFuer(irating, serie.klassen) || {}).id || "";
+  };
+  fn.art = sichtung ? "sichtung" : mitIrating ? "irating" : "rennleitung";
+  return fn;
 }
 
 module.exports = async (req, res) => {
