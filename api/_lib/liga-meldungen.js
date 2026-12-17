@@ -236,7 +236,7 @@ function stimmenZusatz(report) {
   if (!stimmen.length) return "";
   const m = R.mehrheit(stimmen);
   if (m) return `🗳️ Mehrheit: ${URTEIL_TEXT[m.art] || R.strafeText(m)} (${m.anzahl} von ${stimmen.length} Stimmen), Urteil kann gespeichert werden`;
-  if (stimmen.length < R.STIMMEN_NOETIG) return `🗳️ ${stimmen.length} von ${R.STIMMEN_NOETIG} Stimmen`;
+  if (stimmen.length < R.STIMMEN_NOETIG) return `🗳️ ${stimmen.length === 1 ? "1 Stimme" : `${stimmen.length} Stimmen`}, für eine Mehrheit braucht es ${R.STIMMEN_NOETIG} gleiche`;
   return `🗳️ ${stimmen.length} Stimmen, keine Mehrheit: weitere Stimmen oder ein Liga-Admin entscheidet`;
 }
 // Was die Report-Nachricht zeigen soll, abgeleitet aus dem Report im Cockpit.
@@ -325,10 +325,9 @@ async function erinnern(jetzt = Date.now()) {
     const titel = (e.karte && e.karte.title) || "Report";
     const gilde = process.env.DISCORD_GUILD_ID;
     const sprung = gilde && e.kanal && e.id ? ` → https://discord.com/channels/${gilde}/${e.kanal}/${e.id}` : "";
-    const fehlen = R.STIMMEN_NOETIG - (e.stimmen || 0);
     const satz = {
-      bearbeiter: `⏰ Dieser Report liegt seit ${ERINNERN_STUNDEN} Stunden ohne Bearbeiter: **${titel}**. Wer übernimmt?${auchStimmen ? ` Außerdem fehlen noch Stimmen (${e.stimmen || 0} von ${R.STIMMEN_NOETIG}).` : ""}`,
-      stimmen: `🗳️ Bei diesem Report fehlen noch Stimmen (${e.stimmen || 0} von ${R.STIMMEN_NOETIG}): **${titel}**. Bitte im Cockpit abstimmen, noch ${fehlen === 1 ? "1 Stimme" : `${fehlen} Stimmen`} bis zur Mehrheit.`,
+      bearbeiter: `⏰ Dieser Report liegt seit ${ERINNERN_STUNDEN} Stunden ohne Bearbeiter: **${titel}**. Wer übernimmt?${auchStimmen ? ` Außerdem fehlen noch Stimmen: Für eine Mehrheit braucht es ${R.STIMMEN_NOETIG} gleiche.` : ""}`,
+      stimmen: `🗳️ Bei diesem Report fehlen noch Stimmen: **${titel}**. Bisher ${e.stimmen === 1 ? "1 Stimme" : `${e.stimmen || 0} Stimmen`}, für eine Mehrheit braucht es ${R.STIMMEN_NOETIG} gleiche. Bitte im Cockpit abstimmen.`,
       admin: `⚖️ Bei diesem Report gibt es keine Mehrheit (${e.stimmen} Stimmen): **${titel}**. Bitte entscheidet als Liga-Admin direkt im Cockpit.`,
     }[art];
     const text = `${rollen.map((r) => `<@&${r}>`).join(" ")} ${satz}`.trim();

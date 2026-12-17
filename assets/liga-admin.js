@@ -1784,6 +1784,17 @@
     return r.status === "pruefung" ? '<span class="a-chip blau">In Prüfung</span>' : '<span class="a-chip gelb" title="Noch hat niemand diesen Fall übernommen">Offen · noch niemand dran</span>';
   }
 
+  // Stand der Abstimmung in Worten statt „2 von 2“: Für eine Mehrheit braucht es mindestens 2 gleiche Stimmen.
+  // Die Mehrheit sieht man erst nach der eigenen Stimme, vorher nur die Anzahl.
+  const stimmenWort = (n) => (n === 1 ? "1 Stimme" : `${n} Stimmen`);
+  function stimmStand(s) {
+    const art = s.mehrheit && ((URTEILE.find(([a]) => a === s.mehrheit.art) || [])[1] || "");
+    if (!s.anzahl) return ["Noch keine Stimme", ""];
+    if (s.mehrheit) return [`Mehrheit: ${art} (${s.mehrheit.anzahl} von ${stimmenWort(s.anzahl)})`, "gruen"];
+    if (!s.eigene) return [`${stimmenWort(s.anzahl)} · Ergebnis nach deiner Stimme`, ""];
+    if (s.anzahl < s.noetig) return [`${stimmenWort(s.anzahl)} · ${s.noetig} gleiche nötig`, ""];
+    return [`${stimmenWort(s.anzahl)} · keine Mehrheit`, "gelb"];
+  }
   // Stand der Abstimmung aus Sicht des Angemeldeten: fehlt die eigene Stimme, steht die Mehrheit oder gibt es keine
   function stimmChip(r) {
     if (!braucht(r) || r.ichBeteiligt || !r.stimmen) return "";
@@ -1792,7 +1803,7 @@
     if (!s.eigene) return istSteward() ? '<span class="a-chip rot" title="Du hast bei diesem Report noch nicht abgestimmt">Deine Stimme fehlt</span>' : `<span class="a-chip" title="Du hast noch nicht abgestimmt. Als Liga-Admin kannst du auch direkt entscheiden.">Nicht abgestimmt${s.anzahl ? ` · ${s.anzahl} ${s.anzahl === 1 ? "Stimme" : "Stimmen"}` : ""}</span>`;
     if (s.mehrheit) return '<span class="a-chip gruen" title="Mindestens 2 Stimmen sind gleich, das Urteil kann gespeichert werden">Mehrheit steht</span>';
     if (s.anzahl >= s.noetig) return `<span class="a-chip gelb" title="Genug Stimmen, aber keine gleiche Mehrheit">${istSteward() ? "Keine Mehrheit" : "Keine Mehrheit · du entscheidest"}</span>`;
-    return `<span class="a-chip" title="Abgestimmt, es fehlen noch Stimmen anderer">${s.anzahl} von ${s.noetig} Stimmen</span>`;
+    return `<span class="a-chip" title="Abgestimmt, für eine Mehrheit braucht es ${s.noetig} gleiche Stimmen">${stimmenWort(s.anzahl)} · ${s.noetig} gleiche nötig</span>`;
   }
 
   function reportZeile(r) {
@@ -2098,7 +2109,7 @@
         <p class="a-meldung fehler breit" data-art-fehler hidden>Bitte wähle zuerst deine Stimme.</p>
         <div><button type="submit" class="a-knopf zweit klein">${s.eigene ? "Stimme ändern" : "Stimme abgeben"}</button></div>
       </form>`;
-    return `<section class="a-karte"><div class="a-kartenkopf"><h2>Abstimmung</h2><span class="a-chip${s.anzahl >= s.noetig ? " gruen" : ""}">${s.anzahl} von ${s.noetig} Stimmen</span></div>${erklaerung}${liste}${ergebnis}${form}</section>`;
+    return `<section class="a-karte"><div class="a-kartenkopf"><h2>Abstimmung</h2>${((([text, farbe]) => `<span class="a-chip${farbe ? ` ${farbe}` : ""}">${esc(text)}</span>`)(stimmStand(s)))}</div>${erklaerung}${liste}${ergebnis}${form}</section>`;
   }
 
   function rennKontextHtml(r) {
