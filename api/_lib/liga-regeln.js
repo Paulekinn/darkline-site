@@ -5,6 +5,7 @@ const { nummerVergleich, ordneReglement } = require("../../assets/liga-reglement
 
 const PFAD = "liga/daten/strafenkatalog.json";
 const REGLEMENT_PFAD = "liga/daten/reglement.json";
+const FLAGGEN_PFAD = "liga/daten/flaggen.json";
 const VW = "Verwarnung";
 const z = (nr, vergehen, erklaerung, min, max = "", hinweis = "", kommentar = "") => ({ nr, vergehen, erklaerung, min, max, hinweis, kommentar });
 
@@ -88,6 +89,41 @@ function pruefeReglement(e, jetzt = new Date()) {
   return { titel: text(e.titel, 120) || "Offizielles Serienreglement", version, stand: jetzt.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }), abschnitte: abschnitte.map(({ offen, ...h }) => h) };
 }
 
+// Anlage C: Flaggensignale. Die Nummern (C.1, C.2 …) vergibt die Anzeige, gespeichert werden nur Titel und Text.
+// Die Art bestimmt das Flaggenbild, sie muss eine der bekannten sein.
+const FLAGGEN_ARTEN = ["gruen", "gelb", "blau", "schwarzweiss", "schwarz", "orange", "weiss", "rot", "ziel"];
+const FLAGGEN_STANDARD = {
+  stand: "",
+  allgemein: "Die Flaggensignale dienen der Sicherheit aller Teilnehmer und sind jederzeit zu beachten. Die in iRacing angezeigten Flaggensignale sowie die Anweisungen der Rennleitung sind verbindlich. Verstöße können entsprechend dem Hauptreglement und Anlage A geahndet werden.",
+  flaggen: [
+    ["gruen", "Grüne Flagge", "Die Strecke ist frei und kann unter normalen Rennbedingungen befahren werden."],
+    ["gelb", "Gelbe Flagge", "Gefahr auf oder unmittelbar neben der Strecke. Fahrweise und Geschwindigkeit sind anzupassen; Überholmanöver sind grundsätzlich untersagt. Ein zur Kollisionsvermeidung notwendiges Vorbeifahren ist zulässig, die Position muss anschließend unverzüglich zurückgegeben werden."],
+    ["blau", "Blaue Flagge", "Ein schnelleres Fahrzeug nähert sich zum Überrunden. Das Überrunden ist zeitnah, sicher und vorhersehbar bei der nächstmöglichen Gelegenheit zu ermöglichen. Ein Positionskampf ist erforderlichenfalls zu unterbrechen."],
+    ["schwarzweiss", "Schwarz-Weiße Flagge", "Die Schwarz-Weiße Flagge stellt eine förmliche Verwarnung durch die Rennleitung dar. Der Teilnehmer muss das beanstandete Verhalten unverzüglich einstellen. Weitere oder wiederholte Verstöße können mit einer zusätzlichen Strafe geahndet werden."],
+    ["schwarz", "Schwarze Flagge", "Der Teilnehmer wurde durch die Simulation oder Rennleitung disqualifiziert oder darf das Rennen nicht fortsetzen. Den Anweisungen der Rennleitung ist unverzüglich Folge zu leisten."],
+    ["orange", "Schwarz-Orange Flagge", "Hinweis auf einen technischen Defekt oder eine Beschädigung. Das Fahrzeug ist schnellstmöglich und sicher an die Box zu bringen."],
+    ["weiss", "Weiße Flagge", "Ein deutlich langsameres Fahrzeug befindet sich auf der Strecke. Alle Teilnehmer müssen ihre Fahrweise entsprechend anpassen."],
+    ["ziel", "Zielflagge", "Das Rennen endet für den jeweiligen Teilnehmer. Nach dem Überqueren der Ziellinie ist das Tempo angemessen zu reduzieren; unnötige oder gefährliche Fahrmanöver sind zu vermeiden."],
+  ].map(([art, titel, text]) => ({ art, titel, text })),
+  missachtung: "Die Missachtung von Flaggensignalen stellt einen Verstoß gegen das Reglement dar. Verstöße werden durch die Rennleitung entsprechend der Art und Schwere des Vergehens geahndet.",
+};
+
+function pruefeFlaggen(e, jetzt = new Date()) {
+  const flaggen = (Array.isArray(e && e.flaggen) ? e.flaggen : []).map((x) => ({ art: text(x.art, 20), titel: text(x.titel, 80), text: text(x.text, 2000) }));
+  if (!flaggen.length) throw new Hinweis("Anlage C braucht mindestens eine Flagge.");
+  if (flaggen.length > 20) throw new Hinweis("Anlage C hat zu viele Flaggen.");
+  if (flaggen.some((x) => !FLAGGEN_ARTEN.includes(x.art))) throw new Hinweis("Bitte wähle bei jeder Flagge ein Flaggenbild aus.");
+  if (flaggen.some((x) => !x.titel || !x.text)) throw new Hinweis("Jede Flagge braucht einen Titel und eine Erklärung.");
+  return { stand: jetzt.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }), allgemein: text(e.allgemein, 3000), flaggen, missachtung: text(e.missachtung, 3000) };
+}
+
+// Ohne gespeicherte Fassung gilt der Stand des PDFs (stand ist dann leer).
+async function flaggenLesen() {
+  const t = await blobGet(FLAGGEN_PFAD);
+  return t ? JSON.parse(t) : FLAGGEN_STANDARD;
+}
+const flaggenSpeichern = (f) => blobPut(FLAGGEN_PFAD, JSON.stringify(f), "application/json");
+
 async function katalogLesen() {
   const t = await blobGet(PFAD);
   const k = t ? JSON.parse(t) : STANDARD;
@@ -122,8 +158,8 @@ function fahrzeugUebersicht(serien) {
 async function regeln(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120");
-  const [katalog, reglement, fahrzeuge] = await Promise.all([katalogLesen(), reglementLesen(), require("./liga-daten").katalog(false).then((k) => fahrzeugUebersicht(k.serien)).catch(() => [])]);
-  return res.status(200).json({ katalog, reglement, fahrzeuge });
+  const [katalog, reglement, fahrzeuge, flaggen] = await Promise.all([katalogLesen(), reglementLesen(), require("./liga-daten").katalog(false).then((k) => fahrzeugUebersicht(k.serien)).catch(() => []), flaggenLesen()]);
+  return res.status(200).json({ katalog, reglement, fahrzeuge, flaggen });
 }
 
-module.exports = { STANDARD, pruefeKatalog, pruefeReglement, katalogLesen, katalogSpeichern, reglementLesen, reglementSpeichern, regeln, fahrzeugUebersicht };
+module.exports = { STANDARD, pruefeKatalog, pruefeReglement, katalogLesen, katalogSpeichern, reglementLesen, reglementSpeichern, regeln, fahrzeugUebersicht, FLAGGEN_ARTEN, FLAGGEN_STANDARD, pruefeFlaggen, flaggenLesen, flaggenSpeichern };

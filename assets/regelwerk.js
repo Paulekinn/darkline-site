@@ -136,22 +136,16 @@
       </div>`;
   }
 
-  const FLAGGEN = [
-    ["gruen", "C.2 Grüne Flagge", "Die Strecke ist frei und kann unter normalen Rennbedingungen befahren werden."],
-    ["gelb", "C.3 Gelbe Flagge", "Gefahr auf oder unmittelbar neben der Strecke. Fahrweise und Geschwindigkeit sind anzupassen; Überholmanöver sind grundsätzlich untersagt. Ein zur Kollisionsvermeidung notwendiges Vorbeifahren ist zulässig, die Position muss anschließend unverzüglich zurückgegeben werden."],
-    ["blau", "C.4 Blaue Flagge", "Ein schnelleres Fahrzeug nähert sich zum Überrunden. Das Überrunden ist zeitnah, sicher und vorhersehbar bei der nächstmöglichen Gelegenheit zu ermöglichen. Ein Positionskampf ist erforderlichenfalls zu unterbrechen."],
-    ["schwarzweiss", "C.5 Schwarz-Weiße Flagge", "Die Schwarz-Weiße Flagge stellt eine förmliche Verwarnung durch die Rennleitung dar. Der Teilnehmer muss das beanstandete Verhalten unverzüglich einstellen. Weitere oder wiederholte Verstöße können mit einer zusätzlichen Strafe geahndet werden."],
-    ["schwarz", "C.6 Schwarze Flagge", "Der Teilnehmer wurde durch die Simulation oder Rennleitung disqualifiziert oder darf das Rennen nicht fortsetzen. Den Anweisungen der Rennleitung ist unverzüglich Folge zu leisten."],
-    ["orange", "C.7 Schwarz-Orange Flagge", "Hinweis auf einen technischen Defekt oder eine Beschädigung. Das Fahrzeug ist schnellstmöglich und sicher an die Box zu bringen."],
-    ["weiss", "C.8 Weiße Flagge", "Ein deutlich langsameres Fahrzeug befindet sich auf der Strecke. Alle Teilnehmer müssen ihre Fahrweise entsprechend anpassen."],
-    ["ziel", "C.9 Zielflagge", "Das Rennen endet für den jeweiligen Teilnehmer. Nach dem Überqueren der Ziellinie ist das Tempo angemessen zu reduzieren; unnötige oder gefährliche Fahrmanöver sind zu vermeiden."],
-  ];
-
-  function flaggen() {
-    return `<div class="rw-kopfzeile"><span class="lbl">Anlage C · Flaggensignale und deren Bedeutung · Bestandteil des Serienreglements 2026</span>${pdfLink("flaggen")}</div>
-      <p class="rw-hinweis"><b>C.1 Allgemeines.</b> Die Flaggensignale dienen der Sicherheit aller Teilnehmer und sind jederzeit zu beachten. Die in iRacing angezeigten Flaggensignale sowie die Anweisungen der Rennleitung sind verbindlich. Verstöße können entsprechend dem Hauptreglement und ${formatiere("Anlage A")} geahndet werden.</p>
-      <div class="rw-flaggen">${FLAGGEN.map(([art, titel, text]) => `<article><div class="rw-flagge ${art}" aria-hidden="true"></div><div><h3>${esc(titel)}</h3><p>${esc(text)}</p></div></article>`).join("")}</div>
-      <p class="rw-hinweis"><b>C.10 Missachtung von Flaggensignalen.</b> Die Missachtung von Flaggensignalen stellt einen Verstoß gegen das Reglement dar. Verstöße werden durch die Rennleitung entsprechend der Art und Schwere des Vergehens geahndet.</p>`;
+  // Anlage C kommt vom Server: gespeicherte Fassung aus dem Cockpit, sonst der Stand des PDFs (dann ohne Datum).
+  // Die Nummern C.2 … vergibt die Anzeige, damit sie nach dem Hinzufügen oder Löschen einer Flagge stimmen.
+  function flaggen(f) {
+    const kopf = `<div class="rw-kopfzeile"><span class="lbl">Anlage C · Flaggensignale und deren Bedeutung · ${f && f.stand ? `Aktueller Stand ${esc(deDatum(f.stand))}` : "Bestandteil des Serienreglements 2026"}</span>${f && f.stand ? "" : pdfLink("flaggen")}</div>`;
+    if (!f) return `${kopf}<p class="rw-hinweis">Die Flaggensignale werden geladen …</p>`;
+    const n = f.flaggen.length;
+    return `${kopf}
+      ${f.allgemein ? `<p class="rw-hinweis"><b>C.1 Allgemeines.</b> ${formatiere(f.allgemein)}</p>` : ""}
+      <div class="rw-flaggen">${f.flaggen.map((x, i) => `<article><div class="rw-flagge ${esc(x.art)}" aria-hidden="true"></div><div><h3>C.${i + 2} ${esc(x.titel)}</h3><p>${formatiere(x.text)}</p></div></article>`).join("")}</div>
+      ${f.missachtung ? `<p class="rw-hinweis"><b>C.${n + 2} Missachtung von Flaggensignalen.</b> ${formatiere(f.missachtung)}</p>` : ""}`;
   }
 
   /* ---------- Anlage B: Fahrzeugklassen und Fahrzeugübersicht ---------- */
@@ -211,6 +205,7 @@
   let katalog = null;
   let reglementDaten = null;
   let fahrzeugDaten = null;
+  let flaggenDaten = null;
   // Ein Link wie /regelwerk#r-5.10 öffnet das Reglement an dieser Regel
   const zielAusLink = /^#r-/.test(location.hash) ? decodeURIComponent(location.hash.slice(1)) : "";
   let teil = new URLSearchParams(location.search).get("teil");
@@ -231,7 +226,7 @@
   function zeige() {
     knoepfe.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.teil === teil)));
     if (teil === "reglement") { inhalt.innerHTML = reglement(); markieren(); aktuellesKapitel(); }
-    else if (teil === "flaggen") inhalt.innerHTML = flaggen();
+    else if (teil === "flaggen") inhalt.innerHTML = flaggen(flaggenDaten);
     else if (teil === "fahrzeuge") inhalt.innerHTML = fahrzeuge(fahrzeugDaten);
     else if (teil === "karte") inhalt.innerHTML = karte();
     else inhalt.innerHTML = katalog ? strafen(katalog) : '<p class="rw-hinweis">Der Strafenkatalog wird geladen …</p>';
@@ -304,7 +299,7 @@
   zeige();
   if (zielAusLink) springen(zielAusLink);
   fetch("api/liga?r=regeln", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => {
-    katalog = d.katalog; reglementDaten = d.reglement; fahrzeugDaten = d.fahrzeuge || [];
-    if (teil === "strafen" || teil === "fahrzeuge" || (teil === "reglement" && reglementDaten)) { zeige(); if (zielAusLink) springen(zielAusLink); }
-  }).catch(() => { if (teil === "strafen" || teil === "fahrzeuge") inhalt.innerHTML = '<p class="rw-hinweis">Dieser Teil ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.</p>'; });
+    katalog = d.katalog; reglementDaten = d.reglement; fahrzeugDaten = d.fahrzeuge || []; flaggenDaten = d.flaggen || null;
+    if (teil === "strafen" || teil === "fahrzeuge" || teil === "flaggen" || (teil === "reglement" && reglementDaten)) { zeige(); if (zielAusLink) springen(zielAusLink); }
+  }).catch(() => { if (teil === "strafen" || teil === "fahrzeuge" || teil === "flaggen") inhalt.innerHTML = '<p class="rw-hinweis">Dieser Teil ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.</p>'; });
 })();

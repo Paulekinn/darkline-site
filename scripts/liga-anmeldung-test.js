@@ -146,6 +146,16 @@ const tests = {
     assert.deepStrictEqual(k.strafpunkte.find((p) => p.strafe === "DQ"), { strafe: "DQ", punkte: 5 });
     assert.strictEqual(k.stand, "2026-11-10");
   },
+  "Anlage C: PDF-Stand ist gültig, Eingaben werden geprüft": () => {
+    const f = K.pruefeFlaggen(K.FLAGGEN_STANDARD, new Date(Date.UTC(2026, 11, 17)));
+    assert.strictEqual(f.flaggen.length, 8);
+    assert.strictEqual(f.stand, "2026-12-17");
+    assert.ok(f.allgemein && f.missachtung);
+    const gelb = { art: "gelb", titel: "Gelbe Flagge", text: "Langsam." };
+    assert.throws(() => K.pruefeFlaggen({ flaggen: [] }), /mindestens eine/);
+    assert.throws(() => K.pruefeFlaggen({ flaggen: [{ ...gelb, art: "lila" }] }), /Flaggenbild/);
+    assert.throws(() => K.pruefeFlaggen({ flaggen: [{ ...gelb, text: " " }] }), /Titel und eine Erklärung/);
+  },
   "Strafenkatalog: Eingaben werden geprüft": () => {
     const zeile = { nr: "1", vergehen: "A", erklaerung: "b", min: "5 Sek.", max: "", hinweis: "", kommentar: "" };
     const p = [{ strafe: "DT", punkte: "3" }];

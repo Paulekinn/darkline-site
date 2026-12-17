@@ -156,6 +156,14 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 .a-kg-nr{min-width:40px;padding:6px 8px;border-radius:6px;background:var(--a-flaeche2);font:700 .9rem var(--a-mono);color:var(--a-gelb);text-align:center}
 .a-kg-name{flex:1 1 220px;font-weight:700}
 .a-kg-zeilen{display:grid;gap:8px}
+/* Anlage C: Flaggenbild wie im Regelwerk */
+.a-fg .a-kg-kopf select{flex:0 0 auto;padding:6px 8px;font-size:.86rem}
+.a-fg .a-kg-kopf .a-loeschen{margin-left:auto}
+.a-flagge{flex:0 0 auto;width:42px;height:29px;border-radius:5px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.a-flagge.gruen{background:#1fa64a}.a-flagge.gelb{background:#f5c518}.a-flagge.blau{background:#1d62d6}.a-flagge.rot{background:#d8262f}.a-flagge.schwarz{background:#050606}.a-flagge.weiss{background:#f4f5f6}
+.a-flagge.schwarzweiss{background:linear-gradient(135deg,#f4f5f6 50%,#050606 50%)}
+.a-flagge.orange{background:radial-gradient(circle at center,#ff7a12 0 8px,#050606 9px)}
+.a-flagge.ziel{background-color:#f4f5f6;background-image:conic-gradient(#050606 25%,transparent 0 50%,#050606 0 75%,transparent 0);background-size:14px 14px}
 .a-kz{display:grid;grid-template-columns:76px minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.3fr) 34px;gap:8px;align-items:start}
 .a-kz+.a-kz{padding-top:8px;border-top:1px solid var(--a-linie)}
 .a-kf{display:grid;gap:3px;min-width:0}

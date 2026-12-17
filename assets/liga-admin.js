@@ -23,10 +23,10 @@
     ["Rennleitung", "rot", [["cockpit", "Cockpit"], ["reports", "Reports"], ["ergebnisse", "Ergebnisse"]]],
     ["Liga", "blau", [["serien", "Seasons &amp; Events"], ["rennen", "Rennen"], ["strecken", "Strecken"], ["sichtung", "Sichtung"], ["partner", "Partner"]]],
     ["Fahrer", "gruen", [["fahrer", "Fahrer"], ["teams", "Teams"]]],
-    ["Regeln", "gelb", [["reglement", "Reglement"], ["katalog", "Strafenkatalog"]]],
+    ["Regeln", "gelb", [["reglement", "Reglement"], ["katalog", "Strafenkatalog"], ["flaggen", "Flaggen"]]],
     ["", "", [["protokoll", "Protokoll"]]],
   ];
-  const STEWARD_TABS = new Set(["cockpit", "reports", "ergebnisse", "fahrer", "reglement", "katalog"]);
+  const STEWARD_TABS = new Set(["cockpit", "reports", "ergebnisse", "fahrer", "reglement", "katalog", "flaggen"]);
   const istSteward = () => !!d && d.rolle === "steward";
   const tabErlaubt = (id) => !istSteward() || STEWARD_TABS.has(id);
   const URTEILE = [["kein-vergehen", "Kein Vergehen"], ["verwarnung", "Verwarnung"], ["strafpunkte", "Strafpunkte"], ["zeitstrafe", "Zeitstrafe"], ["dsq", "Disqualifikation"]];
@@ -450,7 +450,8 @@
   }
 
   // Stewards: Reglement und Strafenkatalog in der öffentlichen Ansicht, nur zum Nachlesen
-  const regelnLesen = () => `<section class="a-karte"><div class="a-kartenkopf"><h2>Reglement und Strafenkatalog</h2><a class="a-knopf zweit klein" href="/regelwerk" target="_blank" rel="noopener">In neuem Tab öffnen</a></div><iframe class="a-regeln-lesen" src="/regelwerk" title="Reglement und Strafenkatalog"></iframe></section>`;
+  // Der Reiter bestimmt, welcher Teil des Regelwerks offen ist
+  const regelnLesen = () => { const z = `/regelwerk${{ katalog: "?teil=strafen", flaggen: "?teil=flaggen" }[tab] || ""}`; return `<section class="a-karte"><div class="a-kartenkopf"><h2>Reglement und Anlagen</h2><a class="a-knopf zweit klein" href="${z}" target="_blank" rel="noopener">In neuem Tab öffnen</a></div><iframe class="a-regeln-lesen" src="${z}" title="Reglement und Anlagen"></iframe></section>`; };
 
   // Stewards sehen im Cockpit nur, was Reports betrifft.
   // Offene Reports: Einsprüche zuerst, sonst der am längsten wartende oben (überall gleich: Cockpit, Reports, Stewards)
@@ -461,7 +462,7 @@
     return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Stewards · ${esc(d.name)}</span><h1>Cockpit</h1><p>${offene.length ? `${offene.length} ${offene.length === 1 ? "Report wartet" : "Reports warten"} auf eine Entscheidung.` : "Keine offenen Reports, alles erledigt."}</p></div></section>
       <div class="a-kennzahlen">${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "")}${einsprueche.length ? kachel(einsprueche.length, "Einsprüche", "alarm") : ""}</div>
       <section class="a-karte"><h2>Zu entscheiden</h2>${offene.length ? `<div class="a-liste">${offene.slice(0, 8).map(reportZeile).join("")}</div>` : '<p class="a-leer">Aktuell liegt kein Report vor.</p>'}</section>
-      <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports. Fahrer-Akten, Ergebnisse, Reglement und Strafenkatalog kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
+      <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports. Fahrer-Akten, Ergebnisse, Reglement, Strafenkatalog und Flaggen kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
   }
 
   function cockpitTab() {
@@ -1842,7 +1843,7 @@
 
   /* ---------- Reglement und Strafenkatalog: gemeinsame Teile ---------- */
   // Ungespeicherte Änderungen je Editor. Ein Wechsel des Reiters behält den Entwurf, beim Schließen der Seite warnt der Browser.
-  const regelnOffen = { reglement: false, katalog: false };
+  const regelnOffen = { reglement: false, katalog: false, flaggen: false };
   let rgSuche = "", kSuche = "";
   const MUELL = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
   const speicherLeiste = (art, knopf) => `<div class="a-speicherleiste${regelnOffen[art] ? " offen" : ""}" data-leiste="${art}"><span class="a-speicherstatus"><i aria-hidden="true"></i><b class="ja">Ungespeicherte Änderungen</b><b class="nein">Alles gespeichert</b></span><div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-verwerfen="${art}">Verwerfen</button><button type="submit" class="a-knopf">${knopf}</button></div></div>`;
@@ -1863,6 +1864,44 @@
     if (r && regelnOffen.reglement) reglementEntwurf = { ...reglementAusFormular(r), stand: reglementAktuell().stand };
     const k = document.getElementById("f-katalog");
     if (k && regelnOffen.katalog) katalogEntwurf = { ...katalogAusFormular(k), stand: d.katalog.stand };
+    const fl = document.getElementById("f-flaggen");
+    if (fl && regelnOffen.flaggen) flaggenEntwurf = flaggenAusFormular(fl);
+  }
+
+  /* ---------- Anlage C: Flaggensignale bearbeiten ---------- */
+  // Eine gemeinsame Fassung für alle Seasons. Die Nummern C.2 … ergeben sich aus der Reihenfolge.
+  let flaggenEntwurf = null;
+  const FLAGGEN_ARTEN = [["gruen", "Grün"], ["gelb", "Gelb"], ["blau", "Blau"], ["rot", "Rot"], ["schwarzweiss", "Schwarz-Weiß"], ["schwarz", "Schwarz"], ["orange", "Schwarz-Orange"], ["weiss", "Weiß"], ["ziel", "Zielflagge"]];
+  const flaggenAktuell = () => flaggenEntwurf || d.flaggen || { allgemein: "", flaggen: [], missachtung: "" };
+  function flaggenAusFormular(f) {
+    const feld = (w, n) => (w.querySelector(`[data-feld="${n}"]`) || {}).value || "";
+    return { allgemein: feld(f, "allgemein"), missachtung: feld(f, "missachtung"), flaggen: [...f.querySelectorAll("[data-f-zeile]")].map((z) => ({ art: feld(z, "art"), titel: feld(z, "titel"), text: feld(z, "text") })) };
+  }
+  function flaggenTab() {
+    const fl = flaggenAktuell();
+    const stand = (d.flaggen || {}).stand;
+    const n = fl.flaggen.length;
+    const karten = fl.flaggen.map((x, i) => `<section class="a-kg a-fg" data-f-zeile="${i}">
+      <div class="a-kg-kopf"><span class="a-kg-nr">C.${i + 2}</span><span class="a-flagge ${esc(x.art)}" aria-hidden="true"></span>
+        <select data-feld="art" aria-label="Flaggenbild">${FLAGGEN_ARTEN.map(([w, t]) => `<option value="${w}"${w === x.art ? " selected" : ""}>${t}</option>`).join("")}</select>
+        <input class="a-kg-name" data-feld="titel" value="${esc(x.titel)}" maxlength="80" placeholder="Name der Flagge, z. B. Gelbe Flagge" aria-label="Name der Flagge">
+        <button type="button" class="a-knopf zweit klein" data-f-hoch="${i}"${i ? "" : " disabled"} aria-label="Nach oben">↑</button><button type="button" class="a-knopf zweit klein" data-f-runter="${i}"${i < n - 1 ? "" : " disabled"} aria-label="Nach unten">↓</button>
+        <button type="button" class="a-loeschen" data-f-weg="${i}" title="Flagge löschen" aria-label="Flagge ${esc(x.titel)} löschen">${MUELL}</button></div>
+      <label class="a-kf"><span>Bedeutung und was zu tun ist</span><textarea class="a-wachsen" rows="2" data-feld="text" maxlength="2000">${esc(x.text)}</textarea></label>
+    </section>`).join("");
+    setTimeout(() => alleTextHoehen(app));
+    return `<form id="f-flaggen" novalidate>
+      <section class="a-karte"><div class="a-kartenkopf"><h2>Anlage C · Flaggensignale</h2><div class="a-leiste"><span class="a-chip">${n} ${n === 1 ? "Flagge" : "Flaggen"}</span><span class="a-chip">${stand ? `Stand ${esc(datumKurz(stand))}` : "Stand des PDFs"}</span><a class="a-knopf zweit klein" href="/regelwerk?teil=flaggen" target="_blank" rel="noopener">Öffentliche Ansicht</a></div></div>
+        <p class="a-hinweis">Anlage C gilt für alle Seasons und Events gleich. Änderungen erscheinen nach dem Speichern sofort im Regelwerk. Die Nummern vergibt die Seite selbst aus der Reihenfolge. „Anlage A“ im Text wird zum Link auf den Strafenkatalog, **fett** wird fett.</p>
+        <label class="a-kf"><span>C.1 Allgemeines</span><textarea class="a-wachsen" rows="2" data-feld="allgemein" maxlength="3000">${esc(fl.allgemein)}</textarea></label>
+      </section>
+      <section class="a-karte"><h2>Flaggen</h2>
+        <div class="a-kg-liste">${karten}</div>
+        <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-f-neu="1">Flagge hinzufügen</button></div>
+      </section>
+      <section class="a-karte"><label class="a-kf"><span>C.${n + 2} Missachtung von Flaggensignalen</span><textarea class="a-wachsen" rows="2" data-feld="missachtung" maxlength="3000">${esc(fl.missachtung)}</textarea></label></section>
+      ${speicherLeiste("flaggen", "Anlage C speichern")}
+    </form>`;
   }
 
   /* ---------- Strafenkatalog bearbeiten ---------- */
@@ -2224,10 +2263,10 @@
   function zeichne() {
     if (!d || !d.angemeldet) return zeigeLogin();
     setTimeout(verlaufMerken);
-    const inhalte = { reglement: reglementTab, katalog: katalogTab, protokoll: protokollTab, cockpit: cockpitTab, serien: serienTab, rennen: rennenTab, strecken: streckenTab, partner: partnerTab, fahrer: fahrerTab, teams: teamsTab, sichtung: sichtungTab, reports: reportsTab, ergebnisse: ergebnisTab };
+    const inhalte = { reglement: reglementTab, katalog: katalogTab, flaggen: flaggenTab, protokoll: protokollTab, cockpit: cockpitTab, serien: serienTab, rennen: rennenTab, strecken: streckenTab, partner: partnerTab, fahrer: fahrerTab, teams: teamsTab, sichtung: sichtungTab, reports: reportsTab, ergebnisse: ergebnisTab };
     if (!tabErlaubt(tab)) tab = "cockpit";
     const steward = istSteward();
-    const inhalt = steward && (tab === "reglement" || tab === "katalog") ? regelnLesen() : inhalte[tab]();
+    const inhalt = steward && (tab === "reglement" || tab === "katalog" || tab === "flaggen") ? regelnLesen() : inhalte[tab]();
     const offene = d.reports.filter(braucht).length;
     // Zahlen an den Punkten, wo etwas wartet
     const zahlen = { reports: offene, fahrer: steward ? 0 : (d.nummernWuensche || []).length };
@@ -2294,9 +2333,10 @@
     const t = e.target;
     if (t.id === "rg-suche") { rgSuche = t.value; return rgFiltern(); }
     if (t.id === "k-suche") { kSuche = t.value; return kFiltern(); }
-    const f = t.closest && t.closest("#f-reglement, #f-katalog");
+    const f = t.closest && t.closest("#f-reglement, #f-katalog, #f-flaggen");
     if (!f) return;
-    alsGeaendert(f.id === "f-reglement" ? "reglement" : "katalog");
+    alsGeaendert(f.id.slice(2));
+    if (f.id === "f-flaggen" && t.dataset.feld === "art") t.parentNode.querySelector(".a-flagge").className = `a-flagge ${t.value}`;
     if (t.tagName === "TEXTAREA") textHoehe(t);
     const p = t.closest("[data-rg-unter]");
     if (p) {
@@ -2312,7 +2352,7 @@
     const v = e.target.closest && e.target.closest("[data-verwerfen]");
     if (v) {
       if (!window.confirm("Alle ungespeicherten Änderungen verwerfen?")) return;
-      if (v.dataset.verwerfen === "reglement") reglementEntwurf = null; else katalogEntwurf = null;
+      if (v.dataset.verwerfen === "reglement") reglementEntwurf = null; else if (v.dataset.verwerfen === "flaggen") flaggenEntwurf = null; else katalogEntwurf = null;
       regelnOffen[v.dataset.verwerfen] = false;
       return zeichne();
     }
@@ -2346,7 +2386,7 @@
     t.setSelectionRange(von, bis);
     t.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  window.addEventListener("beforeunload", (e) => { if (regelnOffen.reglement || regelnOffen.katalog) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", (e) => { if (regelnOffen.reglement || regelnOffen.katalog || regelnOffen.flaggen) { e.preventDefault(); e.returnValue = ""; } });
   app.addEventListener("toggle", (e) => {
     const x = e.target;
     if (!form || !x.matches || !x.matches("#f-serie details[data-teil]")) return;
@@ -2580,6 +2620,18 @@
       if (b.dataset.rguWeg) { const [i, j] = b.dataset.rguWeg.split(":").map(Number); if (!window.confirm("Diesen Punkt löschen?")) return; liste[i].unter.splice(j, 1); }
       if (b.dataset.rguNeu) { const h = liste[Number(b.dataset.rguNeu)]; h.offen = true; h.unter[h.unter.length - 1].offen = true; }
       regelnOffen.reglement = true;
+      return zeichne();
+    }
+    if (b.dataset.fNeu || b.dataset.fWeg || b.dataset.fHoch || b.dataset.fRunter) {
+      // Eingaben zuerst übernehmen, sonst gingen sie beim Neuzeichnen verloren.
+      flaggenEntwurf = flaggenAusFormular(b.form);
+      const liste = flaggenEntwurf.flaggen;
+      if (b.dataset.fNeu) liste.push({ art: "gelb", titel: "", text: "" });
+      if (b.dataset.fWeg) { const i = Number(b.dataset.fWeg); if ((liste[i].titel || liste[i].text) && !window.confirm(`Die Flagge „${liste[i].titel || "ohne Namen"}“ löschen?`)) return; liste.splice(i, 1); }
+      const tausch = (i, j) => { [liste[i], liste[j]] = [liste[j], liste[i]]; };
+      if (b.dataset.fHoch) tausch(Number(b.dataset.fHoch), Number(b.dataset.fHoch) - 1);
+      if (b.dataset.fRunter) tausch(Number(b.dataset.fRunter), Number(b.dataset.fRunter) + 1);
+      regelnOffen.flaggen = true;
       return zeichne();
     }
     if (b.dataset.kNeu || b.dataset.kStufe || b.dataset.kWeg || b.dataset.pNeu || b.dataset.pWeg) {
@@ -2832,6 +2884,13 @@
       reglementEntwurf = { ...reglement, stand: reglementAktuell().stand };
       const a = await aktion({ aktion: "reglement-speichern", reglement }, "Reglement gespeichert.");
       if (a) { reglementEntwurf = null; regelnOffen.reglement = false; zeichne(); }
+      return;
+    }
+    if (f.id === "f-flaggen") {
+      const flaggen = flaggenAusFormular(f);
+      flaggenEntwurf = flaggen;
+      const a = await aktion({ aktion: "flaggen-speichern", flaggen }, "Anlage C gespeichert.");
+      if (a) { flaggenEntwurf = null; regelnOffen.flaggen = false; zeichne(); }
       return;
     }
     if (f.id === "f-katalog") {
