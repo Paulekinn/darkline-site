@@ -1810,13 +1810,18 @@
     const erledigt = sortiert.filter((r) => !braucht(r));
     const umschalter = meine.length ? `<div class="a-leiste" role="group" aria-label="Offene Reports filtern"><button type="button" class="a-filter" data-nur-meine="" aria-pressed="${!nurMeine}">Alle</button><button type="button" class="a-filter" data-nur-meine="1" aria-pressed="${nurMeine}">Von mir übernommen · ${meine.length}</button></div>` : "";
     const suchText = (r) => esc(`${r.von.name} ${r.gegen.name} ${r.rennenTitel} ${r.serieName}`.toLowerCase());
-    const zeilen = erledigt.map((r) => `<tr data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><td>${esc(zeit(r.erstellt))}</td><td>${esc(r.serieName)}</td><td class="umbruch">${esc(r.rennenTitel)}</td><td class="umbruch">${esc(r.von.name)} → ${esc(r.gegen.name)}</td><td>${reportChip(r)}</td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-report="${esc(r.id)}">Öffnen</button></td></tr>`).join("");
+    // Entschiedene Fälle wie die Ligatabellen: Gemeldeter vorn, Rennen mit Serie darunter, Entscheidung nach Schwere gefärbt, die ganze Zeile öffnet den Fall
+    const uhrzeit = (iso) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+    const tag = (iso) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
+    const SCHWERE = { "kein-vergehen": "gruen", verwarnung: "", strafpunkte: "rot", zeitstrafe: "orange", dsq: "rot stark" };
+    const entscheidung = (r) => r.urteil ? `<span class="a-chip a-urteil ${SCHWERE[r.urteil.art] ?? ""}">${esc(urteilKurz(r.urteil))}</span>${r.endgueltig ? '<small class="a-r-endg">endgültig</small>' : ""}` : reportChip(r);
+    const zeilen = erledigt.map((r) => `<tr class="a-r-zeile" data-r-oeffnen data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><td><div class="a-r-zwei"><b>${esc(r.gegen.name)}</b><small>gemeldet von ${esc(r.von.name)}</small></div></td><td><div class="a-r-rennen ${serienFarbe(r.serie)}"><i aria-hidden="true"></i><div class="a-r-zwei"><b>${esc(r.rennenTitel)}</b><small>${esc(r.serieName)}</small></div></div></td><td><div class="a-r-urteil">${entscheidung(r)}</div></td><td><div class="a-r-zwei a-r-datum"><b>${esc(tag(r.erstellt))}</b><small>${esc(uhrzeit(r.erstellt))} Uhr</small></div></td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-report="${esc(r.id)}">Öffnen</button></td></tr>`).join("");
     return `<section class="a-karte ${offen.length ? "a-karte-alarm" : ""}"><div class="a-kartenkopf"><h2>Zu entscheiden</h2><div class="a-leiste">${umschalter}<span class="a-chip ${alleOffen.length ? "rot" : "gruen"}">${alleOffen.length} offen</span></div></div>${offen.length ? `<div class="a-liste">${offen.map(reportZeile).join("")}</div>` : '<p class="a-leer">Alles entschieden, aktuell liegt kein Report vor.</p>'}</section>
       ${erledigt.length ? `<section class="a-karte" id="a-entschieden"><div class="a-kartenkopf"><h2>Entschieden</h2><span class="a-chip" id="a-entschieden-zahl">${erledigt.length}</span></div>
         <div class="a-filter"><input type="search" id="r-suche" placeholder="Fahrer oder Rennen suchen" aria-label="Entschiedene Reports durchsuchen">${new Set(erledigt.map((r) => r.serie)).size > 1 ? `<select id="r-serie" aria-label="Season filtern"><option value="">Alle Seasons</option>${[...new Map(erledigt.map((r) => [r.serie, r.serieName])).entries()].map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join("")}</select>` : ""}</div>
         <div class="a-liste a-nur-handy">${erledigt.map((r) => `<button type="button" class="a-fall klein ${serienFarbe(r.serie)}" data-report="${esc(r.id)}" data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><span class="a-fall-kopf">${reportChip(r)}<time>${esc(datumKurz(r.erstellt))}</time></span><b>${esc(r.von.name)} <span>→</span> ${esc(r.gegen.name)}</b><small>${esc([r.serieName, r.rennenTitel, r.urteil ? urteilKurz(r.urteil) : ""].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>
         <p class="a-leer" id="r-keine" hidden>Kein Report passt zur Suche.</p>
-        <div class="a-scroll a-nur-breit"><table><thead><tr><th>Eingang</th><th>Serie</th><th>Rennen</th><th>Melder → Gemeldet</th><th>Status</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div></section>` : ""}`;
+        <div class="a-scroll a-nur-breit"><table class="a-r-tabelle"><thead><tr><th>Gemeldet</th><th>Rennen</th><th>Entscheidung</th><th>Eingang</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div></section>` : ""}`;
   }
 
   // Vorlagen aus dem Strafenkatalog. Folgezeilen übernehmen den Namen des Vergehens von der Zeile darüber.
@@ -2421,6 +2426,8 @@
     document.getElementById("r-keine").hidden = treffer > 0;
   }
   app.addEventListener("input", (e) => { if (e.target.id === "r-suche") reportFilter(); });
+  // Klick irgendwo in die Zeile eines entschiedenen Reports öffnet ihn wie der Knopf „Öffnen“
+  app.addEventListener("click", (e) => { const z = e.target.closest("[data-r-oeffnen]"); if (z && !e.target.closest("button,a,input,select")) { const k = z.querySelector("[data-report]"); if (k) k.click(); } });
   app.addEventListener("change", (e) => {
     if (e.target.id === "r-serie") return reportFilter();
     // Stimme: Feld für Punkte oder Sekunden nur, wenn die Stimme eines braucht.

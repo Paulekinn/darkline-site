@@ -238,3 +238,22 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 /* Report-Umfeld: Markierung von Melder und Gemeldetem bleibt über den Zebra-Streifen */
 .a-scroll.a-kontext tbody tr.a-rolle-gemeldet td,.a-kontext .a-scroll tbody tr.a-rolle-gemeldet td{background:rgba(255,74,84,.1)}
 .a-scroll.a-kontext tbody tr.a-rolle-melder td,.a-kontext .a-scroll tbody tr.a-rolle-melder td{background:rgba(255,255,255,.06)}
+/* Entschiedene Reports: zweizeilige Zellen, Serienpunkt, Entscheidung nach Schwere gefärbt, ganze Zeile klickbar */
+.a-r-tabelle{font-family:var(--a-breit)}
+.a-r-tabelle td{vertical-align:middle}
+.a-r-zeile{cursor:pointer}
+.a-r-zwei{display:grid;gap:2px;min-width:0}
+.a-r-zwei b{font-weight:600;color:var(--a-text);white-space:normal}
+.a-r-zwei small{font-size:.74rem;color:var(--a-leise);white-space:normal}
+.a-r-rennen{display:flex;align-items:center;gap:10px}
+.a-r-rennen i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--s);box-shadow:0 0 0 3px color-mix(in srgb,var(--s) 20%,transparent)}
+.a-r-urteil{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.a-r-endg{font-size:.72rem;color:var(--a-leise)}
+.a-r-endg.offen{color:var(--a-gelb)}
+.a-r-datum b{font-family:var(--a-mono);font-weight:500;font-size:.8rem}
+.a-r-datum small{font-family:var(--a-mono)}
+.a-chip.a-urteil{font-size:.74rem;padding:4px 10px;border-radius:999px}
+.a-chip.a-urteil.orange{background:color-mix(in srgb,#ff8a4c 18%,var(--a-flaeche));color:#ff9d66}
+.a-chip.a-urteil.stark{background:color-mix(in srgb,var(--a-rot-hell) 34%,var(--a-flaeche));color:#ffd0d3}
+.a-r-zeile:hover .a-knopf{background:rgba(255,255,255,.08)}
+.a-chip.a-urteil:not(.rot):not(.gruen):not(.orange){background:rgba(255,255,255,.07);color:var(--a-text)}
