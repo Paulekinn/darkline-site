@@ -80,7 +80,8 @@ th{font-size:.74rem;font-weight:600}
 /* Seitenleiste: Konto unten bleibt sichtbar, nur die Reiterliste scrollt */
 @media (min-width:821px){
   .a-seite{overflow:hidden}
-  .a-seite .a-nav{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;margin-inline:-4px;padding-inline:4px}
+  /* align-content: Bei wenigen Reitern (Stewards) bleibt die Liste oben, statt den freien Platz zwischen die Einträge zu verteilen */
+  .a-seite .a-nav{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;margin-inline:-4px;padding-inline:4px;align-content:start}
   .a-nutzer{flex:none}
 }
 .a-menue-knopf,.a-menue-wort em{border-radius:var(--r-knopf)}
