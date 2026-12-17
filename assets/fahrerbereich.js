@@ -446,7 +446,7 @@
 
   function lizenz(p, bild) {
     return `<div class="fb-lizenz">
-        <div class="fb-lizenz-kopf"><img src="img/brand/dsrs-logo.png" alt="" width="654" height="165"><span>Fahrerlizenz</span></div>
+        <div class="fb-lizenz-kopf"><img src="img/brand/dsrs-logo.png" alt="" width="660" height="165"><span>Fahrerlizenz</span></div>
         <div class="fb-lizenz-fahrer">${bild ? `<img class="fb-lizenz-bild" src="${esc(bild)}" alt="" width="52" height="52">` : ""}<strong>${p.nummer ? `<span class="fb-lizenz-nr">#${esc(p.nummer)}</span> ` : ""}${esc(p.iracingName)}</strong></div>
         ${(() => {
           // Im Liga-Team zählt nur das Team, der freie Club-Text entfällt.
@@ -528,7 +528,7 @@
       <div class="fb-held-bild" ${motiv(banner(null))} aria-hidden="true"></div>
       <div class="wrap">
         <div class="fb-held-text">
-          <img class="fb-login-logo" src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="654" height="165">
+          <img class="fb-login-logo" src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="660" height="165">
           <h1>Dein <em>Cockpit</em></h1>
           ${fehler ? `<p class="fb-meldung" role="alert">${esc(fehler)}${fehlerCode === "kein-mitglied" ? ' <a href="/discord" target="_blank" rel="noopener">Jetzt Discord beitreten ↗</a>' : ""}</p>` : ""}
           ${einladungsCode ? '<p class="fb-meldung gut">Du wurdest in ein Team eingeladen. Melde dich an, dann kannst du beitreten.</p>' : ""}

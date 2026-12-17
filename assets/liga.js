@@ -323,7 +323,7 @@
       a += breite + 12;
     });
 
-    if (logo) x.drawImage(logo, R, H - 145, 352, 89);
+    if (logo) x.drawImage(logo, R, H - 145, 356, 89);
     x.fillStyle = "#7d8784";
     schrift(500, 28);
     x.textAlign = "right";

@@ -2201,7 +2201,7 @@
   /* ---------- Seite ---------- */
   function zeigeLogin() {
     const fehler = FEHLER[new URLSearchParams(location.search).get("fehler")];
-    app.innerHTML = `<main class="a-login"><div class="a-login-karte"><img class="a-login-logo" src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="654" height="165"><h1><span>Rennleitung</span></h1><p>Zugang nur mit der Discord-Rolle der Rennleitung.</p>${fehler ? `<p class="a-meldung fehler" role="alert">${esc(fehler)}</p>` : ""}<a class="a-knopf" href="/api/discord-login?ziel=liga-admin">Mit Discord anmelden</a></div></main>`;
+    app.innerHTML = `<main class="a-login"><div class="a-login-karte"><img class="a-login-logo" src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="660" height="165"><h1><span>Rennleitung</span></h1><p>Zugang nur mit der Discord-Rolle der Rennleitung.</p>${fehler ? `<p class="a-meldung fehler" role="alert">${esc(fehler)}</p>` : ""}<a class="a-knopf" href="/api/discord-login?ziel=liga-admin">Mit Discord anmelden</a></div></main>`;
   }
 
   /* ---------- Hinweis auf neue Reports ---------- */
@@ -2294,7 +2294,7 @@
     document.body.classList.remove("a-menue-sperre");
     app.innerHTML = `<div class="a-rahmen">
       <aside class="a-seite">
-        <a class="a-marke" href="/liga"><img src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="654" height="165"><span>${steward ? "Stewards" : "Rennleitung"}</span></a>
+        <a class="a-marke" href="/liga"><img src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="660" height="165"><span>${steward ? "Stewards" : "Rennleitung"}</span></a>
         <button type="button" class="a-menue-knopf${gruppe[1] ? ` g-${gruppe[1]}` : ""}" aria-expanded="false" aria-controls="a-nav"><span class="a-menue-ort">${aktuell}</span><span class="a-menue-wort">Menü${wartet ? `<em>${wartet}</em>` : ""}</span><i aria-hidden="true"></i></button>
         <nav class="a-nav" id="a-nav" aria-label="Bereiche">${nav}</nav>
         <div class="a-nutzer"><b>${esc(d.name)}</b><a href="/liga">Zur Liga</a><a href="/fahrerbereich">Fahrerbereich</a><button type="button" id="a-logout">Ausloggen</button></div>
