@@ -268,3 +268,5 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 .a-ablauf li.jetzt{color:var(--a-text);background:color-mix(in srgb,var(--a-rot) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a-rot-hell) 55%,transparent)}
 .a-ablauf li.jetzt b{background:var(--a-rot);color:#fff}
 @media (max-width:640px){.a-ablauf li{font-size:.72rem}}
+/* Handy: Ablauf als 2×2-Raster statt drei Zeilen */
+@media (max-width:640px){.a-ablauf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.a-ablauf li{min-width:0}}
