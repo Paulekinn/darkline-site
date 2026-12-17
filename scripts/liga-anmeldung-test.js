@@ -2533,6 +2533,13 @@ const tests = {
       assert.ok(erinnerung[2].message_reference.message_id);
       assert.match(erinnerung[2].content, /^<@&10> <@&11> ⏰ .*24 Stunden ohne Bearbeiter/);
       assert.deepStrictEqual(await Meld.erinnern(morgen + 3600e3), [], "Nur einmal");
+      // Test-Report aus dem Cockpit: Knopf ändert nur die Nachricht, keine Erinnerung
+      await Meld.melden("test-report:1", { title: "Test" }, [], { typ: "report", bereich: "reports" });
+      const test = discord[discord.length - 1];
+      assert.strictEqual(test[2].content, "", "Ohne Ping");
+      const testKlick = await Meld.knopf({ type: 3, data: { custom_id: test[2].components[0].components[0].custom_id }, member: { roles: ["11"], nick: "Sam", user: { id: "7" } } });
+      assert.strictEqual(testKlick.data.embeds[0].author.name, "🟡 Übernommen von Sam");
+      assert.deepStrictEqual(await Meld.erinnern(morgen + 7200e3), [], "Test-Reports erinnern nicht");
     } finally {
       db.ende();
       for (const k of Object.keys(process.env)) if (!(k in env)) delete process.env[k];

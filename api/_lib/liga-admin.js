@@ -742,6 +742,16 @@ const aktionen = {
     if (art !== "bot") throw new Hinweis("Der Bot konnte nicht posten, der Test kam über den alten Webhook ohne Knöpfe. Bitte prüfe die Rechte des Bots im Anfragen-Kanal.");
     return {};
   },
+  // Nur der Report-Kanal: ein Beispiel-Report mit „Ich übernehme“, ohne Ping. Der Knopf ändert dabei keinen echten Report.
+  async "discord-report-test"(b, kat, s) {
+    if (!Meldungen.mitBot("reports")) throw new Hinweis("Für Reports fehlt noch die Kanal-ID (LIGA_DISCORD_KANAL_REPORTS in Vercel, danach Redeploy).");
+    const karte = { ...R.reportKarte({ serie: "GT3 Sprint", rennen: "Rennen 3 · Spa", session: "rennen", zeitstempel: "24:17", stelle: "Runde 5, Kurve 3", von: "Max Beispiel", gegen: "Tom Muster", beschreibung: `So kommen ab jetzt Reports an. Probiert „Ich übernehme“ aus. Ausgelöst von ${s.name || "der Rennleitung"}.` }, true), footer: { text: "Nur ein Test, kein echter Report." } };
+    const schluessel = `test-report:${Date.now()}`;
+    const ok = await Meldungen.melden(schluessel, karte, [], { typ: "report", bereich: "reports", link: "https://darklineperformance.de/liga-admin#reports" });
+    if (!ok) throw new Hinweis("Der Test kam nicht an. Bitte prüfe, ob der Bot im Report-Kanal schreiben darf.");
+    if (((await Meldungen.lesen()).eintraege[schluessel] || {}).art !== "bot") throw new Hinweis("Der Bot konnte nicht posten, der Test kam über den alten Webhook ohne Knöpfe. Bitte prüfe die Rechte des Bots im Report-Kanal (Kanal anzeigen, Nachrichten senden, Links einbetten, Nachrichtenverlauf).");
+    return {};
+  },
   // Testet alle drei Webhooks: Reports, Renntag und Urteile.
   async "discord-test"(b, kat, s) {
     const beispiel = R.reportKarte({ serie: "GT3 Sprint", rennen: "Rennen 3 · Spa", session: "rennen", zeitstempel: "24:17", stelle: "Runde 5, Kurve 3", von: "Max Beispiel", gegen: "Tom Muster", beschreibung: `Beim Anbremsen auf Kurve 3 wurde ich von hinten getroffen und habe mich gedreht. Ausgelöst von ${s.name} über den Knopf „Discord testen“.`, clip: "https://www.twitch.tv/videos/beispiel" }, true);

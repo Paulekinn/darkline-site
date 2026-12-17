@@ -277,7 +277,7 @@ async function nachAktion(body, wer) {
 // Erinnerung: Reports, die seit 24 Stunden niemand übernommen hat, einmal erneut melden (mit Ping, als Antwort auf die Nachricht).
 async function erinnern(jetzt = Date.now()) {
   const grenze = jetzt - ERINNERN_STUNDEN * 3600e3;
-  const faellig = Object.values((await lesen()).eintraege).filter((e) => e.typ === "report" && e.status === "offen" && !e.erinnert && new Date(e.zeit).getTime() <= grenze);
+  const faellig = Object.values((await lesen()).eintraege).filter((e) => e.typ === "report" && e.schluessel.startsWith("report:") && e.status === "offen" && !e.erinnert && new Date(e.zeit).getTime() <= grenze);
   const erledigt = [];
   for (const e of faellig) {
     // Erst merken, dann posten: Zwei gleichzeitige Läufe erinnern nicht doppelt.
@@ -394,7 +394,8 @@ async function knopf(i) {
   if (!darf(i.member, e.typ)) return kurz(e.typ === "anfrage" ? "Das kann nur die Rennleitung." : "Das können nur Rennleitung und Stewards.");
   if (e.status === "erledigt") return { type: 7, data: nachricht(e) };
   const wer = nameVon(i.member);
-  if (was === "n" && e.typ === "report") return reportUebernehmen(e, i.member);
+  // Test-Reports haben keinen echten Report dahinter, dort ändert sich nur die Nachricht
+  if (was === "n" && e.typ === "report" && e.schluessel.startsWith("report:")) return reportUebernehmen(e, i.member);
   if (was === "n") {
     const neu = (await setzen(e.schluessel, { status: "bearbeitung", wer })) || { ...e, status: "bearbeitung", wer };
     return { type: 7, data: nachricht(neu) };

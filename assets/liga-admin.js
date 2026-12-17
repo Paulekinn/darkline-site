@@ -1267,7 +1267,7 @@
     const zeilen = (protokoll || []).map((e) => `<tr><td>${esc(zeit(e.zeit))}</td><td>${esc(e.wer)}</td><td class="umbruch">${esc(e.text)}</td></tr>`).join("");
     // Ergebnis des Garage-61-Zugriffstests für die Sichtung: je Schritt ok oder Fehler, dazu die gelieferten Daten
     const g61 = g61Test ? `<section class="a-karte"><div class="a-kartenkopf"><h2>Garage 61 · Sichtungs-Team</h2><span class="a-chip">${esc(g61Test.team)}</span></div>${g61Test.schritte.map((s) => `<h3>${s.ok ? "✅" : "❌"} ${esc(s.name)}</h3>${s.ok ? `<pre class="a-notiz-stand">${esc(JSON.stringify(s.daten, null, 2))}</pre>` : `<p class="a-meldung fehler">${esc(s.fehler)}</p>`}`).join("")}</section>` : "";
-    return `${g61}${zugangKarte()}<section class="a-karte"><div class="a-kartenkopf"><h2>Änderungsprotokoll</h2><div class="a-leiste"><span class="a-chip">Letzte 300 Einträge</span><button type="button" class="a-knopf zweit klein" data-discord-test="1">Discord testen</button><button type="button" class="a-knopf zweit klein" data-knopf-test="1" title="Schickt nur ein Beispiel mit Knöpfen in den Anfragen-Kanal, ohne Ping">Knöpfe testen</button><button type="button" class="a-knopf zweit klein" data-g61-test="1">Garage 61 testen</button></div></div>${zeilen ? `<div class="a-scroll"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>${zeilen}</tbody></table></div>` : `<p class="a-leer">${protokoll === null ? "Wird geladen …" : "Noch keine Änderungen protokolliert."}</p>`}</section>`;
+    return `${g61}${zugangKarte()}<section class="a-karte"><div class="a-kartenkopf"><h2>Änderungsprotokoll</h2><div class="a-leiste"><span class="a-chip">Letzte 300 Einträge</span><button type="button" class="a-knopf zweit klein" data-discord-test="1">Discord testen</button><button type="button" class="a-knopf zweit klein" data-knopf-test="1" title="Schickt nur ein Beispiel mit Knöpfen in den Anfragen-Kanal, ohne Ping">Knöpfe testen</button><button type="button" class="a-knopf zweit klein" data-report-test="1" title="Schickt nur einen Beispiel-Report mit „Ich übernehme“ in den Report-Kanal, ohne Ping">Reports testen</button><button type="button" class="a-knopf zweit klein" data-g61-test="1">Garage 61 testen</button></div></div>${zeilen ? `<div class="a-scroll"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>${zeilen}</tbody></table></div>` : `<p class="a-leer">${protokoll === null ? "Wird geladen …" : "Noch keine Änderungen protokolliert."}</p>`}</section>`;
   }
 
   /* ---------- Fahrer-Akte ---------- */
@@ -2453,6 +2453,7 @@
       return zeichne();
     }
     if (b.dataset.knopfTest) return aktion({ aktion: "discord-knopf-test" }, "Test im Anfragen-Kanal gepostet. Probiert dort die Knöpfe aus.");
+    if (b.dataset.reportTest) return aktion({ aktion: "discord-report-test" }, "Test-Report im Report-Kanal gepostet. Probiert dort „Ich übernehme“ aus.");
     if (b.dataset.discordTest) {
       const a = await aktion({ aktion: "discord-test" }, "");
       if (a && a.discord) {
