@@ -299,7 +299,7 @@ async function aktion(art, discordId, profil, body = {}, ctx = {}) {
     const antrag = { id, discordId, name: profil.iracingName, nummer: profil.nummer, status: "offen", ...daten, banner, session: { name: "", passwort: "" }, anfragen: [], aenderung: null, erstellt: new Date().toISOString(), entscheid: null };
     await D.jsonAendern(pfad(antrag.id), (alt) => { if (alt) throw new Hinweis("Bitte versuche es noch einmal."); return antrag; }).catch(async (e) => { if (banner) await bannerWeg(id); throw e; });
     vergessen();
-    return { karte: meldungKarte(antrag, kollisionen(antrag, kat.rennen, kat.serien)) };
+    return { karte: meldungKarte(antrag, kollisionen(antrag, kat.rennen, kat.serien)), schluessel: `community:${antrag.id}` };
   }
 
   const liste = await alle(true);
@@ -392,7 +392,7 @@ async function aktion(art, discordId, profil, body = {}, ctx = {}) {
     const neu = pruefeTermin(body, Date.now(), AENDERUNG_VORLAUF_TAGE);
     if (neu.start === a.start && neu.strecke === a.strecke && neu.fahrzeugklasse === a.fahrzeugklasse && neu.dauer === a.dauer) throw new Hinweis("Das ist derselbe Stand wie bisher.");
     const gespeichert = await aendern(a.id, (alt) => ({ ...alt, aenderung: { ...neu, seit: new Date().toISOString() } }));
-    return { karte: aenderungKarte(gespeichert) };
+    return { karte: aenderungKarte(gespeichert), schluessel: `community-aenderung:${gespeichert.id}` };
   }
   if (art === "community-aenderung-zurueck") {
     await aendern(a.id, (alt) => (alt.aenderung ? { ...alt, aenderung: null } : undefined));

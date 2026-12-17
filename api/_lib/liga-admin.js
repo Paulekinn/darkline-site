@@ -11,6 +11,7 @@ const { Hinweis } = D;
 const G = require("./liga-strecken");
 const Renntag = require("./liga-renntag");
 const Regeln = require("./liga-regeln");
+const Meldungen = require("./liga-meldungen");
 const Dc = require("./liga-discord");
 const F = require("./liga-fahrzeuge");
 const G61 = require("./g61");
@@ -1262,6 +1263,8 @@ module.exports = async (req, res) => {
     const communityErgebnis = (serie) => { const a = communityListe.find((x) => Community.rennenId(x) === serie); return a ? Community.alsLigaErgebnis(a) : null; };
     const ergebnisseJe = new Map(await Promise.all([...new Set(alleReports.map((r) => r.serie))].filter((x) => D.istId(x)).map(async (id) => [id, Community.idAusRennen(id) ? [communityErgebnis(id)].filter(Boolean) : await D.ergebnisseLesen(id).catch(() => [])])));
     const reports = alleReports.map((r) => ({ ...r, ichBeteiligt: R.beteiligt(r, s.id), ichBearbeiter: !!(r.bearbeiter && r.bearbeiter.id === s.id), stimmen: R.stimmenSicht(r, s.id), kontext: R.rennKontext(r, ergebnisseJe.get(r.serie) || []), ...(Community.idAusRennen(r.serie) ? { communityErgebnis: communityErgebnis(r.serie) } : {}) }));
+    // Offene Garage-61-Anfragen im Discord schließen, wenn der Fahrer inzwischen im Team ist (Mitgliederliste 5 Minuten gemerkt)
+    if (!istSteward(s)) await Meldungen.g61Abgleichen(Sichtung.teamMitglieder).catch((e) => console.warn("Garage-61-Anfragen:", e.message));
     // Stewards bekommen nur, was sie für Reports und zum Nachlesen brauchen, ohne Anträge und Hinweise der Rennleitung.
     if (istSteward(s)) return res.status(200).json({ angemeldet: true, rolle: "steward", name: s.name, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogLesen(), reglement: await Regeln.reglementLesen(), flaggen: await Regeln.flaggenLesen(), ...COCKPIT_LEER, nummernWuensche: [], fahrzeugAntraege: [], beitrittsAnfragen: [], communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [], details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0 });
     return res.status(200).json({ angemeldet: true, rolle: "leitung", name: s.name, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogLesen(), reglement: await Regeln.reglementLesen(), flaggen: await Regeln.flaggenLesen(), ...(await cockpitHinweise(kat).catch(() => COCKPIT_LEER)), nummernWuensche: await P.wuenscheLesen().catch(() => []), fahrzeugAntraege: (await F.offeneAntraege().catch(() => [])).map((a) => ({ ...a, serieName: (kat.serien.find((x) => x.id === a.serie) || {}).name || a.serie })), beitrittsAnfragen: (await Anfragen.alle().catch(() => [])).filter((a) => kat.serien.some((x) => x.id === a.serie)).map((a) => ({ ...a, serieName: kat.serien.find((x) => x.id === a.serie).name })), ...(await gastDaten(kat).catch(() => ({ gastAnfragen: [], gastHinweise: [], iracingLigaLink: "" }))), ...(await Promise.all([Community.alle(true), eintraege()]).then(([liste, meldungen]) => ({ communityAntraege: Community.offeneFuerCockpit(liste, kat), communityAenderungen: Community.aenderungenFuerCockpit(liste, kat), communityKommend: Community.kommendeFuerCockpit(liste, meldungen), communityErgebnisse: Community.ergebnisseFuerCockpit(liste, alleReports) })).catch(() => ({ communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [] }))), gesperrt: await gesperrteFahrer().catch(() => []), details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0, partner: kat.partner || [] });
@@ -1280,6 +1283,8 @@ module.exports = async (req, res) => {
   // Das Protokoll nutzt den Stand von vor der Aktion, damit Namen auch nach einem Löschen auffindbar sind. Eingetragen wird nur bei Erfolg.
   const antwort = await aktionen[body.aktion](body, kat, s);
   fehlendCache = { bis: 0, wert: null };
+  // Die passende Anfrage im Discord als erledigt markieren. Ein Fehler dort ändert nichts an der Entscheidung.
+  await Meldungen.nachAktion(body, s.name);
   await protokollieren(s, body, kat);
   // Gespeichert ist schon. Klappt der Abgleich nicht, holt ihn der tägliche Lauf nach.
   if (TERMIN_AKTIONEN.has(body.aktion)) await DiscordEvents.abgleichen({ erzwingen: true }).catch((e) => console.warn("Discord-Events:", e.message));

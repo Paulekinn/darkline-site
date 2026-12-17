@@ -295,10 +295,12 @@ function einspruchKarte(d) {
 // solange der nicht eingerichtet ist ebenfalls in den Report-Kanal.
 const ersteRolle = (wert) => String(wert || "").split(",").map((s) => s.trim()).find((s) => /^\d+$/.test(s));
 // report: Ziel ist der Report-Kanal (Standard bei stewards); der Test schickt so ein Beispiel dorthin, ohne die Stewards zu pingen.
-async function teamMelden(karte, { stewards = false, report = stewards } = {}) {
+// schluessel: Anfrage mit Status und Knöpfen, siehe liga-meldungen.js (extra: Link und Name für Garage 61).
+async function teamMelden(karte, { stewards = false, report = stewards, schluessel = "", extra = {} } = {}) {
+  const rollen = [ersteRolle(process.env.LIGA_ADMIN_ROLE_IDS), stewards ? ersteRolle(process.env.LIGA_STEWARD_ROLE_IDS) : null].filter(Boolean);
+  if (schluessel && !report) return require("./liga-meldungen").melden(schluessel, karte, rollen, extra);
   const url = report ? process.env.LIGA_DISCORD_WEBHOOK_TEAM : process.env.LIGA_DISCORD_WEBHOOK_ANFRAGEN || process.env.LIGA_DISCORD_WEBHOOK_TEAM;
   if (!url) return false;
-  const rollen = [ersteRolle(process.env.LIGA_ADMIN_ROLE_IDS), stewards ? ersteRolle(process.env.LIGA_STEWARD_ROLE_IDS) : null].filter(Boolean);
   try {
     const antwort = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(4000), body: JSON.stringify({ ...(rollen.length ? { content: rollen.map((r) => `<@&${r}>`).join(" ") } : {}), embeds: [karte], allowed_mentions: rollen.length ? { roles: rollen } : { parse: [] } }) });
     if (!antwort.ok) console.error("Discord-Meldung an die Rennleitung abgelehnt:", antwort.status);
@@ -314,13 +316,20 @@ async function teamMelden(karte, { stewards = false, report = stewards } = {}) {
 const TEST_ZIELE = [["Reports", "LIGA_DISCORD_WEBHOOK_TEAM"], ["Anfragen", "LIGA_DISCORD_WEBHOOK_ANFRAGEN"], ["Renntag", "LIGA_DISCORD_WEBHOOK"], ["Urteile", "LIGA_DISCORD_WEBHOOK_URTEILE"]];
 // beispiele: { Reports, Anfragen, Renntag, Urteile } mit je einer Karte oder einer Liste von Karten, wie sie im Ernstfall gepostet würden.
 function webhooksTesten(wer, beispiele = {}) {
+  const Meldungen = require("./liga-meldungen");
+  const beispielAnfrage = beispiele.Anfragen || { title: "Beispiel: Anfrage", description: "So kommen Anfragen, Startnummern und Fahrzeugwechsel an.", color: 0xd3121b };
+  // Mit eigenem Bot: ein Beispiel mit Knöpfen in den Anfragen-Kanal, zum Ausprobieren von „Ich kümmere mich“ und „Erledigt“
+  const botTest = Meldungen.mitBot() ? [teamMelden({ ...beispielAnfrage, footer: { text: `Test von ${wer}. Die Knöpfe funktionieren wie bei echten Anfragen.` } }, { schluessel: `test:${Date.now()}` }).then((ok) => ({ kanal: "Anfragen (Bot mit Knöpfen)", stand: ok ? "ok" : "fehler" }))] : [];
+  return Promise.all([...botTest, webhooksTestenOhneBot(wer, beispiele, beispielAnfrage)]).then((l) => l.flat());
+}
+function webhooksTestenOhneBot(wer, beispiele, beispielAnfrage) {
   const eigenerAnfragenKanal = !!process.env.LIGA_DISCORD_WEBHOOK_ANFRAGEN;
   const ziele = eigenerAnfragenKanal ? TEST_ZIELE : TEST_ZIELE.filter(([k]) => k !== "Anfragen");
   return Promise.all(ziele.map(async ([kanal, schluessel]) => {
     const url = process.env[schluessel];
     if (!url) return { kanal, stand: "fehlt" };
     if (schluessel === "LIGA_DISCORD_WEBHOOK_TEAM") return { kanal: eigenerAnfragenKanal ? kanal : "Reports und Anfragen", stand: (await teamMelden(beispiele.Reports, { report: true })) ? "ok" : "fehler" };
-    if (schluessel === "LIGA_DISCORD_WEBHOOK_ANFRAGEN") return { kanal, stand: (await teamMelden(beispiele.Anfragen || { title: "Beispiel: Anfrage", description: "So kommen Anfragen, Startnummern und Fahrzeugwechsel an.", color: 0xd3121b })) ? "ok" : "fehler" };
+    if (schluessel === "LIGA_DISCORD_WEBHOOK_ANFRAGEN") return { kanal, stand: (await teamMelden(beispielAnfrage)) ? "ok" : "fehler" };
     try {
       const hinweis = `Beispiel, ausgelöst von ${wer} über „Discord testen“. Kann gelöscht werden.`;
       const vorlagen = [].concat(beispiele[kanal] || []);

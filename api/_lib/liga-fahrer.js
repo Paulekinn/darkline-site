@@ -15,6 +15,9 @@ const Gaeste = require("./liga-gaeste");
 const Teams = require("./liga-teams");
 const Community = require("./liga-community");
 const Sperren = require("./liga-sperren");
+const Meldungen = require("./liga-meldungen");
+// Garage-61-Anfrage im Discord: Link zum Team und der Name für den Abgleich mit der Mitgliederliste
+const g61Extra = (name) => ({ name, link: Sichtung.teamLink(), linkText: "In Garage 61 öffnen" });
 // Was ein gesperrter Fahrer nicht mehr darf: sich zu Seasons, Rennen und Community-Rennen anmelden oder selbst eines beantragen
 const SPERR_AKTIONEN = new Set(["anmelden", "gast-anfragen", "serie-anmelden", "serie-anfragen", "community-beantragen", "community-teilnahme-anfragen"]);
 const COMMUNITY_AKTIONEN = new Set(["community-beantragen", "community-zurueck", "community-banner", "community-banner-weg", "community-teilnahme-anfragen", "community-teilnahme-zurueck", "community-teilnahme-entscheiden", "community-bearbeiten", "community-aenderung", "community-aenderung-zurueck", "community-absagen", "community-ergebnis", "community-ergebnis-loeschen"]);
@@ -110,7 +113,10 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
   // Eigene Abzeichen mit Fortschritt. Ein Fehler blendet nur die Karte aus.
   const abzeichen = pid ? await P.abzeichenVon(kat.serien, pid, community, Community.wertung).catch((e) => { console.warn("Liga: Abzeichen:", e.message); return null; }) : null;
   // Im Garage-61-Team: einmal im Profil vermerken, damit ein späterer Austritt nicht wie eine offene Anfrage aussieht
-  if (imTeam === true && Sichtung.g61DrinNoetig(profil)) await Sichtung.g61DrinMerken(A.profilPfad(s.id)).catch(() => {});
+  if (imTeam === true && Sichtung.g61DrinNoetig(profil)) {
+    await Sichtung.g61DrinMerken(A.profilPfad(s.id)).catch(() => {});
+    await Meldungen.abschliessen(`g61:${s.id}`, "team", "Garage 61").catch(() => {});
+  }
   // Rennliste mit Community-Rennen. Intern mit Discord-IDs gebaut, damit Teamrennen das Teamkürzel zeigen können, ausgeliefert ohne.
   const katMit = mitCommunity(kat, community);
   const nachAntrag = new Map(community.map((a) => [Community.rennenId(a), a]));
@@ -286,7 +292,7 @@ async function serieAnfragen(s, profil, body, alle, kat) {
     nachricht: String(body.nachricht || "").trim().replace(/\s+/g, " ").slice(0, 300),
   };
   await Anfragen.speichern(serie.id, s.id, anfrage);
-  await R.teamMelden(Anfragen.meldungKarte(serie, anfrage)).catch(() => {});
+  await R.teamMelden(Anfragen.meldungKarte(serie, anfrage), { schluessel: `beitritt:${serie.id}:${s.id}` }).catch(() => {});
 }
 
 // Gaststart (Reglement 2.2): Anfrage für ein einzelnes Rennen einer offenen Season. Die Rennleitung bekommt eine Meldung im Discord.
@@ -311,7 +317,7 @@ async function gastAnfragen(s, profil, body, alle, kat) {
     nachricht: String(body.nachricht || "").trim().replace(/\s+/g, " ").slice(0, 300),
   };
   await Gaeste.anfrageSpeichern(s.id, rennen.id, anfrage);
-  await R.teamMelden(Gaeste.meldungKarte(serie, rennen, anfrage)).catch(() => {});
+  await R.teamMelden(Gaeste.meldungKarte(serie, rennen, anfrage), { schluessel: `gast:${rennen.id}:${s.id}` }).catch(() => {});
 }
 
 async function serieAbmelden(s, body, alle, kat) {
@@ -350,10 +356,13 @@ async function profilSpeichern(s, bisher, eingaben) {
     if ((aktuell && aktuell.nummer) !== (bisher && bisher.nummer)) throw new Hinweis("Die Rennleitung hat gerade dein Profil geändert. Bitte lade die Seite neu.");
     return mitStand(aktuell);
   });
-  if (bisher && !wunsch) await P.wunschLoeschen(s.id);
+  if (bisher && !wunsch) {
+    await P.wunschLoeschen(s.id);
+    await Meldungen.abschliessen(`nummer:${s.id}`, "zurueck").catch(() => {});
+  }
   // Name und Nummer im Liga-Team aktuell halten. Ein Fehler hier darf das Speichern nicht verhindern.
   await Teams.mitgliedAktualisieren(s.id, profil).catch((e) => console.warn("Liga: Team aktualisieren:", e.message));
-  if (neu) await R.teamMelden({ title: "Startnummer: Änderung beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: grunddaten.iracingName, inline: true }, { name: "Bisher", value: `#${bisher.nummer}`, inline: true }, { name: "Neu", value: `#${wunsch}`, inline: true }] });
+  if (neu) await R.teamMelden({ title: "Startnummer: Änderung beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: grunddaten.iracingName, inline: true }, { name: "Bisher", value: `#${bisher.nummer}`, inline: true }, { name: "Neu", value: `#${wunsch}`, inline: true }] }, { schluessel: `nummer:${s.id}` });
   return profil;
 }
 
@@ -406,7 +415,7 @@ module.exports = async (req, res) => {
     if (!serie) return res.status(200).json({ ok: false });
     const name = (profil && profil.iracingName) || s.name;
     const imTeam = await Sichtung.teamMitglieder().then((m) => m.some((x) => Sichtung.namensKern(x.name) === Sichtung.namensKern(name)), () => false);
-    if (!imTeam && (await Sichtung.teamAnfrageMerken(serie, s.id, name))) await R.teamMelden(Sichtung.teamAnfrageKarte(serie, name)).catch(() => {});
+    if (!imTeam && (await Sichtung.teamAnfrageMerken(serie, s.id, name))) await R.teamMelden(Sichtung.teamAnfrageKarte(serie, name), { schluessel: `g61:${s.id}`, extra: g61Extra(name) }).catch(() => {});
     return res.status(200).json({ ok: true });
   }
   // Klick auf „Team beitreten“ im Profil: einmal je Fahrer eine Meldung an die Rennleitung, auch ohne Season.
@@ -419,7 +428,7 @@ module.exports = async (req, res) => {
         neu = true;
         return { ...aktuell, g61Anfrage: new Date().toISOString() };
       });
-      if (neu) await R.teamMelden(Sichtung.teamBeitrittKarte(profil.iracingName, profil.nummer)).catch(() => {});
+      if (neu) await R.teamMelden(Sichtung.teamBeitrittKarte(profil.iracingName, profil.nummer), { schluessel: `g61:${s.id}`, extra: g61Extra(profil.iracingName) }).catch(() => {});
     }
     return res.status(200).json({ ok: true });
   }
@@ -448,7 +457,10 @@ module.exports = async (req, res) => {
   } else if (body.aktion === "gast-anfragen") {
     await gastAnfragen(s, profil, body, alle, kat);
   } else if (body.aktion === "gast-anfrage-zurueck") {
-    if (kat.rennen.some((r) => r.id === body.rennen)) await Gaeste.anfrageLoeschen(s.id, body.rennen);
+    if (kat.rennen.some((r) => r.id === body.rennen)) {
+      await Gaeste.anfrageLoeschen(s.id, body.rennen);
+      await Meldungen.abschliessen(`gast:${body.rennen}:${s.id}`, "zurueck").catch(() => {});
+    }
   } else if (body.aktion === "serie-anmelden") {
     alle = await serieAnmelden(s, profil, body, alle, kat);
   } else if (body.aktion === "serie-abmelden") {
@@ -456,12 +468,15 @@ module.exports = async (req, res) => {
   } else if (body.aktion === "serie-anfragen") {
     await serieAnfragen(s, profil, body, alle, kat);
   } else if (body.aktion === "serie-anfrage-zurueck") {
-    if (kat.serien.some((x) => x.id === body.serie)) await Anfragen.loeschen(body.serie, s.id);
+    if (kat.serien.some((x) => x.id === body.serie)) {
+      await Anfragen.loeschen(body.serie, s.id);
+      await Meldungen.abschliessen(`beitritt:${body.serie}:${s.id}`, "zurueck").catch(() => {});
+    }
   } else if (body.aktion === "fahrzeug-wechseln") {
     const serie = kat.serien.find((x) => x.id === body.serie);
     if (!serie || serie.status === "beendet") throw new Hinweis("Diese Season gibt es nicht oder sie ist beendet.");
     const { art, eintrag } = await F.wechseln(serie, s.id, String(body.modell || ""));
-    if (art === "antrag") await R.teamMelden({ title: "Fahrzeugwechsel beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: (profil && profil.iracingName) || s.name, inline: true }, { name: "Season", value: serie.name, inline: true }, { name: "Von → Nach", value: `${eintrag.modell} → ${eintrag.antrag.nach}` }] }).catch(() => {});
+    if (art === "antrag") await R.teamMelden({ title: "Fahrzeugwechsel beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: (profil && profil.iracingName) || s.name, inline: true }, { name: "Season", value: serie.name, inline: true }, { name: "Von → Nach", value: `${eintrag.modell} → ${eintrag.antrag.nach}` }] }, { schluessel: `fahrzeug:${serie.id}:${s.id}` }).catch(() => {});
     extra.fahrzeugWechsel = art;
   } else if (body.aktion === "sichtung-abgeben") {
     const serie = sichtungSerien(kat, alle, s.id).find((x) => x.id === body.serie);
@@ -477,7 +492,10 @@ module.exports = async (req, res) => {
     const teams = await Teams.alle(false).catch(() => []);
     const ergebnis = await Community.aktion(body.aktion, s.id, profil, body, { kat, eintraege: alle, team: Teams.teamVon(teams, s.id), teamVon: (id) => Teams.teamVon(teams, id) });
     if (ergebnis && ergebnis.eintrag) alle = merke([...alle, jetztEintrag(ergebnis.eintrag)]);
-    if (ergebnis && ergebnis.karte) await R.teamMelden(ergebnis.karte).catch(() => {});
+    if (ergebnis && ergebnis.karte) await R.teamMelden(ergebnis.karte, { schluessel: ergebnis.schluessel || "" }).catch(() => {});
+    // Zurückgezogen oder abgesagt: die offene Anfrage im Discord grau markieren
+    const zurueck = { "community-zurueck": "community", "community-absagen": "community", "community-aenderung-zurueck": "community-aenderung" }[body.aktion];
+    if (zurueck) await Meldungen.abschliessen(`${zurueck}:${String(body.id || "")}`, "zurueck").catch(() => {});
     for (const n of (ergebnis && ergebnis.nachrichten) || []) await Dc.nachricht(n.an, n.text).catch(() => {});
     // Gesponserte Rennen stehen als Discord-Event im Server: Absage, Banner und Beschreibung dort gleich nachziehen.
     if (COMMUNITY_DISCORD.has(body.aktion) && ((await Community.alle(false).catch(() => [])).find((a) => a.id === String(body.id || "")) || {}).entscheid?.sponsored) {

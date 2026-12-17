@@ -2373,6 +2373,117 @@ const tests = {
     assert.strictEqual(R.meldbareRennen([r({ ich: { status: "warteliste", discordId: "1" } })], ende + 36e5, {}).length, 0);
     assert.strictEqual(R.meldbareRennen([r({ status: "abgesagt" })], ende + 36e5, {}).length, 0);
   },
+  "Discord-Anfragen: einmal gemeldet, Status per Webhook, Abschluss nach Cockpit-Aktion": async () => {
+    const db = supabaseAttrappe();
+    const dbFetch = global.fetch;
+    const env = { ...process.env };
+    const discord = [];
+    global.fetch = async (url, o = {}) => {
+      if (!String(url).startsWith("https://hook.test")) return dbFetch(url, o);
+      discord.push([o.method, String(url), JSON.parse(o.body)]);
+      return { ok: true, status: 200, json: async () => ({ id: "m1" }) };
+    };
+    delete process.env.LIGA_BOT_TOKEN;
+    process.env.LIGA_DISCORD_WEBHOOK_ANFRAGEN = "https://hook.test/api/webhooks/1/abc";
+    process.env.LIGA_ADMIN_ROLE_IDS = "10";
+    try {
+      const Meld = require("../api/_lib/liga-meldungen");
+      const karte = { title: "Gaststart angefragt", color: 0xd3121b };
+      assert.strictEqual(await R.teamMelden(karte, { schluessel: "gast:r1:7" }), true);
+      assert.strictEqual(await R.teamMelden(karte, { schluessel: "gast:r1:7" }), true);
+      assert.strictEqual(discord.length, 1, "Dieselbe offene Anfrage wird nur einmal gepostet");
+      assert.ok(discord[0][1].endsWith("?wait=true"));
+      assert.strictEqual(discord[0][2].content, "<@&10>");
+      assert.ok(!discord[0][2].components, "Webhooks bekommen keine Knöpfe");
+      await Meld.nachAktion({ aktion: "gast-entscheiden", rennen: "r1", discordId: "7", ja: true }, "Paul");
+      assert.deepStrictEqual(discord[1].slice(0, 2), ["PATCH", "https://hook.test/api/webhooks/1/abc/messages/m1"]);
+      assert.match(discord[1][2].embeds[0].author.name, /^✅ Freigegeben · Paul · /);
+      assert.strictEqual(discord[1][2].content, "", "Erledigt: kein Ping mehr");
+      assert.strictEqual(await Meld.abschliessen("gast:r1:7", "nein"), null, "Schon erledigt");
+      await R.teamMelden(karte, { schluessel: "gast:r1:7" });
+      assert.strictEqual(discord.length, 3, "Nach dem Abschluss darf dieselbe Anfrage neu kommen");
+      assert.strictEqual(await Meld.abschliessen("gibts:nicht", "ja"), null);
+    } finally {
+      db.ende();
+      for (const k of Object.keys(process.env)) if (!(k in env)) delete process.env[k];
+      Object.assign(process.env, env);
+    }
+  },
+  "Discord-Anfragen: Knöpfe mit Bot, Rolle, Archiv und Garage 61": async () => {
+    const db = supabaseAttrappe();
+    const dbFetch = global.fetch;
+    const env = { ...process.env };
+    const discord = [];
+    let nr = 0;
+    global.fetch = async (url, o = {}) => {
+      if (!String(url).startsWith("https://discord.com")) return dbFetch(url, o);
+      discord.push([o.method, String(url).replace("https://discord.com/api/v10", ""), o.body ? JSON.parse(o.body) : null]);
+      return { ok: true, status: o.method === "DELETE" ? 204 : 200, json: async () => ({ id: `n${++nr}` }) };
+    };
+    Object.assign(process.env, { LIGA_BOT_TOKEN: "bot", LIGA_DISCORD_KANAL_ANFRAGEN: "100", LIGA_DISCORD_KANAL_ARCHIV: "200", LIGA_ADMIN_ROLE_IDS: "10" });
+    try {
+      const Meld = require("../api/_lib/liga-meldungen");
+      await R.teamMelden({ title: "Garage 61: Beitritt" }, { schluessel: "g61:7", extra: { name: "Lena Beispiel", link: "https://garage61.net/x", linkText: "In Garage 61 öffnen" } });
+      assert.strictEqual(discord[0][1], "/channels/100/messages");
+      const knoepfe = discord[0][2].components[0].components;
+      assert.deepStrictEqual(knoepfe.map((k) => k.label), ["Ich kümmere mich", "Erledigt", "In Garage 61 öffnen"]);
+      const id = knoepfe[0].custom_id.split(":")[2];
+      const klick = (was, member) => Meld.knopf({ type: 3, data: { custom_id: `m:${was}:${id}` }, member });
+      const paul = { roles: ["10"], nick: "Paul" };
+      assert.strictEqual((await klick("n", { roles: ["99"], user: { username: "x" } })).data.flags, 64, "Ohne Rolle nur ein Hinweis");
+      const genommen = await klick("n", paul);
+      assert.strictEqual(genommen.type, 7);
+      assert.strictEqual(genommen.data.embeds[0].author.name, "🟡 In Bearbeitung: Paul");
+      assert.strictEqual(genommen.data.components[0].components[0].label, "Übernehmen");
+      // Garage 61 meldet ihn im Team: Erledigt zeigt das, die Nachricht wandert ins Archiv
+      const abgleich = await Meld.g61Abgleichen(async () => [{ name: "Lena Beispiel" }]);
+      assert.deepStrictEqual(abgleich, ["g61:7"]);
+      const archiv = discord.find(([m, u]) => m === "POST" && u === "/channels/200/messages");
+      assert.match(archiv[2].embeds[0].author.name, /^✅ Im Garage-61-Team · Garage 61 · /);
+      assert.deepStrictEqual(archiv[2].components[0].components.map((k) => k.label), ["In Garage 61 öffnen"]);
+      assert.ok(discord.some(([m, u]) => m === "DELETE" && u === "/channels/100/messages/n1"));
+      assert.strictEqual((await klick("f", paul)).type, 7, "Schon erledigt: nur der aktuelle Stand");
+      // Andere Anfrage: Erledigt per Knopf, Archiv → Discord bekommt nur die Bestätigung
+      await R.teamMelden({ title: "Startnummer" }, { schluessel: "nummer:8" });
+      const id2 = discord[discord.length - 1][2].components[0].components[0].custom_id.split(":")[2];
+      assert.strictEqual((await Meld.knopf({ type: 3, data: { custom_id: `m:f:${id2}` }, member: { roles: [], permissions: "8", user: { global_name: "Admin" } } })).type, 6);
+      assert.match(discord[discord.length - 2][2].embeds[0].author.name, /^✅ Erledigt · Admin · /);
+    } finally {
+      db.ende();
+      for (const k of Object.keys(process.env)) if (!(k in env)) delete process.env[k];
+      Object.assign(process.env, env);
+    }
+  },
+  "Discord-Knöpfe: Signatur wird geprüft": () => {
+    const Meld = require("../api/_lib/liga-meldungen");
+    const { publicKey, privateKey } = require("crypto").generateKeyPairSync("ed25519");
+    const roh = publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+    const body = '{"type":1}', zeit = "1700000000";
+    const sig = require("crypto").sign(null, Buffer.from(zeit + body), privateKey).toString("hex");
+    assert.strictEqual(Meld.signaturOk(body, sig, zeit, roh), true);
+    assert.strictEqual(Meld.signaturOk(body.replace("1", "2"), sig, zeit, roh), false);
+    assert.strictEqual(Meld.signaturOk(body, sig, zeit, ""), false);
+  },
+  "Discord-Knöpfe: Endpunkt liest den Rohtext und antwortet auf PING": async () => {
+    const Meld = require("../api/_lib/liga-meldungen");
+    const c = require("crypto");
+    const { publicKey, privateKey } = c.generateKeyPairSync("ed25519");
+    const alt = process.env.LIGA_BOT_PUBLIC_KEY;
+    process.env.LIGA_BOT_PUBLIC_KEY = publicKey.export({ format: "der", type: "spki" }).subarray(-32).toString("hex");
+    const anfrage = (body, sig) => Object.assign(require("stream").Readable.from([Buffer.from(body)]), { method: "POST", headers: { "x-signature-ed25519": sig, "x-signature-timestamp": "1" } });
+    const antwort = () => { const r = { code: 0, json(x) { r.body = x; return r; }, status(n) { r.code = n; return r; } }; return r; };
+    try {
+      const body = '{"type":1,"id":"ä"}';
+      const r1 = antwort();
+      await Meld.interaktion(anfrage(body, c.sign(null, Buffer.from("1" + body), privateKey).toString("hex")), r1);
+      assert.deepStrictEqual([r1.code, r1.body], [200, { type: 1 }]);
+      const r2 = antwort();
+      await Meld.interaktion(anfrage(body, "00"), r2);
+      assert.strictEqual(r2.code, 401);
+    } finally {
+      if (alt === undefined) delete process.env.LIGA_BOT_PUBLIC_KEY; else process.env.LIGA_BOT_PUBLIC_KEY = alt;
+    }
+  },
   "Manipuliertes Cookie wird abgelehnt": () => {
     const r = res();
     S.createLigaSession(r, { id: "1", name: "A" });
