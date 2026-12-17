@@ -55,7 +55,7 @@
 #rw-inhalt table{width:100%;border-collapse:collapse;font-size:.88rem}
 #rw-inhalt th{padding:9px 10px;background:#15191c;text-align:left;font:700 .68rem/1.2 var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 #rw-inhalt td{padding:8px 10px;border-bottom:1px solid var(--scan);vertical-align:top;color:#d8ddda}
-.rw-katalog{min-width:880px}
+.rw-katalog{min-width:940px}
 .rw-katalog tr.start td{border-top:2px solid var(--scan)}
 .rw-katalog b{color:var(--ink)}
 #rw-inhalt .rw-nr{font-family:var(--f-mono);color:var(--muted);white-space:nowrap}

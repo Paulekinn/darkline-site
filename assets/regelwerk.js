@@ -4,8 +4,8 @@
   const inhalt = document.getElementById("rw-inhalt");
   const knoepfe = [...document.querySelectorAll("[data-teil]")];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  // PDFs bis zur überarbeiteten Fassung: noch mit der alten Benennung „Anhang“
-  const PDF = { reglement: ["Reglement_DSRS_1.1.0.pdf", "Reglement 1.1.0 als PDF"], strafen: ["Anhang_A_Strafenkatalog_1.1.0.pdf", "PDF 1.1.0"], flaggen: ["Anhang_B_Flaggensignale_1.0.2.pdf", "PDF 1.0.2"] };
+  // PDFs. Anlage A gibt es nur noch als Ansicht hier (immer aktuell), Anlage C als PDF noch unter der alten Benennung „Anhang B“.
+  const PDF = { reglement: ["Reglement_DSRS_1.2.0.pdf", "Reglement 1.2.0 als PDF"], flaggen: ["Anhang_B_Flaggensignale_1.0.2.pdf", "PDF 1.0.2"] };
   const pdfLink = (t) => (PDF[t] ? `<a class="rw-pdf" href="dokumente/${PDF[t][0]}" target="_blank" rel="noopener">${PDF[t][1]} ↓</a>` : "");
   // Anlagen zum Reglement: Buchstabe, Reiter und Titel
   const ANLAGEN = [["A", "strafen", "Strafen", "Vergehen, Strafrahmen und Strafpunkte"], ["B", "fahrzeuge", "Fahrzeugklassen und Fahrzeugübersicht", "Klassen und erlaubte Fahrzeuge je Season"], ["C", "flaggen", "Flaggensignale und deren Bedeutung", "Was jede Flagge bedeutet und was zu tun ist"]];
@@ -117,18 +117,18 @@
   const strafChip = (t) => { const art = schwere(t); return art ? `<span class="rw-chip s-${art}">${abk(t)}</span>` : abk(t || "–"); };
 
   function strafen(k) {
-    const zeilen = k.eintraege.map((x) => `<tr class="${x.vergehen ? "start" : ""}"><td class="rw-nr">${esc(x.nr)}</td><td>${x.vergehen ? `<b>${abk(x.vergehen)}</b>` : ""}</td><td>${abk(x.erklaerung)}</td><td class="rw-strafe">${strafChip(x.min)}</td><td class="rw-strafe">${strafChip(x.max)}</td><td>${abk(x.hinweis || "")}</td><td>${abk(x.kommentar || "")}</td></tr>`).join("");
+    const zeilen = k.eintraege.map((x) => `<tr class="${x.vergehen ? "start" : ""}"><td class="rw-nr">${esc(x.nr)}</td><td>${x.vergehen ? `<b>${abk(x.vergehen)}</b>` : ""}</td><td>${abk(x.erklaerung)}</td><td class="rw-strafe">${strafChip(x.min)}</td><td class="rw-strafe">${strafChip(x.max)}</td><td class="rw-zahl">${esc(x.sp || "")}</td><td>${abk(x.hinweis || "")}</td><td>${abk(x.kommentar || "")}</td></tr>`).join("");
     // Handy: eine Karte je Eintrag, das Vergehen gilt auch für die folgenden Zeilen ohne eigenes Vergehen
     let vergehen = "";
     const karten = k.eintraege.map((x) => {
       if (x.vergehen) vergehen = x.vergehen;
       const feld = (titel, wert, chip) => (wert ? `<div><dt>${titel}</dt><dd>${chip ? strafChip(wert) : abk(wert)}</dd></div>` : "");
-      return `<article class="rw-strafkarte${x.vergehen ? " start" : ""}"><header><span class="rw-nr">${esc(x.nr)}</span><b>${abk(vergehen)}</b></header>${x.erklaerung ? `<p>${abk(x.erklaerung)}</p>` : ""}<dl class="rw-strafmass">${feld("Mindeststrafe", x.min || "–", true)}${feld("Höchststrafe", x.max || "–", true)}</dl>${x.hinweis || x.kommentar ? `<dl class="rw-strafinfo">${feld("Hinweis", x.hinweis)}${feld("Kommentar", x.kommentar)}</dl>` : ""}</article>`;
+      return `<article class="rw-strafkarte${x.vergehen ? " start" : ""}"><header><span class="rw-nr">${esc(x.nr)}</span><b>${abk(vergehen)}</b></header>${x.erklaerung ? `<p>${abk(x.erklaerung)}</p>` : ""}<dl class="rw-strafmass">${feld("Mindeststrafe", x.min || "–", true)}${feld("Höchststrafe", x.max || "–", true)}${x.sp ? feld("Strafpunkte", x.sp) : ""}</dl>${x.hinweis || x.kommentar ? `<dl class="rw-strafinfo">${feld("Hinweis", x.hinweis)}${feld("Kommentar", x.kommentar)}</dl>` : ""}</article>`;
     }).join("");
     return `<div class="rw-kopfzeile"><span class="lbl">Anlage A · Strafen · Aktueller Stand ${esc(deDatum(k.stand))}</span>${pdfLink("strafen")}</div>
-      <p class="rw-hinweis">Strafmaße und Punkte kann die Rennleitung anpassen. Maßgeblich ist der hier gezeigte aktuelle Stand, bereits gesprochene Urteile bleiben unverändert. Abkürzungen wie <abbr title="Drive-Through-Strafe" tabindex="0">DT</abbr> erklären sich beim Antippen.</p>
+      <p class="rw-hinweis">SP sind die Strafpunkte, die zusätzlich zur Strafe aufs Strafpunktekonto kommen (Reglement 8.5). Strafmaße und Punkte kann die Rennleitung anpassen. Maßgeblich ist der hier gezeigte aktuelle Stand, bereits gesprochene Urteile bleiben unverändert. Abkürzungen wie <abbr title="Drive-Through-Strafe" tabindex="0">DT</abbr> erklären sich beim Antippen.</p>
       <h2 class="wide rw-unter">Vergehen und Strafrahmen</h2>
-      <div class="rw-scroll rw-nur-breit"><table class="rw-katalog"><thead><tr><th>Nr</th><th>Vergehen</th><th>Erklärung</th><th>Mindeststrafe</th><th>Höchststrafe</th><th>Hinweis</th><th>Kommentar</th></tr></thead><tbody>${zeilen}</tbody></table></div>
+      <div class="rw-scroll rw-nur-breit"><table class="rw-katalog"><thead><tr><th>Nr</th><th>Vergehen</th><th>Erklärung</th><th>Mindeststrafe</th><th>Höchststrafe</th><th class="rw-zahl" title="Strafpunkte zusätzlich zur Strafe">SP</th><th>Hinweis</th><th>Kommentar</th></tr></thead><tbody>${zeilen}</tbody></table></div>
       <div class="rw-strafkarten">${karten}</div>
       <div class="rw-zwei">
         <div><h2 class="wide rw-unter">Strafpunkte</h2><div class="rw-scroll"><table><thead><tr><th>Strafe</th><th class="rw-zahl">Punkte</th></tr></thead><tbody>${k.strafpunkte.map((p) => `<tr><td>${strafChip(p.strafe)}</td><td class="rw-zahl">${esc(p.punkte)}</td></tr>`).join("")}</tbody></table></div></div>

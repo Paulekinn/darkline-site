@@ -1859,7 +1859,9 @@
     if (t.startsWith("dq")) return { art: "dsq" };
     return null;
   }
-  const strafrahmen = (k) => `Strafrahmen ${k.nr}: ${k.min || "–"}${k.max ? ` bis ${k.max}` : ""}${k.hinweis ? ` · ${k.hinweis}` : ""}${k.kommentar ? ` · ${k.kommentar}` : ""}`;
+  // Strafpunkte aus der Spalte SP: „1“ → „+1 Strafpunkt“, „2-5“ → „+2-5 Strafpunkte“, „Verw.“ bleibt Text
+  const spText = (sp) => /^\d+(-\d+)?$/.test(sp) ? `+${sp} ${sp === "1" ? "Strafpunkt" : "Strafpunkte"}` : `Strafpunkte: ${sp}`;
+  const strafrahmen = (k) => `Strafrahmen ${k.nr}: ${k.min || "–"}${k.max ? ` bis ${k.max}` : ""}${k.sp ? ` · ${spText(k.sp)}` : ""}${k.hinweis ? ` · ${k.hinweis}` : ""}${k.kommentar ? ` · ${k.kommentar}` : ""}`;
 
   function aehnlicheFaelle(vergehen, reportId) {
     const faelle = vergehen ? d.reports.filter((x) => x.id !== reportId && x.urteil && x.urteil.vergehen === vergehen).slice(0, 3) : [];
@@ -1932,7 +1934,7 @@
 
   /* ---------- Strafenkatalog bearbeiten ---------- */
   let katalogEntwurf = null;
-  const KATALOG_LEER = { nr: "", vergehen: "", erklaerung: "", min: "", max: "", hinweis: "", kommentar: "" };
+  const KATALOG_LEER = { nr: "", vergehen: "", erklaerung: "", min: "", max: "", sp: "", hinweis: "", kommentar: "" };
 
   // Felder tragen data-k (Zeile) und data-feld. Der Name des Vergehens steht im Kopf der Karte, gehört aber zur ersten Zeile.
   function katalogAusFormular(f) {
@@ -2063,7 +2065,7 @@
     const kf = (i, f, titel, wert, art, max) => `<label class="a-kf a-kf-${f}"><span>${titel}</span>${art === "text"
       ? `<textarea class="a-wachsen" rows="1" data-k="${i}" data-feld="${f}" maxlength="${max}">${esc(wert ?? "")}</textarea>`
       : `<input data-k="${i}" data-feld="${f}" value="${esc(wert ?? "")}" maxlength="${max}"${art === "strafe" ? ' list="k-strafen" autocomplete="off"' : ""}>`}</label>`;
-    const zeile = (i) => { const x = k.eintraege[i]; return `<div class="a-kz">${kf(i, "nr", "Nr", x.nr, "", 10)}${kf(i, "erklaerung", "Erklärung", x.erklaerung, "text", 200)}${kf(i, "min", "Mindeststrafe", x.min, "strafe", 40)}${kf(i, "max", "Höchststrafe", x.max, "strafe", 40)}${kf(i, "hinweis", "Hinweis", x.hinweis, "text", 80)}${kf(i, "kommentar", "Kommentar", x.kommentar, "text", 120)}<button type="button" class="a-loeschen" data-k-weg="${i}" title="Zeile ${esc(x.nr)} löschen" aria-label="Zeile ${esc(x.nr)} löschen">${MUELL}</button></div>`; };
+    const zeile = (i) => { const x = k.eintraege[i]; return `<div class="a-kz">${kf(i, "nr", "Nr", x.nr, "", 10)}${kf(i, "erklaerung", "Erklärung", x.erklaerung, "text", 200)}${kf(i, "min", "Mindeststrafe", x.min, "strafe", 40)}${kf(i, "max", "Höchststrafe", x.max, "strafe", 40)}${kf(i, "sp", "SP", x.sp, "", 10)}${kf(i, "hinweis", "Hinweis", x.hinweis, "text", 80)}${kf(i, "kommentar", "Kommentar", x.kommentar, "text", 120)}<button type="button" class="a-loeschen" data-k-weg="${i}" title="Zeile ${esc(x.nr)} löschen" aria-label="Zeile ${esc(x.nr)} löschen">${MUELL}</button></div>`; };
     const karten = gruppen.map((g) => { const e = k.eintraege[g[0]]; const nr = String(e.nr || "").split(".")[0].trim(); return `<section class="a-kg">
       <div class="a-kg-kopf"><span class="a-kg-nr">${esc(nr || "–")}</span><input class="a-kg-name" data-k="${g[0]}" data-feld="vergehen" value="${esc(e.vergehen || "")}" maxlength="80" placeholder="Name des Vergehens" aria-label="Name des Vergehens"><span class="a-chip">${g.length} ${g.length === 1 ? "Stufe" : "Stufen"}</span><button type="button" class="a-knopf zweit klein" data-k-stufe="${g[g.length - 1]}">Stufe hinzufügen</button></div>
       <div class="a-kg-zeilen">${g.map(zeile).join("")}</div>

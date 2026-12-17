@@ -49,7 +49,7 @@
 #rw-inhalt th.rw-zahl{color:var(--ink)}
 /* Strafenkatalog: Linie vor jeder neuen Regelgruppe, Nebenspalten leiser */
 .rw-katalog tr.start td{border-top:1px solid rgba(255,255,255,.16)}
-.rw-katalog td:nth-child(3),.rw-katalog td:nth-child(6),.rw-katalog td:nth-child(7){color:#a9b1ae;font-size:.84rem}
+.rw-katalog td:nth-child(3),.rw-katalog td:nth-child(7),.rw-katalog td:nth-child(8){color:#a9b1ae;font-size:.84rem}
 
 /* Strafmaß-Chips nach Schwere */
 .rw-chip{display:inline-block;padding:3px 9px;border-radius:999px;font:600 .8rem/1.3 var(--f-wide);white-space:nowrap;background:rgba(255,255,255,.07);color:#d8ddda}
