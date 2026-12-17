@@ -29,6 +29,30 @@ async function anmeldezahlen(serien, rennen) {
   return { zahlen, fahrerGesamt };
 }
 
+// Starterfeld einer Season während der Anmeldung: wer in welcher Fahrzeugklasse gemeldet ist und mit welchem Fahrzeug.
+// Öffentlich sind nur iRacing-Name, Startnummer, Land und das gewählte Modell. Ein Link aufs Profil nur bei Fahrern,
+// die der Fahrerübersicht zugestimmt haben. Wer über die Plätze seiner Klasse hinaus liegt, steht als Warteliste dabei.
+async function startfeld(serie) {
+  const eintraege = (await blobList(`liga/serien/${serie.id}/`)).map(A.leseEintrag).filter((e) => e && e.typ === "serie" && e.serieId === serie.id);
+  if (!eintraege.length) return { klassen: [] };
+  const [fahrzeuge, profile] = await Promise.all([require("./liga-fahrzeuge").derSerie(serie.id).catch(() => new Map()), P.alleProfile(false).catch(() => [])]);
+  const profilVon = new Map(profile.map((p) => [p.o, p]));
+  const warte = A.serienWarteliste(serie, eintraege);
+  const reihenfolge = (serie.fahrzeugklassen || []);
+  const je = new Map();
+  for (const e of [...eintraege].sort((a, b) => a.zeit - b.zeit)) {
+    const p = profilVon.get(P.besitzerVon({ id: e.discordId }));
+    const o = P.oeffentlich(p) || {};
+    const k = e.fahrzeugklasse || "";
+    if (!je.has(k)) je.set(k, []);
+    je.get(k).push({ name: (p && p.m) || e.name || "Fahrer", nummer: o.nummer || null, land: o.land || "", modell: (fahrzeuge.get(e.discordId) || {}).modell || "", ...(o.uebersicht && p ? { pid: p.pid } : {}), ...(warte.has(e.discordId) ? { warteliste: warte.get(e.discordId) } : {}) });
+  }
+  // Fahrer nach Startnummer, ohne Nummer nach Name; die Warteliste in der Reihenfolge, in der sie nachrückt.
+  const sortiert = (liste) => [...liste.filter((f) => !f.warteliste).sort((a, b) => (a.nummer ?? 1e9) - (b.nummer ?? 1e9) || a.name.localeCompare(b.name, "de")), ...liste.filter((f) => f.warteliste).sort((a, b) => a.warteliste - b.warteliste)];
+  const klassen = [...je.keys()].sort((a, b) => (reihenfolge.indexOf(a) + 1 || 99) - (reihenfolge.indexOf(b) + 1 || 99) || a.localeCompare(b)).map((k) => ({ klasse: k, fahrer: sortiert(je.get(k)) }));
+  return { klassen };
+}
+
 module.exports = async (req, res) => {
   if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });
   const { serien, rennen, einstellungen, partner } = await D.katalog(false);
@@ -48,6 +72,9 @@ module.exports = async (req, res) => {
   }
   const kennung = (req.query || {}).serie;
   if (D.istId(kennung) && serien.some((s) => s.id === kennung)) antwort.tabelle = await D.tabelleLesen(kennung);
+  // Starterfeld nur für Seasons, die noch nicht beendet sind. Ein Fehler blendet nur das Starterfeld aus.
+  const gewaehlt = D.istId(kennung) && serien.find((s) => s.id === kennung);
+  if (gewaehlt && gewaehlt.typ !== "event" && gewaehlt.status !== "beendet") antwort.startfeld = await startfeld(gewaehlt).catch((e) => { console.warn("Starterfeld:", e.message); return null; });
   // Das iRating dient nur der Einstufung und bleibt bei der Rennleitung.
   if (antwort.tabelle) antwort.fahrerprofile = await P.oeffentlicheProfile();
   if (antwort.tabelle) [...(antwort.tabelle.klassen || []), ...(antwort.tabelle.gesamt || [])].forEach((k) => k.fahrer.forEach((f) => { delete f.irating; }));
@@ -66,3 +93,4 @@ module.exports = async (req, res) => {
   return res.status(200).json(antwort);
 };
 module.exports.anmeldezahlen = anmeldezahlen;
+module.exports.startfeld = startfeld;

@@ -661,7 +661,7 @@
 
   /* ---------- Vorschau: was vor dem ersten Ergebnis schon feststeht ---------- */
   const tagMonat = (t) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t || ""); return m ? `${m[3]}.${m[2]}.` : ""; };
-  function vorschau(s, rennen) {
+  function vorschau(s, rennen, feld) {
     const event = s.typ === "event";
     const klassen = s.ohneKlassen ? "" : (s.klassen || []).map((k) => `<span class="liga-klassenchip ${farbe(k)}">${esc(k.name)}</span>`).join("");
     const fzKlassen = (s.fahrzeugklassen || []).map((k) => `<span class="liga-klassenchip" style="--k:${window.LigaKarte.fahrzeugFarbe(k)}">${esc(k)}</span>`).join("");
@@ -714,6 +714,7 @@
       : s.aufAnfrage ? ["Anmeldung auf Anfrage", "anfrage"] : ["Anmeldung offen", "offen"];
     const statusChip = `<span class="liga-status-chip s-${statusArt}">${esc(statusText)}</span>`;
     einfuegen(abschnitt(event ? "Das Event" : "Die Season", statusText, "", `${karte}${privat}${modelle}`, "", statusChip));
+    if (feld && (feld.klassen || []).length) einfuegen(abschnitt("Starterfeld", `${feld.klassen.reduce((t, k) => t + k.fahrer.filter((f) => !f.warteliste).length, 0)} gemeldet`, "", starterfeldHtml(s, feld)));
 
     // Sichtung: Zeitraum und Strecken sind öffentlich, die Werte der Fahrer nicht.
     if (s.einstufungArt === "sichtung" && !s.ohneKlassen && s.sichtungVon && (s.sichtungStrecken || []).length) {
@@ -897,6 +898,20 @@
       ? `<div class="liga-season-balken" aria-hidden="true">${begrenzt.map((k) => `<i style="--k:${window.LigaKarte.fahrzeugFarbe(k)};width:${Math.min(100, ((belegung[k] || {}).belegt || 0) / gesamt * 100)}%"></i>`).join("")}</div>`
       : "";
     return `${zahl ? `<p class="liga-season-zahl">${zahl}</p>` : ""}${balken}${plaetzeHtml(s, true)}`;
+  }
+
+  // Starterfeld während der Anmeldung: je Fahrzeugklasse eine Spalte mit Startnummer, Land, Name und Fahrzeug.
+  function starterfeldHtml(s, feld) {
+    const kp = ((s.fahrzeugklassen || []).length > 1 && s.klassenPlaetze) || {};
+    const zeile = (f) => {
+      const name = f.pid ? `<a href="/fahrer?id=${encodeURIComponent(f.pid)}">${esc(f.name)}</a>` : esc(f.name);
+      return `<li class="${f.warteliste ? "warte" : ""}"><span class="liga-sf-nr">${f.nummer ? `#${esc(f.nummer)}` : "–"}</span><span class="liga-sf-name">${f.land && window.LigaFlaggen ? window.LigaKarte.flagge(f.land) : ""}<b>${name}</b>${f.modell ? `<small>${esc(f.modell)}</small>` : ""}</span>${f.warteliste ? `<span class="liga-sf-warte" title="Platz ${f.warteliste} auf der Warteliste">WL ${f.warteliste}</span>` : ""}</li>`;
+    };
+    return `<div class="liga-sf">${feld.klassen.map((k) => {
+      const fest = k.fahrer.filter((f) => !f.warteliste).length;
+      const farbe = k.klasse ? window.LigaKarte.fahrzeugFarbe(k.klasse) : "var(--red)";
+      return `<section class="liga-sf-klasse" style="--k:${farbe}"><h3><span>${esc(k.klasse || "Fahrer")}</span><small>${fest}${kp[k.klasse] > 0 ? ` / ${kp[k.klasse]}` : ""}</small></h3><ol>${k.fahrer.map(zeile).join("")}</ol></section>`;
+    }).join("")}</div><p class="liga-hinweis">Fahrzeuge wie bei der Anmeldung gewählt. „WL“ heißt Warteliste: Wird in der Klasse ein Platz frei, rückt der Nächste automatisch nach.</p>`;
   }
 
   // Rennkarte im Kalender der Season-Vorschau: Streckenbild, Strecke mit Land und Länge, Termin und Klassen.
@@ -1314,7 +1329,7 @@
     if (naechstes) $("liga-cta").insertAdjacentHTML("beforebegin", `<p class="liga-naechstes"><span class="lbl">Nächstes Rennen</span><b>${esc(naechstes.titel || naechstes.strecke)}</b><span>${esc(terminText(naechstes).replace(/^ · /, ""))}${naechstes.startzeit ? " Uhr" : ""}${naechstes.strecke && naechstes.titel && !naechstes.titel.includes(naechstes.strecke) ? ` · ${esc(naechstes.strecke)}` : ""}</span>${partnerZeile("presented by", partnerVon(naechstes.partnerRennen), "rennen")}</p>`);
     const d = daten.tabelle;
     if (d && Array.isArray(d.rennen) && d.rennen.length && Array.isArray(d.klassen)) zeige(d, s);
-    else vorschau(s, rennen);
+    else vorschau(s, rennen, daten.startfeld);
     if (daten.eventreihe) eventreiheZeigen(daten.eventreihe);
   });
 })();
