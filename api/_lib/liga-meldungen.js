@@ -308,6 +308,14 @@ function faelligeErinnerungen(eintraege, jetzt = Date.now()) {
   }
   return liste;
 }
+// Name für die Erinnerung: „Anna Racer meldet Sven Larsen (Rennen 5 · Imola)“ aus den Feldern der Report-Karte, sonst der Titel
+function reportName(e) {
+  const felder = (e.karte && e.karte.fields) || [];
+  const wert = (name) => { const f = felder.find((x) => x.name === name); return f && f.value && f.value !== "–" ? f.value : ""; };
+  const [von, gegen, rennen] = [wert("Melder"), wert("Gemeldet"), wert("Rennen")];
+  if (!von || !gegen) return (e.karte && e.karte.title) || "Report";
+  return `${von} meldet ${gegen}${rennen ? ` (${rennen})` : ""}`;
+}
 const ERINNERT_FELD = { bearbeiter: "erinnert", stimmen: "erinnertStimmen", admin: "erinnertAdmin" };
 async function erinnern(jetzt = Date.now()) {
   const R = require("./liga-reports");
@@ -322,7 +330,7 @@ async function erinnern(jetzt = Date.now()) {
     if (!gemerkt) continue;
     const admins = rollenAus("LIGA_ADMIN_ROLE_IDS").slice(0, 1);
     const rollen = art === "admin" ? (admins.length ? admins : e.rollen || []) : e.rollen || [];
-    const titel = (e.karte && e.karte.title) || "Report";
+    const titel = reportName(e);
     const gilde = process.env.DISCORD_GUILD_ID;
     const sprung = gilde && e.kanal && e.id ? ` → https://discord.com/channels/${gilde}/${e.kanal}/${e.id}` : "";
     const satz = {
@@ -491,4 +499,4 @@ async function regelmaessig(req, res) {
   return res ? res.status(200).json({ ok: true, erinnert: erinnert.length, g61: g61.length }) : { erinnert, g61 };
 }
 
-module.exports = { melden, abschliessen, setzen, nachAktion, reportStand, reportAbgleichen, erinnern, faelligeErinnerungen, regelmaessig, g61Abgleichen, interaktion, knopf, nachricht, karteMitStatus, signaturOk, darf, mitBot, lesen, PFAD, NACH_AKTION, ERINNERN_STUNDEN };
+module.exports = { melden, abschliessen, setzen, nachAktion, reportStand, reportAbgleichen, erinnern, faelligeErinnerungen, reportName, regelmaessig, g61Abgleichen, interaktion, knopf, nachricht, karteMitStatus, signaturOk, darf, mitBot, lesen, PFAD, NACH_AKTION, ERINNERN_STUNDEN };
