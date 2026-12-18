@@ -5,7 +5,7 @@
   const knoepfe = [...document.querySelectorAll("[data-teil]")];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // PDFs. Anlage A gibt es nur noch als Ansicht hier (immer aktuell), Anlage C als PDF noch unter der alten Benennung „Anhang B“.
-  const PDF = { reglement: ["Reglement_DSRS_1.2.0.pdf", "Vorige Fassung 1.2.0 als PDF"], flaggen: ["Anhang_B_Flaggensignale_1.0.2.pdf", "PDF 1.0.2"] };
+  const PDF = { reglement: ["Reglement_DSRS_1.3.0.pdf", "Reglement 1.3.0 als PDF"], flaggen: ["Anhang_B_Flaggensignale_1.0.2.pdf", "PDF 1.0.2"] };
   const pdfLink = (t) => (PDF[t] ? `<a class="rw-pdf" href="dokumente/${PDF[t][0]}" target="_blank" rel="noopener">${PDF[t][1]} ↓</a>` : "");
   // Anlagen zum Reglement: Buchstabe, Reiter und Titel
   const ANLAGEN = [["A", "strafen", "Strafen", "Vergehen, Strafrahmen und Strafpunkte"], ["B", "fahrzeuge", "Fahrzeugklassen und Fahrzeugübersicht", "Klassen und erlaubte Fahrzeuge je Season"], ["C", "flaggen", "Flaggensignale und deren Bedeutung", "Was jede Flagge bedeutet und was zu tun ist"]];
