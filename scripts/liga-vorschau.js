@@ -110,6 +110,10 @@ const FELD = [
 ].map(([iracingName, irating, iratingFormula, nummer, land], i) => ({ id: `9${910001 + i}`, name: iracingName.split(" ")[0], profil: { iracingName, custId: String(910001 + i), irating, iratingFormula, nummer, land } }));
 const FAHRER = [NUTZER.anna, NUTZER.ben, NUTZER.carla, ...FELD];
 const staerke = new Map(FAHRER.map((f) => [f.profil.custId, f.profil.irating / 1000 + zufall() * 0.6]));
+// Zusätzliche PRO-Fahrer für die Multiclass-Season. Feste Stärke, damit die übrigen Demo-Ergebnisse gleich bleiben.
+const FELD_PRO = [["Oskar Reuter", 3480, 23], ["Hannes Vogt", 2740, 41], ["Nico Albers", 3610, 5], ["Milan Horak", 3270, 64], ["Robin Stark", 2980, 91], ["Jakob Thiel", 2840, 36], ["Ole Petersen", 2650, 52], ["Finn Maurer", 2530, 70]]
+  .map(([iracingName, irating, nummer], i) => ({ id: `9${910101 + i}`, name: iracingName.split(" ")[0], profil: { iracingName, custId: String(910101 + i), irating, iratingFormula: null, nummer, land: "de" } }));
+FELD_PRO.forEach((f) => { FAHRER.push(f); staerke.set(f.profil.custId, f.profil.irating / 1000 + 0.3); });
 const nach = (cust) => FAHRER.find((f) => f.profil.custId === cust);
 const person = (f) => ({ discordId: f.id, name: f.profil.iracingName, cust: f.profil.custId });
 
@@ -123,6 +127,10 @@ const SERIEN = {
     klassen: [{ name: "Pro", min: 2500, max: "", farbe: "lila" }, { name: "Pro-Am", min: 1500, max: 2499 }, { name: "Am", min: 0, max: 1499 }],
     uebertragung: "https://www.twitch.tv/beispielkanal",
     beschreibung: "Acht Sprintrennen auf den Klassikern Europas, gewertet in Pro, Pro-Am und Am. Läuft gerade, fünf Rennen sind gefahren." }),
+  // So ist Season 1 geplant: GT3 und GT4 im selben Rennen, je PRO und AM nach iRating, Punkte nach Reglement 4.1 bis 4.4
+  "multiclass-s1": serie({ name: "Multiclass Season 1", saison: "Season 1", status: "laeuft", farbe: "gelb", fahrzeugklassen: ["GT3", "GT4"], rennenGesamt: 8, gewerteteRennen: 7, mindestRundenProzent: 60, mindestStarter: 5,
+    punkte: [25, 21, 18, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], klassen: [{ name: "PRO", min: 2500, max: "" }, { name: "AM", min: 0, max: 2499 }],
+    beschreibung: "Beispiel für die nächste Liga: GT3 und GT4 fahren zusammen, gewertet wird getrennt in PRO und AM nach iRating. Vier Rennen sind gefahren." }),
   "gt4-cup": serie({ name: "GT4 Cup", saison: "Saison 1", status: "anmeldung", farbe: "blau", fahrzeugklassen: ["GT4"], rennenGesamt: 6, gewerteteRennen: 6, freieWechsel: 1,
     modelle: "BMW M4 G82 GT4\nPorsche 718 Cayman GT4 Clubsport MR\nMercedes-AMG GT4\nAston Martin Vantage GT4",
     beschreibung: "Einsteigerserie im GT4 mit Fahrzeugwahl. Die Anmeldung ist offen." }),
@@ -148,6 +156,7 @@ const basis = { startzeit: "20:00", plaetze: 30, training: "60 Min", qualifying:
 // GT3: fünf Rennen gefahren (wöchentlich, das letzte vor zwei Tagen und damit noch vorläufig), drei folgen
 const RENNEN = {
   ...Object.fromEntries(STRECKEN.map(([kurz, strecke], i) => [`gt3-r${i + 1}`, { ...basis, serie: "gt3-sprint", titel: `Rennen ${i + 1} · ${kurz}`, datum: tag(-2 - 7 * (4 - i)), strecke }])),
+  ...Object.fromEntries(STRECKEN.map(([kurz, strecke], i) => [`multi-r${i + 1}`, { ...basis, serie: "multiclass-s1", titel: `Rennen ${i + 1} · ${kurz}`, datum: tag(-4 - 7 * (3 - i)), strecke, plaetze: 60, training: "70 Min", qualifying: "40 Min", renndauer: "65 Min", fahrzeuge: "GT3 und GT4" }])),
   ...Object.fromEntries([3, 4, 5, 6, 7, 0].map((s, i) => [`gt4-r${i + 1}`, { ...basis, serie: "gt4-cup", titel: `Rennen ${i + 1} · ${STRECKEN[s][0]}`, datum: tag(18 + 14 * i), strecke: STRECKEN[s][1], startzeit: "19:30", renndauer: "30 Min", fahrzeuge: "GT4" }])),
   ...Object.fromEntries([0, 1, 5, 7, 4, 2].map((s, i) => [`formula-r${i + 1}`, { ...basis, serie: "formula-cup", titel: `Rennen ${i + 1} · ${STRECKEN[s][0]}`, datum: tag(10 + 7 * i), strecke: STRECKEN[s][1], startzeit: "21:00", renndauer: "30 Min", fahrzeuge: "Super Formula Lights" }])),
   ...Object.fromEntries([1, 6, 3, 0].map((s, i) => [`pro-r${i + 1}`, { ...basis, serie: "gt3-pro", titel: `Rennen ${i + 1} · ${STRECKEN[s][0]}`, datum: tag(12 + 14 * i), strecke: STRECKEN[s][1] }])),
@@ -180,6 +189,34 @@ function ergebnis(rennen, nr, runden, rundenzeit, feld) {
       incidents: Math.floor(zufall() * (raus ? 12 : 7)), disqualifiziert: false,
     })),
   };
+}
+
+// GT3 und GT4 in einem Rennen: erst alle GT3, dahinter die GT4, jede Klasse mit eigenem Abstand zum Klassensieger
+function ergebnisMulti(rennen, nr, rundenzeit, gt3, gt4) {
+  const a = ergebnis(rennen, nr, 40, rundenzeit, gt3);
+  const b = ergebnis(rennen, nr, 37, Math.round(rundenzeit * 1.09), gt4);
+  const hinten = b.fahrer.map((f) => ({ ...f, fahrzeugklasseId: "4048", fahrzeugklasseName: "GT4", gesamt: f.gesamt + a.fahrer.length, start: f.start + a.fahrer.length }));
+  return { ...a, fahrer: [...a.fahrer, ...hinten] };
+}
+
+// Entwurf für Reglement 1.3.0 mit PRO und AM, nur in der Demo. Grundlage ist die Fassung von der Live-Seite.
+const REGLEMENT_ENTWURF = {
+  version: "1.3.0 Entwurf",
+  anhaengen: {
+    "4.1": "Die Punkte werden in jeder der vier Wertungen (siehe 3.6) getrennt vergeben. Maßgeblich ist die Platzierung innerhalb der eigenen Wertung.",
+    "4.2": "Die Bonuspunkte werden in jeder der vier Wertungen (siehe 3.6) einmal vergeben.",
+  },
+  neu: [
+    ["3", { nr: "3.6", titel: "Fahrerklassen PRO und AM", text: "Innerhalb jeder Fahrzeugklasse werden die Teilnehmer nach ihrem **iRating (Sports Car)** in zwei Fahrerklassen eingeteilt:\n\n- **PRO** – iRating ab 2500\n- **AM** – iRating bis 2499\n\nDaraus ergeben sich vier getrennte Meisterschaftswertungen: **GT3 PRO**, **GT3 AM**, **GT4 PRO** und **GT4 AM**.\n\nMaßgeblich ist das iRating beim ersten gewerteten Rennen des Teilnehmers. Die Einteilung gilt für die gesamte Saison, auch wenn sich das iRating danach verändert.\n\nDer Veranstalter kann einen Teilnehmer in begründeten Fällen abweichend einstufen.\n\nPRO und AM einer Fahrzeugklasse bestreiten Qualifikation, Startaufstellung und Rennen gemeinsam. Getrennt ist ausschließlich die Wertung." }],
+    ["7", { nr: "7.10", titel: "Zweikämpfe zwischen PRO und AM", text: "Teilnehmer der anderen Fahrerklasse (siehe 3.6) sind innerhalb derselben Fahrzeugklasse **normale Gegner**. Kein Teilnehmer ist verpflichtet, Platz zu machen, nur weil der andere in einer anderen Fahrerklasse gewertet wird.\n\nBlaue Flaggen gelten ausschließlich beim Überrunden (siehe 7.5). Ein PRO-Fahrer, der sich in derselben Runde hinter einem AM-Fahrer befindet, muss sich die Position erarbeiten.\n\nFür Zweikämpfe zwischen PRO und AM gelten dieselben Bestimmungen und Strafen wie innerhalb einer Fahrerklasse. PRO-Fahrer haben kein Vorrecht.\n\nDas absichtliche Überlassen von Positionen ist unzulässig und wird durch die Rennleitung bestraft." }],
+  ],
+};
+async function reglementEntwurf() {
+  const K = require("../api/_lib/liga-regeln");
+  const { reglement } = await echterFetch("https://darklineperformance.de/api/liga?r=regeln", { signal: AbortSignal.timeout(5000) }).then((r) => r.json());
+  if (!reglement || reglement.abschnitte.some((a) => a.unter.some((u) => u.nr === "3.6"))) return;
+  const abschnitte = reglement.abschnitte.map((a) => ({ ...a, unter: [...a.unter.map((u) => (REGLEMENT_ENTWURF.anhaengen[u.nr] ? { ...u, text: `${u.text}\n\n${REGLEMENT_ENTWURF.anhaengen[u.nr]}` } : u)), ...REGLEMENT_ENTWURF.neu.filter(([nr]) => nr === a.nr).map(([, u]) => u)] }));
+  await K.reglementSpeichern(K.pruefeReglement({ ...reglement, version: REGLEMENT_ENTWURF.version, abschnitte }));
 }
 
 async function fuellen() {
@@ -234,6 +271,14 @@ async function fuellen() {
   const alt = ergebnis(RENNEN["6h-2025"], 9, 142, 1410000, [NUTZER.carla, ...FELD.slice(0, 12)]);
   await D.ergebnisSpeichern("6h-nuerburgring-2025", alt);
   await D.tabelleNeu("6h-nuerburgring-2025", SERIEN["6h-nuerburgring-2025"], [alt], rennenListe);
+
+  // Multiclass Season 1: GT3 und GT4 mit je sechs PRO und sechs AM, vier Rennen gefahren
+  const multi = { GT3: [...FELD.slice(0, 4), ...FELD_PRO.slice(0, 2), ...FELD.slice(4, 10)], GT4: [...FELD_PRO.slice(2), ...FELD.slice(10, 16)] };
+  for (const [klasse, feld] of Object.entries(multi)) for (const f of feld) await melden("multiclass-s1", f, klasse);
+  const multiErgebnisse = [0, 1, 2, 3].map((i) => ergebnisMulti(RENNEN[`multi-r${i + 1}`], 21 + i, STRECKEN[i][2], multi.GT3, multi.GT4));
+  for (const e of multiErgebnisse) await D.ergebnisSpeichern("multiclass-s1", e);
+  await D.tabelleNeu("multiclass-s1", SERIEN["multiclass-s1"], multiErgebnisse, rennenListe);
+  await reglementEntwurf().catch((e) => console.log(`Reglement-Entwurf nicht geladen (${e.message}), Demo nutzt die mitgelieferte Fassung.`));
 
   // Reports: einer von Anna (offen), einer mit Stimmen, zwei entschieden
   const rb = (i) => ({ rennen: `gt3-r${i + 1}`, rennenTitel: RENNEN[`gt3-r${i + 1}`].titel, serie: "gt3-sprint", serieName: SERIEN["gt3-sprint"].name, serieFarbe: "rot", start: gt3Ergebnisse[i].start, notizen: "", clip: "", einsprueche: [], stimmen: [], urteil: null, endgueltig: false });
@@ -333,6 +378,8 @@ a:hover{background:#1d2124}b{display:block}small{color:#9aa5a0}</style>
   if (u.pathname === "/" || u.pathname === "/demo") {
     const oeffentlich = [
       ["/liga", "Liga-Startseite", "Ligen, Termine, Events, Community-Rennen, Archiv"],
+      ["/liga?serie=multiclass-s1", "Multiclass Season 1", "So wird die nächste Liga: GT3 und GT4, je PRO und AM, mit allen Tabellen"],
+      ["/regelwerk", "Reglement-Entwurf mit PRO und AM", "Neu sind 3.6 und 7.10, ergänzt sind 4.1 und 4.2"],
       ["/liga?serie=gt3-sprint", "Serienseite GT3 Sprint Cup", "Fortschritt, Rennbericht, Tabelle, Titelkampf, Fahrerkarten"],
       ["/fahrer", "Fahrerübersicht", "Alle Fahrer mit Suche und Sortierung"],
       ["", "Fahrerprofil Carla Fast", "Karte im Kopf, Erfolge, Formkurve, Ergebnisse", "profil"],
