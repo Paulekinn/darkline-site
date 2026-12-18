@@ -157,7 +157,7 @@
   function fahrzeuge(liste) {
     const kopf = '<div class="rw-kopfzeile"><span class="lbl">Anlage B · Fahrzeugklassen und Fahrzeugübersicht · Bestandteil des Serienreglements 2026</span></div>';
     if (!liste) return `${kopf}<p class="rw-hinweis">Die Fahrzeugübersicht wird geladen …</p>`;
-    const hinweis = '<p class="rw-hinweis">Welche Fahrzeuge erlaubt sind, legt jede Season fest. Die Übersicht kommt direkt aus der Ausschreibung und ist immer aktuell: Bringt iRacing ein neues Fahrzeug einer Klasse, erscheint es hier automatisch. Maßgeblich ist die Liste der Season, in der du startest.</p>';
+    const hinweis = '<p class="rw-hinweis">Welche Fahrzeuge erlaubt sind, legt jede Season fest. Die Übersicht kommt direkt aus der Ausschreibung und ist immer aktuell. Maßgeblich ist die Liste der Season, in der du startest.</p><p class="rw-hinweis"><strong>Warum nicht jedes Auto dabei ist:</strong> iRacing begrenzt, wie viele verschiedene Fahrzeuge in einem Hosted-Rennen zur Wahl stehen, derzeit auf 17. Deshalb wählt die Rennleitung für jede Season aus, welche Fahrzeuge erlaubt sind. Neue Fahrzeuge kommen nur dazu, wenn noch Platz ist.</p>';
     if (!liste.length) return `${kopf}${hinweis}<p class="rw-text-k">Gerade ist keine Season mit Fahrzeugliste ausgeschrieben.</p>`;
     const s = liste.find((x) => x.id === fahrzeugSeason) || liste[0];
     const wahl = liste.length > 1 ? `<div class="rw-season-wahl" role="group" aria-label="Season wählen">${liste.map((x) => `<button type="button" data-fz-season="${esc(x.id)}" aria-pressed="${x.id === s.id}">${esc(x.name)}<small>${esc(STATUS[x.status] || "")}</small></button>`).join("")}</div>` : "";
