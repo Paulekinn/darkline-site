@@ -140,8 +140,10 @@ const tests = {
   },
   "Strafenkatalog: PDF-Stand ist vollständig und gültig": () => {
     const k = K.pruefeKatalog(K.STANDARD, new Date(Date.UTC(2026, 10, 10)));
-    assert.strictEqual(k.eintraege.length, 42);
-    assert.strictEqual(new Set(k.eintraege.map((x) => x.nr)).size, 42);
+    // 42 Einträge im PDF, 16.0 und 16.1 sind seit 2026-12-17 als Doppelung von 12.0 und 12.1 entfernt
+    assert.strictEqual(k.eintraege.length, 40);
+    assert.strictEqual(new Set(k.eintraege.map((x) => x.nr)).size, 40);
+    assert.ok(!k.eintraege.some((x) => x.nr.startsWith("16.")));
     assert.strictEqual(k.strafpunkte.length, 13);
     assert.deepStrictEqual(k.strafpunkte.find((p) => p.strafe === "DQ"), { strafe: "DQ", punkte: 5 });
     assert.strictEqual(k.stand, "2026-11-10");
@@ -2575,7 +2577,7 @@ const tests = {
       // Stimme im Cockpit: die Nachricht zeigt die Anzahl
       await R.aendern(id, (r) => R.stimmeSetzen(r, { id: "8", name: "Lea" }, { art: "verwarnung" }));
       await Meld.nachAktion({ aktion: "report-stimme", id }, "Lea");
-      assert.strictEqual(discord[discord.length - 1][2].embeds[0].author.name, "🟡 Übernommen von Sam · 🗳️ 1 von 2 Stimmen");
+      assert.strictEqual(discord[discord.length - 1][2].embeds[0].author.name, "🟡 Übernommen von Sam · 🗳️ 1 Stimme, für eine Mehrheit braucht es 2 gleiche");
       // Urteil im Cockpit: ins Report-Archiv, mit Strafe und Namen
       await R.aendern(id, (r) => { r.urteil = { art: "strafpunkte", punkte: 3, von: "Sam", zeit: iso(5000) }; r.status = "entschieden"; });
       await Meld.nachAktion({ aktion: "report-urteil", id }, "Sam");
