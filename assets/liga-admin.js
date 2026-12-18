@@ -1215,6 +1215,49 @@
   /* ---------- Protokoll ---------- */
   let protokoll = null;
   let protokollLaedt = false;
+  // Zwei Ansichten: was die Rennleitung im Cockpit und was Fahrer im Fahrerbereich geändert haben
+  let protokollSeite = "leitung";
+  let fahrerProtokoll = null; // null: noch nicht geladen, false: Laden fehlgeschlagen
+  let fahrerProtokollLaedt = false;
+  let fahrerProtokollArt = "";
+  let fahrerProtokollSuche = "";
+  const PROTOKOLL_ARTEN = [["", "Alle"], ["meldung", "An- und Abmeldungen"], ["profil", "Profil"], ["fahrzeug", "Fahrzeug"], ["team", "Teams"], ["report", "Reports"], ["community", "Community-Rennen"]];
+  async function fahrerProtokollLaden() {
+    fahrerProtokollLaedt = true;
+    const a = await fetch(`${API}&nur=fahrerprotokoll`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    fahrerProtokollLaedt = false;
+    fahrerProtokoll = (a && a.eintraege) || false;
+    if (tab === "protokoll" && protokollSeite === "fahrer") zeichne();
+  }
+  function fahrerProtokollFiltern() {
+    const q = fahrerProtokollSuche.trim().toLowerCase();
+    let n = 0;
+    app.querySelectorAll("tr[data-protokoll-art]").forEach((z) => {
+      z.hidden = (!!fahrerProtokollArt && z.dataset.protokollArt !== fahrerProtokollArt) || (!!q && !z.dataset.suche.includes(q));
+      if (!z.hidden) n++;
+    });
+    const leer = document.getElementById("a-protokoll-leer");
+    if (leer) leer.hidden = n > 0;
+  }
+  function fahrerProtokollKarte() {
+    if (fahrerProtokoll === null && !fahrerProtokollLaedt) fahrerProtokollLaden();
+    const kopf = '<div class="a-kartenkopf"><h2>Fahrer-Protokoll</h2><span class="a-chip">Letzte 90 Tage</span></div>';
+    const fuss = '<p class="a-hinweis">Hier steht, was Fahrer im Fahrerbereich geändert haben, erfasst seit dem 18.12.2026. Logins und Seitenaufrufe werden nicht erfasst. Einträge werden nach 90 Tagen gelöscht.</p>';
+    if (!fahrerProtokoll) return `<section class="a-karte">${kopf}<p class="${fahrerProtokoll === false ? "a-meldung fehler" : "a-leer"}">${fahrerProtokoll === false ? "Das Fahrer-Protokoll konnte nicht geladen werden. Öffne den Bereich noch einmal." : "Wird geladen …"}</p></section>`;
+    if (!fahrerProtokoll.length) return `<section class="a-karte">${kopf}<p class="a-leer">Noch keine Änderungen von Fahrern.</p>${fuss}</section>`;
+    const q = fahrerProtokollSuche.trim().toLowerCase();
+    const weg = (e, suche) => (fahrerProtokollArt && e.art !== fahrerProtokollArt) || (q && !suche.includes(q));
+    let sichtbar = 0;
+    const zeilen = fahrerProtokoll.map((e) => {
+      const suche = `${e.wer} ${e.text}`.toLowerCase();
+      const versteckt = weg(e, suche);
+      if (!versteckt) sichtbar++;
+      return `<tr data-protokoll-art="${esc(e.art)}" data-suche="${esc(suche)}"${versteckt ? " hidden" : ""}><td>${esc(zeit(e.zeit))}</td><td>${akteName(e.wer, "", e.id, esc(e.wer))}</td><td class="umbruch">${esc(e.text)}</td></tr>`;
+    }).join("");
+    const chips = PROTOKOLL_ARTEN.filter(([id]) => !id || id === fahrerProtokollArt || fahrerProtokoll.some((e) => e.art === id)).map(([id, t]) => `<button type="button" class="a-filter" data-protokoll-filter="${id}" aria-pressed="${fahrerProtokollArt === id}">${esc(t)}</button>`).join("");
+    return `<section class="a-karte">${kopf}<div class="a-leiste">${chips}<input type="search" id="a-protokoll-suche" class="a-suche" value="${esc(fahrerProtokollSuche)}" placeholder="Fahrer oder Änderung suchen" aria-label="Fahrer-Protokoll durchsuchen"></div>
+      <div class="a-scroll"><table><thead><tr><th>Zeit</th><th>Fahrer</th><th>Was</th></tr></thead><tbody>${zeilen}</tbody></table></div><p class="a-leer" id="a-protokoll-leer"${sichtbar ? " hidden" : ""}>Keine Einträge zu dieser Auswahl.</p>${fuss}</section>`;
+  }
   let zugang = null; // Wer Zugriff auf die Rennleitung hat, frisch aus Discord beim Öffnen des Protokolls
   let aktivitaet = {}; // Letzter Login und zuletzt gesehen im Cockpit, je Discord-ID
   async function protokollLaden() {
@@ -1260,11 +1303,13 @@
   }
 
   function protokollTab() {
+    const reiter = `<div class="a-unterreiter" role="tablist" aria-label="Protokoll">${[["leitung", "Rennleitung"], ["fahrer", "Fahrer"]].map(([id, t]) => `<button type="button" role="tab" data-protokoll-seite="${id}" aria-selected="${protokollSeite === id}">${t}</button>`).join("")}</div>`;
+    if (protokollSeite === "fahrer") return reiter + fahrerProtokollKarte();
     if (protokoll === null && !protokollLaedt) protokollLaden();
     const zeilen = (protokoll || []).map((e) => `<tr><td>${esc(zeit(e.zeit))}</td><td>${esc(e.wer)}</td><td class="umbruch">${esc(e.text)}</td></tr>`).join("");
     // Ergebnis des Garage-61-Zugriffstests für die Sichtung: je Schritt ok oder Fehler, dazu die gelieferten Daten
     const g61 = g61Test ? `<section class="a-karte"><div class="a-kartenkopf"><h2>Garage 61 · Sichtungs-Team</h2><span class="a-chip">${esc(g61Test.team)}</span></div>${g61Test.schritte.map((s) => `<h3>${s.ok ? "✅" : "❌"} ${esc(s.name)}</h3>${s.ok ? `<pre class="a-notiz-stand">${esc(JSON.stringify(s.daten, null, 2))}</pre>` : `<p class="a-meldung fehler">${esc(s.fehler)}</p>`}`).join("")}</section>` : "";
-    return `${g61}${zugangKarte()}<section class="a-karte"><div class="a-kartenkopf"><h2>Änderungsprotokoll</h2><div class="a-leiste"><span class="a-chip">Letzte 300 Einträge</span><button type="button" class="a-knopf zweit klein" data-discord-test="1">Discord testen</button><button type="button" class="a-knopf zweit klein" data-knopf-test="1" title="Schickt nur ein Beispiel mit Knöpfen in den Anfragen-Kanal, ohne Ping">Knöpfe testen</button><button type="button" class="a-knopf zweit klein" data-report-test="1" title="Schickt nur einen Beispiel-Report mit „Ich übernehme“ in den Report-Kanal, ohne Ping">Reports testen</button><button type="button" class="a-knopf zweit klein" data-g61-test="1">Garage 61 testen</button></div></div>${zeilen ? `<div class="a-scroll"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>${zeilen}</tbody></table></div>` : `<p class="a-leer">${protokoll === null ? "Wird geladen …" : "Noch keine Änderungen protokolliert."}</p>`}</section>`;
+    return `${reiter}${g61}${zugangKarte()}<section class="a-karte"><div class="a-kartenkopf"><h2>Änderungsprotokoll</h2><div class="a-leiste"><span class="a-chip">Letzte 300 Einträge</span><button type="button" class="a-knopf zweit klein" data-discord-test="1">Discord testen</button><button type="button" class="a-knopf zweit klein" data-knopf-test="1" title="Schickt nur ein Beispiel mit Knöpfen in den Anfragen-Kanal, ohne Ping">Knöpfe testen</button><button type="button" class="a-knopf zweit klein" data-report-test="1" title="Schickt nur einen Beispiel-Report mit „Ich übernehme“ in den Report-Kanal, ohne Ping">Reports testen</button><button type="button" class="a-knopf zweit klein" data-g61-test="1">Garage 61 testen</button></div></div>${zeilen ? `<div class="a-scroll"><table><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>${zeilen}</tbody></table></div>` : `<p class="a-leer">${protokoll === null ? "Wird geladen …" : "Noch keine Änderungen protokolliert."}</p>`}</section>`;
   }
 
   /* ---------- Fahrer-Akte ---------- */
@@ -2608,7 +2653,13 @@
       if (await aktion({ aktion: "sichtung-zuordnen", serie: serieId, slug, discordId: wahl }, wahl ? "Zugeordnet." : "Zuordnung gelöst.")) sichtungLaden();
       return;
     }
-    if (b.dataset.tab) { regelnSichern(); tab = b.dataset.tab; protokoll = null; alleFahrer = null; teamsDaten = null; teamEdit = null; sichtung = null; sichtungForm = null; form = null; planer = null; reportId = null; akte = null; setzeMeldung(""); if (tab === "reports") reportsAlsGesehen(); zeichne(); return window.scrollTo(0, 0); }
+    if (b.dataset.protokollSeite) { protokollSeite = b.dataset.protokollSeite; if (protokollSeite === "fahrer") fahrerProtokoll = null; return zeichne(); }
+    if (b.dataset.protokollFilter !== undefined) {
+      fahrerProtokollArt = b.dataset.protokollFilter;
+      app.querySelectorAll("[data-protokoll-filter]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      return fahrerProtokollFiltern();
+    }
+    if (b.dataset.tab) { regelnSichern(); tab = b.dataset.tab; protokoll = null; fahrerProtokoll = null; alleFahrer = null; teamsDaten = null; teamEdit = null; sichtung = null; sichtungForm = null; form = null; planer = null; reportId = null; akte = null; setzeMeldung(""); if (tab === "reports") reportsAlsGesehen(); zeichne(); return window.scrollTo(0, 0); }
     if (b.dataset.report) {
       const r = d.reports.find((x) => x.id === b.dataset.report);
       tab = "reports"; reportId = r.id; setzeMeldung("");
@@ -3177,6 +3228,7 @@
     if (t.closest && t.closest("#a-klassen")) { klassenKontrolle(); return serienCheck(); }
     if (t.closest && t.closest("#f-serie")) serienCheck();
     if (t.id === "a-strecken-suche") { streckenSuche = t.value; streckenAlle = false; return streckenListeNeu(); }
+    if (t.id === "a-protokoll-suche") { fahrerProtokollSuche = t.value; return fahrerProtokollFiltern(); }
     if (t.id === "a-fahrer-suche") {
       const q = t.value.trim().toLowerCase();
       app.querySelectorAll("tr[data-suche]").forEach((z) => { z.hidden = !!q && !z.dataset.suche.includes(q); });

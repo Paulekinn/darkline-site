@@ -8,6 +8,8 @@ const Renntag = require("./_lib/liga-renntag");
 const DiscordEvents = require("./_lib/discord-events");
 const wachhalten = async (req, res) => {
   await blobGet("wachhalten");
+  // Einträge im Fahrer-Protokoll nach 90 Tagen löschen
+  await require("./_lib/liga-verlauf").aufraeumen().catch((e) => console.error("Fahrer-Protokoll:", e.message));
   await Renntag.erinnern().catch((e) => console.error("Liga-Erinnerung:", e.message));
   await DiscordEvents.abgleichen().catch((e) => console.error("Discord-Events:", e.message));
   // Automatische Fahrzeuglisten der Seasons mit Garage 61 abgleichen
