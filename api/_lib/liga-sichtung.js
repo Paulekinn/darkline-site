@@ -262,9 +262,10 @@ function hinweisTexte(h, serie) {
   return texte;
 }
 
-// Klassenvorschlag aus den abgegebenen Werten. fahrer: [{ discordId, cust, name, irating }], abgaben: Map discordId → Datei.
+// Klassenvorschlag aus den abgegebenen Werten. fahrer: [{ discordId, cust, name, irating, fahrzeugklasse }], abgaben: Map discordId → Datei.
+// Verglichen wird nur innerhalb der Fahrzeugklasse: GT4 misst sich an der schnellsten GT4-Zeit, nicht an GT3.
 function vorschlag(serie, fahrer, abgaben, einstufung = {}) {
-  const eintraege = fahrer.map((f) => ({ cust: f.cust, discordId: f.discordId, name: f.name, irating: f.irating, werte: Object.fromEntries(Object.entries(((abgaben.get(f.discordId) || {}).abgaben) || {}).map(([k, a]) => [k, a.wert])) }));
+  const eintraege = fahrer.map((f) => ({ cust: f.cust, discordId: f.discordId, name: f.name, irating: f.irating, fz: f.fahrzeugklasse || "", werte: Object.fromEntries(Object.entries(((abgaben.get(f.discordId) || {}).abgaben) || {}).map(([k, a]) => [k, a.wert])) }));
   return D.sichtungVorschlag(serie, eintraege, einstufung);
 }
 
@@ -361,7 +362,7 @@ async function seasonFahrer(serie, alle) {
   ]);
   return ids.map((d, i) => {
     const p = profile[i];
-    return { discordId: d, name: (p && p.iracingName) || mitglieder.find((e) => e.discordId === d).name, cust: p && p.custId ? String(p.custId) : "", irating: p ? p.irating : null, modell: (fahrzeuge.get(d) || {}).modell || "" };
+    return { discordId: d, name: (p && p.iracingName) || mitglieder.find((e) => e.discordId === d).name, fahrzeugklasse: mitglieder.find((e) => e.discordId === d).fahrzeugklasse || "", cust: p && p.custId ? String(p.custId) : "", irating: p ? p.irating : null, modell: (fahrzeuge.get(d) || {}).modell || "" };
   });
 }
 
@@ -397,7 +398,7 @@ function standZusammen(serie, fahrer, abgaben, auswertung, mitglieder, privat = 
     const eigene = (abgaben.get(f.discordId) || {}).abgaben || {};
     const versuche = auswertung ? auswertung.versuche.get(f.discordId) || {} : {};
     return {
-      discordId: f.discordId, name: f.name, cust: f.cust, irating: f.irating, modell: f.modell, imTeam: mitglieder ? imTeam.has(f.discordId) : null, teamAnfrage: (abgaben.get(f.discordId) || {}).teamAnfrage || "",
+      discordId: f.discordId, name: f.name, cust: f.cust, irating: f.irating, modell: f.modell, fahrzeugklasse: f.fahrzeugklasse || "", imTeam: mitglieder ? imTeam.has(f.discordId) : null, teamAnfrage: (abgaben.get(f.discordId) || {}).teamAnfrage || "",
       strecken: (serie.sichtungStrecken || []).map((s, i) => (eigene[s.key] ? { status: "abgegeben", wert: eigene[s.key].wert, prozent: vf.zeiten[i] ? vf.zeiten[i].prozent : null, abgegeben: eigene[s.key].abgegeben, gefahren: versuche[s.key] ? versuche[s.key].wert : null, bedingungen: eigene[s.key].bedingungen || null } : versuche[s.key] ? { status: "gefahren", wert: versuche[s.key].wert, bedingungen: versuche[s.key].bedingungen || null } : { status: "fehlt", warum: auswertung && auswertung.hinweise && (auswertung.hinweise.get(f.discordId) || {})[s.key] ? hinweisTexte(auswertung.hinweise.get(f.discordId)[s.key], serie) : null })),
       prozent: vf.prozent, vollstaendig: vf.vollstaendig, vorschlag: vf.vorschlag, nachIrating: vf.nachIrating, fest: vf.fest,
     };

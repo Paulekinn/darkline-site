@@ -753,6 +753,13 @@ const tests = {
     assert.deepStrictEqual([je.d.gewertet, je.d.vollstaendig, je.d.vorschlag, je.d.zeiten[2], je.d.nachIrating], [2, false, "", null, "proam"], "Fehlende Strecke: kein Vorschlag, dann gilt iRating");
     assert.deepStrictEqual([je.e.prozent, je.e.vorschlag, je.e.nachIrating], [null, "", ""]);
     assert.deepStrictEqual(v.fahrer.map((x) => x.cust), ["a", "b", "c", "d", "e"], "Vollständige zuerst, nach Schnitt");
+    // Zwei Fahrzeugklassen: GT4 misst sich nur an GT4, nicht an den schnelleren GT3
+    const S = require("../api/_lib/liga-sichtung");
+    const multi = { ...serie, sichtungStrecken: [{ key: "spa", name: "Spa" }], fahrzeugklassen: ["GT3", "GT4"] };
+    const fahrer = [["g3a", "GT3"], ["g3b", "GT3"], ["g4a", "GT4"], ["g4b", "GT4"]].map(([id, fahrzeugklasse]) => ({ discordId: id, cust: id, name: id, irating: 2000, modell: "", fahrzeugklasse }));
+    const zeiten = { g3a: 137, g3b: 143, g4a: 150, g4b: 152 };
+    const stand = S.standZusammen(multi, fahrer, new Map(Object.entries(zeiten).map(([id, wert]) => [id, { abgaben: { spa: { wert } } }])), null, null);
+    assert.deepStrictEqual(Object.fromEntries(stand.fahrer.map((x) => [x.cust, [x.fahrzeugklasse, x.prozent, x.vorschlag]])), { g3a: ["GT3", 100, "pro"], g3b: ["GT3", 104.4, "am"], g4a: ["GT4", 100, "pro"], g4b: ["GT4", 101.3, "pro"] });
   },
   "Sichtung: Abgabe friert den Wert ein, nur im Zeitraum, Zurücksetzen durch die Rennleitung": async () => {
     const a = supabaseAttrappe();

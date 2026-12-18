@@ -291,6 +291,8 @@ textarea{min-height:110px;resize:vertical}
 .a-bereich span{font-size:.84rem;color:var(--a-leise)}
 .a-regeln{margin:0;padding-left:18px;display:grid;gap:3px;font-size:.84rem;color:var(--a-leise)}
 /* Stand der Sichtung: alle Zeilen oben bündig, Strecken-Zellen gleich aufgebaut */
+.a-sicht-gruppe{display:grid;gap:8px;min-width:0;margin-top:14px}
+.a-sicht-gruppe h3{display:flex;align-items:center;gap:10px;margin:0;padding-left:10px;border-left:4px solid var(--a-rot);font:900 .95rem/1.2 var(--a-breit);font-variation-settings:"wdth" 112}
 .a-sicht-tabelle td{vertical-align:top}
 .a-sicht-tabelle .a-sz{min-width:150px;max-width:200px;text-align:left;white-space:normal}
 .a-sz-kopf{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:22px}
