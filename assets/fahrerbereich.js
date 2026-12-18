@@ -608,7 +608,7 @@
     return `<section class="fb-panel"><div class="fb-fall-kopf"><h3>${esc(x.name)}: Sichtung</h3>${status}</div>
       <p class="fb-klein">Deine Klasse in dieser Season bestimmt die Sichtung. So gehst du vor:</p>
       <ol class="fb-schritte">
-        <li><b>Garage-61-Team beitreten</b><span>Ohne Team sehen wir deine Runden nicht. Die Rennleitung gibt den Beitritt frei. Dein Name in Garage 61 muss zu deinem Profil passen: ${esc(x.iracingName || "–")}.</span><a class="fb-knopf fb-team-knopf" href="${esc(x.teamLink)}" target="_blank" rel="noopener" data-team-beitritt="${esc(x.id)}">Team beitreten ↗</a></li>
+        <li><b>Garage-61-Team beitreten</b><span>Ohne Team sehen wir deine Runden nicht. Deine Zeiten erscheinen auch in Rangliste und Wochenbericht der Community. Die Rennleitung gibt den Beitritt frei. Dein Name in Garage 61 muss zu deinem Profil passen: ${esc(x.iracingName || "–")}.</span><a class="fb-knopf fb-team-knopf" href="${esc(x.teamLink)}" target="_blank" rel="noopener" data-team-beitritt="${esc(x.id)}">Team beitreten ↗</a></li>
         <li><b>Testfahrt einstellen</b><span>In iRacing eine Offline-Testfahrt starten und genau so einstellen wie in den Vorgaben unten.</span></li>
         <li><b>${x.runden} saubere Runden am Stück</b><span>${x.mitAuto && x.modell ? `Mit deinem ${esc(x.modell)}. ` : ""}In- und Outlaps zählen nicht, ebenso Runden mit anderer Temperatur als vorgegeben oder Regen.${x.tankMin ? ` Starte jeden Stint mit mindestens ${x.tankMin} Litern im Tank.` : ""}</span></li>
         <li><b>Ergebnis abgeben</b><span>Hier erscheint je Strecke dein bester gültiger Versuch. Mit dem Knopf gibst du ihn ab, danach ist er eingefroren.</span></li>
@@ -1174,7 +1174,7 @@
     const registriert = profilFertig();
     const g61 = stand.g61.imTeam === true ? ["fertig", "Du bist im Team."]
       : stand.g61.gemeldet ? ["warte", "Gemeldet. Die Rennleitung gibt dich in Garage 61 frei."]
-      : ["", registriert ? `Dort sehen wir deine Runden, etwa für die Sichtung. Die Rennleitung gibt den Beitritt frei. Dein Name in Garage 61 muss zu deinem Profil passen: ${stand.fahrer.profil.iracingName}.` : "Geht nach der Registrierung."];
+      : ["", registriert ? `Dort sehen wir deine Runden, etwa für die Sichtung. Deine Zeiten erscheinen auch in Rangliste und Wochenbericht der Community. Die Rennleitung gibt den Beitritt frei. Dein Name in Garage 61 muss zu deinem Profil passen: ${stand.fahrer.profil.iracingName}.` : "Geht nach der Registrierung."];
     const inSeason = stand.serien.some((s) => s.ich);
     // Ruhige Liste wie „Zu erledigen“: Haken für erledigt, Uhr für wartend, Nummer für offen
     const schritt = (klasse, nr, titel, text, knopf) => `<li class="${klasse}"><i aria-hidden="true">${klasse === "fertig" ? "✓" : klasse === "warte" ? "…" : nr}</i><p><b>${esc(titel)}</b><span>${esc(text)}</span></p>${knopf ? `<div class="fb-aufgabe-aktion">${knopf}</div>` : ""}</li>`;

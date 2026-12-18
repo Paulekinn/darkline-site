@@ -111,7 +111,7 @@ Einmalige Einrichtung:
    - `DISCORD_ROLE_IDS` = Rollen-IDs mit Zugang, Komma-getrennt (leer = jeder auf dem Server)
    - `SESSION_SECRET` = zufällige Zeichenkette, mindestens 32 Zeichen
    - `GARAGE61_TOKEN` = persönliches Token der Garage-61-Anwendung „Darkline Website“ (eigene Anwendung, damit sich Website und Bestzeiten-Bot kein Anfragelimit teilen)
-   - `G61_TEAM_SLUG` = `darkline-performance-motorsport`
+   - `G61_TEAM_SLUG` = `darkline-simracing-series`
 3. Neu deployen.
 
 Die Rollen werden bei der Anmeldung geprüft. Wer eine Rolle verliert, bleibt bis zum Ablauf des Cookies (7 Tage) angemeldet.
