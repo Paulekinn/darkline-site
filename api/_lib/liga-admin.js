@@ -22,6 +22,7 @@ const DiscordEvents = require("./discord-events");
 const Teams = require("./liga-teams");
 const Community = require("./liga-community");
 const Sperren = require("./liga-sperren");
+const Verlauf = require("./liga-verlauf");
 // Aktionen, nach denen sich Liga-Termine in Discord ändern können
 // Community-Rennen erscheinen nur mit „Darkline Sponsored“ in Discord. Der Abgleich prüft das selbst.
 const TERMIN_AKTIONEN = new Set(["serie-speichern", "serie-loeschen", "rennen-speichern", "rennen-loeschen", "rennen-verschieben", "rennen-duplizieren", "saison-planen", "community-entscheiden", "community-aenderung-entscheiden", "community-absagen", "community-banner-weg"]);
@@ -1223,6 +1224,8 @@ const aktionen = {
     if (profil) await Dc.abgleichen(discordId, profil, rest, kat.serien, { sofort: true }).catch(() => {});
     await P.profilLoeschen(discordId).catch((e) => console.warn("Liga: öffentliches Profil:", e.message));
     await P.wunschLoeschen(discordId).catch(() => {});
+    // Vor dem Profil: Klappt das nicht, lässt sich das Löschen wiederholen.
+    await Verlauf.fahrerLoeschen(discordId);
     await blobDelete([A.profilPfad(discordId)]);
     return {};
   },
@@ -1245,7 +1248,7 @@ module.exports = async (req, res) => {
     if (!s) return res.status(200).json({ angemeldet: false });
     if ((req.query || {}).nur === "status") return res.status(200).json({ angemeldet: true });
     if ((req.query || {}).nur === "stand") return res.status(200).json({ angemeldet: true, stand: await R.stand() });
-    if (istSteward(s) && ["protokoll", "teams", "zugang"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
+    if (istSteward(s) && ["protokoll", "fahrerprotokoll", "teams", "zugang"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
     // Wer Zugriff auf die Rennleitung hat, nur für die volle Rennleitung und nur beim Öffnen des Protokolls
     if ((req.query || {}).nur === "zugang") {
       const [zugang, aktivitaet] = await Promise.all([Dc.zugangLesen(), Aktivitaet.lesen().catch(() => ({}))]);
@@ -1253,6 +1256,8 @@ module.exports = async (req, res) => {
     }
     // Das Protokoll wird nur beim Öffnen des Bereichs geholt.
     if ((req.query || {}).nur === "protokoll") return res.status(200).json({ angemeldet: true, protokoll: await protokollLesen().catch(() => []) });
+    // Was Fahrer im Fahrerbereich geändert haben. Ein Lesefehler soll nicht wie ein leeres Protokoll aussehen.
+    if ((req.query || {}).nur === "fahrerprotokoll") return res.status(200).json({ angemeldet: true, eintraege: await Verlauf.lesen() });
     const kat = await D.katalog(true, true);
     // Alle registrierten Fahrer, erst beim Öffnen der Ansicht geholt
     if ((req.query || {}).nur === "fahrer") return res.status(200).json({ angemeldet: true, fahrer: await alleFahrer(kat) });

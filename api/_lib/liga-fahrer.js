@@ -16,6 +16,7 @@ const Teams = require("./liga-teams");
 const Community = require("./liga-community");
 const Sperren = require("./liga-sperren");
 const Meldungen = require("./liga-meldungen");
+const Verlauf = require("./liga-verlauf");
 // Garage-61-Anfrage im Discord: Link zum Team und der Name für den Abgleich mit der Mitgliederliste
 const g61Extra = (name) => ({ name, link: Sichtung.teamLink(), linkText: "In Garage 61 öffnen" });
 // Was ein gesperrter Fahrer nicht mehr darf: sich zu Seasons, Rennen und Community-Rennen anmelden oder selbst eines beantragen
@@ -294,6 +295,7 @@ async function serieAnfragen(s, profil, body, alle, kat) {
   };
   await Anfragen.speichern(serie.id, s.id, anfrage);
   await R.teamMelden(Anfragen.meldungKarte(serie, anfrage), { schluessel: `beitritt:${serie.id}:${s.id}` }).catch(() => {});
+  return true;
 }
 
 // Gaststart (Reglement 2.2): Anfrage für ein einzelnes Rennen einer offenen Season. Die Rennleitung bekommt eine Meldung im Discord.
@@ -319,6 +321,7 @@ async function gastAnfragen(s, profil, body, alle, kat) {
   };
   await Gaeste.anfrageSpeichern(s.id, rennen.id, anfrage);
   await R.teamMelden(Gaeste.meldungKarte(serie, rennen, anfrage), { schluessel: `gast:${rennen.id}:${s.id}` }).catch(() => {});
+  return true;
 }
 
 async function serieAbmelden(s, body, alle, kat) {
@@ -338,7 +341,8 @@ async function serieAbmelden(s, body, alle, kat) {
 }
 
 // Eine geänderte Startnummer wird nicht übernommen, sondern geht als Antrag an die Rennleitung. Die erste Nummer darf der Fahrer selbst wählen.
-async function profilSpeichern(s, bisher, eingaben) {
+// spur.wunsch: neu beantragte Nummer, für das Fahrer-Protokoll
+async function profilSpeichern(s, bisher, eingaben, spur = {}) {
   const grunddaten = A.pruefeProfil(eingaben);
   const eingabe = A.pruefeExtras(eingaben);
   A.nummerPflicht(eingabe);
@@ -363,6 +367,7 @@ async function profilSpeichern(s, bisher, eingaben) {
   }
   // Name und Nummer im Liga-Team aktuell halten. Ein Fehler hier darf das Speichern nicht verhindern.
   await Teams.mitgliedAktualisieren(s.id, profil).catch((e) => console.warn("Liga: Team aktualisieren:", e.message));
+  if (neu) spur.wunsch = wunsch;
   if (neu) await R.teamMelden({ title: "Startnummer: Änderung beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: grunddaten.iracingName, inline: true }, { name: "Bisher", value: `#${bisher.nummer}`, inline: true }, { name: "Neu", value: `#${wunsch}`, inline: true }] }, { schluessel: `nummer:${s.id}` });
   return profil;
 }
@@ -410,6 +415,9 @@ module.exports = async (req, res) => {
   let profil = profilVorher;
   let alle = alleVorher;
   const extra = {};
+  // Für das Fahrer-Protokoll: Stand vor der Aktion und was sie zurückgibt
+  const vorher = { profil: profilVorher, alle: alleVorher };
+  let ergebnisAktion;
   // Klick auf „Team beitreten“ in der Sichtung: Meldung an die Rennleitung, die Seite wird dafür nicht neu aufgebaut.
   if (body.aktion === "sichtung-team") {
     const serie = sichtungSerien(kat, alle, s.id).find((x) => x.id === body.serie);
@@ -430,11 +438,13 @@ module.exports = async (req, res) => {
         return { ...aktuell, g61Anfrage: new Date().toISOString() };
       });
       if (neu) await R.teamMelden(Sichtung.teamBeitrittKarte(profil.iracingName, profil.nummer), { schluessel: `g61:${s.id}`, extra: g61Extra(profil.iracingName) }).catch(() => {});
+      if (neu) await Verlauf.merken(s, body, vorher, { profil, alle, kat, ergebnis: true });
     }
     return res.status(200).json({ ok: true });
   }
   if (body.aktion === "profil") {
-    profil = await profilSpeichern(s, profil, body.profil);
+    ergebnisAktion = {};
+    profil = await profilSpeichern(s, profil, body.profil, ergebnisAktion);
   } else if (body.aktion === "nummer-gelesen") {
     if (profil && profil.nummerEntscheid) {
       profil = await D.jsonAendern(A.profilPfad(s.id), (aktuell) => {
@@ -453,12 +463,14 @@ module.exports = async (req, res) => {
   } else if (body.aktion === "anmelden" || body.aktion === "abmelden") {
     // Auch Community-Rennen: Sie kommen für diese Aktion zum Katalog dazu.
     const communityListe = await Community.alle(true).catch(() => []);
+    vorher.community = communityListe;
     const katMit = mitCommunity(kat, communityListe);
     alle = body.aktion === "anmelden" ? await anmelden(s, profil, body, alle, katMit, communityListe) : await abmelden(s, body, alle, katMit);
   } else if (body.aktion === "gast-anfragen") {
-    await gastAnfragen(s, profil, body, alle, kat);
+    ergebnisAktion = await gastAnfragen(s, profil, body, alle, kat);
   } else if (body.aktion === "gast-anfrage-zurueck") {
     if (kat.rennen.some((r) => r.id === body.rennen)) {
+      ergebnisAktion = !!(await Gaeste.anfrageLesen(s.id, body.rennen).catch(() => null));
       await Gaeste.anfrageLoeschen(s.id, body.rennen);
       await Meldungen.abschliessen(`gast:${body.rennen}:${s.id}`, "zurueck").catch(() => {});
     }
@@ -467,9 +479,10 @@ module.exports = async (req, res) => {
   } else if (body.aktion === "serie-abmelden") {
     alle = await serieAbmelden(s, body, alle, kat);
   } else if (body.aktion === "serie-anfragen") {
-    await serieAnfragen(s, profil, body, alle, kat);
+    ergebnisAktion = await serieAnfragen(s, profil, body, alle, kat);
   } else if (body.aktion === "serie-anfrage-zurueck") {
     if (kat.serien.some((x) => x.id === body.serie)) {
+      ergebnisAktion = !!(await Anfragen.lesen(body.serie, s.id).catch(() => null));
       await Anfragen.loeschen(body.serie, s.id);
       await Meldungen.abschliessen(`beitritt:${body.serie}:${s.id}`, "zurueck").catch(() => {});
     }
@@ -477,6 +490,7 @@ module.exports = async (req, res) => {
     const serie = kat.serien.find((x) => x.id === body.serie);
     if (!serie || serie.status === "beendet") throw new Hinweis("Diese Season gibt es nicht oder sie ist beendet.");
     const { art, eintrag } = await F.wechseln(serie, s.id, String(body.modell || ""));
+    ergebnisAktion = { art, eintrag };
     if (art === "antrag") await R.teamMelden({ title: "Fahrzeugwechsel beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: (profil && profil.iracingName) || s.name, inline: true }, { name: "Season", value: serie.name, inline: true }, { name: "Von → Nach", value: `${eintrag.modell} → ${eintrag.antrag.nach}` }] }, { schluessel: `fahrzeug:${serie.id}:${s.id}` }).catch(() => {});
     extra.fahrzeugWechsel = art;
   } else if (body.aktion === "sichtung-abgeben") {
@@ -485,13 +499,16 @@ module.exports = async (req, res) => {
     await Sichtung.abgebenAusGarage(serie, alle, s.id, String(body.strecke || ""));
     extra.sichtungAbgegeben = true;
   } else if (body.aktion === "report-melden") {
-    await reportMelden(s, profil, body, alle, katFuerReports(kat, await Community.alle(true).catch(() => [])));
+    vorher.community = await Community.alle(true).catch(() => []);
+    await reportMelden(s, profil, body, alle, katFuerReports(kat, vorher.community));
   } else if (body.aktion === "report-einspruch") {
     await reportEinspruch(s, profil, body, kat);
   } else if (COMMUNITY_AKTIONEN.has(body.aktion)) {
     // Meldung an die Rennleitung und Direktnachrichten dürfen scheitern, gespeichert ist dann trotzdem.
     const teams = await Teams.alle(false).catch(() => []);
+    vorher.community = await Community.alle(false).catch(() => []);
     const ergebnis = await Community.aktion(body.aktion, s.id, profil, body, { kat, eintraege: alle, team: Teams.teamVon(teams, s.id), teamVon: (id) => Teams.teamVon(teams, id) });
+    ergebnisAktion = ergebnis;
     if (ergebnis && ergebnis.eintrag) alle = merke([...alle, jetztEintrag(ergebnis.eintrag)]);
     if (ergebnis && ergebnis.karte) await R.teamMelden(ergebnis.karte, { schluessel: ergebnis.schluessel || "" }).catch(() => {});
     // Zurückgezogen oder abgesagt: die offene Anfrage im Discord grau markieren
@@ -504,11 +521,13 @@ module.exports = async (req, res) => {
     }
   } else if (TEAM_AKTIONEN.has(body.aktion)) {
     // Die Direktnachricht an Teamchef oder Fahrer darf scheitern, die Aktion gilt trotzdem.
+    vorher.teams = await Teams.alle(true).catch(() => []);
     const nachricht = await Teams.aktion(body.aktion, s.id, profil, body);
     if (nachricht) await Dc.nachricht(nachricht.an, nachricht.text).catch(() => {});
   } else {
     return res.status(400).json({ error: "Unbekannte Aktion." });
   }
+  await Verlauf.merken(s, body, vorher, { profil, alle, kat, ergebnis: ergebnisAktion });
   profil = await Dc.abgleichen(s.id, profil, alle, kat.serien);
   return await antwort(res, s, profil, alle, kat, true, extra);
 };

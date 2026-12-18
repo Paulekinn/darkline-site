@@ -940,7 +940,7 @@ const tests = {
         await Admin(anfrage(steward, "POST", { body: { aktion } }), r);
         assert.strictEqual(r.code, 403, `${aktion} muss für Stewards gesperrt sein`);
       }
-      for (const nur of ["protokoll", "teams"]) {
+      for (const nur of ["protokoll", "fahrerprotokoll", "teams"]) {
         const r = antwort();
         await Admin(anfrage(steward, "GET", { query: { nur } }), r);
         assert.strictEqual(r.code, 403, `nur=${nur} muss für Stewards gesperrt sein`);
@@ -1844,6 +1844,52 @@ const tests = {
     assert.deepStrictEqual(a.summen, { gemeldet: 1, selbstGemeldet: 1, verwarnungen: 1, strafpunkte: 5, zeitstrafen: 1, disqualifikationen: 1 });
     assert.strictEqual(a.strafen.length, 3);
     assert.strictEqual(R.fahrerAkte(reports, privat, { cust: "", discordId: "" }).faelle.length, 0);
+  },
+  "Fahrer-Protokoll: Nur echte Änderungen, mit altem und neuem Wert": () => {
+    const V = require("../api/_lib/liga-verlauf");
+    const kat = { serien: [{ id: "s", name: "Pre-Test" }], rennen: [{ id: "r", titel: "Spa", serie: "s" }] };
+    const alle = [{ typ: "serie", serieId: "s", discordId: "5" }];
+    const text = (b, vor, nach) => { const e = V.eintragFuer(b, "5", { alle, ...vor }, { alle, kat, ...nach }); return e && e.text; };
+    const p = { iracingName: "Max", custId: "1", irating: 2000, nummer: 21, zeigeBild: true };
+    assert.strictEqual(text({ aktion: "serie-abmelden", serie: "s" }, {}, { alle: [] }), "Von der Season abgemeldet: Pre-Test");
+    assert.strictEqual(text({ aktion: "serie-abmelden", serie: "s" }, { alle: [] }, { alle: [] }), null, "Wer nicht drin war, hat sich nicht abgemeldet");
+    assert.strictEqual(text({ aktion: "abmelden", rennen: "r" }, {}, { alle: [] }), "Vom Rennen abgemeldet: Spa (Pre-Test)");
+    assert.strictEqual(text({ aktion: "anmelden", rennen: "r" }), null, "Schon angemeldet: kein Eintrag");
+    assert.strictEqual(text({ aktion: "serie-anmelden", serie: "s", fahrzeugklasse: "GT3" }, {}, { alle: [] }), "Für die Season angemeldet: Pre-Test · GT3");
+    assert.strictEqual(text({ aktion: "profil" }, { profil: null }, { profil: p }), "Neu registriert: #21, iRating 2000, iRacing-ID 1");
+    assert.strictEqual(text({ aktion: "profil" }, { profil: p }, { profil: { ...p } }), null);
+    assert.strictEqual(text({ aktion: "profil" }, { profil: p }, { profil: { ...p, irating: 2100, land: "DE" }, ergebnis: { wunsch: 31 } }), "Profil geändert: iRating 2000 → 2100, Land leer → DE, Startnummer-Wechsel beantragt 21 → 31");
+    assert.strictEqual(text({ aktion: "fahrzeug-wechseln", serie: "s" }, {}, { ergebnis: { art: "gleich", eintrag: {} } }), null);
+    assert.strictEqual(text({ aktion: "team-verlassen" }, { teams: [{ name: "Night", mitglieder: [{ discordId: "5" }, { discordId: "6" }] }] }), "Team verlassen: Night");
+    assert.ok(!text({ aktion: "report-melden", rennen: "r", beschreibung: "geheim", gegen: "Ben" }).match(/geheim|Ben/), "Reports ohne Inhalt");
+    assert.strictEqual(text({ aktion: "nummer-gelesen" }), null);
+  },
+  "Fahrer-Protokoll: kennt jede Aktion aus dem Fahrerbereich": () => {
+    const quelle = (n) => require("fs").readFileSync(require("path").join(__dirname, "../api/_lib", n), "utf8");
+    const fahrer = quelle("liga-fahrer.js");
+    const aktionen = new Set([...fahrer.matchAll(/body\.aktion === "([a-z0-9-]+)"/g)].map((m) => m[1]));
+    for (const name of ["COMMUNITY_AKTIONEN", "TEAM_AKTIONEN"]) [...new RegExp(`const ${name} = new Set\\(\\[(.*?)\\]`).exec(fahrer)[1].matchAll(/"([^"]+)"/g)].forEach((m) => aktionen.add(m[1]));
+    const ohne = new Set(["logout", "nummer-gelesen", "sichtung-team"]); // ändert nichts oder ist nur ein Klick auf einen Link
+    const verlauf = quelle("liga-verlauf.js");
+    const fehlt = [...aktionen].filter((a) => !ohne.has(a) && !verlauf.includes(`"${a}": `));
+    assert.deepStrictEqual(fehlt, []);
+  },
+  "Fahrer-Protokoll: speichert, sortiert, löscht nach 90 Tagen und je Fahrer": async () => {
+    const V = require("../api/_lib/liga-verlauf");
+    const a = supabaseAttrappe();
+    try {
+      const kat = { serien: [{ id: "s", name: "Pre-Test" }], rennen: [] };
+      const ab = (id, zeit) => V.merken({ id, name: `F${id}` }, { aktion: "serie-abmelden", serie: "s" }, { alle: [{ typ: "serie", serieId: "s", discordId: id }] }, { alle: [], kat }, zeit);
+      const jetzt = Date.UTC(2026, 11, 18, 12);
+      await ab("5", jetzt - 91 * 864e5);
+      await ab("5", jetzt - 5000);
+      await ab("6", jetzt - 1000);
+      assert.deepStrictEqual((await V.lesen(jetzt)).map((e) => [e.id, e.wer, e.art]), [["6", "F6", "meldung"], ["5", "F5", "meldung"]]);
+      assert.strictEqual(await V.aufraeumen(jetzt), 1);
+      assert.strictEqual(a.zeilen.size, 2);
+      assert.strictEqual(await V.fahrerLoeschen("5"), 1);
+      assert.deepStrictEqual((await V.lesen(jetzt)).map((e) => e.id), ["6"]);
+    } finally { a.ende(); }
   },
   "Protokoll: Eintrag kommt unversehrt aus dem Dateinamen zurück": () => {
     const Adm = require("../api/_lib/liga-admin");
