@@ -199,26 +199,6 @@ function ergebnisMulti(rennen, nr, rundenzeit, gt3, gt4) {
   return { ...a, fahrer: [...a.fahrer, ...hinten] };
 }
 
-// Entwurf für Reglement 1.3.0 mit PRO und AM, nur in der Demo. Grundlage ist die Fassung von der Live-Seite.
-const REGLEMENT_ENTWURF = {
-  version: "1.3.0 Entwurf",
-  anhaengen: {
-    "4.1": "Die Punkte werden in jeder der vier Wertungen (siehe 3.6) getrennt vergeben. Maßgeblich ist die Platzierung innerhalb der eigenen Wertung.",
-    "4.2": "Die Bonuspunkte werden in jeder der vier Wertungen (siehe 3.6) einmal vergeben.",
-  },
-  neu: [
-    ["3", { nr: "3.6", titel: "Fahrerklassen PRO und AM", text: "Innerhalb jeder Fahrzeugklasse werden die Teilnehmer nach ihrem **iRating (Sports Car)** in zwei Fahrerklassen eingeteilt:\n\n- **PRO** – iRating ab 2500\n- **AM** – iRating bis 2499\n\nDaraus ergeben sich vier getrennte Meisterschaftswertungen: **GT3 PRO**, **GT3 AM**, **GT4 PRO** und **GT4 AM**.\n\nMaßgeblich ist das iRating beim ersten gewerteten Rennen des Teilnehmers. Die Einteilung gilt für die gesamte Saison, auch wenn sich das iRating danach verändert.\n\nDer Veranstalter kann einen Teilnehmer in begründeten Fällen abweichend einstufen.\n\nPRO und AM einer Fahrzeugklasse bestreiten Qualifikation, Startaufstellung und Rennen gemeinsam. Getrennt ist ausschließlich die Wertung." }],
-    ["7", { nr: "7.10", titel: "Zweikämpfe zwischen PRO und AM", text: "Teilnehmer der anderen Fahrerklasse (siehe 3.6) sind innerhalb derselben Fahrzeugklasse **normale Gegner**. Kein Teilnehmer ist verpflichtet, Platz zu machen, nur weil der andere in einer anderen Fahrerklasse gewertet wird.\n\nBlaue Flaggen gelten ausschließlich beim Überrunden (siehe 7.5). Ein PRO-Fahrer, der sich in derselben Runde hinter einem AM-Fahrer befindet, muss sich die Position erarbeiten.\n\nFür Zweikämpfe zwischen PRO und AM gelten dieselben Bestimmungen und Strafen wie innerhalb einer Fahrerklasse. PRO-Fahrer haben kein Vorrecht.\n\nDas absichtliche Überlassen von Positionen ist unzulässig und wird durch die Rennleitung bestraft." }],
-  ],
-};
-async function reglementEntwurf() {
-  const K = require("../api/_lib/liga-regeln");
-  const { reglement } = await echterFetch("https://darklineperformance.de/api/liga?r=regeln", { signal: AbortSignal.timeout(5000) }).then((r) => r.json());
-  if (!reglement || reglement.abschnitte.some((a) => a.unter.some((u) => u.nr === "3.6"))) return;
-  const abschnitte = reglement.abschnitte.map((a) => ({ ...a, unter: [...a.unter.map((u) => (REGLEMENT_ENTWURF.anhaengen[u.nr] ? { ...u, text: `${u.text}\n\n${REGLEMENT_ENTWURF.anhaengen[u.nr]}` } : u)), ...REGLEMENT_ENTWURF.neu.filter(([nr]) => nr === a.nr).map(([, u]) => u)] }));
-  await K.reglementSpeichern(K.pruefeReglement({ ...reglement, version: REGLEMENT_ENTWURF.version, abschnitte }));
-}
-
 async function fuellen() {
   // Fahrerprofile: privat (liga/fahrer) und öffentlich (liga/fahrerprofile) wie beim Speichern im Fahrerbereich
   for (const f of FAHRER) {
@@ -278,7 +258,6 @@ async function fuellen() {
   const multiErgebnisse = [0, 1, 2, 3].map((i) => ergebnisMulti(RENNEN[`multi-r${i + 1}`], 21 + i, STRECKEN[i][2], multi.GT3, multi.GT4));
   for (const e of multiErgebnisse) await D.ergebnisSpeichern("multiclass-s1", e);
   await D.tabelleNeu("multiclass-s1", SERIEN["multiclass-s1"], multiErgebnisse, rennenListe);
-  await reglementEntwurf().catch((e) => console.log(`Reglement-Entwurf nicht geladen (${e.message}), Demo nutzt die mitgelieferte Fassung.`));
 
   // Reports: einer von Anna (offen), einer mit Stimmen, zwei entschieden
   const rb = (i) => ({ rennen: `gt3-r${i + 1}`, rennenTitel: RENNEN[`gt3-r${i + 1}`].titel, serie: "gt3-sprint", serieName: SERIEN["gt3-sprint"].name, serieFarbe: "rot", start: gt3Ergebnisse[i].start, notizen: "", clip: "", einsprueche: [], stimmen: [], urteil: null, endgueltig: false });
@@ -379,13 +358,12 @@ a:hover{background:#1d2124}b{display:block}small{color:#9aa5a0}</style>
     const oeffentlich = [
       ["/liga", "Liga-Startseite", "Ligen, Termine, Events, Community-Rennen, Archiv"],
       ["/liga?serie=multiclass-s1", "Multiclass Season 1", "So wird die nächste Liga: GT3 und GT4, je PRO und AM, mit allen Tabellen"],
-      ["/regelwerk", "Reglement-Entwurf mit PRO und AM", "Neu sind 3.6 und 7.10, ergänzt sind 4.1 und 4.2"],
+      ["/regelwerk", "Regelwerk", "Reglement mit PRO und AM, Strafen, Fahrzeuge, Flaggen"],
       ["/liga?serie=gt3-sprint", "Serienseite GT3 Sprint Cup", "Fortschritt, Rennbericht, Tabelle, Titelkampf, Fahrerkarten"],
       ["/fahrer", "Fahrerübersicht", "Alle Fahrer mit Suche und Sortierung"],
       ["", "Fahrerprofil Carla Fast", "Karte im Kopf, Erfolge, Formkurve, Ergebnisse", "profil"],
       ["/teams", "Teamliste", "Alle Teams"],
       ["", "Teamseite Night Racers", "Mitglieder und Teamfarbe", "team"],
-      ["/regelwerk", "Regelwerk", ""],
     ];
     const eingeloggt = [
       ["anna", "/fahrerbereich", "Fahrerbereich als Anna Racer #12", "Stammfahrerin mit Fahrerkarte, Report offen"],
