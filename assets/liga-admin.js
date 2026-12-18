@@ -48,6 +48,8 @@
   // Schnellwahl „Ganze Klasse“: Sports Car und Formula. Die Muster prüfen die Fahrzeugnamen aus Garage 61.
   // Ältere Versionen (Legacy), gleiche Liste wie api/_lib/fahrzeugklassen.js: nie automatisch, von Hand möglich
   const VERALTET = ["audi r8 lms gt3", "bmw z4 gt3", "ferrari 488 gt3", "ford gt gt3", "mclaren mp4-12c gt3", "mercedes-amg gt3", "porsche 911 gt3 r", "bmw m4 f82 gt4 - 2018"];
+  // iRacing lässt in einem Hosted-Rennen höchstens so viele verschiedene Fahrzeuge zu, gleicher Wert wie api/_lib/fahrzeugklassen.js
+  const MAX_JE_RENNEN = 17;
   const veraltet = (n) => /legacy/i.test(n) || VERALTET.includes(String(n).trim().toLowerCase());
   const FAHRZEUGKLASSEN = [
     ["GT3", (n) => /\bGT3\b/i.test(n) && !/\bCup\b/i.test(n)],
@@ -153,7 +155,7 @@
       const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten) });
       const j = await r.json().catch(() => ({}));
       konflikt = !r.ok && !!j.konflikt;
-      if (r.ok) { antwort = j; setzeMeldung(erfolg); }
+      if (r.ok) { antwort = j; setzeMeldung(erfolg && j.hinweis ? `${erfolg} ${j.hinweis}` : erfolg, !!(erfolg && j.hinweis)); }
       else setzeMeldung(j.error || "Das hat nicht geklappt.", true);
     } catch (e) {
       setzeMeldung("Keine Verbindung. Bitte versuche es noch einmal.", true);
@@ -649,6 +651,34 @@
   };
   // Fahrzeugwahl: Klassen automatisch (täglich mit Garage 61 abgeglichen) plus Fahrzeuge von Hand.
   // Ohne gewählte Klasse ist das Textfeld die ganze Liste, mit Klassen nur die Zusätze.
+  // Zähler zur iRacing-Grenze. Bei unveränderten Klassen zählt die gespeicherte Liste mit den Änderungen im Formular,
+  // bei neuen Klassen die geladene Liste aus Garage 61. Ohne sie steht die Zahl erst nach dem Speichern fest (null).
+  function modelleAnzahl(klassen, handText, rausText) {
+    const zeilen = (v) => (Array.isArray(v) ? v : String(v || "").split("\n")).map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const hand = zeilen(handText), raus = new Set(zeilen(rausText));
+    if (!klassen.length) return new Set(hand).size;
+    const s = (form && form.id && serieVon(form.id)) || {};
+    if ((s.modelle || []).length && [...klassen].sort().join() === [...(s.modelleKlassen || [])].sort().join()) {
+      const alteHand = new Set(zeilen(s.modelleZusatz));
+      const fest = new Set([...zeilen(s.modelle).filter((m) => !alteHand.has(m) && !raus.has(m)), ...hand]);
+      const dazu = new Set([...zeilen(s.modelleWartend), ...zeilen(s.modelleAusschluss)].filter((m) => !raus.has(m) && !fest.has(m)));
+      return fest.size + Math.min(dazu.size, Math.max(0, MAX_JE_RENNEN - fest.size));
+    }
+    if (!fahrzeugListe) return null;
+    const regeln = FAHRZEUGKLASSEN.filter(([k]) => klassen.includes(k));
+    return new Set([...fahrzeugListe.filter((n) => !veraltet(n) && regeln.some(([, passt]) => passt(n))).map((n) => n.trim().toLowerCase()).filter((n) => !raus.has(n)), ...hand]).size;
+  }
+  function modelleZahlHtml(klassen, hand, raus) {
+    const n = modelleAnzahl(klassen, hand, raus);
+    if (n === null) return `<span>iRacing erlaubt höchstens ${MAX_JE_RENNEN} Fahrzeuge je Rennen. Wie viele es hier sind, steht nach dem Speichern fest.</span>`;
+    if (n > MAX_JE_RENNEN) return `<b class="a-warn-text">${n} von ${MAX_JE_RENNEN} Fahrzeugen, ${n - MAX_JE_RENNEN} zu viel. iRacing lässt in einem Hosted-Rennen nicht mehr zu.</b>`;
+    return n ? `<span>${n} von ${MAX_JE_RENNEN} möglichen Fahrzeugen (Grenze von iRacing)</span>` : "";
+  }
+  function modelleZahlNeu() {
+    const f = document.getElementById("f-serie"), ziel = document.getElementById("s-modelle-zahl");
+    if (f && ziel) ziel.innerHTML = modelleZahlHtml([...f.querySelectorAll('input[name="mk"]:checked')].map((x) => x.value), f.elements.modelle.value, f.elements.modelleAusschluss.value);
+  }
+
   function modelleFeld(w) {
     const klassen = w.modelleKlassen || [];
     const liste = (v) => (Array.isArray(v) ? v.join("\n") : v || "");
@@ -656,9 +686,12 @@
     const info = !klassen.length ? ""
       : aktuell.length && w.modelleStand ? `<details class="a-hinweis"><summary>Aktuell erlaubt: ${aktuell.length} Fahrzeuge · zuletzt geändert am ${esc(datumKurz(String(w.modelleStand).slice(0, 10)))}</summary>${esc(aktuell.join(", "))}</details>`
       : '<small class="a-hinweis">Die Fahrzeuge werden beim Speichern aus Garage 61 geholt.</small>';
+    const wartend = klassen.length && Array.isArray(w.modelleWartend) ? w.modelleWartend : [];
     return `<div class="a-feld breit"><label>Alle Fahrzeuge dieser Klassen erlauben (automatisch, täglich mit Garage 61 abgeglichen)</label>
         <div class="a-chips">${FAHRZEUGKLASSEN.map(([k]) => `<label class="a-chip-wahl"><input type="checkbox" name="mk" value="${esc(k)}"${klassen.includes(k) ? " checked" : ""}><span>${esc(k)}</span></label>`).join("")}</div>
-        ${info}<small class="a-hinweis">Neue Fahrzeuge kommen automatisch dazu, weggefallene fliegen raus. Wer schon gemeldet ist, behält sein Auto.</small></div>
+        <small class="a-hinweis" id="s-modelle-zahl" role="status">${modelleZahlHtml(klassen, klassen.length ? w.modelleZusatz : w.modelle, w.modelleAusschluss)}</small>
+        ${wartend.length ? `<small class="a-hinweis a-warn-text">Neu bei iRacing, aber kein Platz mehr in der Liste: ${esc(wartend.join(", "))}. Sperrst du ein anderes Fahrzeug, rückt es nach.</small>` : ""}
+        ${info}<small class="a-hinweis">Neue Fahrzeuge kommen automatisch dazu, bis ${MAX_JE_RENNEN} erreicht sind, weggefallene fliegen raus. Wer schon gemeldet ist, behält sein Auto.</small></div>
       <div id="s-ausschluss" class="a-feld breit"${klassen.length ? "" : " hidden"}><label>Nicht erlauben (eins pro Zeile)</label>${`<textarea name="modelleAusschluss" style="min-height:56px" placeholder="Ferrari 488 GT3 Evo 2020">${esc(liste(w.modelleAusschluss))}</textarea><small class="a-hinweis">Fahrzeuge, die trotz passender Klasse nicht zur Wahl stehen sollen. Ältere Versionen (Legacy), etwa Audi R8 LMS GT3, BMW Z4 GT3, Ferrari 488 GT3, Ford GT GT3, McLaren MP4-12C GT3, Mercedes-AMG GT3 (2015), Porsche 911 GT3 R (991) und BMW M4 F82 GT4, sind schon immer ausgeschlossen. Wer eins davon doch will, trägt es unten von Hand ein.</small>`}</div>
       ${feld("Fahrzeuge von Hand (eins pro Zeile)", `<textarea name="modelle" id="s-modelle" style="min-height:70px" placeholder="BMW M4 GT3&#10;Porsche 911 GT3 R (992)">${esc(klassen.length ? liste(w.modelleZusatz) : liste(w.modelle))}</textarea><small class="a-hinweis">Mit Klassen oben: zusätzlich erlaubte Fahrzeuge. Ohne Klassen: die komplette Liste, leer = keine Fahrzeugwahl.</small>`, true)}
       <div class="a-feld breit"><label>Fahrzeug von Hand hinzufügen</label><div class="a-leiste"><input id="s-modell-neu" list="a-modelle" autocomplete="off" placeholder="Name aus iRacing"><datalist id="a-modelle">${(fahrzeugListe || []).map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist><button type="button" class="a-knopf zweit klein" data-modell-neu="1">Hinzufügen</button><button type="button" class="a-knopf zweit klein" data-modelle-laden="1">${fahrzeugListe ? "Liste neu laden" : "Liste aus Garage 61 laden"}</button></div><small class="a-hinweis" id="s-modelle-status" role="status">${fahrzeugListe ? `${fahrzeugListe.length} Fahrzeuge aus Garage 61 geladen. Tippe einen Teil des Namens und wähle aus den Vorschlägen.` : ""}</small></div>`;
@@ -721,7 +754,7 @@
     const ohneKlassen = el.ohneKlassen && el.ohneKlassen.checked;
     const klassenText = (document.querySelector("#a-klassen-check .a-hinweis") || {}).textContent || "";
     const fk = [...f.querySelectorAll('input[name="fk"]:checked')].length + wert("fkWeitere").split(",").filter((x) => x.trim()).length;
-    const modelle = wert("modelle").split("\n").filter((x) => x.trim()).length;
+    const modelle = modelleAnzahl([...f.querySelectorAll('input[name="mk"]:checked')].map((x) => x.value), el.modelle.value, el.modelleAusschluss.value);
     const gesamt = Number(wert("rennenGesamt")), gewertet = Number(wert("gewerteteRennen"));
     const punkte = wert("punkte").split(/[\s,;]+/).filter(Boolean).length;
     const pruefungen = [
@@ -731,7 +764,7 @@
       ["Klassen", ohneKlassen ? "ok" : /lückenlos/.test(klassenText) ? "ok" : "fehlt", ohneKlassen ? "Eine gemeinsame Wertung ohne iRating-Klassen" : klassenText || "Bitte Klassen prüfen"],
       ...(wert("kategorie") === "Formula" && !ohneKlassen && wert("einstufungArt") !== "sichtung" ? [["Formula-iRating", "info", "Fahrer brauchen für die Anmeldung ihr Formula-iRating im Profil"]] : []),
       ["Fahrzeugklassen", "ok", fk > 1 ? `${fk} Klassen, Multiclass` : fk === 1 ? "Eine Klasse" : "Keine Multiclass"],
-      ["Fahrzeuge", modelle ? "ok" : "frei", modelle ? `${modelle} erlaubte Fahrzeuge` : "Keine Fahrzeugliste, jeder fährt, was erlaubt ist"],
+      ["Fahrzeuge", modelle === null ? "info" : modelle > MAX_JE_RENNEN ? "fehlt" : modelle ? "ok" : "frei", modelle === null ? "Ganze Klassen, die Zahl steht nach dem Speichern fest" : modelle > MAX_JE_RENNEN ? `${modelle} erlaubt, iRacing lässt nur ${MAX_JE_RENNEN} je Rennen zu` : modelle ? `${modelle} erlaubte Fahrzeuge` : "Keine Fahrzeugliste, jeder fährt, was erlaubt ist"],
       ...(event ? [] : [["Punkte", punkte ? "ok" : "fehlt", punkte ? `${punkte} Plätze mit Punkten` : "Bitte eine Punktetabelle eintragen oder eine Vorlage wählen"]]),
       ["Briefing-Vorlage", wert("briefingVorlage") ? "ok" : "frei", wert("briefingVorlage") ? "Wird in jedes neue Rennen übernommen" : "Leer, Briefings schreibt ihr je Rennen"],
       ["Status", wert("status") === "geplant" ? "info" : "ok", wert("status") === "geplant" ? "Geplant: Die Anmeldung bleibt geschlossen, bis ihr sie öffnet" : ({ anmeldung: "Anmeldung offen", laeuft: "Läuft", beendet: "Beendet" })[wert("status")] || wert("status")],
@@ -2520,6 +2553,7 @@
     document.getElementById("r-keine").hidden = treffer > 0;
   }
   app.addEventListener("input", (e) => { if (e.target.id === "r-suche") reportFilter(); });
+  app.addEventListener("input", (e) => { if ((e.target.name === "modelle" || e.target.name === "modelleAusschluss") && e.target.closest("#f-serie")) modelleZahlNeu(); });
   // Klick irgendwo in die Zeile eines entschiedenen Reports öffnet ihn wie der Knopf „Öffnen“
   app.addEventListener("click", (e) => { const z = e.target.closest("[data-r-oeffnen]"); if (z && !e.target.closest("button,a,input,select")) { const k = z.querySelector("[data-report]"); if (k) k.click(); } });
   app.addEventListener("change", (e) => {
@@ -2846,6 +2880,7 @@
         const laden = document.querySelector("[data-modelle-laden]");
         if (laden) laden.textContent = "Liste neu laden";
         status.textContent = `${fahrzeugListe.length} Fahrzeuge aus Garage 61 geladen. Tippe einen Teil des Namens und wähle aus den Vorschlägen.`;
+        modelleZahlNeu();
       }
       if (!b.dataset.modellKlasse) { const feldNeu = document.getElementById("s-modell-neu"); if (feldNeu) feldNeu.focus(); return; }
       // Ganze Klasse: alle passenden Modelle anhängen, schon eingetragene bleiben einmalig
@@ -2854,6 +2889,7 @@
       const zeilen = liste.value.split("\n").map((x) => x.trim()).filter(Boolean);
       const neu = fahrzeugListe.filter(passt).filter((n) => !veraltet(n)).filter((n) => !zeilen.some((x) => x.toLowerCase() === n.toLowerCase()));
       liste.value = [...zeilen, ...neu].join("\n");
+      modelleZahlNeu();
       status.textContent = neu.length ? `${klasse}: ${neu.length} Fahrzeuge hinzugefügt (${neu.join(", ")}). Bitte kurz prüfen und ältere Modelle, die ihr nicht zulassen wollt, aus der Liste löschen.` : `${klasse}: Keine weiteren Fahrzeuge gefunden, alle passenden stehen schon in der Liste.`;
       return;
     }
@@ -2864,6 +2900,7 @@
       const zeilen = liste.value.split("\n").map((x) => x.trim()).filter(Boolean);
       if (!zeilen.some((x) => x.toLowerCase() === wert.toLowerCase())) liste.value = [...zeilen, wert].join("\n");
       feldNeu.value = "";
+      modelleZahlNeu();
       return feldNeu.focus();
     }
     if (b.dataset.anfrageEntscheid) {
@@ -3097,7 +3134,7 @@
     const t = e.target;
     if (t.name === "fk") plaetzeNeu(t.form);
     // Ausschlussfeld nur, solange eine Klasse für die automatische Fahrzeugliste gewählt ist
-    if (t.name === "mk") { const a = document.getElementById("s-ausschluss"); if (a) a.hidden = !t.form.querySelector('input[name="mk"]:checked'); }
+    if (t.name === "mk") { const a = document.getElementById("s-ausschluss"); if (a) a.hidden = !t.form.querySelector('input[name="mk"]:checked'); modelleZahlNeu(); }
     if (t.id === "a-serie") {
       serieId = t.value; vorschau = null; datei = null; zugelassen = []; sichtungForm = null; ergebnisOffen = null; setzeMeldung("");
       await lade().catch(() => setzeMeldung("Die Daten konnten nicht geladen werden.", true));

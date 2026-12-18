@@ -20,16 +20,37 @@ function pruefeModelle(eingabe) {
 }
 
 // Automatische Fahrzeugliste: Sind Klassen gewählt, gelten alle passenden Fahrzeuge aus Garage 61 plus die Zusätze von Hand.
-// Liefert die Serie mit neuer Liste „modelle“, oder unverändert, wenn keine Klassen gewählt sind.
-async function automatisch(serie, fahrzeuge) {
+// begrenzt: Neue Fahrzeuge füllen nur bis zur iRacing-Grenze auf, der Rest steht in „modelleWartend“. Was schon erlaubt war, bleibt.
+// Liefert die Serie mit neuer Liste „modelle“, oder unverändert, wenn sich nichts geändert hat oder keine Klassen gewählt sind.
+async function automatisch(serie, fahrzeuge, begrenzt) {
   if (!(serie.modelleKlassen || []).length) return serie;
   const namen = fahrzeuge || [...(await require("./g61").cars()).values()];
-  const modelle = pruefeModelle([...require("./fahrzeugklassen").passende(serie.modelleKlassen, namen, serie.modelleAusschluss), ...(serie.modelleZusatz || [])]);
-  const gleich = JSON.stringify(modelle) === JSON.stringify(serie.modelle || []);
-  return gleich ? serie : { ...serie, modelle, modelleStand: new Date().toISOString() };
+  const { passende, MAX_JE_RENNEN } = require("./fahrzeugklassen");
+  const zusatz = serie.modelleZusatz || [];
+  let auswahl = passende(serie.modelleKlassen, namen, serie.modelleAusschluss), wartend = [];
+  // Ohne Stand gab es noch keine errechnete Liste, dann gilt die ganze Klasse.
+  if (begrenzt && serie.modelleStand) {
+    const klein = (liste) => new Set(liste.map((m) => m.toLowerCase()));
+    const bisher = klein([...(serie.modelle || []), ...zusatz]);
+    const neu = auswahl.filter((m) => !bisher.has(m.toLowerCase()));
+    const belegt = klein([...auswahl.filter((m) => bisher.has(m.toLowerCase())), ...zusatz]).size;
+    wartend = neu.slice(Math.max(0, MAX_JE_RENNEN - belegt));
+    auswahl = auswahl.filter((m) => !wartend.includes(m));
+  }
+  const modelle = pruefeModelle([...auswahl, ...zusatz]);
+  const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b || []);
+  if (serie.modelleStand && gleich(modelle, serie.modelle) && gleich(wartend, serie.modelleWartend)) return serie;
+  const { modelleWartend, ...rest } = serie;
+  return { ...rest, modelle, ...(wartend.length ? { modelleWartend: wartend } : {}), modelleStand: serie.modelleStand && gleich(modelle, serie.modelle) ? serie.modelleStand : new Date().toISOString() };
 }
 
-// Täglicher Abgleich (api/liga.js): neue Fahrzeuge kommen dazu, weggefallene fliegen raus. Beendete Serien bleiben, wie sie sind.
+// Hinweis für das Cockpit, wenn eine Season mehr Fahrzeuge erlaubt, als iRacing in einem Rennen zulässt
+function grenzHinweis(serie) {
+  const { MAX_JE_RENNEN } = require("./fahrzeugklassen"), zahl = (serie.modelle || []).length;
+  return zahl > MAX_JE_RENNEN ? `Achtung: ${zahl} Fahrzeuge sind erlaubt, iRacing lässt in einem Hosted-Rennen nur ${MAX_JE_RENNEN} zu. Bitte ${zahl - MAX_JE_RENNEN} sperren.` : "";
+}
+
+// Täglicher Abgleich (api/liga.js): neue Fahrzeuge kommen bis zur iRacing-Grenze dazu, weggefallene fliegen raus. Beendete Serien bleiben, wie sie sind.
 // Bereits gemeldete Fahrer behalten ihr Modell, auch wenn es aus der Liste fällt.
 async function alleAbgleichen() {
   const { serien } = await D.katalog(true, true);
@@ -40,7 +61,7 @@ async function alleAbgleichen() {
   for (const s of betroffen) {
     const roh = JSON.parse((await blobGet(`liga/daten/serien/${D.brauchtId(s.id)}.json`)) || "null");
     if (!roh) continue;
-    const neu = await automatisch(roh, namen);
+    const neu = await automatisch(roh, namen, true);
     if (neu !== roh) { await D.serieSpeichern(s.id, neu); geaendert++; }
   }
   return geaendert;
@@ -129,4 +150,4 @@ function abweichungen(ergebnis, discordVon, fahrzeuge) {
   });
 }
 
-module.exports = { klassePruefen, automatisch, alleAbgleichen, pruefeModelle, gleichesModell, modellPruefen, freiUebrig, lesen, derSerie, offeneAntraege, waehlen, wechseln, entscheiden, setzen, loeschen, abweichungen };
+module.exports = { grenzHinweis, klassePruefen, automatisch, alleAbgleichen, pruefeModelle, gleichesModell, modellPruefen, freiUebrig, lesen, derSerie, offeneAntraege, waehlen, wechseln, entscheiden, setzen, loeschen, abweichungen };

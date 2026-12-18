@@ -383,7 +383,10 @@ const aktionen = {
     let daten = D.pruefeSerie({ ...sichtung, ...(b.serie || {}) });
     // Automatische Fahrzeugliste gleich beim Speichern holen. Antwortet Garage 61 nicht, bleibt die bisherige Liste, der tägliche Abgleich holt es nach.
     if (daten.modelleKlassen.length) {
-      try { daten = await require("./liga-fahrzeuge").automatisch({ ...daten, modelle: gespeichert.modelle || [], modelleStand: gespeichert.modelleStand || "" }); }
+      // Bei gleichen Klassen kommen neue Fahrzeuge nur bis zur iRacing-Grenze dazu. Andere Klassen: Liste ganz neu, ohne Stand gilt sie als noch nicht errechnet.
+      const gleicheKlassen = [...daten.modelleKlassen].sort().join() === [...(gespeichert.modelleKlassen || [])].sort().join();
+      if (!gleicheKlassen) gespeichert.modelleStand = "";
+      try { daten = await F.automatisch({ ...daten, modelle: gespeichert.modelle || [], modelleWartend: gespeichert.modelleWartend || [], modelleStand: gespeichert.modelleStand || "" }, null, true); }
       catch (e) { console.warn("Fahrzeugliste:", e.message); daten = { ...daten, modelle: gespeichert.modelle || daten.modelleZusatz, modelleStand: gespeichert.modelleStand || "" }; }
     }
     let id = b.id;
@@ -399,7 +402,8 @@ const aktionen = {
     await D.serieSpeichern(id, daten);
     // Geänderte Punkte oder Klassen wirken sofort auf die Tabelle.
     if (b.id) await D.tabelleNeu(id, { ...daten, id }, await D.ergebnisseLesen(id), kat.rennen);
-    return { id };
+    const hinweis = F.grenzHinweis(daten);
+    return { id, ...(hinweis ? { hinweis } : {}) };
   },
   async "serie-loeschen"(b, kat) {
     const serie = serieFinden(kat, b.id);

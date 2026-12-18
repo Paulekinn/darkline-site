@@ -22,6 +22,9 @@ const KLASSEN = [
 // von Hand eingetragen sind sie trotzdem erlaubt. Genauer Name in Kleinbuchstaben, Liste steht auch in assets/liga-admin.js.
 const VERALTET = ["audi r8 lms gt3", "bmw z4 gt3", "ferrari 488 gt3", "ford gt gt3", "mclaren mp4-12c gt3", "mercedes-amg gt3", "porsche 911 gt3 r", "bmw m4 f82 gt4 - 2018"];
 const veraltet = (n) => /legacy/i.test(n) || VERALTET.includes(String(n).trim().toLowerCase());
+// iRacing lässt in einem Hosted-Rennen höchstens so viele verschiedene Fahrzeuge zu (Angabe der Rennleitung, 12/2026).
+// Steht auch in assets/liga-admin.js.
+const MAX_JE_RENNEN = 17;
 const NAMEN = KLASSEN.map(([k]) => k);
 
 // Alle Fahrzeuge aus der Liste, die zu einer der Klassen gehören, alphabetisch. Veraltete und ausgeschlossene fallen weg.
@@ -39,4 +42,4 @@ function zuordnen(klassen, modelle) {
   return Object.fromEntries((modelle || []).map((m) => [m, (regeln.find(([, passt]) => passt(m)) || [])[0]]).filter(([, k]) => k));
 }
 
-module.exports = { NAMEN, passende, zuordnen, veraltet };
+module.exports = { NAMEN, MAX_JE_RENNEN, passende, zuordnen, veraltet };

@@ -1999,6 +1999,29 @@ const tests = {
     assert.strictEqual(D.wirksamerStatus({ id: "gt3", status: "anmeldung" }, [{ ...SERIENRENNEN, status: "abgesagt" }], START + 1), "anmeldung");
     assert.strictEqual(D.wirksamerStatus({ id: "andere", status: "anmeldung" }, [SERIENRENNEN], START + 1), "anmeldung");
   },
+  "Fahrzeugliste: höchstens 17 je Rennen, neue Fahrzeuge warten": async () => {
+    const F = require("../api/_lib/liga-fahrzeuge");
+    const gt3 = (n) => Array.from({ length: n }, (_, i) => `Auto ${String(i + 10)} GT3`);
+    const basis = { modelleKlassen: ["GT3"], modelleZusatz: [], modelleAusschluss: [] };
+    // Erste Berechnung: die ganze Klasse, mit Warnung
+    const erst = await F.automatisch(basis, gt3(23), true);
+    assert.strictEqual(erst.modelle.length, 23);
+    assert.match(F.grenzHinweis(erst), /23 Fahrzeuge.*Bitte 6 sperren/);
+    // Was schon erlaubt ist, wird nie still entfernt, Neues wartet
+    const mehr = await F.automatisch(erst, gt3(24), true);
+    assert.deepStrictEqual([mehr.modelle.length, mehr.modelleWartend, mehr.modelleStand], [23, ["Auto 33 GT3"], erst.modelleStand]);
+    assert.strictEqual(await F.automatisch(mehr, gt3(24), true), mehr, "Ohne Änderung wird nicht gespeichert");
+    // Auffüllen bis zur Grenze
+    const s16 = await F.automatisch(basis, gt3(16), true);
+    const voll = await F.automatisch(s16, gt3(18), true);
+    assert.deepStrictEqual([voll.modelle.length, voll.modelleWartend, F.grenzHinweis(voll)], [17, ["Auto 27 GT3"], ""]);
+    // Wird ein Fahrzeug gesperrt, rückt das wartende nach
+    const nach = await F.automatisch({ ...voll, modelleAusschluss: ["Auto 10 GT3"] }, gt3(18), true);
+    assert.deepStrictEqual([nach.modelle.length, nach.modelle.includes("Auto 27 GT3"), nach.modelleWartend], [17, true, undefined]);
+    // Von Hand eingetragene zählen mit und gelten immer
+    const hand = await F.automatisch({ ...s16, modelleZusatz: ["Mazda MX-5"] }, gt3(17), true);
+    assert.deepStrictEqual([hand.modelle.length, hand.modelle.includes("Mazda MX-5"), hand.modelleWartend], [17, true, ["Auto 26 GT3"]]);
+  },
   "Status: Beendet wird nie automatisch verändert": () => {
     assert.strictEqual(D.wirksamerStatus({ id: "gt3", status: "beendet" }, [SERIENRENNEN], START + 1), "beendet");
     assert.strictEqual(D.wirksamerStatus({ id: "gt3", status: "laeuft" }, [], 0), "laeuft");
