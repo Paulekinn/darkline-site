@@ -863,6 +863,8 @@ a.liga-sp-logo:hover{opacity:.8}
 .liga-sp-wege a:hover{text-decoration:underline}
 .liga-sp-kachel.werden.gross .liga-sp-wege .mail{font-size:.9rem;color:#c4cbc8;max-width:none}
 .liga-sp-wege .mail a{font-weight:600}
+.liga-sp-kachel.werden:not(.gross) .liga-sp-wege{font-size:.82rem;gap:4px 14px}
+.liga-sp-wege a.zweit{font-weight:600;color:#aeb6b3}
 .liga-sp-kachel.werden:hover{border-color:rgba(255,255,255,.3)}
 @media (max-width:640px){.liga-sp-kachel.titel{grid-column:1/-1}}
 .liga-sp-fuss{border-top:1px solid rgba(255,255,255,.06);padding:24px 0}
