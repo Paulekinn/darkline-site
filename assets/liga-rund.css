@@ -120,7 +120,7 @@
 .liga-menue-knopf,.liga-menue-kachel,.liga-menue-serie,.liga-menue-haupt{border-radius:var(--r-knopf)}
 /* Gaststart-Hinweis auf der Season-Seite */
 .liga-gast-hinweis{margin:10px 0 0;font:500 .84rem/1.4 var(--f-wide);color:#aeb6b3}
-.liga-melden.liga-gast-knopf{box-shadow:inset 0 0 0 1.5px #62bdff}
+.liga-melden.liga-gast-knopf{background:color-mix(in srgb,#62bdff 20%,transparent);box-shadow:inset 0 0 0 1.5px #62bdff}
 .liga-melden.liga-gast-knopf:hover{background:#62bdff;color:#08131b}
 
 /* Tabellen: Namen in der normalen Schrift, Zahlen bleiben Mono mit gleich breiten Ziffern */
