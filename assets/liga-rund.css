@@ -246,3 +246,14 @@
 /* Ganze Season verlassen: ruhig in Grau, Rot bleibt dem Abmelden von einem Rennen */
 .liga-abmelden[data-serie-aktion="serie-abmelden"]{background:color-mix(in srgb,#aeb6b3 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#aeb6b3 40%,transparent);color:#c4cbc8}
 .liga-abmelden[data-serie-aktion="serie-abmelden"]:hover{background:color-mix(in srgb,#aeb6b3 22%,transparent);color:var(--ink)}
+
+/* Kalenderkarten: ganze Karte klickbar, Stream-Link bleibt eigenständig */
+.liga-rk.klickbar{position:relative;transition:background .15s,border-color .15s}
+.liga-rk.klickbar:hover{background:color-mix(in srgb,var(--paper) 94%,#fff);border-color:color-mix(in srgb,var(--red) 70%,transparent)}
+.liga-rk.klickbar h3 a{color:inherit;text-decoration:none}
+.liga-rk.klickbar h3 a::after{content:"";position:absolute;inset:0;z-index:2;border-radius:14px}
+.liga-rk.klickbar h3 a:focus-visible{outline:0}
+.liga-rk.klickbar h3 a:focus-visible::after{outline:2px solid var(--ink);outline-offset:-3px}
+.liga-rk.klickbar a.liga-pill-rennstream{position:relative;z-index:3}
+.liga-rk-mehr{font:600 .8rem/1.4 var(--f-wide);color:var(--muted)}
+.liga-rk.klickbar:hover .liga-rk-mehr{color:var(--ink)}
