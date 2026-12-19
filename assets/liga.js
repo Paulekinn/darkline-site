@@ -597,7 +597,17 @@
   }
 
   /* ---------- Rennen ---------- */
-  function rennkarten(d, gruppen) {
+  // Termine aus dem Kalender, zu denen noch kein Ergebnis da ist: mit Datum zuerst, ohne Datum am Ende.
+  // rest: so viele Rennen fehlen der Season noch. Stehen mehr im Kalender, entfallen die ältesten.
+  function offeneTermine(d, termine, rest) {
+    const gefahren = new Set(d.rennen.map((r) => new Date(r.start).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })));
+    const liste = termine.filter((r) => r.status !== "abgesagt" && !gefahren.has(r.datum))
+      .sort((a, b) => `${a.datum || "9999"} ${a.startzeit || ""}`.localeCompare(`${b.datum || "9999"} ${b.startzeit || ""}`) || String(a.titel || "").localeCompare(String(b.titel || ""), "de", { numeric: true }));
+    const vorbei = liste.filter((r) => r.datum && r.datum < heute);
+    return [...vorbei.slice(Math.min(vorbei.length, Math.max(0, liste.length - rest))), ...liste.filter((r) => !vorbei.includes(r))].slice(0, rest);
+  }
+
+  function rennkarten(d, gruppen, termine = []) {
     const gefahren = d.rennen.map((r, i) => {
       const sieger = gruppen.map((k) => {
         const f = k.fahrer.find((x) => x.rennen[i] && x.rennen[i].platz === 1);
@@ -612,12 +622,24 @@
         ${ziel ? '<span class="liga-rennmehr" aria-hidden="true">Ergebnis ansehen →</span>' : ""}
       </article>`;
     });
-    // Offene Rennen zusammengefasst, damit die Übersicht kurz bleibt
-    const naechstes = d.rennen.length + 1;
+    // Kommende Rennen einzeln aus dem Kalender, ein Klick führt zur Anmeldung im Fahrerbereich
+    const eingetragen = offeneTermine(d, termine, Math.max(0, d.rennenGesamt - d.rennen.length));
+    const kommend = eingetragen.map((r, i) => {
+      const nr = d.rennen.length + 1 + i;
+      const name = r.strecke || r.titel || "Strecke folgt";
+      const vorbei = r.datum && r.datum < heute;
+      const ziel = r.datum && !vorbei;
+      return `<article class="liga-rennkarte offen${ziel ? " klickbar" : ""}">
+        <header><div class="liga-rennnr">R${nr}</div><div class="liga-strecke">${ziel ? `<a href="/fahrerbereich?rennen=${encodeURIComponent(r.id)}" data-termin aria-label="Rennen ${nr}, ${esc(name)}, im Fahrerbereich öffnen">${esc(name)}</a>` : esc(name)}<small>${!r.datum ? "Termin folgt" : `${esc(terminText(r))}${r.startzeit ? " Uhr" : ""}`}</small></div></header>
+        ${vorbei ? '<span class="liga-rennmehr">Ergebnis folgt</span>' : ziel ? '<span class="liga-rennmehr" aria-hidden="true">Zum Rennen →</span>' : ""}
+      </article>`;
+    });
+    // Was noch nicht im Kalender steht, bleibt zusammengefasst
+    const naechstes = d.rennen.length + eingetragen.length + 1;
     const offen = naechstes <= d.rennenGesamt ? [`<article class="liga-rennkarte offen">
         <header><div class="liga-rennnr">R${naechstes}${naechstes < d.rennenGesamt ? `–${d.rennenGesamt}` : ""}</div><div class="liga-strecke">${naechstes < d.rennenGesamt ? "Termine folgen" : "Termin folgt"}</div></header>
       </article>`] : [];
-    return `<div class="liga-rennkarten">${[...gefahren, ...offen].join("")}</div>`;
+    return `<div class="liga-rennkarten">${[...gefahren, ...kommend, ...offen].join("")}</div>`;
   }
 
   /* ---------- Regeln: alle Werte kommen aus der Seriendatei ---------- */
@@ -1241,7 +1263,7 @@
     einfuegen(abschnitt("Ewige Bestenliste", reihe.name, "", `<div class="liga-scroll k-ges" tabindex="0" role="region" aria-label="Ewige Bestenliste"><table class="liga-tabelle"><thead><tr><th>Fahrer</th><th class="zahl">Siege</th><th class="zahl">2. Plätze</th><th class="zahl">3. Plätze</th></tr></thead><tbody>${zeilen}</tbody></table></div><p class="liga-legende"><span>Es zählen nur endgültige Ergebnisse.</span></p>`));
   }
 
-  function zeige(d, regeln) {
+  function zeige(d, regeln, termine) {
     // Bei mehreren Fahrzeugklassen werden leere Gruppen ausgeblendet, sonst wären es zu viele Reiter.
     d.istEvent = regeln.typ === "event";
     const gruppen = new Set(d.klassen.map((k) => k.fahrzeugklasse)).size > 1 ? d.klassen.filter((k) => k.fahrer.length) : d.klassen;
@@ -1292,7 +1314,7 @@
     // Rennen und Regeln nebeneinander
     const block = (titel, meta, inhalt) => `<div class="liga-block"><div class="doc-head"><h2 class="wide">${esc(titel)}</h2><div class="doc-meta lbl">${esc(meta)}</div></div><div class="liga-abschnitt-inhalt">${inhalt}</div></div>`;
     const regelnGueltig = regeln && Array.isArray(regeln.klassen) && Array.isArray(regeln.punkte);
-    einfuegen(`<section class="sheet"><div class="wrap liga-zwei">${block("Rennen", `${d.rennen.length} gefahren`, rennkarten(d, besetzt))}${regelnGueltig ? block("Regeln", "Punkte und Klassen", regelnHtml(regeln)) : ""}</div></section>`);
+    einfuegen(`<section class="sheet"><div class="wrap liga-zwei">${block("Rennen", `${d.rennen.length} gefahren`, rennkarten(d, besetzt, termine))}${regelnGueltig ? block("Regeln", "Punkte und Klassen", regelnHtml(regeln)) : ""}</div></section>`);
 
     const reiter = [...document.querySelectorAll(".liga-tabs button")];
     const ansichtKnoepfe = [...document.querySelectorAll("[data-ansicht]")];
@@ -1389,7 +1411,7 @@
     }
     if (naechstes) $("liga-cta").insertAdjacentHTML("beforebegin", `<p class="liga-naechstes"><span class="lbl">Nächstes Rennen</span><b>${esc(naechstes.titel || naechstes.strecke)}</b><span>${esc(terminText(naechstes).replace(/^ · /, ""))}${naechstes.startzeit ? " Uhr" : ""}${naechstes.strecke && naechstes.titel && !naechstes.titel.includes(naechstes.strecke) ? ` · ${esc(naechstes.strecke)}` : ""}</span>${partnerZeile("presented by", partnerVon(naechstes.partnerRennen), "rennen")}</p>`);
     const d = daten.tabelle;
-    if (d && Array.isArray(d.rennen) && d.rennen.length && Array.isArray(d.klassen)) zeige(d, s);
+    if (d && Array.isArray(d.rennen) && d.rennen.length && Array.isArray(d.klassen)) zeige(d, s, rennen.filter((r) => r.serie === s.id));
     else vorschau(s, rennen, daten.startfeld);
     if (daten.eventreihe) eventreiheZeigen(daten.eventreihe);
   });

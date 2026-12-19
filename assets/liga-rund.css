@@ -226,10 +226,12 @@
 /* Gefahrene Rennen: die ganze Karte öffnet das Ergebnis */
 .liga-rennkarte.klickbar{position:relative;grid-template-rows:auto 1fr auto;transition:background .15s,border-color .15s}
 .liga-rennkarte.klickbar:hover{background:color-mix(in srgb,var(--paper) 94%,#fff);border-color:color-mix(in srgb,var(--red) 70%,transparent)}
-.liga-rennkarte a[data-rennziel]{color:inherit;text-decoration:none}
-.liga-rennkarte a[data-rennziel]::after{content:"";position:absolute;inset:0;border-radius:var(--r-karte)}
-.liga-rennkarte a[data-rennziel]:focus-visible{outline:0}
-.liga-rennkarte a[data-rennziel]:focus-visible::after{outline:2px solid var(--ink);outline-offset:-3px}
+.liga-rennkarte.klickbar .liga-strecke a{color:inherit;text-decoration:none}
+.liga-rennkarte.klickbar .liga-strecke a::after{content:"";position:absolute;inset:0;border-radius:var(--r-karte)}
+.liga-rennkarte.klickbar .liga-strecke a:focus-visible{outline:0}
+.liga-rennkarte.klickbar .liga-strecke a:focus-visible::after{outline:2px solid var(--ink);outline-offset:-3px}
 .liga-rennkarte.klickbar .liga-sieger{align-content:start}
 .liga-rennmehr{color:var(--muted);font:700 .78rem/1.2 var(--f-wide)}
 .liga-rennkarte.klickbar:hover .liga-rennmehr{color:var(--ink)}
+.liga-rennkarte.offen.klickbar .liga-strecke{color:#c4cbc8}
+.liga-rennkarte.offen.klickbar:hover .liga-strecke{color:var(--ink)}
