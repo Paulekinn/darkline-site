@@ -461,7 +461,10 @@
     const liste = startseitenPartner();
     // Noch keine Partner: der Abschnitt bleibt trotzdem, als Einladung (Ziel des Navi-Punkts „Partner“)
     if (!liste.length) return abschnitt("Partner", "Für Unternehmen", "", `<div class="liga-sp-raster"><div class="liga-sp-kachel werden gross"><span class="lbl">Partner werden</span><b>Mehr als ein Logo am Rand.</b><span>Die Darkline Simracing Series wird von Simracern für Simracer organisiert. Wir suchen Partner, die mit uns wachsen wollen: als Hauptsponsor, Partner einer Season, einer Klasse oder eines einzelnen Rennens. Schreibt uns, wir melden uns bei euch.</span><div class="liga-sp-wege"><a href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener">Partnerschaft anfragen im Discord →</a><span class="mail">oder per E-Mail an <a href="mailto:${PARTNER_MAIL}?subject=${encodeURIComponent("Partnerschaft Darkline Simracing Series")}">${PARTNER_MAIL}</a></span></div></div></div>`, "partner");
-    const kachel = (p) => `<div class="liga-sp-kachel${p.rolle === "titel" ? " titel" : ""}">${partnerLogo(p)}<div class="liga-sp-text"><span class="lbl">${p.rolle === "titel" ? "Hauptsponsor" : "Partner"}</span>${p.logo ? `<b>${esc(p.name)}</b>` : ""}${p.rolle === "titel" && p.text ? `<p>${esc(p.text)}</p>` : ""}</div></div>`;
+    // Hauptsponsor mit Name und Text, alle anderen nur „Partner“ über dem Logo (ohne Logo steht dort der Name)
+    const kachel = (p) => (p.rolle === "titel"
+      ? `<div class="liga-sp-kachel titel">${partnerLogo(p)}<div class="liga-sp-text"><span class="lbl">Hauptsponsor</span>${p.logo ? `<b>${esc(p.name)}</b>` : ""}${p.text ? `<p>${esc(p.text)}</p>` : ""}</div></div>`
+      : `<div class="liga-sp-kachel"><span class="lbl">Partner</span>${partnerLogo(p)}</div>`);
     const haupt = liste.filter((p) => p.rolle === "titel");
     const andere = liste.filter((p) => p.rolle !== "titel");
     // Es bleibt bei einer Reihe (vier Plätze, der Hauptsponsor belegt zwei): passen die anderen nicht mehr daneben, laufen sie als Band durch.

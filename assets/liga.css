@@ -830,7 +830,8 @@ a.liga-sp-logo:hover{opacity:.8}
 .liga-sp-kachel > .liga-sp-logo img{height:92px;max-width:100%}
 .liga-sp-text{display:grid;gap:5px;min-width:0}
 .liga-sp-text b{font:800 .95rem/1.2 var(--f-wide);color:var(--ink)}
-.liga-sp-kachel:not(.titel) .liga-sp-text{text-align:center}
+.liga-sp-kachel > .lbl{text-align:center}
+.liga-sp-kachel.werden > .lbl{text-align:left}
 .liga-sp-kachel.titel{grid-column:span 2;flex-direction:row;align-items:center;justify-content:flex-start;gap:26px;padding:24px 26px;background:linear-gradient(135deg,rgba(211,18,27,.22),#0e1113 60%);border-color:rgba(211,18,27,.45)}
 .liga-sp-kachel.titel > .liga-sp-logo{flex:0 0 min(42%,200px)}
 .liga-sp-kachel.titel > .liga-sp-logo img{height:auto;width:100%;max-height:150px}
