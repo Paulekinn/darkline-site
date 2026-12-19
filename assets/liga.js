@@ -603,9 +603,13 @@
         const f = k.fahrer.find((x) => x.rennen[i] && x.rennen[i].platz === 1);
         return f ? `<li class="${farbe(k)}"><span>${esc(k.name)}</span><b>${esc(f.name)}</b></li>` : "";
       }).join("");
-      return `<article class="liga-rennkarte">
-        <header><div class="liga-rennnr">R${r.nr}</div><div class="liga-strecke">${esc(r.strecke)}<small>${esc([r.variante, datum(r.start)].filter(Boolean).join(" · "))}</small>${r.vorlaeufig ? VORLAEUFIG : ""}</div></header>
+      // Die ganze Karte öffnet das Ergebnis in der Tabelle oben (siehe zeige), als Link auch im neuen Tab
+      const ziel = Array.isArray(r.ergebnisse) && r.ergebnisse.length;
+      const strecke = ziel ? `<a href="${esc(`${serienLink({ id: verweis.get("serie") })}&rennen=${encodeURIComponent(r.nr)}`)}" data-rennziel="${esc(r.nr)}" aria-label="Ergebnis von Rennen ${esc(r.nr)}, ${esc(r.strecke)}, ansehen">${esc(r.strecke)}</a>` : esc(r.strecke);
+      return `<article class="liga-rennkarte${ziel ? " klickbar" : ""}">
+        <header><div class="liga-rennnr">R${r.nr}</div><div class="liga-strecke">${strecke}<small>${esc([r.variante, datum(r.start)].filter(Boolean).join(" · "))}</small>${r.vorlaeufig ? VORLAEUFIG : ""}</div></header>
         ${sieger ? `<ul class="liga-sieger">${sieger}</ul>` : ""}
+        ${ziel ? '<span class="liga-rennmehr" aria-hidden="true">Ergebnis ansehen →</span>' : ""}
       </article>`;
     });
     // Offene Rennen zusammengefasst, damit die Übersicht kurz bleibt
@@ -1317,10 +1321,21 @@
     const waehle = (id) => { aktiv = id; zeichne(); };
     reiter.forEach((b) => b.addEventListener("click", () => waehle(b.dataset.k)));
     ansichtKnoepfe.forEach((b) => b.addEventListener("click", () => { ansicht = b.dataset.ansicht; zeichne(); }));
+    const zurTabelle = () => $("liga-tabelle-bereich").scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+    document.querySelectorAll("[data-rennziel]").forEach((a) => a.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return; // neuer Tab oder neues Fenster
+      e.preventDefault();
+      ansicht = a.dataset.rennziel;
+      zeichne();
+      zurTabelle();
+      // Tastatur und Vorleseprogramme landen ebenfalls beim Ergebnis
+      const knopf = ansichtKnoepfe.find((b) => b.dataset.ansicht === ansicht);
+      if (knopf) knopf.focus({ preventScroll: true });
+    }));
     document.querySelectorAll(".liga-karte").forEach((b) => b.addEventListener("click", () => {
       ansicht = d.rennenGesamt === 1 && rennenMitErgebnis.length ? ansicht : "saison";
       waehle(b.dataset.k);
-      $("liga-tabelle-bereich").scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+      zurTabelle();
     }));
     zeichne();
     if (linkRennen || linkFahrer) $("liga-tabelle-bereich").scrollIntoView();
