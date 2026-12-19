@@ -462,8 +462,47 @@
     // Noch keine Partner: der Abschnitt bleibt trotzdem, als Einladung (Ziel des Navi-Punkts „Partner“)
     if (!liste.length) return abschnitt("Partner", "Für Unternehmen", "", `<div class="liga-sp-raster"><div class="liga-sp-kachel werden gross"><span class="lbl">Partner werden</span><b>Mehr als ein Logo am Rand.</b><span>Die Darkline Simracing Series wird von Simracern für Simracer organisiert. Wir suchen Partner, die mit uns wachsen wollen: als Hauptsponsor, Partner einer Season, einer Klasse oder eines einzelnen Rennens. Schreibt uns, wir melden uns bei euch.</span><div class="liga-sp-wege"><a href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener">Partnerschaft anfragen im Discord →</a><span class="mail">oder per E-Mail an <a href="mailto:${PARTNER_MAIL}?subject=${encodeURIComponent("Partnerschaft Darkline Simracing Series")}">${PARTNER_MAIL}</a></span></div></div></div>`, "partner");
     const kachel = (p) => `<div class="liga-sp-kachel${p.rolle === "titel" ? " titel" : ""}">${partnerLogo(p)}<div class="liga-sp-text"><span class="lbl">${p.rolle === "titel" ? "Hauptsponsor" : "Partner"}</span>${p.logo ? `<b>${esc(p.name)}</b>` : ""}${p.rolle === "titel" && p.text ? `<p>${esc(p.text)}</p>` : ""}</div></div>`;
-    const sortiert = [...liste.filter((p) => p.rolle === "titel"), ...liste.filter((p) => p.rolle !== "titel")];
-    return abschnitt("Partner", `${liste.length} ${liste.length === 1 ? "Partner" : "Partner"}`, "Diese Partner unterstützen die Darkline Simracing Series.", `<div class="liga-sp-raster">${sortiert.map(kachel).join("")}<a class="liga-sp-kachel werden" href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener"><b>Partner werden</b><span>Eure Marke vor unseren Fahrern und Zuschauern. Fragt im Discord an.</span></a></div>`, "partner");
+    const haupt = liste.filter((p) => p.rolle === "titel");
+    const andere = liste.filter((p) => p.rolle !== "titel");
+    // Es bleibt bei einer Reihe (vier Plätze, der Hauptsponsor belegt zwei): passen die anderen nicht mehr daneben, laufen sie als Band durch.
+    const frei = Math.max(0, 4 - haupt.length * 2);
+    const band = andere.length >= 3 && andere.length > frei;
+    const gruppe = andere.map(kachel).join("");
+    // Die Gruppe steht dreimal im Band, damit es ohne Lücke von vorn beginnt. Die Kopien überspringen Tastatur und Vorleser, anklicken kann man sie.
+    const andereHtml = band ? `<div class="liga-sp-band" data-partner-band><div class="liga-sp-gruppe">${gruppe}</div>${`<div class="liga-sp-gruppe" aria-hidden="true">${gruppe.replace(/<a /g, '<a tabindex="-1" ')}</div>`.repeat(2)}</div>` : gruppe;
+    return abschnitt("Partner", `${liste.length} ${liste.length === 1 ? "Partner" : "Partner"}`, "Diese Partner unterstützen die Darkline Simracing Series.", `<div class="liga-sp-raster${band ? ` mit-band${haupt.length === 1 ? " neben" : ""}` : ""}">${haupt.map(kachel).join("")}${andereHtml}<a class="liga-sp-kachel werden${band || andere.length >= frei ? " zeile" : ""}" href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener"><b>Partner werden</b><span>Eure Marke vor unseren Fahrern und Zuschauern. Fragt im Discord an.</span></a></div>`, "partner");
+  }
+  // Laufband der Partner: läuft langsam von selbst, hält bei Maus, Tastatur und Berührung an und lässt sich wischen.
+  function partnerBand() {
+    const band = document.querySelector("[data-partner-band]");
+    if (!band) return;
+    const TEMPO = 28; // Pixel je Sekunde
+    const ruhig = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const maus = window.matchMedia("(hover: hover)");
+    let pos = 0, zuletzt = 0, pauseBis = 0, sichtbar = false, laeuft = false;
+    // Breite einer Gruppe samt Abstand, danach sieht das Band wieder gleich aus
+    const strecke = () => band.children[1].offsetLeft - band.children[0].offsetLeft;
+    const haelt = () => ruhig.matches || (maus.matches && band.matches(":hover")) || !!band.querySelector(":focus-visible");
+    const schritt = (t) => {
+      if (!sichtbar) { laeuft = false; return; }
+      const dt = Math.min(t - zuletzt, 100);
+      zuletzt = t;
+      // Nach dem Wischen dort weiterlaufen, wo das Band steht
+      if (Math.abs(band.scrollLeft - pos) > 2) pos = band.scrollLeft;
+      if (t >= pauseBis && !haelt()) {
+        pos += (TEMPO * dt) / 1000;
+        const weite = strecke();
+        if (weite > 0 && pos >= weite) pos -= weite;
+        band.scrollLeft = pos;
+      }
+      requestAnimationFrame(schritt);
+    };
+    const pause = () => { pauseBis = performance.now() + 2500; };
+    ["touchstart", "touchmove", "touchend", "wheel"].forEach((n) => band.addEventListener(n, pause, { passive: true }));
+    new IntersectionObserver((e) => {
+      sichtbar = e[e.length - 1].isIntersecting;
+      if (sichtbar && !laeuft) { laeuft = true; zuletzt = performance.now(); requestAnimationFrame(schritt); }
+    }).observe(band);
   }
   // Anmeldezahlen je Serie ({ gesamt, klassen }), sichtbar ab ANMELDUNG_AB Fahrern.
   let anmeldeZahlen = {};
@@ -1218,6 +1257,7 @@
     </ol></div></section>`);
     if (ligen.length) einfuegen(abschnitt("Ligen", imBetrieb(ligen) ? `${imBetrieb(ligen)} aktiv` : "In Planung", "", liste(ligen)));
     einfuegen(partnerAbschnitt());
+    partnerBand();
     const weitere = termine.slice(1, 7);
     if (weitere.length) einfuegen(abschnitt("Weitere Termine", "Alle Serien", "", `<div class="liga-termine">${weitere.map((x) => terminZeile(x.r, x.s)).join("")}</div>`));
     if (events.length) einfuegen(abschnitt("Events", `${events.length} ${events.length === 1 ? "Termin" : "Termine"}`, "", liste(events)));

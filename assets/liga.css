@@ -840,6 +840,15 @@ a.liga-sp-logo:hover{opacity:.8}
 .liga-sp-kachel.werden{border-style:dashed;color:#c4cbc8}
 .liga-sp-kachel.werden b{font:900 1rem/1.1 var(--f-wide);text-transform:uppercase;color:var(--ink)}
 .liga-sp-kachel.werden span{font-size:.85rem}
+/* Laufband: ab mehr Partnern, als in die Reihe passen. Der Hauptsponsor steht fest daneben. */
+.liga-sp-raster.mit-band{grid-template-columns:minmax(0,1fr)}
+.liga-sp-raster.mit-band .liga-sp-kachel.titel{grid-column:auto}
+.liga-sp-band{position:relative;display:flex;gap:12px;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,transparent,#000 28px calc(100% - 28px),transparent);mask:linear-gradient(90deg,transparent,#000 28px calc(100% - 28px),transparent)}
+.liga-sp-band::-webkit-scrollbar{display:none}
+.liga-sp-gruppe{display:flex;flex:none;gap:12px}
+.liga-sp-gruppe .liga-sp-kachel{flex:none;width:240px}
+.liga-sp-kachel.werden.zeile{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:4px 16px;min-height:0;padding:14px 20px}
+@media (min-width:900px){.liga-sp-raster.mit-band.neben{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #partner{scroll-margin-top:170px}
 .liga-sp-kachel.werden.gross{grid-column:1/-1;padding:28px}
 .liga-sp-kachel.werden.gross span{font-size:.95rem;max-width:70ch;line-height:1.55}
