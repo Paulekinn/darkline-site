@@ -29,6 +29,7 @@ Object.assign(process.env, {
 /* ---------- Supabase-Attrappe wie in den Tests, Discord wird nur mitgeschrieben ---------- */
 const zeilen = new Map();
 const echterFetch = global.fetch; // nur für das Titelbild der Live-Seite
+const demoRollen = [{ id: "10", name: "Rennleitung", position: 8, permissions: "8" }, { id: "11", name: "Steward", position: 7, permissions: "0" }, { id: "12", name: "Community", position: 2, permissions: "0" }, { id: "13", name: "Liga-Bot", position: 9, permissions: "8", managed: true }];
 global.fetch = async (url, o = {}) => {
   const u = new URL(url);
   // Garage 61: kleine erfundene Fahrzeugliste für die automatische Fahrzeugwahl
@@ -38,8 +39,13 @@ global.fetch = async (url, o = {}) => {
   }
   // Discord: Rollen und Mitglieder für die Karte „Zugriff auf die Rennleitung“ (erfundene Namen)
   if (u.hostname === "discord.com" && u.pathname.endsWith("/guilds/1/roles")) {
-    return { ok: true, status: 200, json: async () => [{ id: "10", name: "Rennleitung" }, { id: "11", name: "Steward" }, { id: "12", name: "Community" }] };
+    if (o.method === "POST") { const r = { ...JSON.parse(o.body), id: String(900000 + demoRollen.length), position: 1 }; demoRollen.push(r); console.log(`[DISCORD] Neue Rolle ${r.name}`); return { ok: true, status: 200, json: async () => r }; }
+    return { ok: true, status: 200, json: async () => demoRollen };
   }
+  if (u.hostname === "discord.com" && u.pathname.endsWith("/guilds/1/channels")) return { ok: true, status: 200, json: async () => [] };
+  if (u.hostname === "discord.com" && u.pathname.endsWith("/users/@me")) return { ok: true, status: 200, json: async () => ({ id: "555555555555555555" }) };
+  if (u.hostname === "discord.com" && u.pathname.endsWith("/members/555555555555555555")) return { ok: true, status: 200, json: async () => ({ roles: ["13"], joined_at: "2026-01-01T00:00:00.000Z" }) };
+  if (u.hostname === "discord.com" && /\/members\/\d+\/roles\/\d+$/.test(u.pathname)) console.log(`[DISCORD] ${o.method} ${u.pathname.split("/guilds/1")[1]}`);
   if (u.hostname === "discord.com" && u.pathname.endsWith("/guilds/1/members")) {
     const m = (id, name, roles, bot) => ({ user: { id, username: name.toLowerCase().replace(/\s/g, ""), global_name: name, avatar: null, ...(bot ? { bot: true } : {}) }, nick: null, roles });
     return { ok: true, status: 200, json: async () => [m("999999999999999999", "Rennleitung Test", ["10", "12"]), m("777777777777777777", "Lisa Beispiel", ["10", "11"]), m("888888888888888888", "Steward Test", ["11", "12"]), m("666666666666666666", "Tom Muster", ["12"]), m("555555555555555555", "Liga-Bot", ["10"], true)] };

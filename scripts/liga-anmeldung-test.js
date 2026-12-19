@@ -1784,6 +1784,64 @@ const tests = {
       for (const k of ["DISCORD_BOT_TOKEN", "DISCORD_GUILD_ID", "LIGA_ROLLE_INTERESSENT", "LIGA_ROLLE_FAHRER", "SUPABASE_URL", "SUPABASE_SECRET_KEY"]) { if (alt.env[k] === undefined) delete process.env[k]; else process.env[k] = alt.env[k]; }
     }
   },
+  "Discord: Season-Rolle folgt der Season-Anmeldung": () => {
+    const Dc = require("../api/_lib/liga-discord");
+    const profil = { iracingName: "Max", custId: "1", nummer: 31 };
+    const serien = [{ id: "gt", typ: "liga", status: "laeuft", discordRolle: "70001" }, { id: "gtp", typ: "liga", status: "laeuft", discordRolle: "70002" }, { id: "alt", typ: "liga", status: "beendet", discordRolle: "70003" }, { id: "ohne", typ: "liga", status: "laeuft" }, { id: "entwurf", typ: "liga", status: "laeuft", entwurf: true, discordRolle: "70004" }];
+    const in_ = (...ids) => ids.map((serieId) => ({ typ: "serie", discordId: "9", serieId }));
+    assert.deepStrictEqual(Dc.soll("9", profil, in_("gtp", "gt"), serien).r, ["70001", "70002"]);
+    assert.deepStrictEqual(Dc.soll("9", profil, in_("alt"), serien).r, ["70003"], "Nach dem Saisonende bleibt die Rolle");
+    assert.ok(!("r" in Dc.soll("9", profil, in_("ohne", "entwurf"), serien)));
+    assert.ok(!("r" in Dc.soll("8", profil, in_("gt"), serien)), "Fremde Anmeldungen zählen nicht");
+    const steht = { i: true, f: true, n: "#31 Max" };
+    assert.deepStrictEqual(Dc.schritte(steht, { ...steht, r: ["70001"] }), [{ art: "saison", rolle: "70001", weg: false }]);
+    assert.deepStrictEqual(Dc.schritte({ ...steht, r: ["70001", "70002"] }, { ...steht, r: ["70002"] }), [{ art: "saison", rolle: "70001", weg: true }]);
+    assert.deepStrictEqual(Dc.schritte({ ...steht, r: ["70001"] }, { ...steht, r: ["70001"] }), []);
+    assert.deepStrictEqual(Dc.nachSchritt({ i: true, r: ["70002"] }, { art: "saison", rolle: "70001", weg: false }), { i: true, r: ["70001", "70002"] });
+    assert.deepStrictEqual(Dc.nachSchritt({ i: true, r: ["70002"] }, { art: "saison", rolle: "70002", weg: true }), { i: true });
+  },
+  "Discord: Season-Rolle kann nur eine Rolle ohne Zugriff sein": () => {
+    const Dc = require("../api/_lib/liga-discord");
+    const r = (id, o = {}) => ({ id, name: `R${id}`, position: 3, permissions: "1024", ...o });
+    const rollen = [r("100", { name: "@everyone" }), r("1"), r("2", { permissions: "8" }), r("3", { managed: true }), r("4", { hoist: true }), r("5", { position: 20 }), r("6"), r("7"), r("8", { permissions: "0" })];
+    const kanaele = [{ permission_overwrites: [{ id: "6", allow: "1024" }, { id: "8", allow: "0" }] }, {}];
+    assert.deepStrictEqual(Dc.harmloseRollen(rollen, kanaele, { server: "100", botPosition: 10, gesperrt: ["7"] }).map((x) => x.id), ["1", "8"]);
+  },
+  "Discord: Season-Rolle anlegen, prüfen und in der Season speichern": async () => {
+    const Dc = require("../api/_lib/liga-discord");
+    const alt = { fetch: global.fetch, env: { ...process.env } };
+    Object.assign(process.env, { DISCORD_BOT_TOKEN: "t", DISCORD_GUILD_ID: "100", LIGA_ROLLE_INTERESSENT: "1", LIGA_ROLLE_FAHRER: "2", LIGA_ADMIN_ROLE_IDS: "3" });
+    const angelegt = [];
+    let kaputt = false;
+    global.fetch = async (url, init = {}) => {
+      const pfad = String(url).replace("https://discord.com/api/v10", "");
+      if (kaputt) return { ok: false, status: 500 };
+      if (init.method === "POST") { angelegt.push([pfad, JSON.parse(init.body)]); return { ok: true, json: async () => ({ id: "70009" }) }; }
+      if (pfad.endsWith("/roles")) return { ok: true, json: async () => [{ id: "100", name: "@everyone", position: 0, permissions: "1024" }, { id: "3", name: "Leitung", position: 2, permissions: "0" }, { id: "70001", name: "GT S1", position: 1, permissions: "0" }, { id: "50", name: "Bot", position: 9, permissions: "8", managed: true }] };
+      if (pfad.endsWith("/channels")) return { ok: true, json: async () => [] };
+      if (pfad === "/users/@me") return { ok: true, json: async () => ({ id: "77" }) };
+      return { ok: true, json: async () => ({ roles: ["50"] }) };
+    };
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      assert.deepStrictEqual((await Dc.saisonRollen()).rollen, [{ id: "70001", name: "GT S1" }]);
+      assert.strictEqual(await Dc.rolleAnlegen(" @GTP  S1 "), "70009");
+      assert.deepStrictEqual(angelegt, [["/guilds/100/roles", { name: "GTP S1", permissions: "0", color: 0, hoist: false, mentionable: false }]]);
+      await assert.rejects(() => Dc.rolleAnlegen("gt s1"), /gibt es schon/);
+      await assert.rejects(() => Dc.rolleAnlegen(""), /Namen/);
+      await Dc.rollePruefen("70001");
+      await assert.rejects(() => Dc.rollePruefen("3"), /Season-Rolle/);
+      kaputt = true;
+      assert.deepStrictEqual(await Dc.saisonRollen(), { fehler: true });
+      await assert.rejects(() => Dc.rolleAnlegen("Neu S1"), /antwortet gerade nicht/);
+      assert.strictEqual(angelegt.length, 1);
+    } finally {
+      console.warn = warn;
+      global.fetch = alt.fetch;
+      for (const k of ["DISCORD_BOT_TOKEN", "DISCORD_GUILD_ID", "LIGA_ROLLE_INTERESSENT", "LIGA_ROLLE_FAHRER", "LIGA_ADMIN_ROLE_IDS"]) { if (alt.env[k] === undefined) delete process.env[k]; else process.env[k] = alt.env[k]; }
+    }
+  },
   "Profil: Bild wird nur bei eigenem Eintrag und neuer Version nachgezogen": () => {
     assert.strictEqual(P.bildVeraltet({ o: "ich", b: "" }, "ich", "abcd1234"), true);
     assert.strictEqual(P.bildVeraltet({ o: "ich", b: "alt" }, "ich", "abcd1234"), true);

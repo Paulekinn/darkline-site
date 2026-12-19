@@ -22,7 +22,15 @@ function soll(discordId, profil, alle, serien) {
   const nachId = new Map(serien.map((s) => [s.id, s]));
   const fahrer = komplett && alle.some((e) => e.typ === "serie" && e.discordId === discordId && istLaufendeLiga(nachId.get(e.serieId)));
   const name = !komplett ? "" : fahrer ? servername(profil.nummer, profil.iracingName) : String(profil.iracingName).slice(0, MAX_NAME).trim();
-  return { i: komplett, f: fahrer, n: name };
+  const r = komplett ? saisonRollenVon(discordId, alle, nachId) : [];
+  return { i: komplett, f: fahrer, n: name, ...(r.length ? { r } : {}) };
+}
+
+// Eigene Discord-Rollen der Seasons, für die der Fahrer gemeldet ist. Nach dem Saisonende bleiben sie, damit die Fahrer erreichbar sind.
+function saisonRollenVon(discordId, alle, nachId) {
+  const rollen = alle.filter((e) => e.typ === "serie" && e.discordId === discordId).map((e) => nachId.get(e.serieId))
+    .filter((s) => s && s.typ !== "event" && !s.entwurf && s.discordRolle).map((s) => s.discordRolle);
+  return [...new Set(rollen)].sort();
 }
 
 // Nötige Schritte vom bisherigen zum gewünschten Stand. Die Rolle Interessent wird nur vergeben, nie entzogen.
@@ -30,20 +38,40 @@ function schritte(vorher, ziel) {
   const liste = [];
   if (ziel.i && !vorher.i) liste.push({ art: "interessent", weg: false, neu: { i: true } });
   if (ziel.f !== !!vorher.f) liste.push({ art: "fahrer", weg: !ziel.f, neu: { f: ziel.f } });
+  // Season-Rollen: Entzogen wird nur, was die Website selbst vergeben hat (steht unter "r").
+  const hat = vorher.r || [], will = ziel.r || [];
+  will.filter((x) => !hat.includes(x)).forEach((rolle) => liste.push({ art: "saison", rolle, weg: false }));
+  hat.filter((x) => !will.includes(x)).forEach((rolle) => liste.push({ art: "saison", rolle, weg: true }));
   if (ziel.n && vorher.n !== ziel.n) liste.push({ art: "name", wert: ziel.n, neu: { n: ziel.n } });
   return liste;
 }
 
+// Der gemerkte Stand nach einem geglückten Schritt
+function nachSchritt(stand, s) {
+  if (s.art !== "saison") return { ...stand, ...s.neu };
+  const { r = [], ...rest } = stand;
+  const neu = s.weg ? r.filter((x) => x !== s.rolle) : [...r, s.rolle].sort();
+  return neu.length ? { ...rest, r: neu } : rest;
+}
+
 async function ausfuehren(z, discordId, s) {
   const mitglied = `${API}/guilds/${z.server}/members/${discordId}`;
-  const url = s.art === "name" ? mitglied : `${mitglied}/roles/${z[s.art]}`;
+  const url = s.art === "name" ? mitglied : `${mitglied}/roles/${s.art === "saison" ? s.rolle : z[s.art]}`;
   const methode = s.art === "name" ? "PATCH" : s.weg ? "DELETE" : "PUT";
-  const r = await fetch(url, {
+  const senden = () => fetch(url, {
     method: methode,
     headers: { Authorization: `Bot ${z.token}`, ...(s.art === "name" ? { "Content-Type": "application/json" } : {}) },
     ...(s.art === "name" ? { body: JSON.stringify({ nick: s.wert }) } : {}),
     signal: AbortSignal.timeout(4000),
   });
+  let r = await senden();
+  // Discord bremst bei vielen Rollen hintereinander: kurz warten und einmal wiederholen
+  if (r.status === 429 && r.headers) {
+    const sekunden = Number(r.headers.get("retry-after"));
+    if (sekunden > 0 && sekunden <= 5) { await new Promise((f) => setTimeout(f, sekunden * 1000 + 100)); r = await senden(); }
+  }
+  // Rolle in Discord gelöscht oder Fahrer nicht mehr da: Es gibt nichts mehr wegzunehmen.
+  if (s.art === "saison" && s.weg && r.status === 404) return true;
   if (!r.ok) console.warn(`Liga: Discord lehnt ${s.art} ab (Code ${r.status}).`);
   return r.ok;
 }
@@ -100,7 +128,7 @@ async function abgleichen(discordId, profil, alle, serien, { sofort = false } = 
     if (!offen.length) return profil;
     geprueft.set(discordId, Date.now());
     let neu = { ...vorher };
-    for (const s of offen) if (await ausfuehren(z, discordId, s).catch((e) => { console.warn("Liga: Discord nicht erreichbar:", e.message); return false; })) neu = { ...neu, ...s.neu };
+    for (const s of offen) if (await ausfuehren(z, discordId, s).catch((e) => { console.warn("Liga: Discord nicht erreichbar:", e.message); return false; })) neu = nachSchritt(neu, s);
     if (JSON.stringify(neu) === JSON.stringify(vorher)) return profil;
     // Discord antwortet in Sekunden. Gespeichert wird deshalb nur der Discord-Stand am aktuellen Profil, damit eine Änderung in der Zwischenzeit erhalten bleibt.
     // Wurde das Profil inzwischen gelöscht, wird es nicht neu angelegt.
@@ -113,17 +141,18 @@ async function abgleichen(discordId, profil, alle, serien, { sofort = false } = 
 
 // Täglich über /api/wach: alle Profile mit Discord-Stand prüfen, damit wiederkehrende Mitglieder Rolle und Namen auch ohne Besuch der Website zurückbekommen.
 // Drei gleichzeitig, damit Discord nicht bremst. Gibt die Zahl der neu gesetzten Fahrer zurück.
-async function alleAbgleichen() {
+// Mit „nur“ (Set von Discord-IDs) nur diese Fahrer, mit „bis“ (Zeitpunkt) hört der Lauf rechtzeitig auf. Den Rest holt der tägliche Lauf nach.
+async function alleAbgleichen({ nur = null, serien = null, bis = Infinity } = {}) {
   if (!zugang()) return 0;
   const { blobList, blobInhalte } = require("./blob");
-  const [profile, alle, kat] = await Promise.all([blobInhalte("liga/fahrer/"), blobList(A.PREFIX), D.katalog(false)]);
+  const [profile, alle, kat] = await Promise.all([blobInhalte("liga/fahrer/"), blobList(A.PREFIX), serien ? { serien } : D.katalog(false)]);
   const eintraege = alle.map(A.leseEintrag).filter(Boolean);
   const liste = profile.map(([pfad, text]) => {
     const m = /^liga\/fahrer\/(\d{5,25})\.json$/.exec(pfad);
     try { return m ? [m[1], JSON.parse(text)] : null; } catch (e) { return null; }
-  }).filter((x) => x && x[1] && x[1].discord && x[1].discord.i);
+  }).filter((x) => x && x[1] && (nur ? nur.has(x[0]) : x[1].discord && x[1].discord.i));
   let neu = 0;
-  for (let i = 0; i < liste.length; i += 3) {
+  for (let i = 0; i < liste.length && Date.now() < bis; i += 3) {
     await Promise.all(liste.slice(i, i + 3).map(async ([id, profil]) => {
       const danach = await abgleichen(id, profil, eintraege, kat.serien, { sofort: true });
       if (danach !== profil) neu++;
@@ -149,8 +178,66 @@ async function nachricht(discordId, text) {
   }
 }
 
-/* ---------- Wer hat Zugriff auf die Rennleitung? ---------- */
 const rollenListe = (wert) => String(wert || "").split(",").map((x) => x.trim()).filter(Boolean);
+
+/* ---------- Eigene Discord-Rolle je Season ---------- */
+// Nur Rollen, die nichts freischalten: keine Rechte über @everyone hinaus, in keinem Kanal etwas erlaubt, nicht separat angezeigt
+// (das sind Team-Rollen), nicht von einem Bot verwaltet und unter der Rolle unseres Bots. So bekommt niemand über eine Anmeldung Zugriff.
+function harmloseRollen(rollen, kanaele, { server, botPosition = Infinity, gesperrt = [] }) {
+  const recht = (wert) => BigInt(wert || 0);
+  const jeder = recht((rollen.find((r) => String(r.id) === String(server)) || {}).permissions);
+  const mitKanal = new Set(kanaele.flatMap((k) => k.permission_overwrites || []).filter((o) => recht(o.allow) !== 0n).map((o) => String(o.id)));
+  return rollen.filter((r) => String(r.id) !== String(server) && !r.managed && !r.hoist && r.position < botPosition
+    && (recht(r.permissions) & ~jeder) === 0n && !mitKanal.has(String(r.id)) && !gesperrt.includes(String(r.id)))
+    .map((r) => ({ id: String(r.id), name: r.name })).sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+// Auswahl fürs Cockpit: { rollen: wählbare, alle: alle Rollen mit Namen } oder { fehler: true }
+async function saisonRollen() {
+  const z = zugang();
+  if (!z) return { fehler: true };
+  const holen = async (pfad) => {
+    const r = await fetch(`${API}${pfad}`, { headers: { Authorization: `Bot ${z.token}` }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Error(`Code ${r.status}`);
+    return r.json();
+  };
+  try {
+    const [rollen, kanaele, ich] = await Promise.all([holen(`/guilds/${z.server}/roles`), holen(`/guilds/${z.server}/channels`), holen("/users/@me")]);
+    const bot = await holen(`/guilds/${z.server}/members/${ich.id}`);
+    const botPosition = Math.max(0, ...rollen.filter((r) => (bot.roles || []).includes(r.id)).map((r) => r.position));
+    const gesperrt = [z.interessent, z.fahrer, ...rollenListe(process.env.LIGA_ADMIN_ROLE_IDS), ...rollenListe(process.env.LIGA_STEWARD_ROLE_IDS)];
+    return { rollen: harmloseRollen(rollen, kanaele, { server: z.server, botPosition, gesperrt }), alle: rollen.map((r) => ({ id: String(r.id), name: r.name })) };
+  } catch (e) {
+    console.warn("Liga: Discord-Rollen nicht lesbar:", e.message);
+    return { fehler: true };
+  }
+}
+
+const NICHT_ERREICHBAR = "Discord antwortet gerade nicht. Bitte versuche es gleich noch einmal oder speichere ohne Discord-Rolle.";
+async function rollePruefen(id) {
+  const stand = await saisonRollen();
+  if (stand.fehler) throw new D.Hinweis(NICHT_ERREICHBAR);
+  if (!stand.rollen.some((r) => r.id === id)) throw new D.Hinweis("Diese Discord-Rolle kann keine Season-Rolle sein, weil sie Rechte hat oder nicht mehr existiert.");
+  return id;
+}
+
+// Neue Rolle ohne Rechte, ohne Farbe und nicht von allen erwähnbar. Gibt die ID zurück.
+async function rolleAnlegen(eingabe) {
+  const name = String(eingabe || "").replace(/\s+/g, " ").replace(/^[@\s]+/, "").trim().slice(0, 40);
+  if (name.length < 2) throw new D.Hinweis("Bitte gib der neuen Discord-Rolle einen Namen, zum Beispiel „GT S1“.");
+  const stand = await saisonRollen();
+  if (stand.fehler) throw new D.Hinweis(NICHT_ERREICHBAR);
+  if (stand.alle.some((r) => r.name.toLowerCase() === name.toLowerCase())) throw new D.Hinweis(`Eine Discord-Rolle „${name}“ gibt es schon. Wähle sie aus der Liste oder nimm einen anderen Namen.`);
+  const z = zugang();
+  const r = await fetch(`${API}/guilds/${z.server}/roles`, {
+    method: "POST", headers: { Authorization: `Bot ${z.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ name, permissions: "0", color: 0, hoist: false, mentionable: false }), signal: AbortSignal.timeout(6000),
+  }).catch(() => null);
+  if (!r || !r.ok) { console.warn(`Liga: Discord legt die Rolle nicht an (Code ${r ? r.status : "-"}).`); throw new D.Hinweis("Discord hat die neue Rolle nicht angelegt. Bitte prüfe, ob der Liga-Bot Rollen verwalten darf."); }
+  return String((await r.json()).id);
+}
+
+/* ---------- Wer hat Zugriff auf die Rennleitung? ---------- */
 
 // Ordnet Mitglieder den Rollen der Rennleitung und der Stewards zu. Wer beide hat, gilt als Rennleitung (wie beim Login).
 function zugangZuordnen(mitglieder, leitung, stewards, rollenNamen) {
@@ -199,4 +286,4 @@ async function zugangLesen() {
   }
 }
 
-module.exports = { zugangLesen, zugangZuordnen, aktiv, abgleichen, alleAbgleichen, nachricht, soll, schritte, servername, nachPruefung };
+module.exports = { harmloseRollen, saisonRollen, rollePruefen, rolleAnlegen, nachSchritt, zugangLesen, zugangZuordnen, aktiv, abgleichen, alleAbgleichen, nachricht, soll, schritte, servername, nachPruefung };

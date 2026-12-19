@@ -87,6 +87,8 @@ function pruefeSerie(e) {
     // Testlauf (Pre-Test): echter Ligabetrieb, zählt aber nicht für die Abzeichen und nicht als erste Season der Liga
     testlauf: e.testlauf === true || e.testlauf === "true",
     voraussetzungen: e.typ !== "event" && (e.aufAnfrage === true || e.aufAnfrage === "true") ? text(e.voraussetzungen, 400) : "",
+    // Eigene Discord-Rolle der Season (ID), die jeder gemeldete Fahrer automatisch bekommt. Events haben keine Season-Anmeldung.
+    discordRolle: e.typ !== "event" && /^\d{5,25}$/.test(String(e.discordRolle || "")) ? String(e.discordRolle) : "",
     farbe: FARBEN.includes(e.farbe) ? e.farbe : "rot",
     beschreibung: text(e.beschreibung, 400),
     uebertragung: pruefeUebertragung(e.uebertragung),

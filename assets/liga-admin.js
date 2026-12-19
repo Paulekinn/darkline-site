@@ -362,6 +362,25 @@
 
   /* ---------- Hilfen für Serien, Rennen und Strecken ---------- */
   const FARBEN = [["rot", "Rot"], ["blau", "Blau"], ["lila", "Lila"], ["gruen", "Grün"], ["gelb", "Gelb"], ["tuerkis", "Türkis"]];
+  // Discord-Rolle der Season: Die Auswahl kommt erst beim Öffnen des Formulars von Discord und wird dann nachgetragen.
+  let discordRollen = null;
+  function rollenOptionen(wert) {
+    const stand = discordRollen || {};
+    const liste = stand.rollen || [];
+    const alt = wert && wert !== "neu" && !liste.some((r) => r.id === wert) ? (stand.alle || []).find((r) => r.id === wert) : null;
+    const optionen = [["", "Keine eigene Rolle"], ["neu", "+ Neue Rolle anlegen"], ...(wert && wert !== "neu" && !liste.some((r) => r.id === wert) ? [[wert, alt ? `@${alt.name}` : stand.alle ? "Rolle in Discord gelöscht" : "Eingestellte Rolle"]] : []), ...liste.map((r) => [r.id, `@${r.name}`])];
+    return optionen.map(([v, t]) => `<option value="${esc(v)}"${v === (wert || "") ? " selected" : ""}>${esc(t)}</option>`).join("");
+  }
+  const rollenHinweis = () => (discordRollen && discordRollen.fehler ? "Discord antwortet gerade nicht, deshalb fehlt die Liste der Rollen." : "");
+  async function rollenLaden() {
+    const stand = await fetch(`${API}&nur=discordrollen`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : { fehler: true })).catch(() => ({ fehler: true }));
+    discordRollen = stand;
+    const s = app.querySelector("#s-discord-rolle");
+    if (!s) return;
+    s.innerHTML = rollenOptionen(s.value);
+    app.querySelector("#s-rollen-fehler").textContent = rollenHinweis();
+    serienCheck();
+  }
   const PUNKTE_VORLAGEN = [["DSRS-Reglement, 16 Plätze", NEUE_SERIE.punkte], ["F1, Top 10", [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]], ["Linear, 20 bis 1", Array.from({ length: 20 }, (_, i) => 20 - i)]];
   const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   const heute = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
@@ -801,7 +820,7 @@
     const zahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
     const kurz = {
       grund: [wert("name") || "Noch ohne Namen", event ? `Event${wert("eventReihe") ? ` · ${wert("eventReihe")}` : ""}` : wert("saison"), text(el.kategorie)],
-      anmeldung: [text(el.status), wert("status") === "geplant" ? "" : an("anmeldungOffen") ? "Anmeldung offen" : "Anmeldung zu", an("entwurf") && "Entwurf", an("testlauf") && "Testlauf", !event && an("aufAnfrage") && "Privat", `Schluss ${wert("anmeldeschlussMinuten") || 0} Min. vor Start`],
+      anmeldung: [text(el.status), wert("status") === "geplant" ? "" : an("anmeldungOffen") ? "Anmeldung offen" : "Anmeldung zu", an("entwurf") && "Entwurf", an("testlauf") && "Testlauf", !event && wert("discordRolle") && (wert("discordRolle") === "neu" ? `Neue Rolle ${wert("discordRolleNeu") || "ohne Namen"}` : `Rolle ${text(el.discordRolle)}`), !event && an("aufAnfrage") && "Privat", `Schluss ${wert("anmeldeschlussMinuten") || 0} Min. vor Start`],
       rennen: [!event && `${wert("gewerteteRennen")} von ${wert("rennenGesamt")} gewertet`, `Report-Frist ${wert("reportStunden")} h`, Number(wert("strafpunkteGrenze")) ? `Strafpunkte-Grenze ${wert("strafpunkteGrenze")}` : "Strafpunkte-Grenze aus", wert("uebertragung") && "mit Stream"],
       fahrzeuge: [fk.length > 1 ? `Multiclass: ${fk.join(", ")}` : fk.length ? fk[0] : "Keine Multiclass", mk ? zahl(mk, "Klasse automatisch", "Klassen automatisch") : "", modelle ? zahl(modelle, "Fahrzeug von Hand", "Fahrzeuge von Hand") : !mk && "freie Fahrzeugwahl", Number(wert("freieWechsel")) ? zahl(Number(wert("freieWechsel")), "freier Wechsel", "freie Wechsel") : ""],
       klassen: an("ohneKlassen") ? ["Ohne iRating-Klassen, eine Wertung"] : [klassen.length ? `${zahl(klassen.length, "Klasse", "Klassen")}: ${klassen.join(", ")}` : "Keine Klassen", text(el.einstufungArt)],
@@ -844,7 +863,11 @@
       <label class="a-check"><input type="checkbox" name="testlauf"${w.testlauf ? " checked" : ""}> Testlauf (z. B. Pre-Test): zählt nicht für Abzeichen. Als erste Season der Liga gilt dann die nächste echte Season.</label>
       <div data-nur-liga${nurLiga}><label class="a-check"><input type="checkbox" name="aufAnfrage" id="s-auf-anfrage"${w.aufAnfrage ? " checked" : ""}> Private Season: Anmeldung nur auf Anfrage, ihr gebt jeden Fahrer frei</label>
       <div class="a-felder" id="s-voraussetzungen"${w.aufAnfrage ? "" : " hidden"}>${feld("Voraussetzungen (öffentlich sichtbar, leer lassen ohne)", `<textarea name="voraussetzungen" maxlength="400" style="min-height:60px" placeholder="z. B. iRating ab 1.500, Teilnahme am Pre-Test">${esc(w.voraussetzungen || "")}</textarea>`, true)}</div>
-      <p class="a-hinweis">Anfragen erscheinen im Cockpit und im Rennleitungs-Kanal. Gäste für einzelne Rennen gibt es in einer privaten Season nicht.</p></div>`)}
+      <p class="a-hinweis">Anfragen erscheinen im Cockpit und im Rennleitungs-Kanal. Gäste für einzelne Rennen gibt es in einer privaten Season nicht.</p></div>
+      <div data-nur-liga${nurLiga}><div class="a-felder unten">
+        <div class="a-feld"><label for="s-discord-rolle">Discord-Rolle der Season</label><select name="discordRolle" id="s-discord-rolle">${rollenOptionen(w.discordRolle || "")}</select></div>
+        <div class="a-feld" id="s-rolle-neu"${w.discordRolle === "neu" ? "" : " hidden"}><label for="s-rolle-name">Name der neuen Rolle</label>${eingabe("discordRolleNeu", w.discordRolleNeu || "", 'id="s-rolle-name" maxlength="40" placeholder="z. B. GT S1" autocomplete="off"')}</div>
+      </div><p class="a-hinweis">Wer sich für die Season anmeldet, bekommt die Rolle in Discord automatisch, beim Abmelden ist sie wieder weg. Nach dem Saisonende bleibt sie. Zur Auswahl stehen nur Rollen ohne Rechte. <span id="s-rollen-fehler">${esc(rollenHinweis())}</span></p></div>`)}
       ${serieTeil(3, "rennen", "Rennen und Fristen", `<div class="a-felder unten">
         <div class="a-feld" data-nur-liga${nurLiga}><label>Rennen gesamt</label>${eingabe("rennenGesamt", w.rennenGesamt, 'type="number" min="1"')}</div>
         <div class="a-feld" data-nur-liga${nurLiga}><label>Gewertete Rennen</label>${eingabe("gewerteteRennen", w.gewerteteRennen, 'type="number" min="1"')}</div>
@@ -2443,6 +2466,7 @@
     zeichne();
     const f = app.querySelector(".a-form");
     if (f) f.scrollIntoView({ block: "start" });
+    if (f && f.id === "f-serie") rollenLaden();
   }
 
   const werte = (f) => Object.fromEntries(new FormData(f).entries());
@@ -2742,10 +2766,10 @@
       return zeigeFormular();
     }
     if (b.dataset.serieKopie) {
-      // Neue Saison: Regeln und Klassen bleiben, Status und Bild beginnen neu.
+      // Neue Saison: Regeln und Klassen bleiben, Status, Bild und Discord-Rolle beginnen neu.
       const { id, bildVersion: bild, ...s } = serieVon(b.dataset.serieKopie);
       const saison = /\d+/.test(s.saison || "") ? s.saison.replace(/\d+/, (n) => Number(n) + 1) : "";
-      form = { art: "serie", id: null, werte: { ...s, name: saison ? `${s.name} ${saison}` : `${s.name} Neu`, saison, status: "geplant", anmeldungOffen: true } };
+      form = { art: "serie", id: null, werte: { ...s, discordRolle: "", name: saison ? `${s.name} ${saison}` : `${s.name} Neu`, saison, status: "geplant", anmeldungOffen: true } };
       serienReiter = s.typ === "event" ? "event" : "liga";
       planer = null;
       return zeigeFormular();
@@ -3148,6 +3172,7 @@
       return;
     }
     if (t.id === "s-ohne-klassen") { document.getElementById("a-klassen-bereich").hidden = t.checked; return; }
+    if (t.id === "s-discord-rolle") { const neu = document.getElementById("s-rolle-neu"); neu.hidden = t.value !== "neu"; if (!neu.hidden) neu.querySelector("input").focus(); serienCheck(); return; }
     if (t.id === "s-auf-anfrage") { document.getElementById("s-voraussetzungen").hidden = !t.checked; return; }
     if (t.name === "einstufungArt" && t.closest("#f-serie")) {
       t.closest("#f-serie").querySelectorAll("[data-nur-sichtung]").forEach((el) => { el.hidden = t.value !== "sichtung"; });

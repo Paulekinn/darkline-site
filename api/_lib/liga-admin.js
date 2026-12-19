@@ -375,6 +375,17 @@ function keinePunkteBeiEvents(kat, serieId, art) {
   if (art === "strafpunkte" && Community.idAusRennen(serieId)) throw new Hinweis("Bei Community-Rennen gibt es keine Strafpunkte. Bitte wähle eine Verwarnung, Zeitstrafe oder Disqualifikation.");
 }
 
+// Rolle einer bestehenden Season geändert: gleich an alle schon gemeldeten Fahrer verteilen. Was nicht klappt, holt der tägliche Lauf nach.
+async function rolleVerteilen(serie, kat) {
+  const nur = new Set((await eintraege()).filter((e) => e.typ === "serie" && e.serieId === serie.id).map((e) => e.discordId));
+  if (!nur.size) return "";
+  await Dc.alleAbgleichen({ nur, serien: kat.serien.map((s) => (s.id === serie.id ? serie : s)), bis: Date.now() + 20e3 });
+  if (!serie.discordRolle || serie.entwurf) return "";
+  const staende = await Promise.all([...nur].map(async (id) => { try { return JSON.parse(await blobGet(A.profilPfad(id))).discord || {}; } catch (e) { return {}; } }));
+  const offen = staende.filter((d) => !(d.r || []).includes(serie.discordRolle)).length;
+  return offen ? `${offen} von ${nur.size} Fahrern ${offen === 1 ? "hat" : "haben"} die Discord-Rolle noch nicht. Das wird beim nächsten Besuch im Fahrerbereich oder spätestens morgen nachgeholt.` : "";
+}
+
 const aktionen = {
   async "serie-speichern"(b, kat) {
     // Die Einrichtung der Sichtung steht im eigenen Menüpunkt. Das Season-Formular schickt sie nicht mit, sie bleibt erhalten.
@@ -399,10 +410,15 @@ const aktionen = {
       if (!D.istId(id)) throw new Hinweis("Dieser Name ergibt keine gültige Kennung.");
       if (kat.serien.some((s) => s.id === id)) throw new Hinweis("Eine Serie mit diesem Namen gibt es schon.");
     }
+    // Discord-Rolle der Season: neu anlegen oder prüfen, dass sie nichts freischaltet. Eine unveränderte Rolle bleibt, auch wenn Discord gerade nicht antwortet.
+    const wahl = b.serie || {};
+    if (daten.typ !== "event" && wahl.discordRolle === "neu") daten.discordRolle = await Dc.rolleAnlegen(wahl.discordRolleNeu);
+    else if (daten.discordRolle && daten.discordRolle !== (gespeichert.discordRolle || "")) await Dc.rollePruefen(daten.discordRolle);
     await D.serieSpeichern(id, daten);
     // Geänderte Punkte oder Klassen wirken sofort auf die Tabelle.
     if (b.id) await D.tabelleNeu(id, { ...daten, id }, await D.ergebnisseLesen(id), kat.rennen);
-    const hinweis = F.grenzHinweis(daten);
+    const rollenHinweis = b.id && daten.discordRolle !== (gespeichert.discordRolle || "") ? await rolleVerteilen({ ...daten, id }, kat).catch((e) => { console.warn("Season-Rolle:", e.message); return ""; }) : "";
+    const hinweis = [F.grenzHinweis(daten), rollenHinweis].filter(Boolean).join(" ");
     return { id, ...(hinweis ? { hinweis } : {}) };
   },
   async "serie-loeschen"(b, kat) {
@@ -1252,12 +1268,14 @@ module.exports = async (req, res) => {
     if (!s) return res.status(200).json({ angemeldet: false });
     if ((req.query || {}).nur === "status") return res.status(200).json({ angemeldet: true });
     if ((req.query || {}).nur === "stand") return res.status(200).json({ angemeldet: true, stand: await R.stand() });
-    if (istSteward(s) && ["protokoll", "fahrerprotokoll", "teams", "zugang"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
+    if (istSteward(s) && ["protokoll", "fahrerprotokoll", "teams", "zugang", "discordrollen"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
     // Wer Zugriff auf die Rennleitung hat, nur für die volle Rennleitung und nur beim Öffnen des Protokolls
     if ((req.query || {}).nur === "zugang") {
       const [zugang, aktivitaet] = await Promise.all([Dc.zugangLesen(), Aktivitaet.lesen().catch(() => ({}))]);
       return res.status(200).json({ angemeldet: true, zugang, aktivitaet });
     }
+    // Auswahl der Discord-Rolle im Season-Formular, erst beim Öffnen geholt
+    if ((req.query || {}).nur === "discordrollen") return res.status(200).json({ angemeldet: true, ...(await Dc.saisonRollen()) });
     // Das Protokoll wird nur beim Öffnen des Bereichs geholt.
     if ((req.query || {}).nur === "protokoll") return res.status(200).json({ angemeldet: true, protokoll: await protokollLesen().catch(() => []) });
     // Was Fahrer im Fahrerbereich geändert haben. Ein Lesefehler soll nicht wie ein leeres Protokoll aussehen.
