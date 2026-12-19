@@ -467,13 +467,14 @@
       : `<div class="liga-sp-kachel"><span class="lbl">Partner</span>${partnerLogo(p)}</div>`);
     const haupt = liste.filter((p) => p.rolle === "titel");
     const andere = liste.filter((p) => p.rolle !== "titel");
-    // Es bleibt bei einer Reihe (vier Plätze, der Hauptsponsor belegt zwei): passen die anderen nicht mehr daneben, laufen sie als Band durch.
-    const frei = Math.max(0, 4 - haupt.length * 2);
+    // Es bleibt bei einer Reihe: neben dem Hauptsponsor sind drei Plätze, einer davon für „Partner werden“.
+    // Passen die anderen nicht mehr daneben, laufen sie als Band durch und „Partner werden“ wird zur Zeile darunter.
+    const frei = Math.max(0, haupt.length === 1 ? 2 : 3 - haupt.length * 2);
     const band = andere.length >= 3 && andere.length > frei;
     const gruppe = andere.map(kachel).join("");
     // Die Gruppe steht dreimal im Band, damit es ohne Lücke von vorn beginnt. Die Kopien überspringen Tastatur und Vorleser, anklicken kann man sie.
     const andereHtml = band ? `<div class="liga-sp-band" data-partner-band><div class="liga-sp-gruppe">${gruppe}</div>${`<div class="liga-sp-gruppe" aria-hidden="true">${gruppe.replace(/<a /g, '<a tabindex="-1" ')}</div>`.repeat(2)}</div>` : gruppe;
-    return abschnitt("Partner", `${liste.length} ${liste.length === 1 ? "Partner" : "Partner"}`, "Diese Partner unterstützen die Darkline Simracing Series.", `<div class="liga-sp-raster${band ? ` mit-band${haupt.length === 1 ? " neben" : ""}` : ""}">${haupt.map(kachel).join("")}${andereHtml}<a class="liga-sp-kachel werden${band || andere.length >= frei ? " zeile" : ""}" href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener"><b>Partner werden</b><span>Eure Marke vor unseren Fahrern und Zuschauern. Fragt im Discord an.</span></a></div>`, "partner");
+    return abschnitt("Partner", `${liste.length} ${liste.length === 1 ? "Partner" : "Partner"}`, "Diese Partner unterstützen die Darkline Simracing Series.", `<div class="liga-sp-raster${band ? " mit-band" : ""}${haupt.length === 1 ? " neben" : ""}">${haupt.map(kachel).join("")}${andereHtml}<a class="liga-sp-kachel werden${band ? " zeile" : ""}" href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener"><b>Partner werden</b><span>Eure Marke vor unseren Fahrern und Zuschauern. Fragt im Discord an.</span></a></div>`, "partner");
   }
   // Laufband der Partner: läuft langsam von selbst, hält bei Maus, Tastatur und Berührung an und lässt sich wischen.
   function partnerBand() {
