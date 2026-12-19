@@ -879,7 +879,7 @@
     const geschlossen = '<span class="liga-zu">Anmeldung geschlossen</span>';
     if (!fahrerStand || !fahrerStand.angemeldet) return offen ? `<a class="liga-melden" href="/api/discord-login?ziel=liga">${s.aufAnfrage ? "Beitritt anfragen" : "Jetzt anmelden"}</a>` : geschlossen;
     const eigen = (fahrerStand.serien || []).find((x) => x.id === s.id);
-    if (eigen && eigen.ich) return `<span class="liga-dabei${eigen.warteliste ? " warten" : ""}"><i aria-hidden="true">${eigen.warteliste ? "⏳" : "✓"}</i>${eigen.warteliste ? `Warteliste ${esc(eigen.fahrzeugklasse)} · Platz ${eigen.warteliste}` : "Du bist dabei"}</span><button type="button" class="liga-abmelden" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}">Abmelden</button>`;
+    if (eigen && eigen.ich) return `<span class="liga-dabei${eigen.warteliste ? " warten" : ""}"><i aria-hidden="true">${eigen.warteliste ? "⏳" : "✓"}</i>${eigen.warteliste ? `Warteliste ${esc(eigen.fahrzeugklasse)} · Platz ${eigen.warteliste}` : "Du bist dabei"}</span><button type="button" class="liga-abmelden" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}" data-name="${esc(s.name)}" data-typ="${esc(s.typ)}">${window.LigaKarte.verlassenText(s.typ)}</button>`;
     if (eigen && eigen.anfrage) return `<span class="liga-folgt">Anfrage gestellt, die Rennleitung entscheidet</span><button type="button" class="liga-abmelden" data-serie-aktion="serie-anfrage-zurueck" data-serie="${esc(s.id)}">Anfrage zurückziehen</button>`;
     if (!offen) return geschlossen;
     if (!fahrerStand.fahrer.profil) return `<a class="liga-melden" href="/fahrerbereich">${s.aufAnfrage ? "Beitritt anfragen" : "Jetzt anmelden"}</a>`;
@@ -1280,7 +1280,7 @@
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-serie-aktion]");
     if (!b) return;
-    if (b.dataset.serieAktion === "serie-abmelden" && !window.confirm("Wirklich aus dieser Serie abmelden? Du wirst dann auch aus allen kommenden Rennen der Serie genommen.")) return;
+    if (b.dataset.serieAktion === "serie-abmelden" && !window.confirm(window.LigaKarte.verlassenFrage(b.dataset.name, b.dataset.typ))) return;
     if (b.dataset.serieAktion === "serie-anfrage-zurueck" && !window.confirm("Beitrittsanfrage zurückziehen?")) return;
     const auswahl = $("fz-" + b.dataset.serie);
     const anfrage = b.dataset.serieAktion === "serie-anfragen";

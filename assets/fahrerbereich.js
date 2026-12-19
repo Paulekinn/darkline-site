@@ -154,7 +154,7 @@
   function aktionHtml(r) {
     if (!r.offen) return r.status === "abgesagt" ? "" : r.ich ? dabeiStatus(r) : GESCHLOSSEN;
     const season = profilFertig() ? offeneSeason(r) : null;
-    if (r.ich) return `${dabeiStatus(r)}${season ? `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season.belegung)}${seasonKnopf(season)}` : ""}<button type="button" class="fb-abmelden fb-a-weg" data-aktion="abmelden" data-rennen="${esc(r.id)}" data-quelle="${esc(r.ich.quelle)}">Abmelden</button>`;
+    if (r.ich) return `${dabeiStatus(r)}${season ? `${klassenAuswahl("h-" + r.id, r.fahrzeugklassen, season.belegung)}${seasonKnopf(season)}` : ""}<button type="button" class="fb-abmelden fb-a-weg" data-aktion="abmelden" data-rennen="${esc(r.id)}" data-quelle="${esc(r.ich.quelle)}">Vom Rennen abmelden</button>`;
     if (r.anmeldungZu) return r.anmeldungFolgt ? FOLGT : GESCHLOSSEN;
     if (r.nurFreigegeben) return NUR_FREIGABE;
     if (!profilFertig()) return '<button type="button" class="fb-knopf fb-melden" data-profil="1">Erst Profil ausfüllen</button>';
@@ -272,7 +272,7 @@
     const wann = `${zeitFormat({ weekday: "short" }).format(start).replace(".", "")} · ${uhr(r.start)}`;
     const strecke = r.strecke && !String(r.titel).includes(r.strecke) ? r.strecke : "";
     const belegt = r.plaetze ? `${r.starter.length}/${r.plaetze}` : String(r.starter.length);
-    const abmelden = r.offen && r.ich ? `<button type="button" class="fb-abmelden fb-a-weg" data-aktion="abmelden" data-rennen="${esc(r.id)}" data-quelle="${esc(r.ich.quelle)}">Abmelden</button>` : "";
+    const abmelden = r.offen && r.ich ? `<button type="button" class="fb-abmelden fb-a-weg" data-aktion="abmelden" data-rennen="${esc(r.id)}" data-quelle="${esc(r.ich.quelle)}">Vom Rennen abmelden</button>` : "";
     // Gast für ein einzelnes Rennen: wählt das Rennen oben aus, dort stehen Klasse und Anfrage
     const gastMoeglich = r.offen && !r.ich && !r.anmeldungZu && !r.nurFreigegeben && profilFertig();
     const gast = gastMoeglich && r.gastAnfrage ? '<span class="fb-gast-chip">Gastanfrage offen</span>'
@@ -325,7 +325,7 @@
     if (!offene.length) return "";
     const zeilen = offene.map((s) => {
       let aktion = "";
-      if (s.ich) aktion = `<span class="fb-dabei${s.warteliste ? " warten" : ""}"><i aria-hidden="true">${s.warteliste ? "⏳" : "✓"}</i>${s.warteliste ? `Warteliste · Platz ${s.warteliste}` : "Dabei"}</span><button type="button" class="fb-abmelden fb-a-weg" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}">Abmelden</button>`;
+      if (s.ich) aktion = `<span class="fb-dabei${s.warteliste ? " warten" : ""}"><i aria-hidden="true">${s.warteliste ? "⏳" : "✓"}</i>${s.warteliste ? `Warteliste · Platz ${s.warteliste}` : "Dabei"}</span><button type="button" class="fb-abmelden fb-a-neutral" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}" data-name="${esc(s.name)}" data-typ="${esc(s.typ)}">${window.LigaKarte.verlassenText(s.typ)}</button>`;
       else if (s.anfrage) aktion = anfrageAktion(s);
       else if (s.aufAnfrage && s.anmeldungOffen && profilFertig()) aktion = anfrageAktion(s);
       else if (s.anmeldungOffen && profilFertig()) aktion = `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen, s.belegung)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Jetzt anmelden</button>${s.typ !== "event" && stand.rennen.some((r) => r.serie === s.id && r.gastNoetig && r.offen && !r.ohneGaeste) ? `<button type="button" class="fb-abmelden fb-gast-link" data-gast-serie="${esc(s.id)}">oder einzelne Rennen als Gast</button>` : ""}`;
@@ -1372,7 +1372,7 @@
       return;
     }
     if (b.dataset.aktion === "abmelden") {
-      const text = b.dataset.quelle === "serie" ? "Nur von diesem Rennen abmelden? Du bleibst in der Serie gemeldet, dein Platz geht an den Nächsten auf der Warteliste." : "Wirklich von diesem Rennen abmelden? Dein Platz geht an den Nächsten auf der Warteliste.";
+      const text = b.dataset.quelle === "serie" ? "Nur von diesem Rennen abmelden? In der Season bleibst du dabei, dein Platz geht an den Nächsten auf der Warteliste." : "Wirklich von diesem Rennen abmelden? Dein Platz geht an den Nächsten auf der Warteliste.";
       if (window.confirm(text)) sende({ aktion: "abmelden", rennen: b.dataset.rennen });
       return;
     }
@@ -1403,7 +1403,7 @@
       if (!window.confirm(frage)) return;
       return sende({ aktion: "fahrzeug-wechseln", serie: b.dataset.fahrzeugWechsel, modell: modell.value });
     }
-    if (b.dataset.serieAktion === "serie-abmelden" && window.confirm("Wirklich aus dieser Serie abmelden? Du wirst dann auch aus allen kommenden Rennen der Serie genommen.")) {
+    if (b.dataset.serieAktion === "serie-abmelden" && window.confirm(window.LigaKarte.verlassenFrage(b.dataset.name, b.dataset.typ))) {
       sende({ aktion: "serie-abmelden", serie: b.dataset.serie });
     }
   });

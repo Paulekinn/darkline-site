@@ -56,6 +56,12 @@
       ${c.abzeichen.length ? `<div class="liga-fk-abzeichen">${c.abzeichen.map((a) => `<span class="a-${esc(a.art)}"${ABZEICHEN_INFO[a.art] ? ` title="${esc(ABZEICHEN_INFO[a.art])}"` : ""}>${esc(a.text)}</span>`).join("")}</div>` : ""}`;
   }
 
+  // Season oder Event ganz verlassen: Knopf und Rückfrage, klar getrennt vom Abmelden bei einem einzelnen Rennen
+  const verlassenText = (typ) => (typ === "event" ? "Event verlassen" : "Season verlassen");
+  const verlassenFrage = (name, typ) => (typ === "event"
+    ? `${name} verlassen?\n\nDeine Anmeldung wird gelöscht und dein Platz wird frei.`
+    : `${name} ganz verlassen?\n\nDu wirst aus ALLEN kommenden Rennen dieser Season genommen.\n\nKannst du nur an einem Abend nicht? Dann brich hier ab und klick im Fahrerbereich unter „Rennen“ auf „Vom Rennen abmelden“.`);
+
   // Farben der Fahrzeugklassen an einer Stelle, unbekannte Klassen bekommen immer dieselbe Farbe aus der Reihe.
   const FAHRZEUG_FARBEN = { GTP: "#ff4a54", LMP2: "#62bdff", LMP3: "#2fd6c3", GT3: "#ffb020", GTD: "#ffb020", GT4: "#3fd277", TCR: "#c58bff" };
   const FAHRZEUG_REIHE = ["#62bdff", "#c58bff", "#2fd6c3", "#ffb020", "#3fd277", "#ff8a4c"];
@@ -96,5 +102,5 @@
   const fahrerReiter = (aktiv) => `<nav class="fa-reiter" aria-label="Fahrer und Hall of Fame">${[["fahrer", "/fahrer", HELM, "Alle Fahrer", "Startnummern und Profile"], ["hall", "/hall-of-fame", POKAL, "Hall of Fame", "Champions und Rekorde"]]
     .map(([id, href, bild, titel, text]) => `<a class="${id}" href="${href}"${id === aktiv ? ' aria-current="page"' : ""}>${bild}<span><b>${titel}</b><small>${text}</small></span></a>`).join("")}</nav>`;
 
-  window.LigaKarte = { fahrerReiter, stream, streamPill, HILFE, ABZEICHEN_INFO, WERTE, rang, klassenFarbe, KATEGORIEN, kategorieBadge, KLASSEN_FARBEN, klassenFarbwert, fahrzeugFarbe, bildVon, banner, bannerArt, avatarVon, flagge, werte, inhalt };
+  window.LigaKarte = { verlassenText, verlassenFrage, fahrerReiter, stream, streamPill, HILFE, ABZEICHEN_INFO, WERTE, rang, klassenFarbe, KATEGORIEN, kategorieBadge, KLASSEN_FARBEN, klassenFarbwert, fahrzeugFarbe, bildVon, banner, bannerArt, avatarVon, flagge, werte, inhalt };
 })();

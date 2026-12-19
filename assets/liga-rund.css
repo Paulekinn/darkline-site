@@ -242,3 +242,7 @@
   .liga-alle-rennen{display:block;width:100%;margin-top:10px;padding:13px 16px;background:none;border:1.5px solid #3a4144;border-radius:var(--r-knopf);color:var(--ink);font:800 .86rem/1.1 var(--f-wide);cursor:pointer}
   .liga-alle-rennen:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 }
+
+/* Ganze Season verlassen: ruhig in Grau, Rot bleibt dem Abmelden von einem Rennen */
+.liga-abmelden[data-serie-aktion="serie-abmelden"]{background:color-mix(in srgb,#aeb6b3 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#aeb6b3 40%,transparent);color:#c4cbc8}
+.liga-abmelden[data-serie-aktion="serie-abmelden"]:hover{background:color-mix(in srgb,#aeb6b3 22%,transparent);color:var(--ink)}
