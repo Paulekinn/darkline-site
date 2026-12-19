@@ -82,7 +82,7 @@ Der **Dateiname** eines Rennens oder Beitrags wird zur eigenen Adresse (`/rennen
 
 ## Teambereich (/team)
 
-Interner Bereich mit Rangliste, Wochenbericht, Telemetrie und Rennanalyse aus Garage 61. Anmeldung mit Discord: Zugang hat, wer auf unserem Discord-Server ist und eine der freigeschalteten Rollen hat (Teammitglied, VIP).
+Interner Bereich mit Rangliste, Wochenbericht und Telemetrie aus Garage 61 (die Rennanalyse ist ausgeblendet). Anmeldung mit Discord: Zugang hat, wer auf unserem Discord-Server ist und eine der freigeschalteten Rollen hat (Teammitglied, VIP).
 
 ```
 api/discord-login.js      startet die Discord-Anmeldung

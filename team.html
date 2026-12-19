@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://darklineperformance.de/team">
 <meta property="og:title" content="Community-Bereich · Darkline Performance">
-<meta property="og:description" content="Rangliste, Wochenbericht, Telemetrie-Vergleiche und Rennanalysen aus Garage 61. Für die Darkline-Community, Anmeldung mit Discord.">
+<meta property="og:description" content="Rangliste, Wochenbericht und Telemetrie-Vergleiche aus Garage 61. Für die Darkline-Community, Anmeldung mit Discord.">
 <meta property="og:image" content="https://darklineperformance.de/img/og/default.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#08090a">
@@ -33,7 +33,7 @@
 .gate h2{font-size:clamp(1.6rem,3.6vw,2.4rem);margin-bottom:14px}
 .gate p{margin:0 0 24px;color:#c4cbc8}
 .gate .err{margin:0 0 24px;padding:12px 14px;background:rgba(211,18,27,.14);border-left:3px solid var(--red);color:var(--ink)}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 /* Kacheln = Navigation zwischen den Bereichen; die aktive ist hervorgehoben */
 .tile{background:var(--paper);padding:22px;border-left:4px solid var(--rule);display:grid;gap:10px;align-content:start;text-decoration:none;color:inherit;transition:background .15s,border-color .15s}
 .tile:hover{background:#181c1e}
@@ -44,8 +44,8 @@
 .tile .soon{font:500 .68rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .tile[aria-current="page"] .soon{color:var(--red)}
 @media (max-width:900px){.tile p{display:none}.tile{padding:14px 16px}}
-@media (max-width:900px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tile h3{font-size:.95rem}}
-@media (max-width:600px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.tile h3{font-size:.95rem}}
+@media (max-width:600px){.tiles{grid-template-columns:minmax(0,1fr)}}
 .block{margin-top:56px}
 .block > h2{font-size:clamp(1.8rem,4vw,2.8rem);margin-bottom:8px}
 .block > .lbl{display:block;margin-bottom:22px}
@@ -345,7 +345,7 @@
   <div class="doc-head">
     <h1 class="wide" style="margin:0;font-size:clamp(2.4rem,6vw,4.4rem)">Community-Bereich</h1>
     <div class="doc-meta lbl">Für die Community</div>
-    <p>Bestzeiten, Wochenbericht, Telemetrie und Rennanalyse aus dem Garage-61-Team der Darkline-Community, direkt aus Garage 61.</p>
+    <p>Bestzeiten, Wochenbericht und Telemetrie aus dem Garage-61-Team der Darkline-Community, direkt aus Garage 61.</p>
   </div>
 
   <p class="lbl" id="loading">Lade …</p>
@@ -362,7 +362,7 @@
       <a class="tile" id="tile-rangliste" href="/team#rangliste" data-tab="rangliste">
         <span class="soon">01</span>
         <h3>Rangliste</h3>
-        <p>Community-Bestzeiten pro Strecke und Auto.</p>
+        <p>Community-Bestzeiten pro Strecke, Fahrzeugklasse und Auto.</p>
       </a>
       <a class="tile" id="tile-wochenbericht" href="/team#wochenbericht" data-tab="wochenbericht">
         <span class="soon">02</span>
@@ -374,7 +374,7 @@
         <h3>Telemetrie</h3>
         <p>Zwei Runden vergleichen: Sektoren, Kurven, Speed, Gas, Bremse und Gang.</p>
       </a>
-      <a class="tile" id="tile-rennanalyse" href="/team#rennanalyse" data-tab="rennanalyse">
+      <a class="tile" id="tile-rennanalyse" href="/team#rennanalyse" data-tab="rennanalyse" hidden>
         <span class="soon">04</span>
         <h3>Rennanalyse</h3>
         <p>Nach dem Rennen: Pace, Stints, Boxenstopps und wo Zeit verloren ging.</p>
@@ -419,7 +419,7 @@
       <div id="tm-view"></div>
     </section>
 
-    <section class="block" id="rennanalyse">
+    <section class="block" id="rennanalyse" hidden>
       <h2 class="wide">Rennanalyse</h2>
       <span class="lbl">Teamrennen aus Garage 61 · mit der Maus über das Diagramm fahren, Tabellenzeilen anklicken</span>
       <div class="ra-controls">

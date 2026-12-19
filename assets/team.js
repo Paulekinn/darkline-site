@@ -52,7 +52,9 @@
   // Die Adresse bestimmt den sichtbaren Bereich: #rangliste (Standard), #wochenbericht, #telemetrie?strecke=…&auto=…&a=…&b=…&zoom=…,
   // #rennanalyse?event=…
 
-  var TABS = ["rangliste", "wochenbericht", "telemetrie", "rennanalyse"];
+  // Die Rennanalyse ist seit 12/2026 ausgeblendet (gebaut für das frühere Racing-Team). Wieder einblenden: hier
+  // "rennanalyse" ergänzen und in team.html „hidden“ an Kachel und Abschnitt entfernen.
+  var TABS = ["rangliste", "wochenbericht", "telemetrie"];
   var weeklyLoaded = false;
 
   function route() {
