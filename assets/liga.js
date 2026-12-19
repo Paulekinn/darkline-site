@@ -463,12 +463,12 @@
     if (!liste.length || !fuss || document.querySelector(".liga-sp-fuss")) return;
     fuss.insertAdjacentHTML("beforebegin", `<div class="liga-sp-fuss"><div class="wrap"><span class="lbl">Partner der Liga</span>${liste.map(partnerLogo).join("")}</div></div>`);
   }
-  // Abschnitt auf der Übersicht: Titelpartner groß, dann alle anderen, dazu „Partner werden“
+  // Abschnitt auf der Übersicht: Titelpartner groß (Logo links, Text rechts), dann alle anderen (Logo oben), dazu „Partner werden“
   function partnerAbschnitt() {
     const liste = startseitenPartner();
     // Noch keine Partner: der Abschnitt bleibt trotzdem, als Einladung (Ziel des Navi-Punkts „Partner“)
     if (!liste.length) return abschnitt("Partner", "Für Unternehmen", "", `<div class="liga-sp-raster"><div class="liga-sp-kachel werden gross"><span class="lbl">Partner werden</span><b>Mehr als ein Logo am Rand.</b><span>Die Darkline Simracing Series wird von Simracern für Simracer organisiert. Wir suchen Partner, die mit uns wachsen wollen: als Titelpartner einer Season, Partner einer Klasse oder eines einzelnen Rennens. Schreibt uns, wir melden uns bei euch.</span><div class="liga-sp-wege"><a href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener">Partnerschaft anfragen im Discord →</a><span class="mail">oder per E-Mail an <a href="mailto:${PARTNER_MAIL}?subject=${encodeURIComponent("Partnerschaft Darkline Simracing Series")}">${PARTNER_MAIL}</a></span></div></div></div>`, "partner");
-    const kachel = (p) => `<div class="liga-sp-kachel${p.rolle === "titel" ? " titel" : ""}"><span class="lbl">${p.rolle === "titel" ? "Titelpartner" : "Partner"}</span>${partnerLogo(p)}${p.rolle === "titel" && p.text ? `<p>${esc(p.text)}</p>` : ""}</div>`;
+    const kachel = (p) => `<div class="liga-sp-kachel${p.rolle === "titel" ? " titel" : ""}">${partnerLogo(p)}<div class="liga-sp-text"><span class="lbl">${p.rolle === "titel" ? "Titelpartner" : "Partner"}</span>${p.logo ? `<b>${esc(p.name)}</b>` : ""}${p.rolle === "titel" && p.text ? `<p>${esc(p.text)}</p>` : ""}${p.rolle === "titel" && p.link ? `<a class="liga-sp-web" href="${esc(p.link)}" target="_blank" rel="noopener sponsored">Website ansehen ↗</a>` : ""}</div></div>`;
     const sortiert = [...liste.filter((p) => p.rolle === "titel"), ...liste.filter((p) => p.rolle !== "titel")];
     return abschnitt("Partner", `${liste.length} ${liste.length === 1 ? "Partner" : "Partner"}`, "Diese Partner unterstützen die Darkline Simracing Series.", `<div class="liga-sp-raster">${sortiert.map(kachel).join("")}<a class="liga-sp-kachel werden" href="${PARTNER_ANFRAGE}" target="_blank" rel="noopener"><b>Partner werden</b><span>Eure Marke vor unseren Fahrern und Zuschauern. Fragt im Discord an.</span></a></div>`, "partner");
   }

@@ -813,23 +813,31 @@ a.liga-stream:hover em{color:#ff5a61}
 .liga-sp-by{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font:500 .66rem/1.2 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:#aeb6b3}
 .liga-sp-by span{white-space:nowrap}
 .liga-sp-logo{display:inline-flex;align-items:center;color:var(--ink);text-decoration:none}
-.liga-sp-logo img{display:block;height:26px;width:auto;max-width:180px;object-fit:contain}
+.liga-sp-logo img{display:block;height:36px;width:auto;max-width:180px;object-fit:contain}
 .liga-sp-logo b{font:900 .95rem/1 var(--f-wide);font-variation-settings:"wdth" 112;text-transform:uppercase;letter-spacing:.02em}
 a.liga-sp-logo:hover{opacity:.8}
 .liga-sp-by.kopf{width:max-content;max-width:100%;margin-top:6px;padding:10px 14px;border:1px solid rgba(255,255,255,.1);border-left:3px solid var(--red,#d3121b);background:rgba(7,9,10,.55)}
-.liga-sp-by.kopf img{height:36px;max-width:220px}
+.liga-sp-by.kopf img{height:52px;max-width:220px}
 .liga-sp-by.serie{margin:-4px 0 4px}
-.liga-sp-by.serie img{height:36px;max-width:220px}
+.liga-sp-by.serie img{height:48px;max-width:220px}
 .liga-poster .liga-sp-by{margin:-2px 0 10px}
 .liga-sp-by.rennen{flex-basis:100%;margin-top:2px}
 .liga-sp-by.klasse{margin:12px 0 2px}
-.liga-sp-raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px}
+.liga-sp-raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px}
 .liga-sp-kachel{display:flex;flex-direction:column;justify-content:center;gap:12px;min-height:120px;padding:20px;background:#0e1113;border:1px solid rgba(255,255,255,.08);border-radius:var(--r-karte,10px);color:inherit;text-decoration:none}
 .liga-sp-kachel .lbl{color:#aeb6b3}
-.liga-sp-kachel .liga-sp-logo img{height:40px;max-width:100%}
-.liga-sp-kachel.titel{grid-column:span 2;background:linear-gradient(135deg,rgba(211,18,27,.22),#0e1113 60%);border-color:rgba(211,18,27,.45)}
-.liga-sp-kachel.titel .liga-sp-logo img{height:56px}
-.liga-sp-kachel.titel p{margin:0;font-size:.92rem;color:#c4cbc8;max-width:46ch}
+.liga-sp-kachel > .liga-sp-logo{justify-content:center}
+.liga-sp-kachel > .liga-sp-logo img{height:92px;max-width:100%}
+.liga-sp-text{display:grid;gap:5px;min-width:0}
+.liga-sp-text b{font:800 .95rem/1.2 var(--f-wide);color:var(--ink)}
+.liga-sp-kachel:not(.titel) .liga-sp-text{text-align:center}
+.liga-sp-text .liga-sp-web{justify-self:start;margin-top:3px;font-size:.82rem;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.liga-sp-kachel.titel{grid-column:span 2;flex-direction:row;align-items:center;justify-content:flex-start;gap:26px;padding:24px 26px;background:linear-gradient(135deg,rgba(211,18,27,.22),#0e1113 60%);border-color:rgba(211,18,27,.45)}
+.liga-sp-kachel.titel > .liga-sp-logo{flex:0 0 42%}
+.liga-sp-kachel.titel > .liga-sp-logo img{height:auto;width:100%;max-height:150px}
+.liga-sp-kachel.titel .liga-sp-text b{font-size:1.15rem}
+.liga-sp-kachel.titel .liga-sp-text p{margin:0;font-size:.85rem;line-height:1.5;color:#c4cbc8;max-width:46ch}
+@media (max-width:600px){.liga-sp-kachel.titel{grid-column:1/-1;flex-direction:column;align-items:stretch;gap:16px;padding:20px}.liga-sp-kachel.titel > .liga-sp-logo{flex:none}.liga-sp-kachel.titel > .liga-sp-logo img{max-height:130px}}
 .liga-sp-kachel.werden{border-style:dashed;color:#c4cbc8}
 .liga-sp-kachel.werden b{font:900 1rem/1.1 var(--f-wide);text-transform:uppercase;color:var(--ink)}
 .liga-sp-kachel.werden span{font-size:.85rem}
@@ -848,7 +856,7 @@ a.liga-sp-logo:hover{opacity:.8}
 .liga-sp-fuss{border-top:1px solid rgba(255,255,255,.06);padding:24px 0}
 .liga-sp-fuss .wrap{display:flex;align-items:center;flex-wrap:wrap;gap:16px 32px}
 .liga-sp-fuss .lbl{color:#aeb6b3}
-.liga-sp-fuss .liga-sp-logo{opacity:.75}
+.liga-sp-fuss .liga-sp-logo{opacity:.85}.liga-sp-fuss .liga-sp-logo img{height:48px}
 .liga-sp-fuss .liga-sp-logo:hover{opacity:1}
 
 /* Handy-Menü der Liga: schmale Kopfzeile mit Menüknopf, alle Punkte im Aufklappmenü.
