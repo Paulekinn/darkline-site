@@ -1368,8 +1368,10 @@
     const kommende = s.status !== "beendet" ? offeneRennen(rennen.filter((r) => r.serie === s.id)) : [];
     const gastRennen = kommende.find((r) => !r.ohneGaeste);
     const gesperrt = kommende.filter((r) => r.ohneGaeste).map((r) => r.titel || r.strecke);
-    if (gastRennen && s.typ !== "event" && !s.aufAnfrage && s.status !== "geplant" && s.anmeldungOffen !== false && !imFeld)
-      $("liga-cta").insertAdjacentHTML("afterend", `<p class="liga-gast-hinweis">Nur einzelne Rennen fahren? <a href="/fahrerbereich?rennen=${encodeURIComponent(gastRennen.id)}">Als Gast anfragen</a><small>Ohne Punkte, die Rennleitung gibt frei${gesperrt.length ? `. Keine Gäste in: ${esc(gesperrt.join(", "))}` : ""}</small></p>`);
+    if (gastRennen && s.typ !== "event" && !s.aufAnfrage && s.status !== "geplant" && s.anmeldungOffen !== false && !imFeld) {
+      $("liga-cta").lastElementChild.insertAdjacentHTML("beforebegin", `<a class="liga-melden zweit liga-gast-knopf" href="/fahrerbereich?rennen=${encodeURIComponent(gastRennen.id)}">Als Gast anfragen</a>`);
+      $("liga-cta").insertAdjacentHTML("afterend", `<p class="liga-gast-hinweis">Als Gast fährst du nur einzelne Rennen mit, ohne Punkte. Die Rennleitung gibt dich frei.${gesperrt.length ? ` Keine Gäste in: ${esc(gesperrt.join(", "))}.` : ""}</p>`);
+    }
     if (naechstes) $("liga-cta").insertAdjacentHTML("beforebegin", `<p class="liga-naechstes"><span class="lbl">Nächstes Rennen</span><b>${esc(naechstes.titel || naechstes.strecke)}</b><span>${esc(terminText(naechstes).replace(/^ · /, ""))}${naechstes.startzeit ? " Uhr" : ""}${naechstes.strecke && naechstes.titel && !naechstes.titel.includes(naechstes.strecke) ? ` · ${esc(naechstes.strecke)}` : ""}</span>${partnerZeile("presented by", partnerVon(naechstes.partnerRennen), "rennen")}</p>`);
     const d = daten.tabelle;
     if (d && Array.isArray(d.rennen) && d.rennen.length && Array.isArray(d.klassen)) zeige(d, s);
