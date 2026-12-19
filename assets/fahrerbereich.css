@@ -377,8 +377,6 @@
 .fb-fakten div{min-width:0;padding:9px 11px;background:color-mix(in srgb,var(--black) 62%,transparent);border-top:2px solid color-mix(in srgb,var(--s) 55%,transparent)}
 .fb-fakten dt{font:500 .58rem/1.2 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .fb-fakten dd{margin:4px 0 0;font-size:.88rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
-.fb-fakten .geheim{border-top-color:var(--liga-gruen)}
-.fb-fakten .geheim dd{color:var(--liga-gruen);font-family:var(--f-mono)}
 .fb-briefing-box,.fb-starter-box{padding:11px 13px;background:color-mix(in srgb,var(--black) 54%,transparent)}
 .fb-briefing-box summary,.fb-starter-box summary{cursor:pointer;font:800 .78rem/1.2 var(--f-wide);font-variation-settings:"wdth" 112;text-transform:uppercase}
 .fb-briefing-box summary:focus-visible,.fb-starter-box summary:focus-visible{outline:2px solid var(--red);outline-offset:3px}

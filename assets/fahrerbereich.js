@@ -179,8 +179,10 @@
 
   // Trägt die Rennleitung bei einer Liga doch Zugangsdaten ein, werden sie auch angezeigt.
   const zeigeZugang = (r) => r.zugangNoetig || !!r.server || !!r.passwort || !!r.passwortAb;
-  // Eingetragen, aber erst kurz vor dem Start sichtbar: dann steht da, ab wann
-  const passwortText = (r, sonst) => r.passwort || (r.passwortAb ? `Kommt 1 Std. vor dem Start (${uhr(r.passwortAb)})` : sonst);
+  // Ein Feld für Session oder Passwort: der Wert mit Knopf zum Kopieren, sonst ruhig der Hinweis, wann oder woher er kommt
+  const zugangsFeld = (titel, wert, leer, klein) => `<div class="fb-renntag-zugang${wert ? "" : " wartet"}"><div><span>${esc(titel)}</span><b>${esc(wert || leer)}</b>${!wert && klein ? `<small>${esc(klein)}</small>` : ""}</div>${wert ? `<button type="button" class="fb-abmelden fb-a-neutral" data-kopieren="${esc(wert)}" aria-label="${esc(titel)} kopieren">Kopieren</button>` : ""}</div>`;
+  // Das Passwort ist eingetragen, aber erst kurz vor dem Start sichtbar: dann steht da, ab wann
+  const passwortFeld = (r, sonst) => zugangsFeld("Passwort", r.passwort, r.passwortAb ? `Ab ${uhr(r.passwortAb)}` : sonst, r.passwortAb ? "1 Std. vor dem Start" : "");
 
   // Ablauf bis zum Start als Leuchten: grün erledigt, gelb Warteliste, dunkel noch offen
   function ablauf(r) {
@@ -197,7 +199,7 @@
   function hauptRennen(r) {
     const schluss = r.offen && r.anmeldungZu && !r.ich ? "" : r.offen ? `${r.anmeldungZu ? "Abmeldung" : "Anmeldung und Abmeldung"} bis ${datum(r.schluss)}, ${uhr(r.schluss)}` : r.status === "abgesagt" ? "" : "Änderungen jetzt bitte im Discord an die Rennleitung.";
     // Bei Community-Rennen trägt der Veranstalter die Zugangsdaten ein, nicht die Rennleitung.
-    const passwort = zeigeZugang(r) && r.ich && r.ich.status === "starter" ? passwortText(r, r.community ? "Kommt vom Veranstalter" : "Kommt im Discord") : "";
+    const zugang = `${r.server ? zugangsFeld("Session", r.server) : ""}${zeigeZugang(r) && r.ich && r.ich.status === "starter" ? passwortFeld(r, r.community ? "Kommt vom Veranstalter" : "Kommt im Discord") : ""}`;
     const konflikt = r.konflikt && r.konflikt.length ? `<p class="fb-konflikt">Überschneidung mit: ${esc(r.konflikt.join(", "))}. Melde dich bei einem der Rennen ab.</p>` : "";
     return `<article class="fb-haupt ${farbe(r.serieFarbe)}${r.serieTyp === "event" ? " ist-event" : ""}">
       <div class="fb-haupt-bild" ${motiv(rennBild(r))} aria-hidden="true"></div>
@@ -211,8 +213,9 @@
       <div class="fb-aktion">${aktionHtml(r)}<p>${esc(schluss)}</p></div>
       <dl class="fb-fakten">
         ${r.community ? `${fakt("Veranstalter", `${r.community.veranstalter}${r.community.nummer ? ` #${r.community.nummer}` : ""}`)}${fakt("Stewarding", r.community.stewarding === "darkline" ? "Durch Darkline" : "Auf eigene Verantwortung")}${fakt("Voraussetzungen", voraussetzungen(r.community))}` : ""}
-        ${fakt("Belegung", belegung(r))}${fakt("Fahrzeuge", r.fahrzeuge)}${fakt("Training", r.training)}${fakt("Qualifying", r.qualifying)}${fakt("Rennen", r.renndauer)}${fakt("Wetter", r.wetter)}${fakt("Session", r.server)}${fakt("Passwort", passwort, "geheim")}
+        ${fakt("Belegung", belegung(r))}${fakt("Fahrzeuge", r.fahrzeuge)}${fakt("Training", r.training)}${fakt("Qualifying", r.qualifying)}${fakt("Rennen", r.renndauer)}${fakt("Wetter", r.wetter)}
       </dl>
+      ${zugang ? `<div class="fb-zugang">${zugang}</div>` : ""}
       <details class="fb-briefing-box"${briefingOffen ? " open" : ""}><summary>${r.community ? "Beschreibung des Veranstalters" : "Briefing und Renninfos"}</summary><div class="fb-briefing">${r.briefing ? md(r.briefing) : "<p>Das Briefing folgt vor dem Rennen.</p>"}</div></details>
       ${r.streckenHinweise ? `<details class="fb-briefing-box fb-hinweise-box"${hinweiseOffen ? " open" : ""}><summary>Streckenhinweise · ${esc(r.streckenHinweise.name)}</summary><div class="fb-briefing">${md(r.streckenHinweise.text)}</div></details>` : ""}
       ${starterBlock(r)}
@@ -295,8 +298,6 @@
     const r = stand.rennen.filter((x) => x.ich && x.ich.status === "starter" && x.status !== "abgesagt" && berlinTag(x.start) === heute)[0];
     if (!r) return "";
     const haken = hakenLesen(r.id);
-    const kopieren = (wert, name) => (wert ? `<button type="button" class="fb-abmelden fb-a-neutral" data-kopieren="${esc(wert)}" aria-label="${esc(name)} kopieren">Kopieren</button>` : "");
-    const zugang = (titel, wert, leer) => `<div class="fb-renntag-zugang"><span>${esc(titel)}</span><b>${esc(wert || leer)}</b>${kopieren(wert, titel)}</div>`;
     return `<section class="fb-renntag ${farbe(r.serieFarbe)}">
       <div class="fb-renntag-kopf">
         <div><div class="lbl">Heute ist Renntag</div><h2>${esc(r.titel)}</h2><p>${esc([r.serieName, r.strecke, uhr(r.start)].filter(Boolean).join(" · "))}</p></div>
@@ -304,7 +305,7 @@
       </div>
       ${zeigeZugang(r) ? "" : '<p class="fb-klein">Du brauchst keine Zugangsdaten. Die Session findest du in iRacing bei unserer Liga.</p>'}
       <div class="fb-renntag-reihe${zeigeZugang(r) ? "" : " ohne-zugang"}">
-        ${zeigeZugang(r) ? `${zugang(r.community ? "Session" : "Server", r.server, r.community ? "Kommt vom Veranstalter" : "Folgt im Discord")}${zugang("Passwort", r.passwort, passwortText(r, r.community ? "Kommt vom Veranstalter" : "Folgt im Discord"))}` : ""}
+        ${zeigeZugang(r) ? `${zugangsFeld("Session", r.server, r.community ? "Kommt vom Veranstalter" : "Kommt im Discord")}${passwortFeld(r, r.community ? "Kommt vom Veranstalter" : "Kommt im Discord")}` : ""}
         <dl class="fb-fakten">${fakt("Training", r.training)}${fakt("Qualifying", r.qualifying)}${fakt("Rennen", r.renndauer)}${fakt("Wetter", r.wetter)}</dl>
       </div>
       <ul class="fb-renntag-liste">${RENNTAG_LISTE.map(([k, t]) => `<li><label><input type="checkbox" data-haken="${k}" data-rennen="${esc(r.id)}"${haken[k] ? " checked" : ""}> ${esc(t)}</label></li>`).join("")}</ul>
