@@ -76,7 +76,7 @@ function erinnerungKarte(r) {
     title: `Heute Renntag: ${r.titel}`.slice(0, 256), url: `${LINK}/fahrerbereich`, color: FARBE,
     description: r.schluss ? `An- oder abmelden kannst du dich noch bis **${berlinUhr(r.schluss)} Uhr** im ${bereich}.` : `An- und Abmeldung im ${bereich}.`,
     fields: [
-      feld("Serie", r.serieName), feld("Start", `${berlinUhr(r.start)} Uhr`), feld("Strecke", r.strecke), feld("Gemeldet", gemeldet),
+      feld("Serie", r.serieName), feld("Serverstart", `${berlinUhr(r.start)} Uhr`), feld("Strecke", r.strecke), feld("Gemeldet", gemeldet),
       ...(ablauf ? [feld("Ablauf", ablauf, false)] : []),
       ...(r.fahrzeuge ? [feld("Fahrzeuge", r.fahrzeuge, false)] : []),
       // Streckenhinweise kommen aus der Streckenbibliothek, damit Discord und Fahrerbereich dasselbe sagen. Zu lange Texte werden gekürzt.

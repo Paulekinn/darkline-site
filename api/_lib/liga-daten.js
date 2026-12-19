@@ -9,7 +9,7 @@ const crypto = require("crypto");
 const { blobPut, blobGet, blobGetMitStand, blobPutWenn, blobGetBinaer, blobDelete, blobList, blobInhalte } = require("./blob");
 const { pruefeRegeln, berechneTabelle } = require("../../assets/liga-wertung.js");
 const { fahrerKennung } = require("./session");
-const { berlinNachUtc, dauerMinuten } = require("./liga-anmeldung");
+const { berlinNachUtc, sessionMinuten } = require("./liga-anmeldung");
 const { gueltig: landGueltig } = require("../../assets/liga-flaggen.js");
 
 const WURZEL = "liga/daten/";
@@ -436,7 +436,7 @@ function rennenOhneErgebnis(rennen, ergebnisseJeSerie, jetzt) {
   return rennen.filter((r) => {
     if (r.status === "abgesagt") return false;
     const start = berlinNachUtc(r.datum, r.startzeit);
-    if (start === null || start + dauerMinuten(r.renndauer) * 60e3 > jetzt) return false;
+    if (start === null || start + sessionMinuten(r) * 60e3 > jetzt) return false;
     return !(ergebnisseJeSerie.get(r.serie) || []).some((e) => Math.abs(new Date(e.start).getTime() - start) <= 12 * 3600e3);
   }).map((r) => ({ id: r.id, titel: r.titel, serie: r.serie, datum: r.datum }));
 }

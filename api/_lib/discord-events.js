@@ -60,7 +60,7 @@ function ligaTermine(kat) {
     const titel = r.titel || r.strecke || "Rennen";
     const ablauf = [r.training && `Training ${r.training}`, r.qualifying && `Qualifying ${r.qualifying}`, r.renndauer && `Rennen ${r.renndauer}`].filter(Boolean).join(" · ");
     return {
-      schluessel: `liga:${r.id}`, start, ende: start + A.dauerMinuten(r.renndauer) * 60e3,
+      schluessel: `liga:${r.id}`, start, ende: start + A.sessionMinuten(r) * 60e3,
       name: kurz(`🏆 ${[serie.name, titel].filter(Boolean).join(": ")}${r.sichtung ? " (Sichtung)" : ""}`, 100), ort: ort(r.strecke), bild: "",
       beschreibung: kurz([
         serie.name ? `Serie: ${serie.name}` : "",

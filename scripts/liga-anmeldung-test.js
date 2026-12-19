@@ -2301,6 +2301,24 @@ const tests = {
     const r = A.baueRennen([SERIENRENNEN], [mitglied("gt3", "2", schluss + 1)], { ...OPT, jetzt: schluss - 1 })[0];
     assert.strictEqual(r.starter.length, 0);
   },
+  "Die Startzeit ist der Serverstart: Training und Quali zählen bis zum Rennende mit": () => {
+    const R = require("../api/_lib/liga-reports");
+    const min = (training, qualifying, renndauer) => A.sessionMinuten({ training, qualifying, renndauer });
+    assert.deepStrictEqual([min("30 min", "15 min", "45 min"), min("70 Min", "40", "1:05h"), min("", "Ja", "60 min"), min("19:30", "19:50", "60 min"), min("1h", "0:30h", "6h")], [90, 175, 60, 60, 450]);
+    // Pre-Test: 20:00 Serverstart, 21:30 Rennende, ab 22:00 melden
+    const pre = { ...RENNEN, training: "30 min", qualifying: "15 min", renndauer: "45 min" };
+    const [r] = A.baueRennen([pre], [eintrag("r1", "2", 100)].map((e) => ({ ...e, rennenId: pre.id })), OPT);
+    const start = new Date(r.start).getTime();
+    assert.strictEqual(new Date(r.ende).getTime() - start, 90 * 6e4);
+    const meins = { ...r, ich: { status: "starter", discordId: "2" } };
+    const fenster = R.naechstesFenster([meins], start - 1, {});
+    assert.strictEqual(new Date(fenster.ab).getTime() - start, 120 * 6e4);
+    assert.strictEqual(R.meldbareRennen([meins], start + 119 * 6e4, {}).length, 0);
+    assert.strictEqual(R.meldbareRennen([meins], start + 120 * 6e4, {}).length, 1);
+    // Ein Rennen, das ins Ende der Session fällt, überschneidet sich
+    const danach = { ...RENNEN, id: "danach", titel: "Danach", startzeit: "21:00", renndauer: "60 min" };
+    assert.deepStrictEqual(A.kollisionen([pre, danach], "danach", [eintrag(pre.id, "2", 100)], OPT), [pre.titel]);
+  },
   "Überschneidung wird erkannt": () => {
     const a = { ...RENNEN, id: "a", renndauer: "60 min" };
     const b = { ...RENNEN, id: "b", titel: "Parallel", startzeit: "20:30", renndauer: "60 min" };

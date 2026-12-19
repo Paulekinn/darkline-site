@@ -250,9 +250,9 @@
     r.starter.forEach((f) => { if (f.fahrzeugklasse) je[f.fahrzeugklasse] = (je[f.fahrzeugklasse] || 0) + 1; });
     const klassen = Object.entries(je).map(([k, n]) => `${k}: ${n}`).join(" · ");
     const eigen = !r.ich ? "Du bist nicht gemeldet" : r.ich.status === "starter" ? `Du bist dabei, Meldung Nr. ${r.ich.platz}` : `Du stehst auf Platz ${r.ich.platz} der Warteliste`;
-    // Ab Rennstart zählen freie Plätze nicht mehr, melden kann sich dann niemand
+    // Ab Serverstart zählen freie Plätze nicht mehr, melden kann sich dann niemand
     const gestartet = r.start && new Date(r.start) <= new Date();
-    const zeilen = [gestartet ? "Rennen läuft" : frei === null ? "" : frei ? `${frei} ${frei === 1 ? "Platz" : "Plätze"} frei` : "Feld voll", !gestartet && r.warteliste.length ? `${r.warteliste.length} auf der Warteliste` : "", klassen].filter(Boolean).join(" · ");
+    const zeilen = [gestartet ? "Session läuft" : frei === null ? "" : frei ? `${frei} ${frei === 1 ? "Platz" : "Plätze"} frei` : "Feld voll", !gestartet && r.warteliste.length ? `${r.warteliste.length} auf der Warteliste` : "", klassen].filter(Boolean).join(" · ");
     // Bis 60 Plätze als Startaufstellung, darüber würde es zu kleinteilig
     const ichStarter = r.ich && r.ich.status === "starter" ? r.ich.platz - 1 : -1;
     const grafik = r.plaetze && r.plaetze <= 60
@@ -1072,7 +1072,7 @@
       ? `<p class="fb-klein">Beantragte Änderung: ${esc(datum(a.aenderung.start))}, ${esc(uhr(a.aenderung.start))} · ${esc(a.aenderung.strecke)} · ${esc(a.aenderung.fahrzeugklasse)} · ${esc(a.aenderung.dauer)} min. Die Rennleitung entscheidet.</p><p class="fb-profil-link"><button type="button" class="fb-link fb-a-weg" data-community-aenderung-zurueck="${esc(a.id)}">Änderung zurückziehen</button></p>`
       : `<details class="fb-team-neu"><summary>Termin, Strecke oder Fahrzeug ändern</summary><form class="fb-profil" data-community-aenderung="${esc(a.id)}" novalidate>
           ${feldText(`ca-datum-${a.id}`, "datum", "Datum", a.datum, `type="date" min="${tagPlus(vorlauf)}"`)}
-          ${feldText(`ca-uhr-${a.id}`, "uhrzeit", "Startzeit (deutsche Zeit)", a.uhrzeit, 'type="time"')}
+          ${feldText(`ca-uhr-${a.id}`, "uhrzeit", "Serverstart, Beginn Training (deutsche Zeit)", a.uhrzeit, 'type="time"')}
           ${feldText(`ca-strecke-${a.id}`, "strecke", "Strecke", a.strecke, 'maxlength="80" list="c-strecken" autocomplete="off"')}
           ${feldText(`ca-fz-${a.id}`, "fahrzeugklasse", "Fahrzeugklasse oder Fahrzeug", a.fahrzeugklasse, 'maxlength="80"')}
           ${feldText(`ca-dauer-${a.id}`, "dauer", "Renndauer in Minuten", a.dauer, 'type="number" min="10" max="1440" step="5" inputmode="numeric"')}
@@ -1136,7 +1136,7 @@
     return `<form class="fb-profil" id="fb-community" novalidate>
       <div class="fb-feld"><label for="c-titel">Titel</label><input id="c-titel" name="titel" maxlength="60" placeholder="z. B. Spa Night Sprint" value="${esc(w.titel || "")}"></div>
       <div class="fb-feld"><label for="c-datum">Datum</label><input id="c-datum" name="datum" type="date" min="${tagPlus(vorlauf)}" value="${esc(w.datum || "")}"></div>
-      <div class="fb-feld"><label for="c-uhr">Startzeit (deutsche Zeit)</label><input id="c-uhr" name="uhrzeit" type="time" value="${esc(w.uhrzeit || "20:00")}"></div>
+      <div class="fb-feld"><label for="c-uhr">Serverstart, Beginn Training (deutsche Zeit)</label><input id="c-uhr" name="uhrzeit" type="time" value="${esc(w.uhrzeit || "20:00")}"></div>
       <div class="fb-feld"><label for="c-strecke">Strecke</label><input id="c-strecke" name="strecke" maxlength="80" list="c-strecken" autocomplete="off" placeholder="Strecke und Variante" value="${esc(w.strecke || "")}"><datalist id="c-strecken">${(c.strecken || []).map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist></div>
       <div class="fb-feld"><label for="c-fz">Fahrzeugklasse oder Fahrzeug</label><input id="c-fz" name="fahrzeugklasse" maxlength="80" placeholder="z. B. GT3 oder Mazda MX-5" value="${esc(w.fahrzeugklasse || "")}"></div>
       ${ablaufFelder("c", w)}
@@ -1525,7 +1525,7 @@
   function uhrwerk() {
     main.querySelectorAll(".fb-countdown").forEach((el) => {
       const ms = new Date(el.dataset.start) - Date.now();
-      if (ms <= 0) { el.innerHTML = '<span class="fb-live">Rennen läuft</span>'; return; }
+      if (ms <= 0) { el.innerHTML = '<span class="fb-live">Session läuft</span>'; return; }
       const teile = [[Math.floor(ms / 864e5), "Tage"], [Math.floor(ms / 36e5) % 24, "Std"], [Math.floor(ms / 6e4) % 60, "Min"]];
       el.innerHTML = teile.map(([v, l]) => `<span><b>${String(v).padStart(2, "0")}</b><small>${l}</small></span>`).join("");
     });

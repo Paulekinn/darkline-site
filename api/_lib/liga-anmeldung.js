@@ -58,6 +58,16 @@ function dauerMinuten(text) {
   return 120;
 }
 
+// Training oder Quali in Minuten. Ohne Angabe, bei „Ja“ oder bei einer Uhrzeit wie „19:30“ zählt nichts dazu.
+function abschnittMinuten(text) {
+  const t = String(text || "").toLowerCase().trim();
+  if (/^\d+$/.test(t)) return +t;
+  return /^\d+(?:[.,]\d+)?\s*(?:m|h)/.test(t) || /^\d+\s*:\s*\d{1,2}\s*h/.test(t) ? dauerMinuten(t) : 0;
+}
+
+// Die eingetragene Startzeit ist der Serverstart: erst Training, dann Quali, dann das Rennen.
+const sessionMinuten = (r) => abschnittMinuten(r.training) + abschnittMinuten(r.qualifying) + dauerMinuten(r.renndauer);
+
 // Serienfahrer zuerst, innerhalb davon die früheste Meldung. Bei gleicher Zeit entscheidet die ID.
 // klassenPlaetze { Fahrzeugklasse: Anzahl } begrenzt zusätzlich je Klasse, wer in einer vollen Klasse später kam, wartet.
 // Plätze je Klasse gelten nur bei mehreren Fahrzeugklassen (ältere Seasons mit einer Klasse können noch einen Wert haben)
@@ -151,8 +161,8 @@ function baueRennen(kalender, eintraege, { jetzt, schlussMinuten, discordId, ser
       return {
         id: r.id, titel: r.titel || r.strecke || "Rennen", status: abgesagt ? "abgesagt" : "geplant",
         serie: r.serie || "", serieName: serie.name || "", serieFarbe: serie.farbe || "rot", serieTyp: serie.typ || "liga", serieKategorie: serie.kategorie || "Sports_Car",
-        start: new Date(r.startMs).toISOString(), ende: new Date(r.startMs + dauerMinuten(r.renndauer) * 60e3).toISOString(), schluss: new Date(schlussMs).toISOString(),
-        startMs: r.startMs, endeMs: r.startMs + dauerMinuten(r.renndauer) * 60e3,
+        start: new Date(r.startMs).toISOString(), ende: new Date(r.startMs + sessionMinuten(r) * 60e3).toISOString(), schluss: new Date(schlussMs).toISOString(),
+        startMs: r.startMs, endeMs: r.startMs + sessionMinuten(r) * 60e3,
         // In einer beendeten Serie ändert sich nichts mehr. Ist nur die Anmeldung der Serie zu, kann man sich noch abmelden.
         offen: !abgesagt && serie.status !== "beendet" && jetzt < schlussMs,
         anmeldungZu: serie.anmeldungOffen === false || serie.status === "geplant",
@@ -185,7 +195,7 @@ function baueRennen(kalender, eintraege, { jetzt, schlussMinuten, discordId, ser
 
 // Mit welchen Rennen des Fahrers würde ein weiteres Rennen kollidieren?
 function kollisionen(kalender, rennenId, eintraege, optionen) {
-  const roh = kalender.map((r) => ({ id: r.id, startMs: berlinNachUtc(r.datum, r.startzeit), dauer: dauerMinuten(r.renndauer) })).filter((r) => r.startMs !== null);
+  const roh = kalender.map((r) => ({ id: r.id, startMs: berlinNachUtc(r.datum, r.startzeit), dauer: sessionMinuten(r) })).filter((r) => r.startMs !== null);
   const fenster = new Map(roh.map((r) => [r.id, { startMs: r.startMs, endeMs: r.startMs + r.dauer * 60e3 }]));
   const ziel = fenster.get(rennenId);
   if (!ziel) return [];
@@ -273,4 +283,4 @@ function pruefeProfil(p) {
   return { iracingName: name, custId, irating: +irating, iratingFormula: formula ? +formula : null };
 }
 
-module.exports = { nachrueckerMelden, serienWarteliste, klassenBelegung, wartePlatz, PREFIX, anmeldungPfad, mitgliedPfad, abmeldungPfad, profilPfad, leseEintrag, berlinNachUtc, dauerMinuten, ordne, baueRennen, baueSerien, kollisionen, eigeneKarten, klassenFarbeAus, iratingFuer, fahrzeugeVon, fahrzeugeVonSerie, formulaIratingNoetig, pruefeProfil, pruefeExtras, nummerPflicht };
+module.exports = { nachrueckerMelden, serienWarteliste, klassenBelegung, wartePlatz, PREFIX, anmeldungPfad, mitgliedPfad, abmeldungPfad, profilPfad, leseEintrag, berlinNachUtc, dauerMinuten, sessionMinuten, ordne, baueRennen, baueSerien, kollisionen, eigeneKarten, klassenFarbeAus, iratingFuer, fahrzeugeVon, fahrzeugeVonSerie, formulaIratingNoetig, pruefeProfil, pruefeExtras, nummerPflicht };

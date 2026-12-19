@@ -22,7 +22,7 @@ const crypto = require("crypto");
 const { blobInhalte, blobDelete, blobPut, blobGet } = require("./blob");
 const D = require("./liga-daten");
 const { Hinweis } = D;
-const { berlinNachUtc, dauerMinuten, anmeldungPfad, profilPfad, iratingFuer } = require("./liga-anmeldung");
+const { berlinNachUtc, sessionMinuten, anmeldungPfad, profilPfad, iratingFuer } = require("./liga-anmeldung");
 const { fahrerKennung } = require("./session");
 
 const PREFIX = "liga/community/";
@@ -55,7 +55,9 @@ async function alle(frisch) {
 const vergessen = () => { cache = { bis: 0, wert: null }; };
 const nachStart = (a, b) => String(a.start).localeCompare(String(b.start));
 const vorStart = (a, jetzt = Date.now()) => Date.parse(a.start) > jetzt;
-const nochAktuell = (a, jetzt = Date.now()) => Date.parse(a.start) + (a.dauer || 0) * 60e3 > jetzt;
+// Vom Serverstart bis zum Rennende: Training, Quali und Rennen
+const gesamtMinuten = (a) => (a.training || 0) + (a.qualiDauer || 0) + (a.dauer || 0);
+const nochAktuell = (a, jetzt = Date.now()) => Date.parse(a.start) + gesamtMinuten(a) * 60e3 > jetzt;
 
 /* ---------- Banner ---------- */
 const MAX_BANNER_BYTES = 1024 * 1024;
@@ -144,12 +146,12 @@ function pruefe(e, jetzt = Date.now()) {
 // Liga-Rennen, die sich mit dem Termin überschneiden. Nur ein Hinweis für die Rennleitung, kein Hindernis.
 function kollisionen(antrag, rennen, serien) {
   const von = Date.parse(antrag.start);
-  const bis = von + antrag.dauer * 60e3;
+  const bis = von + gesamtMinuten(antrag) * 60e3;
   const name = new Map((serien || []).map((s) => [s.id, s.name]));
   return (rennen || []).filter((r) => {
     if (r.status === "abgesagt") return false;
     const s = berlinNachUtc(r.datum, r.startzeit);
-    return s !== null && s < bis && s + dauerMinuten(r.renndauer) * 60e3 > von;
+    return s !== null && s < bis && s + sessionMinuten(r) * 60e3 > von;
   }).map((r) => [name.get(r.serie), r.titel].filter(Boolean).join(": "));
 }
 
@@ -498,7 +500,7 @@ function ergebnisStand(a, reports = [], jetzt = Date.now()) {
   if (!darklineStewarding(a)) return "endgueltig";
   const faelle = reports.filter((r) => r.serie === rennenId(a));
   if (faelle.some((r) => !r.urteil)) return "vorlaeufig";
-  return jetzt > Date.parse(a.start) + (a.dauer + PROTEST_STUNDEN * 60) * 60e3 ? "endgueltig" : "vorlaeufig";
+  return jetzt > Date.parse(a.start) + (gesamtMinuten(a) + PROTEST_STUNDEN * 60) * 60e3 ? "endgueltig" : "vorlaeufig";
 }
 
 // Für das Report-Modul: das Ergebnis im Format der Liga-Ergebnisse (eine Zeile je Fahrer, Teamfahrer mit dem Platz ihres Autos)

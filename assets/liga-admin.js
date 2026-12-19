@@ -1003,7 +1003,7 @@
     const pruefungen = [
       ["Titel", wert("titel") ? "ok" : "fehlt", wert("titel") || "Bitte einen Titel eintragen"],
       f.elements.terminOffen && f.elements.terminOffen.checked ? ["Termin", "info", "Termin folgt: ohne Anmeldung, Discord-Event und Erinnerung, bis das Datum steht"] :
-      ["Termin", wert("datum") && wert("startzeit") ? "ok" : "fehlt", wert("datum") && wert("startzeit") ? `${datumKurz(wert("datum"))}, ${wert("startzeit")} Uhr` : "Bitte Datum und Rennstart eintragen"],
+      ["Termin", wert("datum") && wert("startzeit") ? "ok" : "fehlt", wert("datum") && wert("startzeit") ? `${datumKurz(wert("datum"))}, ${wert("startzeit")} Uhr` : "Bitte Datum und Serverstart eintragen"],
       ["Strecke", !strecke ? "fehlt" : ausBibliothek ? "ok" : "info", !strecke ? "Bitte eine Strecke wählen" : ausBibliothek ? `${strecke}, mit Streckenkarte aus der Bibliothek` : `${strecke}, nicht in der Bibliothek, also ohne Streckenkarte`],
       (() => {
         const n = Number(wert("plaetze"));
@@ -1046,7 +1046,7 @@
             ${feld("Serie oder Event", auswahl("serie", w.serie || serieId, d.serien.map((s) => [s.id, s.name])))}
             ${feld("Status", auswahl("status", w.status, [["geplant", "Geplant"], ["abgesagt", "Abgesagt"]]))}
             ${feld("Datum", eingabe("datum", w.datum, `type="date"${w.terminOffen ? " disabled" : ""}`))}
-            ${feld("Rennstart (deutsche Zeit)", eingabe("startzeit", w.startzeit, 'type="time"'))}
+            ${feld("Serverstart, Beginn Training (deutsche Zeit)", eingabe("startzeit", w.startzeit, 'type="time"'))}
             ${feld("Startplätze gesamt", eingabe("plaetze", w.plaetze, 'type="number" min="1" title="Für alle Klassen zusammen, z. B. Boxenplätze der Strecke"'))}
           </div><label class="a-check"><input type="checkbox" name="terminOffen"${w.terminOffen ? " checked" : ""}> Datum steht noch nicht fest: Das Rennen erscheint mit Strecke und „Termin folgt“. Anmeldung, Discord-Event und Erinnerung gibt es erst, wenn das Datum eingetragen ist.</label>${(serieVon(w.serie || serieId) || {}).typ === "event" ? "" : `<label class="a-check a-check-gast"><input type="checkbox" name="ohneGaeste"${w.ohneGaeste ? " checked" : ""}> Keine Gaststarter in diesem Rennen: Nur Fahrer der Season können starten, Gastanfragen sind gesperrt (z. B. Saisonauftakt und Finale).</label>`}${w.sichtung ? '<label class="a-check"><input type="checkbox" name="sichtung" checked> Altes Sichtungsrennen: zählt nicht für die Tabelle. Die Sichtung läuft inzwischen über Garage 61.</label>' : ""}`)}
           ${abschnittForm(2, "Ablauf", `<div class="a-felder unten">
@@ -1113,7 +1113,7 @@
             ${feld("Erstes Rennen", `<input type="date" id="p-start" value="${esc(planer.start)}">`)}
             ${feld("Abstand in Tagen", `<input type="number" id="p-abstand" min="1" max="60" value="${esc(planer.abstand)}">`)}
             ${feld("Anzahl Rennen", `<input type="number" id="p-anzahl" min="1" max="60" value="${planer.zeilen.length}">`)}
-            ${feld("Rennstart", eingabe("startzeit", planer.startzeit, 'type="time"'))}
+            ${feld("Serverstart, Beginn Training", eingabe("startzeit", planer.startzeit, 'type="time"'))}
           </div>`, "Die Termine rechnen sich automatisch, jeder lässt sich einzeln ändern.")}
           ${abschnittForm(2, "Gilt für alle Rennen", `<div class="a-felder unten">
             ${feld("Startplätze gesamt", eingabe("plaetze", planer.plaetze, 'type="number" min="1" title="Für alle Klassen zusammen, z. B. Boxenplätze der Strecke"'))}

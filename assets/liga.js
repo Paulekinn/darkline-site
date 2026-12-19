@@ -916,7 +916,7 @@
   function countdown() {
     document.querySelectorAll("[data-countdown]").forEach((el) => {
       const ms = Number(el.dataset.countdown) - Date.now();
-      if (ms <= 0) { el.innerHTML = '<span class="liga-live">Rennen läuft</span>'; return; }
+      if (ms <= 0) { el.innerHTML = '<span class="liga-live">Session läuft</span>'; return; }
       const teile = [[Math.floor(ms / 864e5), "Tage"], [Math.floor(ms / 36e5) % 24, "Std"], [Math.floor(ms / 6e4) % 60, "Min"]];
       el.innerHTML = teile.map(([v, l]) => `<span><b>${String(v).padStart(2, "0")}</b><small>${l}</small></span>`).join("");
     });

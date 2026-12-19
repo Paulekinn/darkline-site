@@ -89,7 +89,7 @@ function ergebnisStand(start, ctx) {
   if (faelle.some((r) => !r.urteil || einspruchOffen(r))) return "vorlaeufig";
   if (((ctx.privat || {}).endgueltig || []).includes(start)) return "endgueltig";
   const kalender = ctx.rennen.filter((r) => r.serie === ctx.serie.id).map((r) => ({ r, ms: A.berlinNachUtc(r.datum, r.startzeit) })).filter((x) => x.ms !== null && naehe(x.ms) <= 12 * 3600e3).sort((a, b) => naehe(a.ms) - naehe(b.ms))[0];
-  const ende = kalender ? kalender.ms + A.dauerMinuten(kalender.r.renndauer) * 60e3 : t + 120 * 60e3;
+  const ende = kalender ? kalender.ms + A.sessionMinuten(kalender.r) * 60e3 : t + 120 * 60e3;
   // Reglement 8.3: Das Protestverfahren ist 72 Stunden nach Veranstaltungsende abgeschlossen.
   const fristen = [ende + Math.max(72, reportStunden(ctx.serie)) * 3600e3, ...faelle.filter((r) => einspruchAktiv() && !r.endgueltig).map((r) => new Date(r.urteil.zeit).getTime() + einspruchStunden(ctx.serie) * 3600e3)];
   return ctx.jetzt > Math.max(...fristen) ? "endgueltig" : "vorlaeufig";
