@@ -823,7 +823,7 @@ a.liga-sp-logo:hover{opacity:.8}
 .liga-poster .liga-sp-by{margin:-2px 0 10px}
 .liga-sp-by.rennen{flex-basis:100%;margin-top:2px}
 .liga-sp-by.klasse{margin:12px 0 2px}
-.liga-sp-raster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.liga-sp-raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
 .liga-sp-kachel{display:flex;flex-direction:column;justify-content:center;gap:12px;min-height:120px;padding:20px;background:#0e1113;border:1px solid rgba(255,255,255,.08);border-radius:var(--r-karte,10px);color:inherit;text-decoration:none}
 .liga-sp-kachel .lbl{color:#aeb6b3}
 .liga-sp-kachel > .liga-sp-logo{justify-content:center}
