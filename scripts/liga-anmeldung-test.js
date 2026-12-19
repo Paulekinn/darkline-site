@@ -2391,7 +2391,7 @@ const tests = {
     assert.throws(() => D.pruefeRennen({ ...e, serie: "x" }, ["gt3"]), /Serie/);
     assert.throws(() => D.pruefeRennen({ ...e, startzeit: "abends" }, ["gt3"]), /Startzeit/);
     const o = D.oeffentlichesRennen(r);
-    assert.deepStrictEqual([o.passwort, o.briefing, o.server, o.titel], [undefined, undefined, undefined, "Runde 1"]);
+    assert.deepStrictEqual([o.passwort, o.briefing, o.server, o.titel], [undefined, undefined, undefined, "Rennen 1"]);
   },
   "Termin folgt: Rennen ohne Datum ist erlaubt, ohne Anmeldung und ohne Discord-Event": () => {
     const e = { titel: "Runde 2", serie: "gt3", datum: "", startzeit: "", plaetze: "30", strecke: "Spa", terminOffen: true };
@@ -2399,7 +2399,7 @@ const tests = {
     assert.deepStrictEqual([r.terminOffen, r.datum, r.startzeit], [true, "", ""]);
     assert.strictEqual(D.pruefeRennen({ ...e, datum: "2026-12-24" }, ["gt3"]).datum, "", "Datum wird bei „Termin folgt“ verworfen");
     assert.throws(() => D.pruefeRennen({ ...e, terminOffen: false }, ["gt3"]), /Datum/);
-    assert.ok(/^termin-folgt-runde-2-/.test(D.neueRennenId(r)));
+    assert.ok(/^termin-folgt-rennen-2-/.test(D.neueRennenId(r)));
     const stand = A.baueRennen([{ id: "x", ...r }], [], { jetzt: Date.now(), schlussMinuten: 60, discordId: "1", serien: { gt3: { id: "gt3" } } });
     assert.strictEqual(stand.length, 0);
   },
@@ -2773,6 +2773,12 @@ const tests = {
     } finally {
       if (alt === undefined) delete process.env.LIGA_BOT_PUBLIC_KEY; else process.env.LIGA_BOT_PUBLIC_KEY = alt;
     }
+  },
+  "Renntitel heißen „Rennen 1“, nie „Runde 1“": () => {
+    assert.strictEqual(D.rennenTitel("Runde 1 · Spa-Francorchamps"), "Rennen 1 · Spa-Francorchamps");
+    assert.strictEqual(D.rennenTitel("runde 2"), "Rennen 2");
+    for (const t of ["Rennen 3 · Spa", "Rundenjagd Monza", "Letzte Runde 24h", ""]) assert.strictEqual(D.rennenTitel(t), t);
+    assert.strictEqual(D.pruefeRennen({ titel: "Runde 4 · Monza", serie: "gt3", datum: "2026-11-27", startzeit: "20:00", strecke: "Monza", plaetze: 30 }, ["gt3"]).titel, "Rennen 4 · Monza");
   },
   "Manipuliertes Cookie wird abgelehnt": () => {
     const r = res();

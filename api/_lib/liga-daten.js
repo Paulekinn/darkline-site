@@ -227,9 +227,12 @@ function sichtungVorschlag(serie, eintraege, einstufung = {}) {
   return { strecken: strecken.map((s) => s.name), schluessel: strecken.map((s) => s.key), runden: serie.sichtungRunden || 0, wertung: serie.sichtungWertung || "beste", grenzen, klassen: klassen.map(({ id, name }) => ({ id, name })), fahrer: liste };
 }
 
+// Überall heißt es „Rennen 1“, nie „Runde 1“ (verwechselbar mit einer gefahrenen Runde). Gilt beim Speichern und beim Laden.
+const rennenTitel = (t) => String(t || "").replace(/^(?:runde|lauf|round|race)(?=\s*\d)/i, "Rennen");
+
 // Prüft und vereinheitlicht die Eingaben für ein Rennen.
 function pruefeRennen(e, serienIds) {
-  const titel = text(e.titel, 80);
+  const titel = text(rennenTitel(e.titel), 80);
   if (titel.length < 2) throw new Hinweis("Bitte gib dem Rennen einen Titel.");
   if (!serienIds.includes(e.serie)) throw new Hinweis("Bitte wähle eine Serie aus.");
   // „Termin folgt“: Strecke steht fest, Datum noch nicht. Ohne Datum gibt es keine Anmeldung, kein Discord-Event und keine Erinnerung.
@@ -467,7 +470,8 @@ async function katalogVoll(frisch) {
   const strecken = streckenZusammen(eigeneStrecken, importiert || []);
   // Streckenkarte und Eckdaten der Strecke (Land, Variante, Länge aus dem Cockpit) direkt am Rennen,
   // damit jede Ansicht sie ohne weiteren Abruf zeigen kann
-  const rennen = hinweiseAnhaengen(rennenRoh.map((r) => {
+  const rennen = hinweiseAnhaengen(rennenRoh.map((roh) => {
+    const r = { ...roh, titel: rennenTitel(roh.titel) };
     const s = r.streckeId && strecken.find((x) => x.id === r.streckeId);
     if (!s) return r;
     const info = { land: s.land || "", variante: s.variante || "", laengeKm: s.laengeKm || null };
@@ -531,4 +535,4 @@ async function tabelleNeu(serie, regeln, alleErgebnisse, rennen) {
   return warnungen;
 }
 
-module.exports = { pruefePartner, oeffentlichePartner, partnerSpeichern, hinweiseAnhaengen, streckeZumRennen, istSichtung, wertungsErgebnisse, sichtungVorschlag, SICHTUNG_STANDARD, SICHTUNG_FELDER,pruefungNachRennen, strafkonten, streckenZusammen, streckenImportSpeichern, streckeAusImportEntfernen, datumPlus, rennenOhneErgebnis, wirksamerStatus, pruefeStrecke, streckeSpeichern, streckeLoeschen, serieDatenLoeschen, pruefeBild, bildTyp, einstellungenSpeichern, bildSpeichern, bildLesen, bildLoeschen, abgleichen, ordner, Hinweis, istId, brauchtId, slug, pruefeSerie, pruefeRennen, oeffentlichesRennen, neueRennenId, katalog, katalogVerwerfen, serieSpeichern, rennenSpeichern, serieLoeschen, rennenLoeschen, tabelleLesen, privatLesen, privatSchreiben, privatAendern, jsonAendern, nochAktuell, nichtUeberschreiben, konflikt, ergebnisseLesen, ergebnisSpeichern, ergebnisLoeschen, tabelleNeu };
+module.exports = { rennenTitel, pruefePartner, oeffentlichePartner, partnerSpeichern, hinweiseAnhaengen, streckeZumRennen, istSichtung, wertungsErgebnisse, sichtungVorschlag, SICHTUNG_STANDARD, SICHTUNG_FELDER,pruefungNachRennen, strafkonten, streckenZusammen, streckenImportSpeichern, streckeAusImportEntfernen, datumPlus, rennenOhneErgebnis, wirksamerStatus, pruefeStrecke, streckeSpeichern, streckeLoeschen, serieDatenLoeschen, pruefeBild, bildTyp, einstellungenSpeichern, bildSpeichern, bildLesen, bildLoeschen, abgleichen, ordner, Hinweis, istId, brauchtId, slug, pruefeSerie, pruefeRennen, oeffentlichesRennen, neueRennenId, katalog, katalogVerwerfen, serieSpeichern, rennenSpeichern, serieLoeschen, rennenLoeschen, tabelleLesen, privatLesen, privatSchreiben, privatAendern, jsonAendern, nochAktuell, nichtUeberschreiben, konflikt, ergebnisseLesen, ergebnisSpeichern, ergebnisLoeschen, tabelleNeu };

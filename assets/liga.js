@@ -1046,14 +1046,14 @@
     const name = String(r.strecke || "").split(" · ")[0];
     const variante = info.variante || String(r.strecke || "").split(" · ").slice(1).join(" · ");
     const flagge = info.land && window.LigaFlaggen ? window.LigaKarte.flagge(info.land) : "";
-    // Den Streckennamen nur nennen, wenn er nicht schon im Titel steht („Runde 1 · Spa-Francorchamps“)
+    // Den Streckennamen nur nennen, wenn er nicht schon im Titel steht („Rennen 1 · Spa-Francorchamps“)
     const imTitel = name.split(/\s+/).some((w) => w.length > 4 && String(r.titel || "").toLowerCase().includes(w.toLowerCase()));
     const zeile = [imTitel ? "" : name, info.land && window.LigaFlaggen ? window.LigaFlaggen.name(info.land) : "", variante, kmText(info.laengeKm)].filter(Boolean).map(esc).join(" · ");
     // Fahrzeuge: eigene Angabe am Rennen geht vor, sonst gelten die Klassen der Season
     const fz = s.fahrzeugklassen || [];
     const eigeneFz = String(r.fahrzeuge || "").trim();
     const klassen = eigeneFz ? fz.filter((k) => eigeneFz.toLowerCase().includes(k.toLowerCase())) : fz;
-    // Nummer aus dem Titel („Runde 2 · …“), damit sie auch stimmt, wenn ein Rennen ohne Termin ans Ende rutscht
+    // Nummer aus dem Titel („Rennen 2 · …“), damit sie auch stimmt, wenn ein Rennen ohne Termin ans Ende rutscht
     const nr = +((/^(?:runde|rennen|lauf|round|race)\s*(\d{1,2})\b/i.exec(String(r.titel || "")) || [])[1] || 0) || i + 1;
     const extra = [ablaufText(r) !== gemeinsam.ablauf ? ablaufText(r) : "", r.wetter && r.wetter !== gemeinsam.wetter ? r.wetter : ""].filter(Boolean);
     // Hintergrund des Bildbereichs: leichtes Leuchten in den Klassenfarben
