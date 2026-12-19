@@ -7,6 +7,8 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const FARBEN = ["rot", "blau", "lila", "gruen", "gelb", "tuerkis"];
   const pfad = location.pathname.replace(/\/$/, "");
+  // Die Hall of Fame ist ein Reiter der Fahrerseite
+  const fahrerAktiv = pfad === "/fahrer" || pfad === "/hall-of-fame";
   const aktuelleSerie = new URLSearchParams(location.search).get("serie");
   const lade = (u) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
@@ -34,7 +36,7 @@
   panel.id = "liga-menue";
   panel.hidden = true;
   nav.insertAdjacentElement("afterend", panel);
-  const SEITEN = { "/liga": "Übersicht", "/fahrer": "Fahrer", "/teams": "Teams", "/regelwerk": "Regelwerk", "/fahrerbereich": "Fahrerbereich", "/abzeichen": "Abzeichen" };
+  const SEITEN = { "/liga": "Übersicht", "/fahrer": "Fahrer", "/hall-of-fame": "Hall of Fame", "/teams": "Teams", "/regelwerk": "Regelwerk", "/fahrerbereich": "Fahrerbereich", "/abzeichen": "Abzeichen" };
   function menueSetzen(auf) {
     panel.hidden = !auf;
     knopf.setAttribute("aria-expanded", String(auf));
@@ -55,7 +57,7 @@
     panel.innerHTML = `<div class="wrap">
       <div class="liga-menue-raster">
         ${kachel("/liga", "Übersicht", pfad === "/liga" && !aktuelleSerie)}
-        ${kachel("/fahrer", "Fahrer", pfad === "/fahrer")}
+        ${kachel("/fahrer", "Fahrer", fahrerAktiv)}
         ${kachel("/teams", "Teams", pfad === "/teams")}
         ${kachel("/regelwerk", "Regelwerk", pfad === "/regelwerk")}
         ${kachel("/liga#partner", "Partner", false)}
@@ -75,7 +77,7 @@
     const sichtbar = serien.filter((s) => s.status !== "beendet" || s.id === aktuelleSerie);
     nav.innerHTML = `<div class="wrap">
       ${eintrag("/liga", "Übersicht", pfad === "/liga" && !aktuelleSerie)}
-      ${eintrag("/fahrer", "Fahrer", pfad === "/fahrer")}
+      ${eintrag("/fahrer", "Fahrer", fahrerAktiv)}
       ${eintrag("/teams", "Teams", pfad === "/teams")}
       ${eintrag("/regelwerk", "Regelwerk", pfad === "/regelwerk", "liga-nav-regeln")}
       ${menue("Ligen",sichtbar.filter((s) => s.typ !== "event"), false)}

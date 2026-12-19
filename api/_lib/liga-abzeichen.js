@@ -73,6 +73,34 @@ function serienInFolge(liste, treffer, n) {
   return { anzahl, zuletzt, lauf };
 }
 
+// Die Season mit dem frühesten Rennen der Liga
+const ersteSeasonVon = (serien, tabellen) => serien.filter(istLiga).map((s) => ({ s, t: tabellen.get(s.id) })).filter(({ t }) => t && (t.rennen || []).length)
+  .sort((a, b) => frueher(a.t.rennen[0], b.t.rennen[0]))[0];
+
+// Rookie je Klasse und Fairplay-Preis der beendeten Seasons, für Abzeichen und Hall of Fame.
+// serien: ohne Testläufe. Ergebnis: Map Serie → { rookies: [{ klasse, fahrer }], fairplay: [fahrer] }
+function seasonPreise(serien, tabellen) {
+  const erste = ersteRennen(serien, tabellen);
+  const ersteSeason = ersteSeasonVon(serien, tabellen);
+  const preise = new Map();
+  for (const s of serien.filter((x) => istLiga(x) && beendet(x))) {
+    const t = tabellen.get(s.id);
+    if (!t || !Array.isArray(t.klassen) || !(t.rennen || []).length) continue;
+    const klassen = t.klassen.filter((k) => (k.fahrer || []).length);
+    // Rookie: der bestplatzierte Fahrer der Klasse, dessen erstes Rennen überhaupt in dieser Season war.
+    // In der ersten Season sind alle neu, dort gibt es keinen Rookie.
+    const rookies = ersteSeason && ersteSeason.s.id === s.id ? [] : klassen.map((k) => ({
+      klasse: k.name, fahrer: k.fahrer.filter((x) => x.pid && (erste.get(x.pid) || {}).serie === s.id).sort((a, b) => a.pos - b.pos)[0],
+    })).filter((r) => r.fahrer);
+    // Fairplay: wer mindestens die Hälfte der Rennen gefahren ist, mit den wenigsten Incidents pro Runde (bei Gleichstand alle)
+    const mindestens = Math.ceil(t.rennen.length / 2);
+    const kandidaten = klassen.flatMap((k) => k.fahrer).filter((x) => x.pid && x.incidentsProRunde !== null && x.incidentsProRunde !== undefined && (x.rennen || []).filter(Boolean).length >= mindestens);
+    const bester = Math.min(...kandidaten.map((x) => x.incidentsProRunde));
+    preise.set(s.id, { rookies, fairplay: kandidaten.length >= 3 ? kandidaten.filter((x) => x.incidentsProRunde === bester) : [] });
+  }
+  return preise;
+}
+
 // ctx: { serien, tabellen, pid, community: Liste der Community-Rennen, wertung: Funktion für deren Ergebnis, veranstalterPid: (antrag) => pid }
 function berechne({ serien: alleSerien, tabellen, pid, community = [], wertung = () => [], veranstalterPid = () => null }) {
   // Testläufe (Pre-Test) zählen nicht: weder ihre Rennen noch als erste Season der Liga.
@@ -117,14 +145,14 @@ function berechne({ serien: alleSerien, tabellen, pid, community = [], wertung =
   if (ankommer.anzahl) erhalten.set("ankommer", { id: "ankommer", anzahl: ankommer.anzahl, datum: ankommer.zuletzt, details: [] });
 
   // Gründungsmitglied: in der ersten Season der Liga gestartet (die Season mit dem frühesten Rennen)
-  const ersteSeason = serien.filter(istLiga).map((s) => ({ s, t: tabellen.get(s.id) })).filter(({ t }) => t && (t.rennen || []).length)
-    .sort((a, b) => frueher(a.t.rennen[0], b.t.rennen[0]))[0];
+  const ersteSeason = ersteSeasonVon(serien, tabellen);
 
   // Beendete Seasons (ohne Events)
-  const erste = ersteRennen(serien, tabellen);
+  const preise = seasonPreise(serien, tabellen);
   for (const s of serien.filter((x) => istLiga(x) && beendet(x))) {
     const t = tabellen.get(s.id);
     if (!t || !Array.isArray(t.klassen) || !(t.rennen || []).length) continue;
+    const { rookies, fairplay } = preise.get(s.id);
     const ende = t.rennen[t.rennen.length - 1].start;
     const eigene = ligaRennen.filter((r) => r.serie === s.id);
     const klassen = t.klassen.filter((k) => (k.fahrer || []).length);
@@ -135,22 +163,12 @@ function berechne({ serien: alleSerien, tabellen, pid, community = [], wertung =
       const wo = mehrere ? `${s.name} · ${k.name}` : s.name;
       if (f.pos === 1) gib("champion", ende, wo);
       if (f.pos === 2) gib("vizemeister", ende, wo);
-      // Rookie: der bestplatzierte Fahrer der Klasse, dessen erstes Rennen überhaupt in dieser Season war.
-      // In der ersten Season sind alle neu, dort gibt es keinen Rookie.
-      if (ersteSeason && ersteSeason.s.id === s.id) continue;
-      const rookie = k.fahrer.filter((x) => x.pid && (erste.get(x.pid) || {}).serie === s.id).sort((a, b) => a.pos - b.pos)[0];
-      if (rookie && rookie.pid === pid) gib("rookie", ende, wo);
+      if (rookies.some((r) => r.fahrer === f)) gib("rookie", ende, wo);
     }
     if (!eigene.length) continue;
     if (eigene.length >= t.rennen.length) gib("volle-season", ende, s.name);
     if (eigene.length >= 3 && eigene.every((r) => !r.strafe && !r.zeitstrafe && r.status !== "DSQ")) gib("weisse-weste", ende, s.name);
-    // Fairplay: wer mindestens die Hälfte der Rennen gefahren ist, mit den wenigsten Incidents pro Runde (bei Gleichstand alle)
-    const mindestens = Math.ceil(t.rennen.length / 2);
-    const kandidaten = klassen.flatMap((k) => k.fahrer).filter((x) => x.pid && x.incidentsProRunde !== null && x.incidentsProRunde !== undefined && (x.rennen || []).filter(Boolean).length >= mindestens);
-    if (kandidaten.length >= 3) {
-      const bester = Math.min(...kandidaten.map((x) => x.incidentsProRunde));
-      if (kandidaten.some((x) => x.pid === pid && x.incidentsProRunde === bester)) gib("fairplay", ende, s.name);
-    }
+    if (fairplay.some((x) => x.pid === pid)) gib("fairplay", ende, s.name);
   }
 
   if (ersteSeason && ligaRennen.some((r) => r.serie === ersteSeason.s.id)) gib("gruendungsmitglied", ersteSeason.t.rennen[0].start, ersteSeason.s.name);
@@ -207,4 +225,4 @@ function katalog(req, res) {
   return res.status(200).json({ gruppen: GRUPPEN.map(([id, name]) => ({ id, name })), abzeichen: KATALOG });
 }
 
-module.exports = { KATALOG, GRUPPEN, berechne, rennenVon, serienInFolge, katalog };
+module.exports = { KATALOG, GRUPPEN, istLiga, beendet, seasonPreise, berechne, rennenVon, serienInFolge, katalog };

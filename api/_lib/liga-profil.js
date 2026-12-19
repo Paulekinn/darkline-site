@@ -236,7 +236,7 @@ async function liste(req, res) {
   const gemeldet = require("./liga-oeffentlich").anmeldezahlen(serien, rennen || []).then((z) => z.fahrerGesamt, () => null);
   const [tabellen, profile, teams, gemeldetZahl] = await Promise.all([alleTabellen(serien), alleProfile(false).catch(() => []), Teams.alle(false).catch(() => []), gemeldet]);
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120");
-  return res.status(200).json({ fahrer: fahrerListe(serien, tabellen, profile, Teams.nachPid(teams)), gemeldet: gemeldetZahl });
+  return res.status(200).json({ fahrer: fahrerListe(serien, tabellen, profile, Teams.nachPid(teams)), gemeldet: gemeldetZahl, ruhmeshalle: require("./liga-ruhmeshalle").hatInhalt(serien, tabellen) });
 }
 
 // Abzeichen eines Fahrers. Den Veranstalter eines Community-Rennens findet die Besitzerkennung seines Profils.
@@ -279,4 +279,4 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
-Object.assign(module.exports, { besitzerVon, alleProfile, profilLoeschen, liste, fahrerListe, bilanzJePid, bildNachziehen, bildVeraltet, oeffentlicheProfile, speichern, angabenVon, abzeichenVon, fahrerAkte, leseProfil, profilPfad, oeffentlich, avatarUrl, pruefeKonflikte, wunschLesen, wuenscheLesen, wunschLoeschen, wunschSetzen, istBeantragt, nummerEntscheid });
+Object.assign(module.exports, { besitzerVon, alleProfile, profilLoeschen, liste, fahrerListe, alleTabellen, bilanzJePid, bildNachziehen, bildVeraltet, oeffentlicheProfile, speichern, angabenVon, abzeichenVon, fahrerAkte, leseProfil, profilPfad, oeffentlich, avatarUrl, pruefeKonflikte, wunschLesen, wuenscheLesen, wunschLoeschen, wunschSetzen, istBeantragt, nummerEntscheid });

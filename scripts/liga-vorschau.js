@@ -145,6 +145,9 @@ const SERIEN = {
     beschreibung: "Formelserie, eingestuft nach Formula-iRating. Ohne Formula-iRating im Profil ist keine Anmeldung möglich." }),
   "gt3-pro": serie({ name: "GT3 Pro Invitational", saison: "Saison 1", status: "anmeldung", farbe: "gelb", fahrzeugklassen: ["GT3"], rennenGesamt: 4, gewerteteRennen: 4, ohneKlassen: true,
     aufAnfrage: true, voraussetzungen: "Teilnahme nur auf Einladung, iRating ab 2.500.", beschreibung: "Private Season: Beitritt nur nach Freigabe durch die Rennleitung." }),
+  // Beendete Season für Archiv und Hall of Fame
+  "herbst-cup": serie({ name: "GT3 Herbst Cup", saison: "Saison 0", status: "beendet", farbe: "tuerkis", fahrzeugklassen: ["GT3"], rennenGesamt: 4, gewerteteRennen: 4,
+    beschreibung: "Die erste Season der Liga, abgeschlossen nach vier Rennen." }),
   "6h-nuerburgring": serie({ name: "6h Nürburgring", typ: "event", eventReihe: "6h Nürburgring", status: "anmeldung", farbe: "gruen", fahrzeugklassen: ["GT3", "GT4"], rennenGesamt: 1, gewerteteRennen: 1, ohneKlassen: true,
     beschreibung: "Langstrecken-Event auf der Nordschleifen-Kombination." }),
   "6h-nuerburgring-2025": serie({ name: "6h Nürburgring 2025", typ: "event", eventReihe: "6h Nürburgring", status: "beendet", farbe: "gruen", fahrzeugklassen: ["GT3"], rennenGesamt: 1, gewerteteRennen: 1, ohneKlassen: true,
@@ -166,6 +169,7 @@ const RENNEN = {
   ...Object.fromEntries([3, 4, 5, 6, 7, 0].map((s, i) => [`gt4-r${i + 1}`, { ...basis, serie: "gt4-cup", titel: `Rennen ${i + 1} · ${STRECKEN[s][0]}`, datum: tag(18 + 14 * i), strecke: STRECKEN[s][1], startzeit: "19:30", renndauer: "30 Min", fahrzeuge: "GT4" }])),
   ...Object.fromEntries([0, 1, 5, 7, 4, 2].map((s, i) => [`formula-r${i + 1}`, { ...basis, serie: "formula-cup", titel: `Rennen ${i + 1} · ${STRECKEN[s][0]}`, datum: tag(10 + 7 * i), strecke: STRECKEN[s][1], startzeit: "21:00", renndauer: "30 Min", fahrzeuge: "Super Formula Lights" }])),
   ...Object.fromEntries([1, 6, 3, 0].map((s, i) => [`pro-r${i + 1}`, { ...basis, serie: "gt3-pro", titel: `Rennen ${i + 1} · ${STRECKEN[s][0]}`, datum: tag(12 + 14 * i), strecke: STRECKEN[s][1] }])),
+  ...Object.fromEntries([2, 3, 4, 6].map((s, i) => [`herbst-r${i + 1}`, { ...basis, serie: "herbst-cup", titel: `Rennen ${i + 1} · ${STRECKEN[s][0]}`, datum: tag(-120 + 7 * i), strecke: STRECKEN[s][1] }])),
   "6h-2026": { ...basis, serie: "6h-nuerburgring", titel: "6h Nürburgring", datum: tag(40), strecke: "Nürburgring Kombination", startzeit: "14:00", plaetze: 60, training: "120 Min", qualifying: "30 Min", renndauer: "6 Std", fahrzeuge: "GT3 und GT4" },
   "6h-2025": { ...basis, serie: "6h-nuerburgring-2025", titel: "6h Nürburgring", datum: tag(-330), strecke: "Nürburgring Kombination", startzeit: "14:00", plaetze: 60, renndauer: "6 Std" },
 };
@@ -264,6 +268,11 @@ async function fuellen() {
   const multiErgebnisse = [0, 1, 2, 3].map((i) => ergebnisMulti(RENNEN[`multi-r${i + 1}`], 21 + i, STRECKEN[i][2], multi.GT3, multi.GT4));
   for (const e of multiErgebnisse) await D.ergebnisSpeichern("multiclass-s1", e);
   await D.tabelleNeu("multiclass-s1", SERIEN["multiclass-s1"], multiErgebnisse, rennenListe);
+
+  // GT3 Herbst Cup: vier Rennen, beendet
+  const herbst = [2, 3, 4, 6].map((s, i) => ergebnis(RENNEN[`herbst-r${i + 1}`], 41 + i, 24, STRECKEN[s][2], gt3Feld.slice(0, 14)));
+  for (const e of herbst) await D.ergebnisSpeichern("herbst-cup", e);
+  await D.tabelleNeu("herbst-cup", SERIEN["herbst-cup"], herbst, rennenListe);
 
   // Reports: einer von Anna (offen), einer mit Stimmen, zwei entschieden
   const rb = (i) => ({ rennen: `gt3-r${i + 1}`, rennenTitel: RENNEN[`gt3-r${i + 1}`].titel, serie: "gt3-sprint", serieName: SERIEN["gt3-sprint"].name, serieFarbe: "rot", start: gt3Ergebnisse[i].start, notizen: "", clip: "", einsprueche: [], stimmen: [], urteil: null, endgueltig: false });
@@ -366,7 +375,8 @@ a:hover{background:#1d2124}b{display:block}small{color:#9aa5a0}</style>
       ["/liga?serie=multiclass-s1", "Multiclass Season 1", "So wird die nächste Liga: GT3 und GT4, je PRO und AM, mit allen Tabellen"],
       ["/regelwerk", "Regelwerk", "Reglement mit PRO und AM, Strafen, Fahrzeuge, Flaggen"],
       ["/liga?serie=gt3-sprint", "Serienseite GT3 Sprint Cup", "Fortschritt, Rennbericht, Tabelle, Titelkampf, Fahrerkarten"],
-      ["/fahrer", "Fahrerübersicht", "Alle Fahrer mit Suche und Sortierung"],
+      ["/fahrer", "Fahrerübersicht", "Alle Fahrer als Liste oder Kacheln, mit Suche und Sortierung"],
+      ["/hall-of-fame", "Hall of Fame", "Champions, Event-Sieger und ewige Bestenliste"],
       ["", "Fahrerprofil Carla Fast", "Karte im Kopf, Erfolge, Formkurve, Ergebnisse", "profil"],
       ["/teams", "Teamliste", "Alle Teams"],
       ["", "Teamseite Night Racers", "Mitglieder und Teamfarbe", "team"],

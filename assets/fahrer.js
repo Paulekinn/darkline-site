@@ -180,10 +180,17 @@
   let alle = [];
   let sortierung = "nummer";
   let suche = "";
+  let richtung = 1; // -1 dreht die Sortierung um, nur in der Liste
+  let ansicht = "liste";
+  try { if (localStorage.getItem("dsrs-fahreransicht") === "kacheln") ansicht = "kacheln"; } catch (e) { /* ohne Speicher bleibt die Liste */ }
+  const teamName = (f) => (f.ligaTeam ? f.ligaTeam.name : f.team || "");
   const SORT = {
     nummer: (a, b) => (a.nummer || 1000) - (b.nummer || 1000) || a.name.localeCompare(b.name, "de"),
     name: (a, b) => a.name.localeCompare(b.name, "de"),
+    team: (a, b) => teamName(a).localeCompare(teamName(b), "de") || a.name.localeCompare(b.name, "de"),
     starts: (a, b) => b.starts - a.starts || b.siege - a.siege || a.name.localeCompare(b.name, "de"),
+    siege: (a, b) => b.siege - a.siege || b.podien - a.podien || a.name.localeCompare(b.name, "de"),
+    podien: (a, b) => b.podien - a.podien || b.siege - a.siege || a.name.localeCompare(b.name, "de"),
   };
 
   function fahrerKachel(f) {
@@ -203,10 +210,35 @@
     </a></li>`;
   }
 
+  // Listenansicht: eine Zeile je Fahrer. Season und Zahlen erscheinen erst, wenn es Ergebnisse gibt, sonst stünden dort nur Nullen.
+  function fahrerTabelle(treffer) {
+    const mitZahlen = alle.some((f) => f.starts);
+    const mitSeason = alle.some((f) => f.serien.length);
+    const kopf = (k, t, klasse = "") => `<th scope="col" class="${klasse}"${sortierung === k ? ` aria-sort="${(richtung === 1) === ["nummer", "name", "team"].includes(k) ? "ascending" : "descending"}"` : ""}><button type="button" data-spalte="${k}">${t}</button></th>`;
+    const zahl = (w, klasse = "") => `<td class="zahl ${w ? klasse : "null"}">${w}</td>`;
+    const zeile = (f) => {
+      const bild = f.bild ? `<img class="fa-l-bild" src="${esc(K.avatarVon(f.pid, f.bild))}" alt="" width="36" height="36" loading="lazy">` : `<span class="fa-l-bild fa-l-ohne" aria-hidden="true">${esc(initialen(f.name))}</span>`;
+      const team = f.ligaTeam ? `<span class="fa-l-team s-${esc(f.ligaTeam.farbe)}">${esc(f.ligaTeam.kuerzel)}</span> ${esc(f.ligaTeam.name)}` : esc(f.team || "");
+      return `<tr>
+        <td class="fa-tab-nr">${f.nummer ? `#${esc(f.nummer)}` : "–"}</td>
+        <td class="fa-tab-name"><div>${bild}<span class="fa-tab-wer"><a href="/fahrer?id=${encodeURIComponent(f.pid)}">${esc(f.name)}</a>${team ? `<small>${team}</small>` : ""}</span>${F.name(f.land) ? K.flagge(f.land) : ""}</div></td>
+        <td class="fa-tab-team">${team || '<span class="null">–</span>'}</td>
+        ${mitSeason ? `<td class="fa-tab-season">${f.serien.map((s) => `<span class="fa-l-serie s-${esc(s.farbe)}">${esc(s.name)}</span>`).join(" ")}</td>` : ""}
+        ${mitZahlen ? zahl(f.starts) + zahl(f.siege, "sieg") + zahl(f.podien, "podium") : ""}
+      </tr>`;
+    };
+    return `<table class="fa-tab"><thead><tr>${kopf("nummer", "Nr.", "fa-tab-nr")}${kopf("name", "Fahrer")}${kopf("team", "Team", "fa-tab-team")}${mitSeason ? '<th scope="col" class="fa-tab-season">Season</th>' : ""}${mitZahlen ? kopf("starts", "Starts", "zahl") + kopf("siege", "Siege", "zahl") + kopf("podien", "Podien", "zahl") : ""}</tr></thead><tbody>${treffer.map(zeile).join("")}</tbody></table>`;
+  }
+
   function listeZeichnen() {
     const q = suche.trim().toLowerCase();
-    const treffer = alle.filter((f) => !q || f.name.toLowerCase().includes(q) || String(f.nummer || "") === q.replace(/^#/, "") || (f.team || "").toLowerCase().includes(q) || (f.ligaTeam ? `${f.ligaTeam.name} ${f.ligaTeam.kuerzel}`.toLowerCase().includes(q) : false)).sort(SORT[sortierung]);
-    $("fa-l-liste").innerHTML = treffer.length ? treffer.map(fahrerKachel).join("") : '<li class="fa-l-leer">Kein Fahrer gefunden.</li>';
+    const treffer = alle.filter((f) => !q || f.name.toLowerCase().includes(q) || String(f.nummer || "") === q.replace(/^#/, "") || (f.team || "").toLowerCase().includes(q) || (f.ligaTeam ? `${f.ligaTeam.name} ${f.ligaTeam.kuerzel}`.toLowerCase().includes(q) : false)).sort((a, b) => richtung * SORT[sortierung](a, b));
+    // Ohne Nummer oder Team immer ans Ende, auch bei umgedrehter Reihenfolge
+    if (sortierung === "nummer" || sortierung === "team") { const fehltWert = (f) => Number(!(sortierung === "nummer" ? f.nummer : teamName(f))); treffer.sort((a, b) => fehltWert(a) - fehltWert(b)); }
+    $("fa-l-liste").innerHTML = !treffer.length ? '<p class="fa-l-leer">Kein Fahrer gefunden.</p>' : ansicht === "liste" ? fahrerTabelle(treffer) : `<ul class="fa-l-liste">${treffer.map(fahrerKachel).join("")}</ul>`;
+    main.querySelectorAll("[data-ansicht]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ansicht === ansicht)));
+    // In der Liste sortieren die Spaltenköpfe
+    $("fa-l-sort").hidden = ansicht === "liste";
     $("fa-l-anzahl").textContent = q ? `${treffer.length} von ${alle.length}` : `${alle.length} ${alle.length === 1 ? "Fahrer" : "Fahrer"}`;
     main.querySelectorAll("[data-sort]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sort === sortierung)));
   }
@@ -225,12 +257,14 @@
         </div></div>
       </section>
       <section class="sheet fa-t-sheet"><div class="wrap">
+        ${d && d.ruhmeshalle ? '<nav class="fa-reiter" aria-label="Fahrer"><a href="/fahrer" aria-current="page">Alle Fahrer</a><a href="/hall-of-fame">Hall of Fame</a></nav>' : ""}
         <div class="fa-l-leiste">
           <input type="search" id="fa-l-suche" class="fa-l-suche" placeholder="Name, Startnummer oder Team" aria-label="Fahrer suchen" autocomplete="off">
-          <div class="fa-l-sort" role="group" aria-label="Sortieren">${[["nummer", "Nummer"], ["name", "Name"], ["starts", "Starts"]].map(([k, t]) => `<button type="button" data-sort="${k}">${t}</button>`).join("")}</div>
+          <div class="fa-l-sort" role="group" aria-label="Ansicht"><button type="button" data-ansicht="liste">Liste</button><button type="button" data-ansicht="kacheln">Kacheln</button></div>
+          <div class="fa-l-sort" id="fa-l-sort" role="group" aria-label="Sortieren">${[["nummer", "Nummer"], ["name", "Name"], ["starts", "Starts"]].map(([k, t]) => `<button type="button" data-sort="${k}">${t}</button>`).join("")}</div>
           <span class="lbl" id="fa-l-anzahl"></span>
         </div>
-        <ul class="fa-l-liste" id="fa-l-liste"></ul>
+        <div id="fa-l-liste"></div>
       </div></section>`;
     listeZeichnen();
     // Ohne Login: Link zur Vorschau des Fahrerbereichs zeigen. Wer schon ein Profil hat, bekommt statt „Registrieren“ den Weg zum eigenen Fahrerbereich.
@@ -248,7 +282,21 @@
   if (!id) {
     document.title = "Fahrer · Darkline Simracing Series";
     main.addEventListener("input", (e) => { if (e.target.id === "fa-l-suche") { suche = e.target.value; listeZeichnen(); } });
-    main.addEventListener("click", (e) => { const b = e.target.closest("[data-sort]"); if (b) { sortierung = b.dataset.sort; listeZeichnen(); } });
+    main.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sort], [data-spalte], [data-ansicht]");
+      if (!b) return;
+      const { sort, spalte, ansicht: neu } = b.dataset;
+      if (neu) {
+        ansicht = neu;
+        // Die Kacheln kennen nur Nummer, Name und Starts
+        if (neu === "kacheln") { richtung = 1; if (!["nummer", "name", "starts"].includes(sortierung)) sortierung = "nummer"; }
+        try { localStorage.setItem("dsrs-fahreransicht", neu); } catch (err) { /* Wahl gilt dann nur bis zum Neuladen */ }
+      } else if (spalte) { richtung = spalte === sortierung ? -richtung : 1; sortierung = spalte; }
+      else { richtung = 1; sortierung = sort; }
+      listeZeichnen();
+      // Der Spaltenkopf wird neu gezeichnet, der Tastaturfokus soll dort bleiben
+      if (spalte) main.querySelector(`[data-spalte="${spalte}"]`).focus();
+    });
     fetch("api/liga?r=fahrerliste", { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => (d ? zeigeListe(d) : Promise.reject()))

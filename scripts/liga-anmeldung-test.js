@@ -924,6 +924,39 @@ const tests = {
     assert.strictEqual(liste[0].starts, 0);
     assert.ok(!JSON.stringify(liste).includes('"o"'), "Der Besitzer-Prüfwert wird nie ausgeliefert");
   },
+  "Hall of Fame: Champions erst nach Season-Ende, ohne Testlauf, Preise wie bei den Abzeichen": () => {
+    const H = require("../api/_lib/liga-ruhmeshalle");
+    const Abz = require("../api/_lib/liga-abzeichen");
+    const [a, b, c, d] = ["a", "b", "c", "d"].map((x) => x.repeat(16));
+    const f = (pid, name, pos, plaetze, inc) => ({ pid, name, pos, punkte: 100 - pos, incidentsProRunde: inc, rennen: plaetze.map((platz) => (platz ? { platz, status: "OK", punkte: 10, pole: platz === 1 } : null)) });
+    const tab = (start, klassen) => ({ rennen: [{ nr: 1, start: `${start}-01T19:00:00Z` }, { nr: 2, start: `${start}-08T19:00:00Z` }], klassen });
+    const tabellen = new Map([
+      ["test", tab("2026-11", [{ name: "PRO", fahrer: [f(d, "Dora", 1, [1, 1], 0)] }])],
+      ["s1", tab("2027-01", [{ name: "GT3 PRO", fahrer: [f(a, "Anna", 1, [1, 2], 0.2), f(b, "Ben", 2, [2, 1], 0.1)] }, { name: "GT3 AM", fahrer: [f(c, "Carla", 1, [1, 1], 0.1)] }])],
+      ["s2", tab("2027-04", [{ name: "PRO", fahrer: [f(b, "Ben", 1, [1, 1], 0.3), f(a, "Anna", 2, [2, null], 0.2), f(d, "Dora", 3, [3, 2], 0.4)] }])],
+      ["s3", tab("2027-07", [{ name: "PRO", fahrer: [f(c, "Carla", 1, [1, 1], 0)] }])],
+      ["leer", null],
+    ]);
+    const serien = [{ id: "test", name: "Pre-Test", status: "beendet", testlauf: true }, { id: "s1", name: "Season 1", status: "beendet" }, { id: "s2", name: "Season 2", status: "beendet" }, { id: "s3", name: "Season 3", status: "laeuft" }, { id: "leer", name: "Leer", status: "beendet" }];
+    const h = H.berechne({ serien, tabellen, profilVon: (pid) => (pid === a ? { nummer: 12, land: "DE", bild: "v1" } : null) });
+    assert.deepStrictEqual(h.seasons.map((s) => s.name), ["Season 2", "Season 1"], "Neueste zuerst, ohne Testlauf und laufende Season");
+    assert.deepStrictEqual(h.seasons[1].klassen.map((k) => [k.name, k.podium.map((x) => x.name)]), [["GT3 PRO", ["Anna", "Ben"]], ["GT3 AM", ["Carla"]]]);
+    assert.deepStrictEqual([h.seasons[1].klassen[0].podium[0].nummer, h.seasons[1].klassen[0].podium[1].nummer], [12, null]);
+    assert.deepStrictEqual(h.seasons[1].rookies, [], "In der ersten Season gibt es keinen Rookie");
+    assert.deepStrictEqual(h.seasons[0].rookies.map((x) => x.name), ["Dora"], "Ein Testlauf macht niemanden zum alten Hasen");
+    assert.deepStrictEqual(h.seasons[1].fairplay.map((x) => x.name), ["Ben", "Carla"], "Gleichstand: beide");
+    // Die Abzeichen nennen dieselben Sieger
+    const hat = (pid, id) => Abz.berechne({ serien, tabellen, pid }).erhalten.some((x) => x.id === id);
+    assert.deepStrictEqual([a, b, c, d].map((p) => hat(p, "fairplay")), [true, true, true, false]);
+    assert.deepStrictEqual([a, b, c, d].map((p) => hat(p, "rookie")), [false, false, false, true]);
+    // Bestenliste: auch laufende Seasons, gleicher Wert gleicher Platz
+    const siege = h.rekorde.find((r) => r.id === "siege").liste;
+    assert.deepStrictEqual(siege.map((x) => [x.platz, x.name, x.wert]), [[1, "Carla", 4], [2, "Ben", 3], [3, "Anna", 1]]);
+    const viele = new Map([["v", tab("2027-01", [{ name: "PRO", fahrer: Array.from({ length: 12 }, (_, i) => f(String(i).padStart(16, "0"), `F${i}`, i + 1, i ? [i + 1, null] : [1, 1], 0.1)) }])]]);
+    assert.deepStrictEqual(H.berechne({ serien: [{ id: "v", name: "V", status: "laeuft" }], tabellen: viele }).rekorde.find((r) => r.id === "starts").liste.map((x) => x.name), ["F0"], "Elf Punktgleiche passen nicht mehr hinein und entfallen gemeinsam");
+    assert.strictEqual(H.hatInhalt(serien, tabellen), true);
+    assert.strictEqual(H.hatInhalt(serien.filter((s) => ["test", "s3"].includes(s.id)), tabellen), false, "Ohne beendete Season bleibt der Reiter weg");
+  },
   "Stewards: der Server lässt nur Report-Aktionen zu und sperrt Protokoll und Teams": async () => {
     const S = require("../api/_lib/session");
     const Admin = require("../api/_lib/liga-admin");
