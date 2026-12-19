@@ -8,6 +8,7 @@
 // Auch für Admin-Werkzeuge (Streckenkarte) mit GitHub-Anmeldung.
 const { requireAdminOrSession } = require("../_lib/admin");
 const { g61Get, g61Text, cached, items, teamSlug, tracks, cars, sendError } = require("../_lib/g61");
+const { klasseVon } = require("../_lib/fahrzeugklassen");
 
 const DAYS = 28;
 
@@ -62,6 +63,7 @@ async function trackBests(trackId, since) {
     .map(([id, laps]) => ({
       id,
       name: carNames.get(id) || `Auto ${id}`,
+      klasse: klasseVon(carNames.get(id)), // Fahrzeugklasse (GT3, GT4 …), leer = keine bekannte
       link: `https://garage61.net/app/laps/${trackId}/${id};t=${teamSlug()}`,
       laps: laps.sort((a, b) => a.time - b.time),
     }))

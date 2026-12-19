@@ -235,40 +235,107 @@
     }).catch(function (e) { message(content, e.message, true); });
   }
 
-  // Oben ein Button pro Auto, darunter nur die Tabelle des gewählten Autos (hält den Bereich kurz).
-  function showCars(box, cars, trackId) {
-    var table = el("div");
-    var tabs = el("div", { className: "cartabs" });
-    cars.forEach(function (car, i) {
-      var b = el("button", { type: "button" }, [
-        el("b", { textContent: car.name }),
-        el("span", { textContent: lapTime(car.laps[0].time) + " · " + car.laps.length + " Fahrer" })
-      ]);
-      b.addEventListener("click", function (e) {
-        e.stopPropagation();
-        tabs.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        table.replaceChildren(carTable(car, trackId));
-      });
-      b.setAttribute("aria-pressed", String(i === 0));
-      tabs.append(b);
+  // Autos nach Fahrzeugklasse gruppieren, die Klasse mit den meisten Fahrern zuerst. Autos ohne bekannte Klasse
+  // stehen am Ende unter „Weitere“ und bekommen keine gemeinsame Tabelle, weil ihre Zeiten nicht vergleichbar sind.
+  function carClasses(cars) {
+    var byName = {};
+    cars.forEach(function (car) {
+      var k = car.klasse || "";
+      (byName[k] = byName[k] || { name: k, cars: [] }).cars.push(car);
     });
-    table.replaceChildren(carTable(cars[0], trackId));
-    box.replaceChildren(tabs, table);
+    return Object.keys(byName).map(function (k) {
+      var g = byName[k];
+      // je Fahrer nur die schnellste Runde in dieser Klasse, mit dem Auto dazu
+      var seen = {};
+      g.laps = g.cars.reduce(function (all, car) {
+        return all.concat(car.laps.map(function (l) { return Object.assign({ car: car.name }, l); }));
+      }, []).sort(function (a, b) { return a.time - b.time; }).filter(function (l) {
+        if (seen["_" + l.driver]) return false;
+        return (seen["_" + l.driver] = true);
+      });
+      return g;
+    }).sort(function (a, b) { return !a.name - !b.name || b.laps.length - a.laps.length || a.name.localeCompare(b.name); });
   }
 
-  function carTable(car, trackId) {
-    var best = car.laps[0].time;
-    var rows = car.laps.map(function (l, i) {
+  // Reihe aus Umschaltern, einer ist aktiv: items = [{ title, sub, show }]
+  function tabRow(items, active, className) {
+    var row = el("div", { className: "cartabs" + (className ? " " + className : "") });
+    items.forEach(function (item, i) {
+      var b = el("button", { type: "button" }, [el("b", { textContent: item.title }), el("span", { textContent: item.sub })]);
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        row.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        item.show();
+      });
+      b.setAttribute("aria-pressed", String(i === active));
+      row.append(b);
+    });
+    return row;
+  }
+
+  // Oben die Fahrzeugklassen, darunter „Alle GT3“ und die einzelnen Autos der gewählten Klasse, dann die Tabelle dazu.
+  var bestClass = null; // zuletzt gewählte Klasse, gilt auch für andere Strecken und Zeiträume
+  function showCars(box, cars, trackId) {
+    var classes = carClasses(cars);
+    var part = el("div");
+    function showClass(g) {
+      var table = el("div");
+      var items = g.cars.map(function (car) {
+        return {
+          title: car.name,
+          sub: lapTime(car.laps[0].time) + " · " + car.laps.length + " Fahrer",
+          show: function () { table.replaceChildren(carTable(car, trackId)); }
+        };
+      });
+      if (g.name && g.cars.length > 1) items.unshift({
+        title: "Alle " + g.name,
+        sub: lapTime(g.laps[0].time) + " · " + g.laps.length + " Fahrer",
+        show: function () { table.replaceChildren(classTable(g)); }
+      });
+      items[0].show();
+      part.replaceChildren(tabRow(items, 0), table);
+    }
+    var start = Math.max(0, classes.findIndex(function (g) { return g.name === bestClass; }));
+    showClass(classes[start]);
+    if (classes.length < 2) return box.replaceChildren(part);
+    box.replaceChildren(tabRow(classes.map(function (g) {
+      return {
+        title: g.name || "Weitere",
+        sub: g.cars.length + (g.cars.length === 1 ? " Auto · " : " Autos · ") + g.laps.length + " Fahrer",
+        show: function () { bestClass = g.name; showClass(g); }
+      };
+    }), start, "klassen"), part);
+  }
+
+  // Bestzeiten als Tabelle; withCar: mit Spalte „Fahrzeug“ (Tabelle einer ganzen Klasse), am Handy steht es unter dem Namen
+  function lapsTable(laps, withCar) {
+    var best = laps[0].time;
+    var rows = laps.map(function (l, i) {
       return el("tr", { className: i === 0 ? "p1" : "" }, [
         el("td", { className: "pos", textContent: String(i + 1) }),
-        el("td", { className: "drv", textContent: l.driver }),
+        el("td", { className: "drv" }, [l.driver].concat(withCar ? el("small", { className: "fz-klein", textContent: l.car }) : []))
+      ].concat(withCar ? el("td", { className: "fz", textContent: l.car }) : [], [
         el("td", { className: "time", textContent: lapTime(l.time) }),
         el("td", { className: "gap", textContent: i === 0 ? "" : "+" + (l.time - best).toFixed(3) }),
         el("td", { textContent: day(l.date) }),
         el("td", { className: "gap", textContent: l.trackTemp != null ? Math.round(l.trackTemp) + " °C" : "" })
-      ]);
+      ]));
     });
-    var head = el("tr", null, ["#", "Fahrer", "Zeit", "Abstand", "Datum", "Strecke"].map(function (h) { return el("th", { textContent: h }); }));
+    var head = el("tr", null, ["#", "Fahrer"].concat(withCar ? "Fahrzeug" : [], ["Zeit", "Abstand", "Datum", "Strecke"]).map(function (h) { return el("th", { className: h === "Fahrzeug" ? "fz" : "", textContent: h }); }));
+    return el("div", { className: "scroll" }, el("table", null, [el("thead", null, head), el("tbody", null, rows)]));
+  }
+
+  function classTable(g) {
+    return el("article", { className: "car" }, [
+      el("header", null, [
+        el("h3", { textContent: "Alle " + g.name }),
+        el("span", { className: "lbl", textContent: "Schnellste Runde je Fahrer" })
+      ]),
+      lapsTable(g.laps, true)
+    ]);
+  }
+
+  function carTable(car, trackId) {
     return el("article", { className: "car" }, [
       el("header", null, [
         el("h3", { textContent: car.name }),
@@ -278,7 +345,7 @@
           el("a", { href: car.link, target: "_blank", rel: "noopener", textContent: "In Garage 61 öffnen ↗" })
         ])
       ]),
-      el("div", { className: "scroll" }, el("table", null, [el("thead", null, head), el("tbody", null, rows)]))
+      lapsTable(car.laps)
     ]);
   }
 

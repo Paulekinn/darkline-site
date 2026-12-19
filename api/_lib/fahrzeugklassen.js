@@ -42,4 +42,7 @@ function zuordnen(klassen, modelle) {
   return Object.fromEntries((modelle || []).map((m) => [m, (regeln.find(([, passt]) => passt(m)) || [])[0]]).filter(([, k]) => k));
 }
 
-module.exports = { NAMEN, MAX_JE_RENNEN, passende, zuordnen, veraltet };
+// Klasse eines einzelnen Fahrzeugs, auch für veraltete Modelle. Leer, wenn keine Regel passt.
+const klasseVon = (name) => (KLASSEN.find(([, passt]) => passt(String(name || ""))) || [""])[0];
+
+module.exports = { NAMEN, klasseVon, MAX_JE_RENNEN, passende, zuordnen, veraltet };
