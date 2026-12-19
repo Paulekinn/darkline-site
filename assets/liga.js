@@ -607,6 +607,13 @@
     return [...vorbei.slice(Math.min(vorbei.length, Math.max(0, liste.length - rest))), ...liste.filter((r) => !vorbei.includes(r))].slice(0, rest);
   }
 
+  // Am Handy stehen nur 6 Karten da: die letzten 3 gefahrenen und die nächsten 3, fehlt auf einer Seite etwas, füllt die andere auf.
+  const RENNEN_HANDY = 6;
+  function nahBereich(gefahren, kommend) {
+    const vor = Math.min(gefahren, RENNEN_HANDY - Math.min(RENNEN_HANDY / 2, kommend));
+    return [gefahren - vor, gefahren + Math.min(kommend, RENNEN_HANDY - vor)];
+  }
+
   function rennkarten(d, gruppen, termine = []) {
     const gefahren = d.rennen.map((r, i) => {
       const sieger = gruppen.map((k) => {
@@ -639,7 +646,12 @@
     const offen = naechstes <= d.rennenGesamt ? [`<article class="liga-rennkarte offen">
         <header><div class="liga-rennnr">R${naechstes}${naechstes < d.rennenGesamt ? `–${d.rennenGesamt}` : ""}</div><div class="liga-strecke">${naechstes < d.rennenGesamt ? "Termine folgen" : "Termin folgt"}</div></header>
       </article>`] : [];
-    return `<div class="liga-rennkarten">${[...gefahren, ...kommend, ...offen].join("")}</div>`;
+    const alle = [...gefahren, ...kommend, ...offen];
+    const [von, bis] = nahBereich(gefahren.length, alle.length - gefahren.length);
+    // Entfernte Rennen blendet nur das Handy aus (liga-rund.css)
+    const karten = alle.map((k, i) => (i >= von && i < bis ? k : k.replace('class="liga-rennkarte', 'class="liga-rennkarte fern')));
+    const mehr = `Alle ${Math.max(d.rennenGesamt || 0, d.rennen.length)} Rennen zeigen`;
+    return `<div class="liga-rennkarten" id="liga-rennkarten">${karten.join("")}</div>${alle.length > RENNEN_HANDY ? `<button type="button" class="liga-alle-rennen" id="liga-alle-rennen" aria-controls="liga-rennkarten" aria-expanded="false" data-mehr="${esc(mehr)}">${esc(mehr)}</button>` : ""}`;
   }
 
   /* ---------- Regeln: alle Werte kommen aus der Seriendatei ---------- */
@@ -1315,6 +1327,15 @@
     const block = (titel, meta, inhalt) => `<div class="liga-block"><div class="doc-head"><h2 class="wide">${esc(titel)}</h2><div class="doc-meta lbl">${esc(meta)}</div></div><div class="liga-abschnitt-inhalt">${inhalt}</div></div>`;
     const regelnGueltig = regeln && Array.isArray(regeln.klassen) && Array.isArray(regeln.punkte);
     einfuegen(`<section class="sheet"><div class="wrap liga-zwei">${block("Rennen", `${d.rennen.length} gefahren`, rennkarten(d, besetzt, termine))}${regelnGueltig ? block("Regeln", "Punkte und Klassen", regelnHtml(regeln)) : ""}</div></section>`);
+
+    const alleRennen = $("liga-alle-rennen");
+    if (alleRennen) alleRennen.addEventListener("click", () => {
+      const auf = $("liga-rennkarten").classList.toggle("alle");
+      alleRennen.setAttribute("aria-expanded", String(auf));
+      alleRennen.textContent = auf ? "Weniger zeigen" : alleRennen.dataset.mehr;
+      // Beim Einklappen rutscht der Inhalt nach oben, der Knopf soll im Bild bleiben
+      if (!auf) alleRennen.scrollIntoView({ block: "center" });
+    });
 
     const reiter = [...document.querySelectorAll(".liga-tabs button")];
     const ansichtKnoepfe = [...document.querySelectorAll("[data-ansicht]")];
