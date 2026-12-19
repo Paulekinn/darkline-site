@@ -124,7 +124,7 @@ function pruefeSerie(e) {
     modelleAusschluss: require("./liga-fahrzeuge").pruefeModelle(e.modelleAusschluss),
     modelleStand: text(e.modelleStand, 30),
     freieWechsel: ganzzahl(e.freieWechsel ?? 0, "Freie Fahrzeugwechsel", 0, 10),
-    // Sponsoren: Titelpartner der Serie und je iRating-Klasse ein Klassenpartner (Kennungen aus partner.json)
+    // Sponsoren: Partner der Serie („presented by“) und je iRating-Klasse ein Klassenpartner (Kennungen aus partner.json)
     partnerTitel: istId(e.partnerTitel) ? e.partnerTitel : "",
     partnerKlassen: Object.fromEntries(Object.entries(e.partnerKlassen && typeof e.partnerKlassen === "object" ? e.partnerKlassen : {}).map(([k, v]) => [slug(k), v]).filter(([k, v]) => !ohneKlassen && klassen.some((x) => x.id === k) && istId(v))),
   };
@@ -286,14 +286,16 @@ function pruefePartner(e) {
     name, link,
     text: text(e.text, 240),
     rolle: PARTNER_ROLLEN.includes(e.rolle) ? e.rolle : "partner",
-    // Startseite: Titelpartner im Kopf, Partner-Abschnitt und Leiste über der Fußzeile
+    // rolle „titel“ heißt auf der Seite „Hauptsponsor“ (große Karte mit Text)
+    // Startseite: Partner-Abschnitt und Leiste über der Fußzeile. Kopf: „Presented by“ ganz oben auf der Übersicht, unabhängig von der Rolle
     startseite: e.startseite === true || e.startseite === "true" || e.startseite === "on",
+    kopf: e.kopf === true || e.kopf === "true" || e.kopf === "on",
     // Inaktive Partner bleiben gespeichert, erscheinen aber nirgends (z. B. nach Vertragsende)
     aktiv: !(e.aktiv === false || e.aktiv === "false"),
   };
 }
 // Öffentlich nur aktive Partner, ohne interne Felder
-const oeffentlichePartner = (liste) => (liste || []).filter((p) => p.aktiv !== false).map(({ id, name, link, text: t, rolle, startseite, logoVersion }) => ({ id, name, link, text: t, rolle, startseite, ...(logoVersion ? { logo: { k: `partner-${id}`, v: logoVersion } } : {}) }));
+const oeffentlichePartner = (liste) => (liste || []).filter((p) => p.aktiv !== false).map(({ id, name, link, text: t, rolle, startseite, kopf, logoVersion }) => ({ id, name, link, text: t, rolle, startseite, kopf: !!kopf, ...(logoVersion ? { logo: { k: `partner-${id}`, v: logoVersion } } : {}) }));
 
 // Streckenhinweise für Fahrer (Track Limits, Boxengasse …) hängen am Rennen, damit jede Ansicht sie mit dem Briefing zeigt.
 // Ligarennen sind über die Strecken-ID verknüpft. Ohne ID (z. B. Community-Rennen mit frei getipptem Namen) zählt der Name,

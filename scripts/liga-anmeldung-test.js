@@ -2229,8 +2229,10 @@ const tests = {
   },
   "Partner: Prüfung, öffentliche Daten und Zuordnung an Serie und Rennen": () => {
     const p = D.pruefePartner({ name: "  Nordwerk  ", link: "nordwerk.de", rolle: "titel", startseite: "on", text: "Rigs" });
-    assert.deepStrictEqual(p, { name: "Nordwerk", link: "https://nordwerk.de/", text: "Rigs", rolle: "titel", startseite: true, aktiv: true });
+    assert.deepStrictEqual(p, { name: "Nordwerk", link: "https://nordwerk.de/", text: "Rigs", rolle: "titel", startseite: true, kopf: false, aktiv: true });
     assert.strictEqual(D.pruefePartner({ name: "X2", rolle: "quatsch" }).rolle, "partner");
+    assert.strictEqual(p.kopf, false, "Hauptsponsor steht nicht automatisch oben im Kopf");
+    assert.strictEqual(D.oeffentlichePartner([{ id: "k", ...D.pruefePartner({ name: "Kopf", kopf: true }) }])[0].kopf, true);
     assert.throws(() => D.pruefePartner({ name: "X" }), /Namen/);
     assert.throws(() => D.pruefePartner({ name: "Firma", link: "javascript:alert(1)" }), /Webadresse/);
     const oeff = D.oeffentlichePartner([{ id: "a", name: "A", link: "", text: "", rolle: "partner", startseite: true, aktiv: true, logoVersion: 5 }, { id: "b", name: "B", aktiv: false }]);

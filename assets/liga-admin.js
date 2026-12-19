@@ -899,7 +899,7 @@
       ${serieTeil(7, "briefing", "Briefing-Vorlage", `<textarea name="briefingVorlage" maxlength="10000" placeholder="Wird bei jedem neuen Rennen automatisch eingefügt">${esc(w.briefingVorlage || "")}</textarea>`, "Markdown ist möglich. Bereits angelegte Rennen bleiben unverändert.")}
       ${serieTeil(8, "extras", "Bild und Partner", `<h4 class="a-klapp-unter">Bild der Serie</h4>${form.id ? bildFeld(form.id) : '<p class="a-hinweis">Ein eigenes Bild kannst du hinzufügen, sobald die Serie gespeichert ist.</p>'}
         <h4 class="a-klapp-unter">Partner</h4><p class="a-hinweis">Erscheint auf der Serienkarte, im Kopf der Serienseite und an der Tabelle der jeweiligen Klasse. Neue Klassen bekommen ihren Partner nach dem Speichern.</p>${(d.partner || []).length ? `<div class="a-felder unten">
-        ${feld("Titelpartner der Serie („presented by“)", partnerAuswahl("partnerTitel", w.partnerTitel))}
+        ${feld("Partner der Serie („presented by“)", partnerAuswahl("partnerTitel", w.partnerTitel))}
         ${w.ohneKlassen ? "" : (w.klassen || []).filter((k) => k.name).map((k) => feld(`Klassenpartner ${k.name}`, partnerAuswahl(`pk__${k.name}`, (w.partnerKlassen || {})[k.id] || (w.partnerKlassen || {})[k.name] || ""))).join("")}
       </div>` : '<p class="a-leer">Noch keine Partner angelegt. Das geht unter „Partner“.</p>'}`)}
       </div>
@@ -1228,7 +1228,7 @@
   function partnerEinsatz(id) {
     const orte = [];
     d.serien.forEach((s) => {
-      if (s.partnerTitel === id) orte.push(`Titel ${s.name}`);
+      if (s.partnerTitel === id) orte.push(s.name);
       Object.entries(s.partnerKlassen || {}).forEach(([k, v]) => { if (v === id) orte.push(`${((s.klassen || []).find((x) => x.id === k) || {}).name || k} in ${s.name}`); });
     });
     const rennen = d.rennen.filter((r) => r.partnerRennen === id).length;
@@ -1242,10 +1242,11 @@
       ${abschnittForm(1, "Angaben", `<div class="a-felder">
         ${feld("Name", eingabe("name", w.name, 'maxlength="60" required'))}
         ${feld("Link", eingabe("link", w.link, 'maxlength="200" placeholder="https://beispiel.de"'))}
-        ${feld("Rolle", auswahl("rolle", w.rolle || "partner", [["partner", "Partner"], ["titel", "Titelpartner der Liga"]]))}
-        ${feld("Kurzer Text (nur bei Titelpartnern sichtbar)", `<textarea name="text" maxlength="240" placeholder="Ein Satz zum Unternehmen">${esc(w.text || "")}</textarea>`, true)}
+        ${feld("Rolle", auswahl("rolle", w.rolle || "partner", [["partner", "Partner"], ["titel", "Hauptsponsor"]]))}
+        ${feld("Kurzer Text (nur beim Hauptsponsor sichtbar)", `<textarea name="text" maxlength="240" placeholder="Ein Satz zum Unternehmen">${esc(w.text || "")}</textarea>`, true)}
       </div>
-      <label class="a-check"><input type="checkbox" name="startseite"${w.startseite ? " checked" : ""}> Auf der Liga-Startseite zeigen (Partner-Abschnitt und Leiste über der Fußzeile, Titelpartner auch im Kopf)</label>
+      <label class="a-check"><input type="checkbox" name="startseite"${w.startseite ? " checked" : ""}> Auf der Liga-Startseite zeigen (Partner-Abschnitt und Leiste über der Fußzeile)</label>
+      <label class="a-check"><input type="checkbox" name="kopf"${w.kopf ? " checked" : ""}> Ganz oben im Kopf zeigen („Presented by“): Platz für einen Partner der ganzen Liga. Bei mehreren zählt der oberste in der Liste</label>
       <label class="a-check"><input type="checkbox" name="aktiv"${w.aktiv !== false ? " checked" : ""}> Aktiv: Ohne Haken erscheint der Partner nirgends, bleibt aber gespeichert</label>`)}
       ${abschnittForm(2, "Logo", form.id ? bildFeld(`partner:${form.id}`) : '<p class="a-hinweis">Nach dem Speichern kannst du direkt das Logo hochladen.</p>')}
       ${formLeiste("Partner speichern", form.id ? '<button type="button" class="a-knopf gefahr" data-partner-loeschen="1">Löschen</button>' : "")}
@@ -1255,7 +1256,7 @@
     const liste = d.partner || [];
     const zeile = (p, i) => {
       const orte = partnerEinsatz(p.id);
-      const chips = [p.rolle === "titel" ? '<span class="a-chip">Titelpartner</span>' : "", p.startseite ? '<span class="a-chip">Startseite</span>' : "", p.aktiv === false ? '<span class="a-chip">Inaktiv</span>' : "", p.logoVersion ? "" : '<span class="a-chip">Ohne Logo</span>'].join("");
+      const chips = [p.rolle === "titel" ? '<span class="a-chip">Hauptsponsor</span>' : "", p.startseite ? '<span class="a-chip">Startseite</span>' : "", p.kopf ? '<span class="a-chip">Oben im Kopf</span>' : "", p.aktiv === false ? '<span class="a-chip">Inaktiv</span>' : "", p.logoVersion ? "" : '<span class="a-chip">Ohne Logo</span>'].join("");
       return `<div class="a-partner${p.aktiv === false ? " inaktiv" : ""}">
         <span class="a-partner-logo">${partnerLogo(p)}</span>
         <span class="a-partner-text"><b>${esc(p.name)}</b><small>${chips}</small><small>${orte.length ? esc(`Eingesetzt: ${orte.join(" · ")}`) : "Noch keiner Serie und keinem Rennen zugeordnet"}</small></span>
@@ -1264,7 +1265,7 @@
     };
     return `${form && form.art === "partner" ? partnerForm() : ""}
       <section class="a-karte"><div class="a-kartenkopf"><h2>Partner</h2><div class="a-leiste"><button type="button" class="a-knopf" data-partner-neu="1">Neuer Partner</button></div></div>
-      <p class="a-hinweis">Einmal anlegen, dann zuordnen: Titelpartner und Klassenpartner im Formular der Season, Rennpartner im Formular des Rennens. Die Reihenfolge hier gilt auch auf der Liga-Seite.</p>
+      <p class="a-hinweis">Einmal anlegen, dann zuordnen: Serienpartner und Klassenpartner im Formular der Season, Rennpartner im Formular des Rennens. Die Reihenfolge hier gilt auch auf der Liga-Seite.</p>
       ${liste.length ? `<div class="a-liste">${liste.map(zeile).join("")}</div>` : '<p class="a-leer">Noch keine Partner angelegt.</p>'}</section>`;
   }
 
@@ -3131,6 +3132,7 @@
     } else if (f.id === "f-partner") {
       const neu = !form.id;
       w.startseite = f.elements.startseite.checked;
+      w.kopf = f.elements.kopf.checked;
       w.aktiv = f.elements.aktiv.checked;
       form.werte = w;
       const a = await aktion({ aktion: "partner-speichern", id: form.id, partner: w, vorher: form.vorher }, neu ? "Partner angelegt, jetzt kannst du das Logo hochladen." : "Partner gespeichert.");
