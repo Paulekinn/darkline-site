@@ -1030,7 +1030,6 @@
     ziel.innerHTML = pruefungen.map(([t, art, text]) => `<li class="${art}"><button type="button" data-teil-zeigen="${teilVon[t] || "grund"}"><b aria-hidden="true">${zeichen[art]}</b><span><strong>${esc(t)}</strong> ${esc(text)}</span></button></li>`).join("");
     const fehlend = new Set(pruefungen.filter(([, art]) => art === "fehlt").map(([t]) => teilVon[t]));
     f.querySelectorAll("details[data-teil]").forEach((x) => x.classList.toggle("fehlt", fehlend.has(x.dataset.teil)));
-    serienKurz(f);
   }
 
   function rennenForm() {
