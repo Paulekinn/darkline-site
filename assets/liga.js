@@ -456,13 +456,6 @@
   };
   const partnerZeile = (text, p, klasse = "") => (p ? `<div class="liga-sp-by${klasse ? ` ${klasse}` : ""}"><span>${esc(text)}</span>${partnerLogo(p)}</div>` : "");
   const startseitenPartner = () => partnerListe.filter((p) => p.startseite);
-  // Leiste über der Fußzeile, auf Übersicht und Serienseiten
-  function partnerFuss() {
-    const liste = startseitenPartner();
-    const fuss = document.querySelector("body > footer");
-    if (!liste.length || !fuss || document.querySelector(".liga-sp-fuss")) return;
-    fuss.insertAdjacentHTML("beforebegin", `<div class="liga-sp-fuss"><div class="wrap"><span class="lbl">Partner der Liga</span>${liste.map(partnerLogo).join("")}</div></div>`);
-  }
   // Abschnitt auf der Übersicht: Hauptsponsor (rolle „titel“) groß (Logo links, Text rechts), dann alle anderen (Logo oben), dazu „Partner werden“
   function partnerAbschnitt() {
     const liste = startseitenPartner();
@@ -1396,7 +1389,6 @@
     if ($("liga-cta-fb") && fahrer && !fahrer.angemeldet) $("liga-cta-fb").textContent = "Mit Discord anmelden";
     fahrerProfile = (daten && daten.fahrerprofile) || {};
     partnerListe = (daten && Array.isArray(daten.partner)) ? daten.partner : [];
-    partnerFuss();
     anmeldeZahlen = (daten && daten.angemeldet) || {};
     fahrerGesamt = (daten && daten.fahrerGesamt) || 0;
     mitErgebnis = daten && Array.isArray(daten.mitErgebnis) ? daten.mitErgebnis : null;

@@ -142,6 +142,18 @@
     if (html) main.insertAdjacentHTML("afterbegin", html);
   }
 
+  /* Leiste „Partner der Liga“ über der Fußzeile, auf jeder Liga-Seite (die Navigation läuft überall mit) */
+  function partnerFuss(daten) {
+    const liste = ((daten && daten.partner) || []).filter((p) => p.startseite);
+    const fuss = document.querySelector("body > footer");
+    if (!liste.length || !fuss) return;
+    const logo = (p) => {
+      const inhalt = p.logo ? `<img src="api/liga?r=bild&k=${encodeURIComponent(p.logo.k)}&v=${encodeURIComponent(p.logo.v)}" alt="${esc(p.name)}" loading="lazy">` : `<b>${esc(p.name)}</b>`;
+      return p.link ? `<a class="liga-sp-logo" href="${esc(p.link)}" target="_blank" rel="noopener sponsored" title="${esc(p.name)}">${inhalt}</a>` : `<span class="liga-sp-logo" title="${esc(p.name)}">${inhalt}</span>`;
+    };
+    fuss.insertAdjacentHTML("beforebegin", `<div class="liga-sp-fuss"><div class="wrap"><span class="lbl">Partner der Liga</span>${liste.map(logo).join("")}</div></div>`);
+  }
+
   zeichne([], false, false);
   Promise.all([lade("api/liga?r=oeffentlich"), lade("api/liga?r=admin&nur=status"), lade("api/liga?r=fahrer&nur=status")]).then(([daten, admin, fahrer]) => {
     // Rennleitung zeigen, wenn dort schon angemeldet oder die Discord-Rolle beim Fahrer-Login erkannt wurde.
@@ -149,5 +161,6 @@
     const cockpitDrin = !!(admin && admin.angemeldet);
     zeichne((daten && daten.serien) || [], cockpitDrin || !!(fahrer && fahrer.leitung), !!(fahrer && fahrer.angemeldet) || cockpitDrin, cockpitDrin);
     streamStreifen(daten);
+    partnerFuss(daten);
   });
 })();
