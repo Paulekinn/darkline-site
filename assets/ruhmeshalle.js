@@ -54,7 +54,7 @@
         </div></div>
       </section>
       <section class="sheet fa-t-sheet"><div class="wrap">
-        <nav class="fa-reiter" aria-label="Fahrer"><a href="/fahrer">Alle Fahrer</a><a href="/hall-of-fame" aria-current="page">Hall of Fame</a></nav>
+        ${K.fahrerReiter("hall")}
         ${inhalt ? (d.seasons.length ? d.seasons : d.events).map(d.seasons.length ? seasonBlock : eventBlock).join("") : '<div class="liga-leer"><h3>Noch kein Champion</h3><p>Hier stehen die Sieger, sobald die erste Season beendet ist.</p><a class="hbtn ghost" href="/liga">Zur Liga-Übersicht</a></div>'}
       </div></section>
       ${d.seasons.length && d.events.length ? abschnitt(d.events.map(eventBlock).join("")) : ""}

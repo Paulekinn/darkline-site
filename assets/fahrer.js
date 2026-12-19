@@ -257,7 +257,7 @@
         </div></div>
       </section>
       <section class="sheet fa-t-sheet"><div class="wrap">
-        ${d && d.ruhmeshalle ? '<nav class="fa-reiter" aria-label="Fahrer"><a href="/fahrer" aria-current="page">Alle Fahrer</a><a href="/hall-of-fame">Hall of Fame</a></nav>' : ""}
+        ${d && d.ruhmeshalle ? K.fahrerReiter("fahrer") : ""}
         <div class="fa-l-leiste">
           <input type="search" id="fa-l-suche" class="fa-l-suche" placeholder="Name, Startnummer oder Team" aria-label="Fahrer suchen" autocomplete="off">
           <div class="fa-l-sort" role="group" aria-label="Ansicht"><button type="button" data-ansicht="liste">Liste</button><button type="button" data-ansicht="kacheln">Kacheln</button></div>

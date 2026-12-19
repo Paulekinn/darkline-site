@@ -89,5 +89,12 @@
     const p = st.plattform === "youtube" ? "YouTube" : "Twitch";
     return `<a class="liga-pill liga-pill-stream liga-pill-rennstream ${st.plattform}" href="${esc(st.link)}" target="_blank" rel="noopener" title="Dieses Rennen wird übertragen"><svg class="liga-plattform" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${STREAM_LOGO[st.plattform]}"/></svg>Live auf ${p}${st.name ? ` · mit ${esc(st.name)}` : ""}</a>`;
   }
-  window.LigaKarte = { stream, streamPill, HILFE, ABZEICHEN_INFO, WERTE, rang, klassenFarbe, KATEGORIEN, kategorieBadge, KLASSEN_FARBEN, klassenFarbwert, fahrzeugFarbe, bildVon, banner, bannerArt, avatarVon, flagge, werte, inhalt };
+  // Umschalter oben auf Fahrerseite und Hall of Fame. aktiv: "fahrer" oder "hall"
+  const symbol = (pfade) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${pfade}</svg>`;
+  const HELM = symbol('<path d="M4 15a8 8 0 0 1 16-1v4a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2z"/><path d="M20 12h-7a2 2 0 0 0 0 4h7"/>');
+  const POKAL = symbol('<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4m10-4h3a3 3 0 0 1-3 4M12 15v4m-4 1h8"/>');
+  const fahrerReiter = (aktiv) => `<nav class="fa-reiter" aria-label="Fahrer und Hall of Fame">${[["fahrer", "/fahrer", HELM, "Alle Fahrer", "Startnummern und Profile"], ["hall", "/hall-of-fame", POKAL, "Hall of Fame", "Champions und Rekorde"]]
+    .map(([id, href, bild, titel, text]) => `<a class="${id}" href="${href}"${id === aktiv ? ' aria-current="page"' : ""}>${bild}<span><b>${titel}</b><small>${text}</small></span></a>`).join("")}</nav>`;
+
+  window.LigaKarte = { fahrerReiter, stream, streamPill, HILFE, ABZEICHEN_INFO, WERTE, rang, klassenFarbe, KATEGORIEN, kategorieBadge, KLASSEN_FARBEN, klassenFarbwert, fahrzeugFarbe, bildVon, banner, bannerArt, avatarVon, flagge, werte, inhalt };
 })();
