@@ -175,7 +175,7 @@
   }
 
   const fakt = (titel, wert, klasse) => (wert ? `<div class="${klasse || ""}"><dt>${esc(titel)}</dt><dd>${esc(wert)}</dd></div>` : "");
-  const namenListe = (liste, ichName) => liste.map((f, i) => `<li class="${f.name === ichName ? "ich" : ""}"><em>${i + 1}</em><span>${esc(f.name)}</span>${f.team ? `<small>${esc(f.team)}</small>` : ""}${f.gast ? '<small class="gast">Gast</small>' : ""}${f.fahrzeugklasse ? `<small>${esc(f.fahrzeugklasse)}</small>` : ""}</li>`).join("");
+  const namenListe = (liste, ichName) => liste.map((f, i) => `<li class="${f.name === ichName ? "ich" : ""}" data-fz="${esc(f.fahrzeugklasse || "")}"><em>${i + 1}</em><span>${esc(f.name)}</span>${f.team ? `<small>${esc(f.team)}</small>` : ""}${f.gast ? '<small class="gast">Gast</small>' : ""}${f.fahrzeugklasse ? `<small class="fz" style="--fz:${window.LigaKarte.fahrzeugFarbe(f.fahrzeugklasse)}">${esc(f.fahrzeugklasse)}</small>` : ""}</li>`).join("");
 
   // Trägt die Rennleitung bei einer Liga doch Zugangsdaten ein, werden sie auch angezeigt.
   const zeigeZugang = (r) => r.zugangNoetig || !!r.server || !!r.passwort || !!r.passwortAb;
@@ -224,10 +224,17 @@
     const ichName = stand.fahrer.profil ? stand.fahrer.profil.iracingName : "";
     const anzahl = r.plaetze ? `${r.starter.length} von ${r.plaetze}` : String(r.starter.length);
     const suche = r.starter.length + r.warteliste.length > 12 ? '<input type="search" class="fb-suche" id="fb-suche" placeholder="Fahrer suchen" aria-label="Fahrer suchen">' : "";
-    return `<details class="fb-starter-box"${starterOffen ? " open" : ""}><summary>Starterliste (${esc(anzahl)})</summary>
-      ${suche}
+    // Bei mehreren Fahrzeugklassen Knöpfe zum Filtern, in der Reihenfolge der Serie
+    const je = {};
+    [...r.starter, ...r.warteliste].forEach((f) => { if (f.fahrzeugklasse) je[f.fahrzeugklasse] = (je[f.fahrzeugklasse] || 0) + 1; });
+    const reihe = r.fahrzeugklassen || [];
+    const klassen = [...reihe.filter((k) => je[k]), ...Object.keys(je).filter((k) => !reihe.includes(k)).sort()];
+    const filter = klassen.length > 1 ? `<div class="fb-starter-filter" role="group" aria-label="Nach Fahrzeugklasse filtern"><button type="button" data-starter-klasse="" aria-pressed="true">Alle</button>${klassen.map((k) => `<button type="button" data-starter-klasse="${esc(k)}" aria-pressed="false" style="--fz:${window.LigaKarte.fahrzeugFarbe(k)}">${esc(k)}<b>${je[k]}</b></button>`).join("")}</div>` : "";
+    return `<details class="fb-starter-box"${starterOffen ? " open" : ""}><summary>Starterliste <span class="fb-starter-zahl">${esc(anzahl)}</span></summary>
+      ${filter || suche ? `<div class="fb-starter-leiste">${filter}${suche}</div>` : ""}
       ${r.starter.length ? `<ol class="fb-namen fb-namen-spalten">${namenListe(r.starter, ichName)}</ol>` : '<p class="fb-klein">Noch niemand gemeldet.</p>'}
       ${r.warteliste.length ? `<h4>Warteliste (${r.warteliste.length})</h4><ol class="fb-namen fb-namen-spalten">${namenListe(r.warteliste, ichName)}</ol>` : ""}
+      <p class="fb-klein fb-starter-leer" role="status" hidden>Kein Fahrer gefunden.</p>
     </details>`;
   }
 
@@ -1400,11 +1407,24 @@
     }
   });
 
-  // Suche in der Starterliste, ohne die Seite neu aufzubauen
-  main.addEventListener("input", (e) => {
-    if (e.target.id !== "fb-suche") return;
-    const q = e.target.value.trim().toLowerCase();
-    main.querySelectorAll(".fb-namen-spalten li").forEach((li) => li.classList.toggle("aus", !!q && !li.querySelector("span").textContent.toLowerCase().includes(q)));
+  // Suche und Klassenfilter in der Starterliste, ohne die Seite neu aufzubauen
+  function starterFiltern() {
+    const box = main.querySelector(".fb-starter-box");
+    if (!box) return;
+    const feld = box.querySelector("#fb-suche");
+    const q = feld ? feld.value.trim().toLowerCase() : "";
+    const knopf = box.querySelector('[data-starter-klasse][aria-pressed="true"]');
+    const klasse = knopf ? knopf.dataset.starterKlasse : "";
+    const alle = [...box.querySelectorAll(".fb-namen-spalten li")];
+    alle.forEach((li) => li.classList.toggle("aus", (!!q && !li.querySelector("span").textContent.toLowerCase().includes(q)) || (!!klasse && li.dataset.fz !== klasse)));
+    box.querySelector(".fb-starter-leer").hidden = !alle.length || alle.some((li) => !li.classList.contains("aus"));
+  }
+  main.addEventListener("input", (e) => { if (e.target.id === "fb-suche") starterFiltern(); });
+  main.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-starter-klasse]");
+    if (!b) return;
+    b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    starterFiltern();
   });
 
   // Im Report-Formular gehören die Fahrer zum gewählten Rennen.
