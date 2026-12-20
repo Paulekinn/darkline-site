@@ -313,6 +313,8 @@ textarea{min-height:110px;resize:vertical}
 .a-fakten dt{font:500 .62rem/1.2 var(--a-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--a-leise)}
 .a-fakten dd{margin:0;font-size:.86rem;overflow-wrap:anywhere}
 .a-klasse,.a-klassen-kopf{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 54px;gap:5px;align-items:center}
+/* Handy: jede Klasse in zwei Zeilen, sonst sind die iRating-Zahlen abgeschnitten */
+@media (max-width:640px){.a-klasse,.a-klassen-kopf{grid-template-columns:repeat(6,minmax(0,1fr))}.a-klasse>*,.a-klassen-kopf>*{grid-column:span 2}.a-klasse>:nth-child(-n+2),.a-klassen-kopf>:nth-child(-n+2){grid-column:span 3}.a-klasse{padding-bottom:9px;border-bottom:1px solid var(--a-linie)}}
 .a-klasse-farbe{display:flex;align-items:center;gap:6px;min-width:0}
 .a-klasse-farbe select{flex:1 1 auto;min-width:0}
 .a-farbfeld{flex:0 0 auto;width:16px;height:16px;border-radius:3px;border:1px solid var(--a-linie,rgba(255,255,255,.25));background:repeating-linear-gradient(135deg,transparent 0 3px,rgba(255,255,255,.25) 3px 5px)}

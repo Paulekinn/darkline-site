@@ -882,7 +882,7 @@
     const el = f.elements;
     const wert = (n) => (el[n] ? String(el[n].value || "").trim() : "");
     const event = wert("typ") === "event";
-    const ohneKlassen = el.ohneKlassen && el.ohneKlassen.checked;
+    const ohneKlassen = wert("einstufungArt") === "keine";
     const klassenText = (document.querySelector("#a-klassen-check .a-hinweis") || {}).textContent || "";
     const fz = form.fz, fk = fz.multi ? fz.klassen.length : 0;
     const modelle = fzZahl(fz);
@@ -893,7 +893,7 @@
       ["Name", wert("name") ? "ok" : "fehlt", wert("name") || "Bitte einen Namen eintragen"],
       ["Kategorie", "ok", (window.LigaKarte.KATEGORIEN[wert("kategorie")] || "Sports Car")],
       ...(event ? [] : [["Rennen", gesamt >= 1 && gewertet >= 1 && gewertet <= gesamt ? "ok" : "fehlt", gesamt >= 1 && gewertet >= 1 && gewertet <= gesamt ? `${gewertet} von ${gesamt} gewertet` : "Gewertete Rennen müssen zwischen 1 und Rennen gesamt liegen"]]),
-      ["Klassen", ohneKlassen ? "ok" : /lückenlos/.test(klassenText) ? "ok" : "fehlt", ohneKlassen ? "Eine gemeinsame Wertung ohne iRating-Klassen" : klassenText || "Bitte Klassen prüfen"],
+      ["Klassen", ohneKlassen ? "ok" : /lückenlos/.test(klassenText) ? "ok" : "fehlt", ohneKlassen ? "Keine Klassen, eine gemeinsame Wertung" : klassenText || "Bitte Klassen prüfen"],
       ...(wert("kategorie") === "Formula" && !ohneKlassen && wert("einstufungArt") !== "sichtung" ? [["Formula-iRating", "info", "Fahrer brauchen für die Anmeldung ihr Formula-iRating im Profil"]] : []),
       ["Fahrzeugklassen", "ok", fk > 1 ? `${fk} Klassen, Multiclass` : fk === 1 ? "Eine Klasse" : "Keine Multiclass"],
       ["Fahrzeuge", modelle === null ? "info" : modelle > MAX_JE_RENNEN || leer.length ? "fehlt" : modelle ? "ok" : "frei", modelle === null ? "Ganze Klassen, die Zahl steht nach dem Speichern fest" : modelle > MAX_JE_RENNEN ? `${modelle} erlaubt, iRacing lässt nur ${MAX_JE_RENNEN} je Rennen zu` : leer.length ? `Noch kein Auto erlaubt in: ${leer.join(", ")}` : modelle ? `${modelle} erlaubte Fahrzeuge` : "Keine Fahrzeugliste, jeder fährt, was erlaubt ist"],
@@ -939,7 +939,7 @@
       rennen: [!event && `${wert("gewerteteRennen")} von ${wert("rennenGesamt")} gewertet`, `Report-Frist ${wert("reportStunden")} h`, Number(wert("strafpunkteGrenze")) ? `Strafpunkte-Grenze ${wert("strafpunkteGrenze")}` : "Strafpunkte-Grenze aus"],
       streaming: [wert("streamArt") !== "ja" ? "Kein Stream" : wert("uebertragung") ? wert("uebertragung").replace(/^https?:\/\/(www\.)?/, "") : "Link fehlt noch"],
       fahrzeuge: [fz.klassen.length > 1 && fz.multi ? `Multiclass: ${fz.klassen.join(", ")}` : fz.klassen.join(", "), autos ? zahl(autos, "Auto erlaubt", "Autos erlaubt") : fz.frei ? "Freie Fahrzeugwahl" : "", Number(wert("freieWechsel")) ? zahl(Number(wert("freieWechsel")), "freier Wechsel", "freie Wechsel") : ""],
-      klassen: an("ohneKlassen") ? ["Ohne iRating-Klassen, eine Wertung"] : [klassen.length ? `${zahl(klassen.length, "Klasse", "Klassen")}: ${klassen.join(", ")}` : "Keine Klassen", text(el.einstufungArt)],
+      klassen: wert("einstufungArt") === "keine" ? ["Keine Klassen, eine gemeinsame Wertung"] : [text(el.einstufungArt), klassen.length ? `${zahl(klassen.length, "Klasse", "Klassen")}: ${klassen.join(", ")}` : "Noch keine Klasse angelegt"],
       punkte: [punkte.length ? `${punkte.slice(0, 3).join(", ")}${punkte.length > 3 ? " …" : ""} (${zahl(punkte.length, "Platz", "Plätze")})` : "Keine Punkte", Number(wert("bonusPole")) && `Pole +${wert("bonusPole")}`, Number(wert("bonusSchnellsteRunde")) && `Schnellste Runde +${wert("bonusSchnellsteRunde")}`],
       briefing: [wert("briefingVorlage") ? `${wert("briefingVorlage").split("\n").find((z) => z.trim()).replace(/[#*_>`]/g, "").trim().slice(0, 60)}${/\[[^\]]+\]/.test(wert("briefingVorlage")) ? " · enthält noch Platzhalter [ ]" : ""}` : "Leer"],
       extras: [!form.id && "Bild nach dem Speichern", partner ? zahl(partner, "Partner", "Partner") : "Kein Partner"],
@@ -999,9 +999,8 @@
       <div class="a-felder">
         ${zahlWahl("freieWechsel", w.freieWechsel ?? 0, "Freie Fahrzeugwechsel je Fahrer", [[0, "Keine"], [1, "1"], [2, "2"], [3, "3"]], 'min="0" max="10"')}
       </div><p class="a-hinweis">Mit ausgewählten Autos meldet jeder Fahrer bei der Anmeldung sein Modell. Weitere Wechsel als die freien nur mit eurer Zustimmung. Fährt jemand ein anderes Auto als gemeldet, erscheint das nach dem Einlesen im Cockpit.</p>`)}
-      ${serieTeil(5, "klassen", "Klassen nach iRating", `${schalter("ohneKlassen", w.ohneKlassen, "Keine Klassen nach iRating", "Alle fahren in einer gemeinsamen Wertung, bei Multiclass je Fahrzeugklasse", 'id="s-ohne-klassen"')}
-        <div class="a-spalte" id="a-klassen-bereich"${w.ohneKlassen ? " hidden" : ""}><div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${KLASSEN_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-klassen-vorlage="${i}">${esc(t)}</button>`).join("")}</div><div class="a-klassen-kopf"><span>Name</span><span>Farbe</span><span>Von</span><span>Bis</span><span></span></div><div class="a-klassen" id="a-klassen">${w.klassen.map(klasseZeile).join("")}</div><div><button type="button" class="a-knopf zweit klein" data-klasse-neu="1">Klasse hinzufügen</button></div><div id="a-klassen-check"></div>
-          <div class="a-feld"><label>Einstufung der Fahrer</label>${wahlKarten("einstufungArt", w.einstufungArt || "irating", [["irating", "Nach iRating", "Das iRating aus dem Profil entscheidet"], ["sichtung", "Nach Sichtung", "Rundenzeiten aus Garage 61 entscheiden"]])}</div>
+      ${serieTeil(5, "klassen", "Klasseneinteilung", `${wahlKarten("einstufungArt", w.ohneKlassen ? "keine" : w.einstufungArt || "irating", [["irating", "Nach iRating", "Das iRating aus dem Profil entscheidet"], ["sichtung", "Nach Sichtung", "Rundenzeiten aus Garage 61 entscheiden"], ["keine", "Keine Klassen", "Alle fahren in einer Wertung, bei Multiclass je Fahrzeugklasse"]])}
+        <div class="a-spalte" id="a-klassen-bereich"${w.ohneKlassen ? " hidden" : ""}><div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${KLASSEN_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-klassen-vorlage="${i}">${esc(t)}</button>`).join("")}</div><div class="a-klassen-kopf"><span>Name</span><span>Farbe</span><span>iRating von</span><span>iRating bis</span><span></span></div><div class="a-klassen" id="a-klassen">${w.klassen.map(klasseZeile).join("")}</div><div><button type="button" class="a-knopf zweit klein" data-klasse-neu="1">Klasse hinzufügen</button></div><div id="a-klassen-check"></div>
           <p class="a-hinweis" data-nur-sichtung${w.einstufungArt === "sichtung" ? "" : " hidden"}>Zeitraum, Strecken, Runden, Wertung, Pace-Grenzen und Steckbrief richtest du nach dem Speichern im Menüpunkt „Sichtung“ ein. Wer nicht alle Strecken abgibt, wird nach den iRating-Grenzen oben eingestuft.</p></div>`)}
       <div data-nur-liga${nurLiga}>${serieTeil(6, "punkte", "Punkte", `<div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${PUNKTE_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-punkte-vorlage="${i}">${esc(t)}</button>`).join("")}</div><input type="hidden" name="punkte" value="${esc(w.punkte.join(", "))}"><div class="a-punkte" id="s-punkte">${punkteHtml(w.punkte)}</div>
       <h4 class="a-klapp-unter">Zusatzpunkte</h4><div class="a-felder unten">
@@ -1048,7 +1047,7 @@
       <div class="a-serie-inhalt">
         <div class="a-leiste">${istEvent ? '<span class="a-chip gold">★ Event</span>' : '<span class="a-chip hell">Season</span>'}${s.status === "geplant" ? '<span class="a-chip">Geplant</span>' : statusChip(s.status)}${s.anmeldungOffen === false && s.status !== "geplant" ? '<span class="a-chip">Anmeldung zu</span>' : ""}${s.aufAnfrage ? '<span class="a-chip">Privat</span>' : ""}${s.testlauf ? '<span class="a-chip">Testlauf</span>' : ""}${s.entwurf ? '<span class="a-chip gold">Entwurf · nur Rennleitung</span>' : ""}</div>
         <h3>${esc(s.name)}</h3>
-        <p class="a-hinweis">${esc([window.LigaKarte.KATEGORIEN[s.kategorie] || "Sports Car", istEvent ? "" : s.saison, s.ohneKlassen ? "Ohne iRating-Klassen" : `${(s.klassen || []).length} Klassen`, istEvent ? "" : `${s.gewerteteRennen} von ${s.rennenGesamt} Rennen gewertet`].filter(Boolean).join(" · "))}</p>
+        <p class="a-hinweis">${esc([window.LigaKarte.KATEGORIEN[s.kategorie] || "Sports Car", istEvent ? "" : s.saison, s.ohneKlassen ? "Keine Klassen" : `${(s.klassen || []).length} Klassen`, istEvent ? "" : `${s.gewerteteRennen} von ${s.rennenGesamt} Rennen gewertet`].filter(Boolean).join(" · "))}</p>
         ${info}
         <div class="a-leiste">${s.status === "geplant" ? `<button type="button" class="a-knopf klein" data-serie-oeffnen="${esc(s.id)}">Anmeldung öffnen</button>` : ""}<button type="button" class="a-knopf${s.status === "geplant" ? " zweit" : ""} klein" data-serie-bearbeiten="${esc(s.id)}">Bearbeiten</button>${aktionen}<a class="a-knopf zweit klein" href="/liga?serie=${encodeURIComponent(s.id)}">Ansehen</a>${pfeile}</div>
       </div>
@@ -3223,7 +3222,8 @@
       w.entwurf = f.elements.entwurf.checked;
       w.testlauf = f.elements.testlauf.checked;
       w.aufAnfrage = f.elements.aufAnfrage.checked;
-      w.ohneKlassen = f.elements.ohneKlassen.checked;
+      w.ohneKlassen = w.einstufungArt === "keine";
+      if (w.ohneKlassen) w.einstufungArt = "irating";
       if (w.streamArt !== "ja") w.uebertragung = "";
       delete w.streamArt;
       w.partnerKlassen = {};
@@ -3301,10 +3301,10 @@
     if (t.name === "streamArt") { const z = document.getElementById("s-stream"); z.hidden = t.value !== "ja"; if (!z.hidden) z.querySelector("input").focus(); return; }
     if (t.name === "uebArt") { const f = t.form; f.querySelector("#r-ueb-link").hidden = t.value !== "eigen"; f.querySelector("#r-ueb-wer").hidden = t.value === "keine"; return; }
     if (t.name === "andereAutos") { const z = document.getElementById("r-autos"); z.hidden = !t.checked; if (t.checked) z.querySelector("input").focus(); return; }
-    if (t.id === "s-ohne-klassen") { document.getElementById("a-klassen-bereich").hidden = t.checked; return; }
     if (t.id === "s-discord-rolle") { const neu = document.getElementById("s-rolle-neu"); neu.hidden = t.value !== "neu"; if (!neu.hidden) neu.querySelector("input").focus(); serienCheck(); return; }
     if (t.id === "s-auf-anfrage") { document.getElementById("s-voraussetzungen").hidden = !t.checked; return; }
     if (t.name === "einstufungArt" && t.closest("#f-serie")) {
+      document.getElementById("a-klassen-bereich").hidden = t.value === "keine";
       t.closest("#f-serie").querySelectorAll("[data-nur-sichtung]").forEach((el) => { el.hidden = t.value !== "sichtung"; });
       return;
     }
