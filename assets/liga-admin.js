@@ -1949,28 +1949,66 @@
   }
 
   /* ---------- Ergebnisse und Strafen ---------- */
+  const EINLESE_SCHRITTE = ["Datei einlesen", "Prüfen", "Veröffentlichen"];
+  const einleseAblauf = (jetzt) => `<ol class="a-ablauf" aria-label="Ablauf beim Einlesen">${EINLESE_SCHRITTE.map((t, i) => `<li class="${i < jetzt ? "fertig" : i === jetzt ? "jetzt" : ""}"${i === jetzt ? ' aria-current="step"' : ""}><b>${i < jetzt ? "✓" : i + 1}</b>${t}</li>`).join("")}</ol>`;
+
+  // Was an der Datei zu prüfen ist: ok, info, warn (ansehen) oder stopp (passt wahrscheinlich nicht), je mit einem Satz, was zu tun ist.
+  function vorschauPruefung(v) {
+    const event = (serieVon(serieId) || {}).typ === "event", p = [];
+    const gemeldetDabei = v.rennen.gesamt - v.fremde.length, gemeldet = gemeldetDabei + v.fehlend.length;
+    const andereDatei = '<button type="button" class="a-knopf zweit klein" data-datei-waehlen="1">Andere Datei wählen</button>';
+    if (v.planRennen) p.push(["ok", `Gehört zu „${v.planRennen.titel || v.planRennen.strecke}“`, `Geplant: ${zeit(v.planRennen.start)} Uhr${v.planRennen.strecke ? `, ${v.planRennen.strecke}` : ""}. In der Datei: ${v.rennen.strecke}. Vergleiche kurz die Strecke.`]);
+    else if (v.andereSeason) p.push(["stopp", "Falsche Season gewählt?", `Zu dieser Zeit war „${v.andereSeason.titel}“ in „${v.andereSeason.name}“ geplant.`, `<button type="button" class="a-knopf klein" data-vorschau-season="${esc(v.andereSeason.id)}">Zu ${esc(v.andereSeason.name)} wechseln</button>`]);
+    else p.push(["stopp", "Kein Rennen zu dieser Zeit geplant", `Die Datei ist vom ${zeit(v.rennen.start)} Uhr. Nimm die richtige Datei, oder lege das Rennen zuerst unter „Rennen“ an.`, andereDatei]);
+    if (v.offiziell) p.push(["stopp", "Offizielles iRacing-Rennen", "Das ist keine Ligasession. Exportiere in iRacing das Ergebnis eures eigenen Rennens.", v.planRennen || v.andereSeason ? andereDatei : ""]);
+    if (!v.rennen.gewertet) p.push(["stopp", "Kein gemeldeter Fahrer in der Datei", "Prüfe, ob Season und Datei zusammenpassen."]);
+    else if (gemeldet && gemeldetDabei < gemeldet / 2) p.push(["warn", `Nur ${gemeldetDabei} von ${gemeldet} gemeldeten Fahrern dabei`, "Das ist wenig. Prüfe, ob es wirklich die richtige Datei ist."]);
+    else p.push(["ok", gemeldet ? `${gemeldetDabei} von ${gemeldet} gemeldeten Fahrern dabei` : "Fahrer zugelassen", "Sie werden über ihre iRacing-ID erkannt."]);
+    if (v.ersetzt) p.push(["warn", "Dieses Rennen ist schon eingelesen", "Beim Veröffentlichen wird das alte Ergebnis ersetzt. Richtig ist das nur bei einer korrigierten Datei."]);
+    const ohne = v.fremde.filter((f) => !f.gast).length;
+    if (ohne) p.push(["info", `${ohne} Fahrer ohne Anmeldung`, `${ohne === 1 ? "Wird" : "Sie werden"} weggelassen. Soll jemand ${event ? "mitgewertet werden" : "als Gast dabei sein"}, tippe ihn unten an.`]);
+    if (v.sichtung) p.push(["info", "Sichtungsrennen", "Es zählt nicht für die Tabelle. Die Rundenzeiten erscheinen danach im Reiter „Fahrer“ als Klassenvorschlag."]);
+    if (v.warnungen.length) p.push(["warn", v.warnungen.length === 1 ? "Hinweis aus der Wertung" : `${v.warnungen.length} Hinweise aus der Wertung`, v.warnungen.join("\n")]);
+    return p;
+  }
+
+  // Das Rennen aus der Datei: je Klasse mit Punkten und neuem Stand in der Season, Gäste darunter
+  function vorschauTabellen(v) {
+    const event = (serieVon(serieId) || {}).typ === "event";
+    const roh = new Map(v.fahrer.map((f) => [f.name, f]));
+    // Das neue Rennen steht bei gleicher Startzeit hinten.
+    const nr = (v.tabelle.rennen || []).map((r) => r.start).lastIndexOf(v.rennen.start);
+    const tabelle = (titel, zeilen, punkte) => `<div class="a-vs-klasse"><h4>${esc(titel)} <span class="a-chip">${zeilen.length}</span></h4><div class="a-scroll"><table><thead><tr><th class="rechts">Platz</th><th>Fahrer</th><th class="rechts a-nur-breit-zelle">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Incidents</th>${punkte ? '<th class="rechts">Punkte</th><th class="rechts">Season danach</th>' : ""}</tr></thead><tbody>${zeilen.map(({ platz, name, l, f }) => {
+      const x = roh.get(name) || {};
+      return `<tr><td class="rechts"><b class="a-vs-platz p${platz}">${esc(platz || "–")}</b></td><td class="umbruch">${esc(name)}${l && l.pole ? ' <span class="a-chip hell">Pole</span>' : ""}${l && l.schnellsteRunde ? ' <span class="a-chip hell">Schnellste Runde</span>' : ""}${l && l.zeitstrafe ? ` <span class="a-chip rot">+${esc(l.zeitstrafe)} s</span>` : ""}</td><td class="rechts a-nur-breit-zelle">${x.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${x.runden ?? "–"}</td><td class="rechts">${x.incidents ?? "–"}</td>${punkte ? `<td class="rechts">${l.status === "OK" ? `<b>+${l.punkte}</b>` : esc(l.status)}</td><td class="rechts">P${f.pos} · ${f.punkte}</td>` : ""}</tr>`;
+    }).join("")}</tbody></table></div></div>`;
+    const alsZeile = (f) => ({ platz: f.gesamt, name: f.name });
+    if (nr < 0) return v.fahrer.length ? tabelle(v.sichtung ? "Sichtung, ohne Punkte" : "Ergebnis", v.fahrer.map(alsZeile), false) : "";
+    const gruppen = v.tabelle.klassen.map((k) => [k.name, k.fahrer.filter((f) => f.rennen[nr]).map((f) => ({ f, l: f.rennen[nr], name: f.name, platz: f.rennen[nr].status === "OK" ? f.rennen[nr].platz : event ? f.rennen[nr].status : "–" })).sort((a, b) => (Number(a.platz) || 999) - (Number(b.platz) || 999) || (roh.get(a.name) || {}).gesamt - (roh.get(b.name) || {}).gesamt)]).filter(([, l]) => l.length);
+    const gaeste = v.fahrer.filter((f) => f.gast);
+    return gruppen.map(([n, l]) => tabelle(n, l, !event)).join("") + (gaeste.length ? tabelle("Gäste, ohne Punkte", gaeste.map(alsZeile), false) : "");
+  }
+
   function vorschauHtml() {
     if (!vorschau) return "";
-    const v = vorschau;
-    const gruppen = v.tabelle.klassen.filter((k) => k.fahrer.length).map((k) => `<div><h3>${esc(k.name)}</h3><div class="a-scroll"><table><thead><tr><th>Pos</th><th>Fahrer</th><th class="rechts">Letztes Rennen</th><th class="rechts">Gesamt</th></tr></thead><tbody>${k.fahrer.map((f) => {
-      const l = f.rennen[f.rennen.length - 1];
-      return `<tr><td>${f.pos}</td><td>${esc(f.name)}</td><td class="rechts">${l ? (l.status === "OK" ? `P${l.platz} · ${l.punkte}` : esc(l.status)) : "–"}</td><td class="rechts">${f.punkte}</td></tr>`;
-    }).join("")}</tbody></table></div></div>`).join("");
-    const fremde = v.fremde.length ? `<details class="a-rennen"><summary>${v.fremde.length} nicht gemeldete Fahrer werden nicht gewertet und nicht gespeichert</summary>
-        <p class="a-hinweis" style="padding:0 12px 8px">Hak einen Fahrer an, um ihn ausnahmsweise als Gast zu werten.</p>
-        <ul class="a-namen">${v.fremde.map((f) => `<li><label class="a-check"><input type="checkbox" data-gast="${esc(f.cust)}"${f.gast ? " checked" : ""}> <span>P${f.gesamt} ${esc(f.name)}</span></label></li>`).join("")}</ul></details>` : "";
-    const fehlend = v.fehlend.length ? `<details class="a-rennen"><summary>${v.fehlend.length} gemeldete Fahrer sind nicht im Ergebnis</summary><ul class="a-namen">${v.fehlend.map((n) => `<li><span>${esc(n)}</span></li>`).join("")}</ul></details>` : "";
-    const keiner = v.rennen.gewertet === 0 ? '<p class="a-meldung fehler">Keiner der Fahrer in dieser Datei ist für diese Serie gemeldet. Prüfe, ob Serie und Datei zusammenpassen.</p>' : "";
-    return `<section class="a-karte"><div class="a-kartenkopf"><h2>Vorschau: ${esc(v.rennen.strecke)}</h2><span class="a-chip">${v.rennen.gewertet} von ${v.rennen.gesamt} Fahrern gewertet · ${esc(zeit(v.rennen.start))}</span></div>
-      ${keiner}
-      ${v.planRennen ? `<p class="a-meldung">Passt zum geplanten Rennen <b>${esc(v.planRennen.titel || v.planRennen.strecke)}</b> am ${esc(zeit(v.planRennen.start))}.</p>` : '<p class="a-meldung fehler">Zu diesem Zeitpunkt ist in dieser Season kein Rennen geplant. Prüfe, ob Season und Datei zusammenpassen.</p>'}
-      ${v.sichtung ? '<p class="a-meldung">Das ist ein Sichtungsrennen: Es zählt nicht für die Tabelle. Die Rundenzeiten erscheinen nach dem Veröffentlichen im Reiter „Fahrer“ als Klassenvorschlag.</p>' : ""}
-      ${v.ersetzt ? '<p class="a-meldung fehler">Dieses Rennen ist schon eingelesen und würde ersetzt.</p>' : ""}
-      ${v.gaeste && v.gaeste.length ? `<p class="a-hinweis">Als Gast ohne Punkte: ${esc(v.gaeste.join(", "))}</p>` : ""}
-      ${v.warnungen.length ? `<ul class="a-warnung">${v.warnungen.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
-      ${fremde}${fehlend}
-      ${gruppen}
-      <div class="a-leiste">${v.rennen.gewertet ? '<button type="button" class="a-knopf" data-veroeffentlichen="1">Veröffentlichen</button>' : ""}<button type="button" class="a-knopf zweit" data-verwerfen="1">Verwerfen</button></div>
+    const v = vorschau, event = (serieVon(serieId) || {}).typ === "event";
+    const p = vorschauPruefung(v), stopp = p.filter(([a]) => a === "stopp").length, warn = p.filter(([a]) => a === "warn").length;
+    const [lage, text, rat] = stopp ? ["stopp", "Passt so nicht", "Kläre zuerst die roten Punkte. Es ist noch nichts gespeichert."] : warn ? ["warn", "Bitte kurz prüfen", "Sieh dir die gelben Punkte an. Stimmt alles, kannst du veröffentlichen."] : ["ok", "Alles passt", "Wirf einen Blick auf das Ergebnis und veröffentliche es dann."];
+    const zeichen = { ok: "✓", info: "i", warn: "!", stopp: "✕" };
+    const rang = { stopp: 0, warn: 1, info: 2, ok: 3 };
+    const zahlen = [[v.rennen.gesamt, "in der Datei"], [v.rennen.gewertet - (v.gaeste || []).length, "gewertet"], [(v.gaeste || []).length, "als Gast"], [v.fehlend.length, "nicht dabei"]];
+    const fremde = v.fremde.length ? `<section class="a-vs-teil"><h3>Fahrer ohne Anmeldung</h3><p class="a-hinweis">Ohne Auswahl werden sie nicht gewertet und nicht gespeichert. Tippe an, wer ${event ? "mitgewertet werden soll" : "als Gast ohne Punkte im Ergebnis stehen soll"}.</p>
+        <div class="a-vs-gaeste">${v.fremde.map((f) => `<label><input type="checkbox" data-gast="${esc(f.cust)}"${f.gast ? " checked" : ""}><span><i>P${f.gesamt}</i><b>${esc(f.name)}</b><em>${f.gast ? (event ? "Zählt mit" : "Gast") : "Weglassen"}</em></span></label>`).join("")}</div></section>` : "";
+    const fehlend = v.fehlend.length ? `<details class="a-vs-fehlend"><summary>${v.fehlend.length} ${v.fehlend.length === 1 ? "gemeldeter Fahrer ist" : "gemeldete Fahrer sind"} nicht im Ergebnis</summary><p class="a-hinweis">Wer nicht gefahren ist: nichts zu tun. War jemand doch dabei, stimmt die iRacing-ID in seinem Profil nicht. Korrigiere sie unter „Fahrer“ in der Akte und lies die Datei noch einmal ein.</p><ul>${v.fehlend.map((n) => `<li>${esc(n)}</li>`).join("")}</ul></details>` : "";
+    const knopf = v.rennen.gewertet ? `<button type="button" class="a-knopf${stopp ? " gefahr" : ""}" data-veroeffentlichen="1"${stopp ? ' data-trotzdem="1"' : ""}>${stopp ? "Trotzdem veröffentlichen" : "Ergebnis veröffentlichen"}</button>` : "";
+    return `<section class="a-karte a-vs" id="a-vorschau">
+      <div class="a-vs-kopf ${lage}"><div><small>${esc((serieVon(serieId) || {}).name || "")} · ${esc(zeit(v.rennen.start))} Uhr</small><h2>${esc(v.rennen.strecke)}</h2></div><div class="a-vs-lage"><b>${zeichen[lage]} ${text}</b><span>${rat}</span></div></div>
+      <div class="a-vs-zahlen">${zahlen.map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join("")}</div>
+      <section class="a-vs-teil"><h3>Passt die Datei?</h3><ul class="a-vs-liste">${[...p].sort((a, b) => rang[a[0]] - rang[b[0]]).map(([art, titel, was, aktion]) => `<li class="${art}"><i aria-hidden="true">${zeichen[art]}</i><div><b>${esc(titel)}</b><span>${esc(was)}</span></div>${aktion || ""}</li>`).join("")}</ul></section>
+      ${fremde}
+      ${v.rennen.gewertet ? `<section class="a-vs-teil"><h3>So wird gewertet</h3>${vorschauTabellen(v)}</section>` : ""}
+      ${fehlend}
+      <div class="a-vs-fuss"><p class="a-hinweis">${v.rennen.gewertet ? `Mit dem Veröffentlichen ${v.sichtung ? "wird das Ergebnis gespeichert" : "ändert sich die öffentliche Tabelle"}. Ist der Rennbericht noch nicht im Discord, wird er gleich mit gepostet.` : "Ohne gewertete Fahrer lässt sich nichts veröffentlichen."}</p><div class="a-leiste"><button type="button" class="a-knopf zweit" data-verwerfen="1">Verwerfen</button>${knopf}</div></div>
     </section>`;
   }
 
@@ -2023,7 +2061,8 @@
       <section class="a-karte"><h2>Strafen</h2>${strafForm}<p class="a-hinweis">Deine Strafe gilt sofort und ändert die Tabelle. Löschen kann sie nur ein Liga-Admin. Geht es um einen Report, entscheide ihn bitte dort.</p>${strafen ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Rennen</th><th class="rechts">Strafe</th><th>Grund</th><th></th></tr></thead><tbody>${strafen}</tbody></table></div>` : '<p class="a-leer">Keine Strafen in dieser Serie.</p>'}</section>`;
     }
     return `<section class="a-karte"><div class="a-kartenkopf"><h2>Ergebnis einlesen</h2>${serienAuswahl()}</div>
-      <label class="a-ablage" for="a-datei" id="a-ablage"><b>JSON-Datei hierher ziehen</b><span>oder klicken und auswählen</span><small>In iRacing das Ergebnis öffnen und „Export Results“ wählen. Veröffentlicht wird erst nach deiner Prüfung.</small><input type="file" id="a-datei" accept=".json,application/json"></label>
+      ${einleseAblauf(vorschau ? 1 : 0)}
+      <label class="a-ablage${vorschau ? " schmal" : ""}" for="a-datei" id="a-ablage"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15V4M8 8l4-4 4 4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><b>${vorschau ? "Andere Datei wählen" : "Ergebnisdatei hierher ziehen oder anklicken"}</b>${vorschau ? "" : "<small>So bekommst du sie: In iRacing das Rennergebnis öffnen, „Export Results“ wählen und die JSON-Datei speichern. Achte darauf, dass oben rechts die richtige Season steht. Veröffentlicht wird erst nach deiner Prüfung.</small>"}<input type="file" id="a-datei" accept=".json,application/json" aria-label="Ergebnisdatei wählen"></label>
     </section>
     ${vorschauHtml()}
     <section class="a-karte"><div class="a-kartenkopf"><h2>Rennen und Ergebnisse</h2>${(det.fehlend || []).length ? `<span class="a-chip rot">${det.fehlend.length} fehlt</span>` : ""}</div>${rennenListe}</section>
@@ -3058,7 +3097,13 @@
     if (b.dataset.ausSerie && window.confirm(`${b.dataset.name} aus der Serie und ihren Rennen entfernen?`)) return aktion({ aktion: "fahrer-aus-serie", serie: serieId, discordId: b.dataset.ausSerie }, "Fahrer entfernt.");
     if (b.dataset.ausRennen && window.confirm(`${b.dataset.name} aus diesem Rennen nehmen?`)) return aktion({ aktion: "fahrer-aus-rennen", rennen: b.dataset.ausRennen, discordId: b.dataset.fahrer }, "Fahrer aus dem Rennen genommen.");
     if (b.dataset.verwerfen) { vorschau = null; datei = null; zugelassen = []; return zeichne(); }
+    if (b.dataset.vorschauSeason) {
+      serieId = b.dataset.vorschauSeason; zugelassen = []; ergebnisOffen = null; setzeMeldung("");
+      await lade().catch(() => {});
+      return vorschauRechnen();
+    }
     if (b.dataset.veroeffentlichen) {
+      if (b.dataset.trotzdem && !window.confirm("Die Datei passt wahrscheinlich nicht zu dieser Season. Das Ergebnis wird öffentlich und kann auch im Discord gepostet werden. Trotzdem veröffentlichen?")) return;
       const a = await aktion({ aktion: "ergebnis-veroeffentlichen", serie: serieId, datei, zugelassen }, "Ergebnis veröffentlicht, die Tabelle ist aktualisiert.");
       if (!a) return;
       vorschau = null; datei = null; zugelassen = [];

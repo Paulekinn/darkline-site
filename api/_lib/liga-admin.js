@@ -934,10 +934,17 @@ const aktionen = {
     const sichtung = D.istSichtung(neu, kat.rennen, b.serie);
     const wertung = D.wertungsErgebnisse([...bisher, neu], kat.rennen, b.serie);
     const { warnungen, ...tabelle } = wertung.length ? berechneTabelle(wertung, serie, await D.privatLesen(b.serie)) : { warnungen: [], klassen: [], gesamt: [], rennen: [] };
+    // Nur Hinweise zeigen, die mit dieser Datei neu dazukommen, nicht die zu früheren Rennen.
+    const wertungBisher = D.wertungsErgebnisse(bisher, kat.rennen, b.serie);
+    const bekannt = new Set(wertungBisher.length ? berechneTabelle(wertungBisher, serie, await D.privatLesen(b.serie)).warnungen : []);
     const t = new Date(neu.start).getTime();
     const geplant = kat.rennen.filter((r) => r.serie === b.serie && r.status !== "abgesagt" && r.datum).map((r) => ({ titel: r.titel || "", strecke: r.strecke || "", ms: A.berlinNachUtc(r.datum, r.startzeit) })).filter((r) => r.ms !== null && Math.abs(r.ms - t) <= 12 * 3600e3).sort((x, y) => Math.abs(x.ms - t) - Math.abs(y.ms - t))[0];
     const planRennen = geplant ? { titel: geplant.titel, strecke: geplant.strecke, start: new Date(geplant.ms).toISOString() } : null;
-    return { sichtung, warnungen, tabelle, planRennen, ersetzt: bisher.length !== vorhanden.length, fremde, fehlend, gaeste: neu.fahrer.filter((f) => f.gast).map((f) => f.name), rennen: { id: neu.id, strecke: neu.strecke, start: neu.start, gesamt: eingelesen.fahrer.length, gewertet: neu.fahrer.length } };
+    // Nichts geplant: Vielleicht gehört die Datei zu einer anderen Season, dann schlägt das Cockpit den Wechsel vor.
+    const andere = geplant ? null : kat.rennen.filter((r) => r.serie !== b.serie && r.status !== "abgesagt" && r.datum && kat.serien.some((s) => s.id === r.serie)).map((r) => ({ serie: r.serie, titel: r.titel || "", ab: Math.abs(A.berlinNachUtc(r.datum, r.startzeit) - t) })).filter((r) => r.ab <= 3 * 3600e3).sort((x, y) => x.ab - y.ab)[0] || null;
+    return { offiziell: !!neu.offiziell, andereSeason: andere ? { id: andere.serie, name: serieFinden(kat, andere.serie).name, titel: andere.titel } : null,
+      fahrer: neu.fahrer.map((f) => ({ name: f.name, gesamt: f.gesamt, start: f.start, runden: f.runden, incidents: f.incidents, gast: !!f.gast })),
+      sichtung, warnungen: warnungen.filter((w) => !bekannt.has(w) && !w.startsWith(`Rennen ${neu.id} ist ein offizielles`)), tabelle, planRennen, ersetzt: bisher.length !== vorhanden.length, fremde, fehlend, gaeste: neu.fahrer.filter((f) => f.gast).map((f) => f.name), rennen: { id: neu.id, strecke: neu.strecke, start: neu.start, gesamt: eingelesen.fahrer.length, gewertet: neu.fahrer.length } };
   },
   async "ergebnis-veroeffentlichen"(b, kat) {
     const serie = serieFinden(kat, b.serie);
