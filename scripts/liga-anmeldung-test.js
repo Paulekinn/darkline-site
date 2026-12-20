@@ -352,6 +352,10 @@ const tests = {
     assert.strictEqual(R.rennKontext({ start: iso(start), von: { cust: "1" }, gegen: { cust: "2" } }, [ergebnis("alt", start - 7 * 864e5)]), null);
     assert.strictEqual(R.pruefeUrteil({ art: "verwarnung", begruendung: "Leichter Kontakt", vergehen: "kontakt-leicht" }).vergehen, "kontakt-leicht");
   },
+  "Akte: direkt eingetragene Verwarnungen zählen mit": () => {
+    const a = R.fahrerAkte([], [{ serie: "gt3", serieName: "GT3", privat: { strafen: [], verwarnungen: [{ id: "1", cust: "7", grund: "01.0" }, { id: "2", cust: "8" }] } }], { cust: "7", discordId: "" });
+    assert.deepStrictEqual([a.summen.verwarnungen, a.summen.strafpunkte, a.strafen.length, a.strafen[0].typ], [1, 0, 1, "verwarnung"]);
+  },
   "Geplant: Anmeldung ist zu, ein Termin startet die Serie nicht von selbst": () => {
     assert.strictEqual(D.wirksamerStatus({ id: "gt3", status: "geplant" }, [SERIENRENNEN], START + 1), "geplant");
     const serien = { gt3: { status: "geplant", anmeldungOffen: true, name: "GT3" } };

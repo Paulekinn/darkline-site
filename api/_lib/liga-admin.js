@@ -107,6 +107,7 @@ async function serienDetails(kat, id) {
       ...privat.strafen.map((s) => ({ ...s, typ: "punkte" })),
       ...(privat.zeitstrafen || []).map((s) => ({ ...s, typ: "zeit" })),
       ...(privat.disqualifikationen || []).map((s) => ({ ...s, typ: "dsq" })),
+      ...(privat.verwarnungen || []).map((s) => ({ ...s, typ: "verwarnung" })),
     ],
   };
 }
@@ -225,7 +226,7 @@ async function protokollText(b, kat) {
     "passwort-setzen": () => `Passwort für alle kommenden Rennen gesetzt: ${serie(b.serie)}`,
     "ergebnis-veroeffentlichen": () => `Ergebnis veröffentlicht in ${serie(b.serie)}`,
     "ergebnis-loeschen": () => `Ergebnis gelöscht in ${serie(b.serie)}`,
-    "strafe-hinzufuegen": () => `Strafe eingetragen in ${serie(b.serie)}: ${b.art === "zeit" ? `${b.sekunden} Sekunden Zeitstrafe` : b.art === "dsq" ? "Disqualifikation" : `${b.punkte} Strafpunkte`}${b.name ? `, ${b.name}` : ""}`,
+    "strafe-hinzufuegen": () => `Strafe eingetragen in ${serie(b.serie)}: ${b.art === "zeit" ? `${b.sekunden} Sekunden Zeitstrafe` : b.art === "dsq" ? "Disqualifikation" : b.art === "verwarnung" ? "Verwarnung" : `${b.punkte} Strafpunkte`}${b.name ? `, ${b.name}` : ""}`,
     "g61-anfrage-erledigt": () => `Garage-61-Anfrage als erledigt markiert: ${b.name || b.discordId}`,
     "fahrer-sperren": () => `Fahrer gesperrt: ${b.name || b.discordId}, ${b.bis ? `bis ${String(b.bis).split("-").reverse().join(".")}` : "bis auf Weiteres"}`,
     "fahrer-entsperren": () => `Sperre aufgehoben: ${b.name || b.discordId}`,
@@ -1023,7 +1024,7 @@ const aktionen = {
   // Strafe ohne Report: Strafpunkte (Standard), Zeitstrafe oder Disqualifikation für ein Rennen
   async "strafe-hinzufuegen"(b, kat) {
     serieFinden(kat, b.serie);
-    const art = ["zeit", "dsq"].includes(b.art) ? b.art : "punkte";
+    const art = ["zeit", "dsq", "verwarnung"].includes(b.art) ? b.art : "punkte";
     if (art === "punkte") keinePunkteBeiEvents(kat, b.serie, "strafpunkte");
     const punkte = Number(b.punkte);
     const sekunden = Number(b.sekunden);
@@ -1037,18 +1038,20 @@ const aktionen = {
     const strafe = { id: `${Date.now()}`, rennen: ergebnis.id, cust: fahrer.cust, name: fahrer.name, grund };
     await D.privatAendern(b.serie, (privat) => (art === "zeit" ? { ...privat, zeitstrafen: [...(privat.zeitstrafen || []), { ...strafe, sekunden }] }
       : art === "dsq" ? { ...privat, disqualifikationen: [...(privat.disqualifikationen || []), strafe] }
-        : { ...privat, strafen: [...privat.strafen, { ...strafe, punkte }] }));
-    await neuBerechnen(kat, b.serie);
+        // Verwarnungen ändern die Wertung nicht, sie stehen nur in der Liste und in der Akte.
+        : art === "verwarnung" ? { ...privat, verwarnungen: [...(privat.verwarnungen || []), strafe] }
+          : { ...privat, strafen: [...privat.strafen, { ...strafe, punkte }] }));
+    if (art !== "verwarnung") await neuBerechnen(kat, b.serie);
     return {};
   },
   async "strafe-loeschen"(b, kat) {
     serieFinden(kat, b.serie);
     await D.privatAendern(b.serie, (privat) => {
-      const alle = [...privat.strafen, ...(privat.zeitstrafen || []), ...(privat.disqualifikationen || [])];
+      const alle = [...privat.strafen, ...(privat.zeitstrafen || []), ...(privat.disqualifikationen || []), ...(privat.verwarnungen || [])];
       if (alle.some((s) => s.id === String(b.id) && s.reportId)) throw new Hinweis("Diese Strafe gehört zu einem Report. Bitte ändere dort das Urteil.");
       // Auch eine gestrichene Wertung (etwa wegen eines nicht gemeldeten Fahrzeugs) lässt sich so zurücknehmen.
       const ohne = (l) => (l || []).filter((s) => s.id !== String(b.id));
-      return { ...privat, strafen: ohne(privat.strafen), zeitstrafen: ohne(privat.zeitstrafen), disqualifikationen: ohne(privat.disqualifikationen) };
+      return { ...privat, strafen: ohne(privat.strafen), zeitstrafen: ohne(privat.zeitstrafen), disqualifikationen: ohne(privat.disqualifikationen), verwarnungen: ohne(privat.verwarnungen) };
     });
     await neuBerechnen(kat, b.serie);
     return {};

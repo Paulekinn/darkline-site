@@ -1586,8 +1586,9 @@
       formular = `<form id="f-akte-strafe" class="a-abschnitt" novalidate><h3>Strafe eintragen</h3>
         <div class="a-felder">
           ${feld("Rennen", `<select name="rennen">${rennen.map((r) => `<option value="${esc(r.serie)}|${esc(r.id)}">${esc(r.serieName)} · ${esc(r.strecke)} · ${esc(zeit(r.start))}</option>`).join("")}</select>`, true)}
-          ${feld("Strafe", auswahl("art", "punkte", [["punkte", "Strafpunkte"], ["zeit", "Zeitstrafe"], ["dsq", "Disqualifikation"]]))}
-          ${feld("Punkte oder Sekunden", '<input name="menge" type="number" min="1" max="3600" placeholder="bei DSQ leer">')}
+          ${strafKatalogFeld()}
+          ${feld("Strafe", auswahl("art", "punkte", [["punkte", "Strafpunkte"], ["zeit", "Zeitstrafe"], ["dsq", "Disqualifikation"], ["verwarnung", "Verwarnung"]]))}
+          ${feld("Punkte oder Sekunden", '<input name="menge" type="number" min="1" max="3600" placeholder="bei DSQ und Verwarnung leer">')}
           ${feld("Grund (nur intern)", '<input name="grund" maxlength="200">', true)}
         </div>
         <p class="a-hinweis">Die Tabelle wird sofort neu berechnet. Bei Events gibt es keine Strafpunkte. Wieder löschen kannst du die Strafe hier in der Akte oder unter „Ergebnisse“.</p>
@@ -1618,7 +1619,7 @@
     const { faelle, strafen, summen: s } = akte.daten;
     const zahl_ = (w, t, art) => `<div class="a-kennzahl ${w && art ? art : ""}${+w === 0 ? " null" : ""}"><b>${w}</b><span>${t}</span></div>`;
     const fall = (f) => `<button type="button" class="a-fall" data-report="${esc(f.id)}"><span class="a-fall-kopf"><span class="a-chip ${f.rolle === "gemeldet" ? "rot" : ""}">${f.rolle === "gemeldet" ? "Gemeldet" : "Hat gemeldet"}</span>${f.urteil ? `<span class="a-chip">${esc(urteilKurz(f.urteil))}</span>` : '<span class="a-chip gelb">Offen</span>'}<time>${esc(zeit(f.erstellt))}</time></span><b>${esc(f.von)} <span>meldet</span> ${esc(f.gegen)}</b><small>${esc([f.serieName, f.rennenTitel].filter(Boolean).join(" · "))}</small></button>`;
-    const strafeZeile = (x) => `<tr><td>${esc(x.serieName)}</td><td class="rechts">${esc(x.typ === "zeit" ? `+${x.sekunden} s` : x.typ === "dsq" ? "DSQ" : `−${x.punkte}`)}</td><td class="umbruch">${esc(x.grund)}</td><td class="rechts">${x.ausReport ? '<span class="a-chip">aus Report</span>' : istSteward() || !x.id ? "" : `<button type="button" class="a-knopf gefahr klein" data-akte-strafe-weg="${esc(x.id)}" data-serie="${esc(x.serie)}">Löschen</button>`}</td></tr>`;
+    const strafeZeile = (x) => `<tr><td>${esc(x.serieName)}</td><td class="rechts">${esc(strafeKurz(x))}</td><td class="umbruch">${esc(x.grund)}</td><td class="rechts">${x.ausReport ? '<span class="a-chip">aus Report</span>' : istSteward() || !x.id ? "" : `<button type="button" class="a-knopf gefahr klein" data-akte-strafe-weg="${esc(x.id)}" data-serie="${esc(x.serie)}">Löschen</button>`}</td></tr>`;
     return `<section class="a-karte a-form"><div class="a-kartenkopf"><h2>Akte: ${esc(akte.name)}</h2><div class="a-leiste">${akte.daten.profil && !akte.bearbeiten && !istSteward() ? '<button type="button" class="a-knopf klein" data-akte-bearbeiten="auf">Profil bearbeiten</button>' : ""}${akteAusCockpit ? '<button type="button" class="a-knopf klein" data-akte-cockpit="1">Zurück zum Cockpit</button>' : ""}<button type="button" class="a-knopf zweit klein" data-akte-zu="1">Schließen</button></div></div>
       ${akte.bearbeiten ? akteProfilForm() : ""}
       ${akte.daten.profil ? "" : '<p class="a-hinweis">Kein Fahrerprofil (nie registriert oder gelöscht). Reports und Strafen bleiben erhalten.</p>'}
@@ -1987,7 +1988,7 @@
     const ansicht = (e) => {
       const strafenHier = det.strafen.filter((x) => x.rennen === e.id);
       const zeilen = [...e.fahrer].sort((a, b) => (a.gesamt || 999) - (b.gesamt || 999)).map((f) => {
-        const st = strafenHier.filter((x) => String(x.cust) === String(f.cust)).map((x) => (x.typ === "zeit" ? `+${x.sekunden} s` : x.typ === "dsq" ? "DSQ" : `−${x.punkte} P.`));
+        const st = strafenHier.filter((x) => String(x.cust) === String(f.cust)).map((x) => (x.typ === "punkte" ? `${strafeKurz(x)} P.` : strafeKurz(x)));
         return `<tr><td class="rechts">${f.gesamt ? `P${f.gesamt}` : "–"}</td><td class="umbruch">${esc(f.name)}${f.gast ? ' <span class="a-chip hell">Gast</span>' : ""}</td><td class="rechts a-nur-breit-zelle">${f.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${f.runden ?? "–"}</td><td class="rechts">${f.incidents ?? "–"}</td><td class="rechts">${f.punkte ?? "–"}${f.status && f.status !== "OK" ? ` <small>${esc(f.status)}</small>` : ""}</td><td>${st.length ? `<span class="a-chip rot">${esc(st.join(", "))}</span>` : ""}</td></tr>`;
       }).join("");
       return `<div class="a-erg-ansicht"><div class="a-scroll"><table><thead><tr><th class="rechts">Ziel</th><th>Fahrer</th><th class="rechts a-nur-breit-zelle">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Incidents</th><th class="rechts">Punkte</th><th>Strafe</th></tr></thead><tbody>${zeilen}</tbody></table></div><a class="a-knopf zweit klein" href="/liga?serie=${encodeURIComponent(serieId)}" target="_blank" rel="noopener">Öffentliche Tabelle ↗</a></div>`;
@@ -2001,19 +2002,21 @@
     const rennenListe = fehlendHtml || ergebnisse ? `<ul class="a-erg-liste">${fehlendHtml}${ergebnisse}</ul>` : '<p class="a-leer">Noch kein Ergebnis eingelesen.</p>';
     const strafen = det.strafen.map((s) => {
       const e = det.ergebnisse.find((x) => x.id === s.rennen);
-      const wert = s.typ === "zeit" ? `+${s.sekunden} s` : s.typ === "dsq" ? "DSQ" : `−${s.punkte}`;
+      const wert = strafeKurz(s);
       const aktion = s.reportId ? '<span class="a-chip">aus Report</span>' : lesen ? "" : `<button type="button" class="a-knopf gefahr klein" data-strafe-loeschen="${esc(s.id)}">Löschen</button>`;
       return `<tr><td>${esc(s.name)}</td><td class="umbruch">${e ? esc(titelVon(e)) : '<span class="a-chip hell" title="Das Ergebnis dieses Rennens wurde gelöscht. Die Strafe zählt erst wieder, wenn es neu eingelesen ist.">Ergebnis gelöscht</span>'}</td><td class="rechts">${esc(wert)}</td><td class="umbruch">${esc(s.grund || "")}</td><td class="rechts">${aktion}</td></tr>`;
     }).join("");
     const juengstes = det.ergebnisse[det.ergebnisse.length - 1];
-    const artOptionen = [...(istEvent ? [] : [["punkte", "Strafpunkte"]]), ["zeit", "Zeitstrafe"], ["dsq", "Disqualifikation"]];
+    const artOptionen = [...(istEvent ? [] : [["punkte", "Strafpunkte"]]), ["zeit", "Zeitstrafe"], ["dsq", "Disqualifikation"], ["verwarnung", "Verwarnung"]];
+    const strafKatalog = strafKatalogFeld();
     const strafForm = det.ergebnisse.length ? `${istEvent ? '<p class="a-hinweis">Bei Events zählt nur die Platzierung, deshalb gibt es hier keine Strafpunkte. Zeitstrafen und Disqualifikationen verändern das Ergebnis.</p>' : ""}<form class="a-felder" id="f-strafe" novalidate>
         ${feld("Rennen", `<select name="rennen" id="s-rennen">${[...det.ergebnisse].reverse().map((e) => `<option value="${esc(e.id)}">${esc(titelVon(e))} · ${esc(datumKurz(e.start))}</option>`).join("")}</select>`)}
         ${feld("Fahrer", `<select name="cust" id="s-fahrer">${fahrerOptionen(juengstes)}</select>`)}
-        ${feld("Art", `<select name="art" id="s-art">${artOptionen.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`)}
+        ${strafKatalog}
+        ${feld("Strafe", `<select name="art" id="s-art" required>${artOptionen.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`)}
         <div class="a-feld" id="s-wert"${artOptionen[0][0] === "dsq" ? " hidden" : ""}><label>${artOptionen[0][0] === "zeit" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1"></div>
-        ${feld("Grund (nur intern, bei DSQ Pflicht)", '<input name="grund" maxlength="200">')}
-        <div class="a-feld" style="align-self:end"><button type="submit" class="a-knopf">Strafe eintragen</button></div>
+        ${feld("Grund (nur intern, bei DSQ Pflicht)", '<input name="grund" maxlength="200">', true)}
+        <div class="breit"><button type="submit" class="a-knopf">Strafe eintragen</button></div>
       </form>` : '<p class="a-leer">Strafen sind möglich, sobald ein Ergebnis eingelesen ist.</p>';
     if (lesen) {
       return `<section class="a-karte"><div class="a-kartenkopf"><h2>Rennen und Ergebnisse</h2>${serienAuswahl()}</div>${rennenListe}</section>
@@ -2032,6 +2035,7 @@
   /* ---------- Reports ---------- */
   // Ein Einspruch ist laut Reglement 8.6 ausgeschlossen: Ein gespeichertes Urteil gilt sofort.
   const braucht = (r) => r.status !== "entschieden";
+  const strafeKurz = (s) => (s.typ === "zeit" ? `+${s.sekunden} s` : s.typ === "dsq" ? "DSQ" : s.typ === "verwarnung" ? "Verwarnung" : `−${s.punkte}`);
   const urteilKurz = (u) => (u.art === "strafpunkte" ? `−${u.punkte} Punkte` : u.art === "zeitstrafe" ? `+${u.sekunden} s` : (URTEILE.find(([a]) => a === u.art) || [])[1] || "");
   function reportChip(r) {
     if (r.urteil) return `<span class="a-chip">${esc(urteilKurz(r.urteil))}</span>`;
@@ -2118,6 +2122,19 @@
   // Strafpunkte aus der Spalte SP: „1“ → „+1 Strafpunkt“, „2-5“ → „+2-5 Strafpunkte“, „Verw.“ bleibt Text
   const spText = (sp) => /^\d+(-\d+)?$/.test(sp) ? `+${sp} ${sp === "1" ? "Strafpunkt" : "Strafpunkte"}` : `Strafpunkte: ${sp}`;
   const strafrahmen = (k) => `Strafrahmen ${k.nr}: ${k.min || "–"}${k.max ? ` bis ${k.max}` : ""}${k.sp ? ` · ${spText(k.sp)}` : ""}${k.hinweis ? ` · ${k.hinweis}` : ""}${k.kommentar ? ` · ${k.kommentar}` : ""}`;
+
+  // Direkte Strafe (Ergebnisse und Akte): Das Vergehen aus dem Katalog füllt Strafe, Wert und Grund vor, alles bleibt änderbar.
+  const STRAF_HINWEIS = "Füllt Strafe, Wert und Grund mit dem Mindeststrafmaß vor. Du kannst alles noch ändern.";
+  const strafKatalogFeld = () => `<div class="a-feld breit"><label>Vergehen laut Strafenkatalog (optional)</label>${katalogAuswahl("katalog", "straf-katalog")}<small class="a-hinweis" id="straf-rahmen">${STRAF_HINWEIS}</small></div>`;
+  function strafeVorbelegen(t) {
+    const k = katalogVorlagen().find((x) => x.nr === t.value), v = k && vorlageAus(k), el = t.form.elements, wert = el.wert || el.menge;
+    document.getElementById("straf-rahmen").textContent = k ? `${strafrahmen(k)}${v ? "" : ". Diese Strafe lässt sich nicht automatisch eintragen, bitte Strafe und Wert selbst wählen."}` : STRAF_HINWEIS;
+    wert.value = (v && v.sekunden) || "";
+    // Lässt sich die Strafe nicht abbilden, bleibt das Feld leer, damit nicht die vorige Auswahl gespeichert wird.
+    if (k) { el.art.value = v ? { zeitstrafe: "zeit" }[v.art] || v.art : ""; el.art.dispatchEvent(new Event("change", { bubbles: true })); }
+    // Eigener Text bleibt stehen, ersetzt wird nur ein leeres Feld oder der Text der vorigen Auswahl.
+    if (!el.grund.value.trim() || el.grund.dataset.vorlage === el.grund.value) { el.grund.value = k ? `${k.nr} ${k.gruppe}: ${k.erklaerung}`.slice(0, 200) : ""; el.grund.dataset.vorlage = el.grund.value; }
+  }
 
   function aehnlicheFaelle(vergehen, reportId) {
     const faelle = vergehen ? d.reports.filter((x) => x.id !== reportId && x.urteil && x.urteil.vergehen === vergehen).slice(0, 3) : [];
@@ -3158,11 +3175,12 @@
       if (await aktion({ aktion: "team-admin-bearbeiten", team: f.dataset.team, ...w }, "Team gespeichert.")) { teamEdit = null; teamsDaten = null; zeichne(); }
       return;
     }
+    if (["f-strafe", "f-akte-strafe"].includes(f.id) && !w.art) { f.elements.art.required = true; f.elements.art.reportValidity(); return; }
     if (f.id === "f-akte-strafe") {
       const [serie, rennen] = String(w.rennen || "").split("|");
       const r = (akte.daten.rennen || []).find((x) => x.serie === serie && x.id === rennen);
       if (w.art === "dsq" && !window.confirm(`${akte.name} in diesem Rennen disqualifizieren? Das Ergebnis wird gestrichen.`)) return;
-      return akteAktion({ aktion: "strafe-hinzufuegen", serie, rennen, cust: akte.daten.profil ? akte.daten.profil.custId : akte.cust, art: w.art, punkte: w.art === "punkte" ? Number(w.menge) : undefined, sekunden: w.art === "zeit" ? Number(w.menge) : undefined, grund: w.grund, name: akte.name, strecke: r ? r.strecke : "" }, "Strafe eingetragen, die Tabelle ist aktualisiert.");
+      return akteAktion({ aktion: "strafe-hinzufuegen", serie, rennen, cust: akte.daten.profil ? akte.daten.profil.custId : akte.cust, art: w.art, punkte: w.art === "punkte" ? Number(w.menge) : undefined, sekunden: w.art === "zeit" ? Number(w.menge) : undefined, grund: w.grund, name: akte.name, strecke: r ? r.strecke : "" }, w.art === "verwarnung" ? "Verwarnung eingetragen." : "Strafe eingetragen, die Tabelle ist aktualisiert.");
     }
     if (f.id === "f-akte-season") {
       const x = (akte.daten.seasons || []).find((y) => y.id === w.serie);
@@ -3292,7 +3310,7 @@
       if (a) { planer = null; zeichne(); }
     } else if (f.id === "f-strafe") {
       const wert = Number(w.wert) || undefined;
-      aktion({ aktion: "strafe-hinzufuegen", serie: serieId, rennen: w.rennen, cust: w.cust, art: w.art, grund: w.grund, name: (f.elements.cust.selectedOptions[0] || {}).textContent, punkte: w.art === "punkte" ? wert : undefined, sekunden: w.art === "zeit" ? wert : undefined }, "Strafe eingetragen, die Tabelle ist aktualisiert.");
+      aktion({ aktion: "strafe-hinzufuegen", serie: serieId, rennen: w.rennen, cust: w.cust, art: w.art, grund: w.grund, name: (f.elements.cust.selectedOptions[0] || {}).textContent, punkte: w.art === "punkte" ? wert : undefined, sekunden: w.art === "zeit" ? wert : undefined }, w.art === "verwarnung" ? "Verwarnung eingetragen." : "Strafe eingetragen, die Tabelle ist aktualisiert.");
     }
   });
 
@@ -3358,6 +3376,7 @@
       regelnOffen.reglement = true;
       return zeichne();
     }
+    if (t.id === "straf-katalog") return strafeVorbelegen(t);
     if (t.id === "s-katalog") {
       const k = katalogVorlagen().find((x) => x.nr === t.value);
       document.getElementById("s-rahmen").textContent = k ? strafrahmen(k) : "Wählst du ein Vergehen, wird die Stimme mit dem Mindeststrafmaß vorbelegt.";
@@ -3402,7 +3421,7 @@
     }
     if (t.id === "s-art") {
       const box = document.getElementById("s-wert");
-      box.hidden = t.value === "dsq";
+      box.hidden = t.value === "dsq" || t.value === "verwarnung";
       box.querySelector("label").textContent = t.value === "zeit" ? "Sekunden" : "Strafpunkte";
       return;
     }

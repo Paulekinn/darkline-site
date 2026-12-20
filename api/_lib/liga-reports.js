@@ -350,11 +350,12 @@ function fahrerAkte(reports, privatJeSerie, { cust, discordId }) {
     ...(privat.strafen || []).map((s) => ({ ...s, typ: "punkte" })),
     ...(privat.zeitstrafen || []).map((s) => ({ ...s, typ: "zeit" })),
     ...(privat.disqualifikationen || []).map((s) => ({ ...s, typ: "dsq" })),
+    ...(privat.verwarnungen || []).map((s) => ({ ...s, typ: "verwarnung" })),
   ].filter((s) => String(s.cust) === cust).map((s) => ({ id: s.id, serie, serieName, typ: s.typ, punkte: s.punkte, sekunden: s.sekunden, grund: s.grund || "", ausReport: !!s.reportId })));
   const gegen = faelle.filter((f) => f.rolle === "gemeldet");
   return {
     faelle, strafen,
-    summen: { gemeldet: gegen.length, selbstGemeldet: faelle.length - gegen.length, verwarnungen: gegen.filter((f) => f.urteil && f.urteil.art === "verwarnung").length, strafpunkte: strafen.reduce((t, s) => t + (s.typ === "punkte" ? s.punkte : 0), 0), zeitstrafen: strafen.filter((s) => s.typ === "zeit").length, disqualifikationen: strafen.filter((s) => s.typ === "dsq").length },
+    summen: { gemeldet: gegen.length, selbstGemeldet: faelle.length - gegen.length, verwarnungen: gegen.filter((f) => f.urteil && f.urteil.art === "verwarnung").length + strafen.filter((s) => s.typ === "verwarnung").length, strafpunkte: strafen.reduce((t, s) => t + (s.typ === "punkte" ? s.punkte : 0), 0), zeitstrafen: strafen.filter((s) => s.typ === "zeit").length, disqualifikationen: strafen.filter((s) => s.typ === "dsq").length },
   };
 }
 
