@@ -397,8 +397,12 @@ const aktionen = {
       // Bei gleichen Klassen kommen neue Fahrzeuge nur bis zur iRacing-Grenze dazu. Andere Klassen: Liste ganz neu, ohne Stand gilt sie als noch nicht errechnet.
       const gleicheKlassen = [...daten.modelleKlassen].sort().join() === [...(gespeichert.modelleKlassen || [])].sort().join();
       if (!gleicheKlassen) gespeichert.modelleStand = "";
-      try { daten = await F.automatisch({ ...daten, modelle: gespeichert.modelle || [], modelleWartend: gespeichert.modelleWartend || [], modelleStand: gespeichert.modelleStand || "" }, null, true); }
-      catch (e) { console.warn("Fahrzeugliste:", e.message); daten = { ...daten, modelle: gespeichert.modelle || daten.modelleZusatz, modelleStand: gespeichert.modelleStand || "" }; }
+      // Auswahl aus den Kacheln im Cockpit: Was dort an ist, gilt als schon erlaubt und geht neuen, wartenden Fahrzeugen vor.
+      const wahl = Array.isArray(b.serie.modelleWahl) ? F.pruefeModelle(b.serie.modelleWahl) : null;
+      const stand = { modelle: wahl || gespeichert.modelle || [], modelleWartend: gespeichert.modelleWartend || [], modelleStand: wahl ? "wahl" : gespeichert.modelleStand || "" };
+      try { daten = await F.automatisch({ ...daten, ...stand }, null, true); }
+      catch (e) { console.warn("Fahrzeugliste:", e.message); daten = { ...daten, modelle: wahl || gespeichert.modelle || daten.modelleZusatz, modelleStand: stand.modelleStand }; }
+      if (wahl) daten.modelleStand = gespeichert.modelleStand && JSON.stringify(daten.modelle) === JSON.stringify(gespeichert.modelle || []) ? gespeichert.modelleStand : new Date().toISOString();
     }
     let id = b.id;
     if (id) {

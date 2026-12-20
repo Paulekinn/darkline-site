@@ -41,7 +41,7 @@
   let serieId = "";
   let form = null;        // { art: "serie"|"rennen"|"strecke", id, werte, vorher }
   let konflikt = false;   // Letztes Speichern scheiterte, weil jemand anderes inzwischen geändert hatte
-  let fahrzeugListe = null; // Fahrzeugnamen aus Garage 61, erst auf Knopfdruck geladen
+  let fahrzeugListe = null; // Fahrzeugnamen aus Garage 61, geladen, sobald im Season-Formular die Fahrzeuge offen sind
   let g61Test = null;       // Ergebnis des Garage-61-Zugriffstests (Protokoll-Reiter)
   // Fahrzeugklassen zum Schnell-Hinzufügen. Garage 61 liefert keine Klasse mit, erkannt wird am iRacing-Namen.
   // Cup-Autos (etwa Porsche 911 GT3 Cup) sind keine GT3-Klasse und fallen heraus. Ergebnis immer kurz prüfen.
@@ -668,72 +668,183 @@
     Dirt_Road: ["Pro 4", "Pro 2", "Rallycross", "Rally"],
     Dirt_Oval: ["Sprint Car", "Late Model", "Modified", "Street Stock", "Midget"],
   };
-  // Fahrzeugwahl: Klassen automatisch (täglich mit Garage 61 abgeglichen) plus Fahrzeuge von Hand.
-  // Ohne gewählte Klasse ist das Textfeld die ganze Liste, mit Klassen nur die Zusätze.
-  // Zähler zur iRacing-Grenze. Bei unveränderten Klassen zählt die gespeicherte Liste mit den Änderungen im Formular,
-  // bei neuen Klassen die geladene Liste aus Garage 61. Ohne sie steht die Zahl erst nach dem Speichern fest (null).
-  function modelleAnzahl(klassen, handText, rausText) {
-    const zeilen = (v) => (Array.isArray(v) ? v : String(v || "").split("\n")).map((x) => x.trim().toLowerCase()).filter(Boolean);
-    const hand = zeilen(handText), raus = new Set(zeilen(rausText));
-    if (!klassen.length) return new Set(hand).size;
-    const s = (form && form.id && serieVon(form.id)) || {};
-    if ((s.modelle || []).length && [...klassen].sort().join() === [...(s.modelleKlassen || [])].sort().join()) {
-      const alteHand = new Set(zeilen(s.modelleZusatz));
-      const fest = new Set([...zeilen(s.modelle).filter((m) => !alteHand.has(m) && !raus.has(m)), ...hand]);
-      const dazu = new Set([...zeilen(s.modelleWartend), ...zeilen(s.modelleAusschluss)].filter((m) => !raus.has(m) && !fest.has(m)));
-      return fest.size + Math.min(dazu.size, Math.max(0, MAX_JE_RENNEN - fest.size));
+  // Fahrzeugwahl der Season: jedes Auto ist eine Kachel, an = erlaubt. Der Stand liegt in form.fz, nicht in Formularfeldern,
+  // deshalb übersteht er ein Neuzeichnen. Autos kommen aus Garage 61, die Klasse wird am iRacing-Namen erkannt.
+  // Manche Klassen heißen in der Auswahl kürzer als in FAHRZEUGKLASSEN.
+  const KLASSE_AUTO = { F1: "Formel 1", "IR-18": "IndyCar (IR-18)", "FR2.0": "Formula Renault 2.0", FF1600: "Formula Ford / FF1600" };
+  const autoKlasse = (k) => (FAHRZEUGKLASSEN.find(([n]) => n === (KLASSE_AUTO[k] || k)) || [null])[0];
+  const passtZu = (k, n) => { const r = FAHRZEUGKLASSEN.find(([x]) => x === (KLASSE_AUTO[k] || k)); return !!r && r[1](n); };
+  const klein = (n) => String(n).trim().toLowerCase();
+  const namensKarte = (v) => new Map((Array.isArray(v) ? v : String(v || "").split("\n")).map((x) => String(x).trim()).filter(Boolean).map((n) => [klein(n), n]));
+  let fzLaedt = false, fzFehler = "", fzSuche = "";
+
+  // Stand aus den gespeicherten Werten: an = erlaubt, aus = gesperrt, neu = wartet auf einen Platz, hand = von Hand dazugenommen
+  function fzStand(w) {
+    const auto = w.modelleKlassen || [], fk = w.fahrzeugklassen || [], liste = namensKarte(w.modelle);
+    const kurz = (k) => (Object.entries(KLASSE_AUTO).find(([, v]) => v === k) || [k])[0];
+    const hand = auto.length ? namensKarte(w.modelleZusatz) : new Map(liste);
+    const ohneAlles = !auto.length && !liste.size;
+    fzSuche = "";
+    return {
+      frei: ohneAlles && (!!form.id || fk.length > 0), auto: auto.length > 0 || !liste.size, multi: fk.length > 0 || ohneAlles,
+      klassen: [...new Set([...fk, ...auto.map(kurz)])], autoVorher: auto, an: new Map([...liste, ...hand]), aus: namensKarte(w.modelleAusschluss),
+      neu: new Map([...namensKarte(w.modelleWartend)].filter(([, n]) => !veraltet(n))), hand, plaetze: { ...(w.klassenPlaetze || {}) },
+      merk: {}, fuellen: new Set(), beruehrt: false, hinweis: "",
+    };
+  }
+  const fzKlasseVon = (fz, n) => fz.klassen.find((k) => passtZu(k, n)) || "";
+  const inGarage = (n) => !!fahrzeugListe && fahrzeugListe.some((x) => klein(x) === klein(n));
+  const sortiert = (l) => l.sort((a, b) => a.localeCompare(b, "de"));
+  // Alle Autos, die unter einer Klasse stehen: erlaubte immer, ältere Versionen nur, wenn sie erlaubt sind
+  function fzAutos(fz, k) {
+    const alle = new Map();
+    for (const n of [...fz.an.values(), ...[...fz.aus.values(), ...fz.neu.values(), ...(fahrzeugListe || [])].filter((x) => !veraltet(x))]) if (!alle.has(klein(n)) && fzKlasseVon(fz, n) === k) alle.set(klein(n), n);
+    return sortiert([...alle.values()]);
+  }
+  // Ganze Klasse erlauben, so weit Platz ist. nur = gemerkte Auswahl, wenn die Klasse eben erst ausgeschaltet wurde.
+  function fzFuellen(fz, k, nur) {
+    let ohnePlatz = 0;
+    for (const n of fzAutos(fz, k)) {
+      if (fz.an.has(klein(n)) || (nur && !nur.has(klein(n)))) continue;
+      if (fz.an.size < MAX_JE_RENNEN) { fz.an.set(klein(n), n); fz.aus.delete(klein(n)); fz.neu.delete(klein(n)); } else ohnePlatz++;
     }
-    if (!fahrzeugListe) return null;
-    const regeln = FAHRZEUGKLASSEN.filter(([k]) => klassen.includes(k));
-    return new Set([...fahrzeugListe.filter((n) => !veraltet(n) && regeln.some(([, passt]) => passt(n))).map((n) => n.trim().toLowerCase()).filter((n) => !raus.has(n)), ...hand]).size;
+    fz.hinweis = ohnePlatz ? `${ohnePlatz} ${ohnePlatz === 1 ? "Auto passt" : "Autos passen"} nicht mehr in die ${MAX_JE_RENNEN} Plätze. Klicke an, welche Autos dabei sein sollen.` : "";
   }
-  function modelleZahlHtml(klassen, hand, raus) {
-    const n = modelleAnzahl(klassen, hand, raus);
-    if (n === null) return `<span>iRacing erlaubt höchstens ${MAX_JE_RENNEN} Fahrzeuge je Rennen. Wie viele es hier sind, steht nach dem Speichern fest.</span>`;
-    if (n > MAX_JE_RENNEN) return `<b class="a-warn-text">${n} von ${MAX_JE_RENNEN} Fahrzeugen, ${n - MAX_JE_RENNEN} zu viel. iRacing lässt in einem Hosted-Rennen nicht mehr zu.</b>`;
-    return n ? `<span>${n} von ${MAX_JE_RENNEN} möglichen Fahrzeugen (Grenze von iRacing)</span>` : "";
+  // Sobald die Liste aus Garage 61 da ist: weggefallene Autos raus, neue dazu, solange Platz ist. So rechnet auch der tägliche Abgleich.
+  function fzAbgleich(fz) {
+    if (fz.frei || !fahrzeugListe) return;
+    if (fz.auto && fz.autoVorher.length) {
+      for (const [s, n] of [...fz.an]) if (!fz.hand.has(s) && fzKlasseVon(fz, n) && (veraltet(n) || !inGarage(n))) fz.an.delete(s);
+      for (const k of fz.klassen.filter((x) => fz.autoVorher.includes(autoKlasse(x)) && !fz.fuellen.has(x))) for (const n of fzAutos(fz, k)) {
+        const s = klein(n);
+        if (fz.an.has(s) || fz.aus.has(s)) continue;
+        if (fz.an.size < MAX_JE_RENNEN) fz.an.set(s, n);
+        fz.neu.set(s, n);
+      }
+    }
+    for (const k of fz.fuellen) fzFuellen(fz, k);
+    fz.fuellen.clear();
   }
-  function modelleZahlNeu() {
-    const f = document.getElementById("f-serie"), ziel = document.getElementById("s-modelle-zahl");
-    if (f && ziel) ziel.innerHTML = modelleZahlHtml([...f.querySelectorAll('input[name="mk"]:checked')].map((x) => x.value), f.elements.modelle.value, f.elements.modelleAusschluss.value);
+  async function fzLaden() {
+    if (fzLaedt || !form || !form.fz) return;
+    if (!fahrzeugListe) {
+      fzLaedt = true; fzFehler = ""; fzZeichnen();
+      try {
+        const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: "fahrzeugliste" }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && Array.isArray(j.fahrzeuge)) fahrzeugListe = j.fahrzeuge; else fzFehler = j.error || "Garage 61 hat nicht geantwortet.";
+      } catch (e) { fzFehler = "Keine Verbindung zu Garage 61."; }
+      fzLaedt = false;
+    }
+    if (!form || !form.fz) return;
+    if (!form.fz.abgeglichen && fahrzeugListe) { fzAbgleich(form.fz); form.fz.abgeglichen = true; }
+    fzZeichnen(); serienCheck();
   }
 
-  function modelleFeld(w) {
-    const klassen = w.modelleKlassen || [];
-    const liste = (v) => (Array.isArray(v) ? v.join("\n") : v || "");
-    const aktuell = Array.isArray(w.modelle) ? w.modelle : [];
-    const info = !klassen.length ? ""
-      : aktuell.length && w.modelleStand ? `<details class="a-hinweis"><summary>Aktuell erlaubt: ${aktuell.length} Fahrzeuge · zuletzt geändert am ${esc(datumKurz(String(w.modelleStand).slice(0, 10)))}</summary>${esc(aktuell.join(", "))}</details>`
-      : '<small class="a-hinweis">Die Fahrzeuge werden beim Speichern aus Garage 61 geholt.</small>';
-    const wartend = klassen.length && Array.isArray(w.modelleWartend) ? w.modelleWartend : [];
-    return `<div class="a-feld breit"><label>Alle Fahrzeuge dieser Klassen erlauben (automatisch, täglich mit Garage 61 abgeglichen)</label>
-        <div class="a-chips">${FAHRZEUGKLASSEN.map(([k]) => `<label class="a-chip-wahl"><input type="checkbox" name="mk" value="${esc(k)}"${klassen.includes(k) ? " checked" : ""}><span>${esc(k)}</span></label>`).join("")}</div>
-        <small class="a-hinweis" id="s-modelle-zahl" role="status">${modelleZahlHtml(klassen, klassen.length ? w.modelleZusatz : w.modelle, w.modelleAusschluss)}</small>
-        ${wartend.length ? `<small class="a-hinweis a-warn-text">Neu bei iRacing, aber kein Platz mehr in der Liste: ${esc(wartend.join(", "))}. Sperrst du ein anderes Fahrzeug, rückt es nach.</small>` : ""}
-        ${info}<small class="a-hinweis">Neue Fahrzeuge kommen automatisch dazu, bis ${MAX_JE_RENNEN} erreicht sind, weggefallene fliegen raus. Wer schon gemeldet ist, behält sein Auto.</small></div>
-      <div id="s-ausschluss" class="a-feld breit"${klassen.length ? "" : " hidden"}><label>Nicht erlauben (eins pro Zeile)</label>${`<textarea name="modelleAusschluss" style="min-height:56px" placeholder="Audi R8 LMS EVO II GT3">${esc(liste(w.modelleAusschluss))}</textarea><small class="a-hinweis">Fahrzeuge, die trotz passender Klasse nicht zur Wahl stehen sollen. Ältere Versionen (Legacy), etwa Audi R8 LMS GT3, BMW Z4 GT3, Ferrari 488 GT3, Ford GT GT3, McLaren MP4-12C GT3, Mercedes-AMG GT3 (2015), Porsche 911 GT3 R (991) und BMW M4 F82 GT4, sind schon immer ausgeschlossen. Wer eins davon doch will, trägt es unten von Hand ein.</small>`}</div>
-      ${feld("Fahrzeuge von Hand (eins pro Zeile)", `<textarea name="modelle" id="s-modelle" style="min-height:70px" placeholder="BMW M4 GT3&#10;Porsche 911 GT3 R (992)">${esc(klassen.length ? liste(w.modelleZusatz) : liste(w.modelle))}</textarea><small class="a-hinweis">Mit Klassen oben: zusätzlich erlaubte Fahrzeuge. Ohne Klassen: die komplette Liste, leer = keine Fahrzeugwahl.</small>`, true)}
-      <div class="a-feld breit"><label>Fahrzeug von Hand hinzufügen</label><div class="a-leiste"><input id="s-modell-neu" list="a-modelle" autocomplete="off" placeholder="Name aus iRacing"><datalist id="a-modelle">${(fahrzeugListe || []).map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist><button type="button" class="a-knopf zweit klein" data-modell-neu="1">Hinzufügen</button><button type="button" class="a-knopf zweit klein" data-modelle-laden="1">${fahrzeugListe ? "Liste neu laden" : "Liste aus Garage 61 laden"}</button></div><small class="a-hinweis" id="s-modelle-status" role="status">${fahrzeugListe ? `${fahrzeugListe.length} Fahrzeuge aus Garage 61 geladen. Tippe einen Teil des Namens und wähle aus den Vorschlägen.` : ""}</small></div>`;
+  const fzKachel = (n, an, zusatz) => `<button type="button" class="a-auto" data-fz="auto" data-wert="${esc(n)}" aria-pressed="${an}"><i aria-hidden="true">${an ? "✓" : "+"}</i><span>${esc(n)}${zusatz ? `<small>${esc(zusatz)}</small>` : ""}</span></button>`;
+  const fzSchalter = (art, wert, text, an) => `<button type="button" class="a-filter" data-fz="${art}" data-wert="${esc(wert)}" aria-pressed="${!!an}">${esc(text)}</button>`;
+  function fzKopfHtml(fz) {
+    const kat = (document.querySelector('#f-serie [name="kategorie"]') || {}).value || form.werte.kategorie;
+    const angebot = KLASSEN_AUSWAHL[kat] || KLASSEN_AUSWAHL.Sports_Car;
+    const n = fz.an.size, zuViel = n - MAX_JE_RENNEN;
+    return `<div class="a-feld breit"><label>Wer darf was fahren?</label><div class="a-chips">${fzSchalter("modus", "wahl", "Nur ausgewählte Autos", !fz.frei)}${fzSchalter("modus", "frei", "Freie Fahrzeugwahl", fz.frei)}</div>${fz.frei ? '<small class="a-hinweis">Fahrer melden bei der Anmeldung kein Auto.</small>' : ""}</div>
+      <div class="a-feld breit"><label>Klassen</label><div class="a-chips">${[...angebot, ...fz.klassen.filter((k) => !angebot.includes(k))].map((k) => fzSchalter("klasse", k, k, fz.klassen.includes(k))).join("")}</div></div>
+      ${fz.klassen.length > 1 ? `<label class="a-check breit"><input type="checkbox" data-fz-feld="multi"${fz.multi ? " checked" : ""}> Multiclass: Jeder Fahrer wählt seine Klasse, und jede Klasse hat eine eigene Wertung</label>` : ""}
+      ${fz.frei ? "" : `<div class="a-auto-stand breit${zuViel > 0 ? " voll" : ""}"><p><b>${n} von ${MAX_JE_RENNEN} Autos</b><span>${zuViel > 0 ? `${zuViel} zu viel, iRacing lässt nicht mehr zu` : zuViel === 0 ? "Liste voll" : `noch ${-zuViel} frei`}</span></p><div aria-hidden="true">${Array.from({ length: MAX_JE_RENNEN }, (_, i) => `<i${i < n ? ' class="an"' : ""}></i>`).join("")}</div><small role="status"${fz.hinweis || fzFehler ? ' class="a-warn-text"' : ""}>${fzLaedt ? "Autos werden aus Garage 61 geladen …" : fzFehler ? `${esc(fzFehler)} Es fehlen vielleicht Autos. <button type="button" class="a-knopf zweit klein" data-fz="laden">Noch einmal laden</button>` : esc(fz.hinweis)}</small></div>`}`;
   }
-
-  function fahrzeugklassenFeld(w) {
-    const gewaehlt = w.fahrzeugklassen || [];
-    const liste = KLASSEN_AUSWAHL[w.kategorie] || KLASSEN_AUSWAHL.Sports_Car;
-    const weitere = gewaehlt.filter((k) => !liste.includes(k));
-    return `<div class="a-feld breit"><label>Fahrzeugklassen (nur bei Multiclass, sonst nichts anklicken)</label>
-      <div class="a-chips" id="s-fk">${liste.map((k) => `<label class="a-chip-wahl"><input type="checkbox" name="fk" value="${esc(k)}"${gewaehlt.includes(k) ? " checked" : ""}><span>${esc(k)}</span></label>`).join("")}</div>
-      <input name="fkWeitere" value="${esc(weitere.join(", "))}" placeholder="Weitere Klassen, mit Komma getrennt" autocomplete="off">
-      <small class="a-hinweis">Bei mehreren Klassen wählt jeder Fahrer bei der Anmeldung seine Klasse, und es gibt eine Wertung je Klasse. Die Auswahl richtet sich nach der iRacing-Kategorie.</small></div>
-      <div class="a-feld breit" id="s-kp">${plaetzeFelder(gewaehlt, w.klassenPlaetze || {})}</div>`;
+  function fzKlassenHtml(fz) {
+    const mitPlaetzen = fz.multi && fz.klassen.length > 1;
+    const karten = fz.klassen.map((k) => {
+      if (fz.frei && !mitPlaetzen) return "";
+      const autos = fz.frei ? [] : fzAutos(fz, k), an = autos.filter((n) => fz.an.has(klein(n))).length;
+      const kacheln = autos.map((n) => fzKachel(n, fz.an.has(klein(n)), veraltet(n) ? "Älteres Modell" : fz.neu.has(klein(n)) ? "Neu" : "")).join("");
+      return `<section class="a-autoklasse breit"><header><h4>${esc(k)}</h4>${fz.frei ? "" : `<span>${an} von ${autos.length} erlaubt</span>`}${mitPlaetzen ? `<label>Plätze <input type="number" min="1" max="200" step="1" data-fz-feld="plaetze" data-klasse="${esc(k)}" value="${esc(fz.plaetze[k] ?? "")}" placeholder="∞" aria-label="Plätze in der Klasse ${esc(k)}"></label>` : ""}${autos.length ? `<button type="button" class="a-knopf zweit klein" data-fz="alle" data-wert="${esc(k)}">Alle</button><button type="button" class="a-knopf zweit klein" data-fz="keine" data-wert="${esc(k)}">Keine</button>` : ""}</header>${kacheln ? `<div class="a-autos">${kacheln}</div>` : fz.frei || fzLaedt ? "" : `<p class="a-hinweis">${autoKlasse(k) ? "Für diese Klasse wurden keine Autos gefunden." : "Die Autos dieser Klasse lassen sich nicht automatisch erkennen. Füge sie unten über die Suche hinzu."}</p>`}</section>`;
+    }).join("");
+    const weitere = fz.frei ? [] : sortiert([...fz.an.values()].filter((n) => !fzKlasseVon(fz, n)));
+    return `${karten}${weitere.length ? `<section class="a-autoklasse breit"><header><h4>Weitere Autos</h4><span>${weitere.length} erlaubt</span></header><div class="a-autos">${weitere.map((n) => fzKachel(n, true)).join("")}</div></section>` : ""}${mitPlaetzen ? '<small class="a-hinweis breit">Plätze gelten je Rennen, leer heißt unbegrenzt. Ist eine Klasse voll, kommen weitere Fahrer auf ihre Warteliste und rücken nach. Haben alle Klassen eine Zahl, übernehmen neue Rennen deren Summe als Startplätze.</small>' : ""}`;
   }
-  // Plätze je Fahrzeugklasse: ein Feld je gewählter Klasse, leer heißt unbegrenzt
-  function plaetzeFelder(klassen, werte) {
-    // Bei nur einer Klasse begrenzen allein die Startplätze am Rennen
-    if (klassen.length < 2) return "";
-    return `<label>Plätze je Klasse pro Rennen (leer = unbegrenzt)</label>
-      <div class="a-plaetze">${klassen.map((k) => `<label><span>${esc(k)}</span><input type="number" name="kp_${esc(k)}" min="1" max="200" step="1" value="${esc(werte[k] ?? "")}" placeholder="∞"></label>`).join("")}</div>
-      <small class="a-hinweis">Ist eine Klasse voll, können sich weitere Fahrer trotzdem anmelden und kommen auf die Warteliste dieser Klasse. Springt jemand ab, rückt der Nächste nach und bekommt eine Discord-Nachricht. Zusätzlich gelten die Startplätze am Rennen; haben alle Klassen eine Zahl, übernehmen neue Rennen deren Summe.</small>`;
+  function fzTrefferHtml(fz) {
+    const teile = klein(fzSuche).normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).filter(Boolean);
+    if (!teile.length) return "";
+    const glatt = (n) => klein(n).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const alle = (fahrzeugListe || []).filter((n) => !fz.an.has(klein(n)) && teile.every((t) => glatt(n).includes(t)));
+    const genau = [...(fahrzeugListe || []), ...fz.an.values()].some((n) => glatt(n) === teile.join(" "));
+    return `${alle.slice(0, 12).map((n) => fzKachel(n, false, veraltet(n) ? "Älteres Modell" : "")).join("")}${!genau && fzSuche.trim().length > 2 && !alle.length ? fzKachel(fzSuche.trim().replace(/\s+/g, " ").slice(0, 60), false, "Steht nicht in Garage 61, trotzdem hinzufügen") : ""}${alle.length > 12 ? `<p class="a-hinweis">${alle.length - 12} weitere Treffer, bitte genauer suchen.</p>` : ""}`;
   }
+  function fzZeichnen() {
+    const fz = form && form.fz, kopf = document.getElementById("fz-kopf");
+    if (!fz || !kopf) return;
+    // Nach dem Neuzeichnen bleibt der Tastatur-Fokus auf derselben Kachel
+    const a = document.activeElement, merke = a && a.dataset && a.dataset.fz && a.closest("#s-fz") ? [a.dataset.fz, a.dataset.wert, (a.closest("[id]") || {}).id] : null;
+    kopf.innerHTML = fzKopfHtml(fz);
+    document.getElementById("fz-klassen").innerHTML = fzKlassenHtml(fz);
+    document.getElementById("fz-mehr").hidden = fz.frei;
+    document.getElementById("fz-treffer").innerHTML = fzTrefferHtml(fz);
+    if (merke) { const z = [...document.querySelectorAll(`#${merke[2]} [data-fz="${merke[0]}"]`)].find((x) => x.dataset.wert === merke[1]); if (z) z.focus({ preventScroll: true }); }
+  }
+  function fzFeld(w) {
+    if (!form.fz) form.fz = fzStand(w);
+    const fz = form.fz;
+    return `<div id="s-fz"><div id="fz-kopf" class="a-felder unten">${fzKopfHtml(fz)}</div><div id="fz-klassen" class="a-autoklassen">${fzKlassenHtml(fz)}</div>
+      <div id="fz-mehr" class="a-felder"${fz.frei ? " hidden" : ""}>
+        <div class="a-feld breit"><label for="fz-suche">Anderes Auto suchen</label><input id="fz-suche" type="search" autocomplete="off" placeholder="Name aus iRacing" value="${esc(fzSuche)}"><div id="fz-treffer" class="a-autos">${fzTrefferHtml(fz)}</div></div>
+        <label class="a-check breit"><input type="checkbox" data-fz-feld="auto"${fz.auto ? " checked" : ""}> Neue Autos dieser Klassen automatisch aufnehmen, solange Platz ist</label>
+        <small class="a-hinweis breit">Wer schon gemeldet ist, behält sein Auto, auch wenn du es hier sperrst.</small>
+      </div></div>`;
+  }
+  function fzKlick(b) {
+    const fz = form && form.fz, art = b.dataset.fz, wert = b.dataset.wert;
+    if (!fz) return;
+    if (art === "laden") return fzLaden();
+    fz.beruehrt = true; fz.hinweis = "";
+    if (art === "modus") {
+      fz.frei = wert === "frei";
+      // Erste Auswahl nach „Freie Fahrzeugwahl“: Klassen ohne eine einzige Entscheidung starten mit allen Autos
+      if (!fz.frei) for (const k of fz.klassen) {
+        if ([...fz.an.values(), ...fz.aus.values()].some((n) => fzKlasseVon(fz, n) === k)) continue;
+        if (fahrzeugListe) fzFuellen(fz, k); else fz.fuellen.add(k);
+      }
+    }
+    if (art === "klasse") {
+      if (fz.klassen.includes(wert)) {
+        const eigene = [...fz.an].filter(([, n]) => fzKlasseVon(fz, n) === wert);
+        fz.merk[wert] = new Set(eigene.map(([s]) => s));
+        for (const [s] of eigene) fz.an.delete(s);
+        fz.klassen = fz.klassen.filter((k) => k !== wert); fz.fuellen.delete(wert);
+      } else {
+        fz.klassen = [...fz.klassen, wert];
+        if (!fz.frei) { if (fahrzeugListe) fzFuellen(fz, wert, fz.merk[wert]); else fz.fuellen.add(wert); }
+      }
+    }
+    if (art === "alle") fzFuellen(fz, wert);
+    if (art === "keine") for (const n of fzAutos(fz, wert)) { fz.an.delete(klein(n)); if (!veraltet(n)) fz.aus.set(klein(n), n); }
+    if (art === "auto") {
+      const s = klein(wert);
+      if (fz.an.has(s)) { fz.an.delete(s); fz.hand.delete(s); if (fzKlasseVon(fz, wert)) fz.aus.set(s, wert); }
+      else if (fz.an.size >= MAX_JE_RENNEN) fz.hinweis = `Alle ${MAX_JE_RENNEN} Plätze sind belegt. Sperre zuerst ein anderes Auto.`;
+      else { fz.an.set(s, wert); fz.aus.delete(s); if (veraltet(wert) || !inGarage(wert) || !fzKlasseVon(fz, wert)) fz.hand.set(s, wert); if (b.closest("#fz-treffer")) { fzSuche = ""; document.getElementById("fz-suche").value = ""; } }
+    }
+    fzZeichnen();
+    // Der Hinweis steht oben am Zähler. Liegt der außerhalb des Bildes, kurz auch am Knopf zeigen.
+    if (fz.hinweis) { const st = document.querySelector("#s-fz .a-auto-stand"); if (st && st.getBoundingClientRect().top < 0) st.scrollIntoView({ block: "center" }); }
+  }
+  // Werte fürs Speichern. Wurde nichts angefasst, gehen die gespeicherten Werte unverändert zurück.
+  function fzWerte(fz, w) {
+    const fk = fz.multi ? fz.klassen : [];
+    const basis = { fahrzeugklassen: fk, klassenPlaetze: Object.fromEntries(fk.filter((k) => Number(fz.plaetze[k]) > 0).map((k) => [k, Number(fz.plaetze[k])])), modelleKlassen: [], modelle: [], modelleZusatz: [], modelleAusschluss: [] };
+    if (!fz.beruehrt) return { fahrzeugklassen: w.fahrzeugklassen || [], klassenPlaetze: w.klassenPlaetze || {}, modelleKlassen: w.modelleKlassen || [], modelle: w.modelle || [], modelleZusatz: w.modelleZusatz || [], modelleAusschluss: w.modelleAusschluss || [] };
+    if (fz.frei) return basis;
+    const klassen = fz.auto ? fz.klassen.map(autoKlasse).filter(Boolean) : [];
+    const an = [...fz.an.values()];
+    if (!klassen.length) return { ...basis, modelle: an };
+    const zusatz = an.filter((n) => (fahrzeugListe ? !autoKlasse(fzKlasseVon(fz, n)) || veraltet(n) || !inGarage(n) : fz.hand.has(klein(n)) || !fzKlasseVon(fz, n)));
+    // Gesperrt ist jede ausgeschaltete Kachel. Ein neues Auto wartet nur weiter, wenn die Liste voll ist, sonst käme es beim Speichern von selbst dazu.
+    const aus = new Map([...fz.aus].filter(([s, n]) => !fz.an.has(s) && fzKlasseVon(fz, n)));
+    for (const k of fz.klassen) for (const n of fzAutos(fz, k)) if (!fz.an.has(klein(n)) && !(fz.neu.has(klein(n)) && !fz.aus.has(klein(n)) && fz.an.size >= MAX_JE_RENNEN)) aus.set(klein(n), n);
+    return { ...basis, modelleKlassen: klassen, modelle: an, modelleZusatz: zusatz, modelleAusschluss: sortiert([...aus.values()]), ...(fahrzeugListe ? { modelleWahl: an } : {}) };
+  }
+  // Zahl der erlaubten Autos für die Checkliste; null, solange eine Klasse noch auf die Liste aus Garage 61 wartet
+  const fzZahl = (fz) => (fz.frei ? 0 : fz.fuellen.size ? null : fz.an.size);
 
   // Plätze je Klasse einer Season (nur bei mehreren Klassen); summe nur, wenn jede Klasse begrenzt ist
   function klassenGrenzen(s) {
@@ -754,14 +865,6 @@
     if (g.summe === null && g.teil >= plaetze) return `Die begrenzten Klassen allein füllen schon alle ${plaetze} Startplätze, für die übrigen Klassen bleibt nichts.`;
     return "";
   }
-  function plaetzeNeu(f) {
-    const ziel = f && f.querySelector("#s-kp");
-    if (!ziel) return;
-    const werte = Object.fromEntries([...ziel.querySelectorAll('input[name^="kp_"]')].map((x) => [x.name.slice(3), x.value]));
-    const klassen = [...new Set([...[...f.querySelectorAll('input[name="fk"]:checked')].map((x) => x.value), ...String(f.elements.fkWeitere.value || "").split(",").map((x) => x.trim()).filter(Boolean)])];
-    ziel.innerHTML = plaetzeFelder(klassen, werte);
-  }
-
   // Checkliste unter dem Season-Formular: was fehlt (rot), was freiwillig ist (gelb), was passt (grün)
   function serienCheck() {
     const f = document.getElementById("f-serie");
@@ -772,8 +875,9 @@
     const event = wert("typ") === "event";
     const ohneKlassen = el.ohneKlassen && el.ohneKlassen.checked;
     const klassenText = (document.querySelector("#a-klassen-check .a-hinweis") || {}).textContent || "";
-    const fk = [...f.querySelectorAll('input[name="fk"]:checked')].length + wert("fkWeitere").split(",").filter((x) => x.trim()).length;
-    const modelle = modelleAnzahl([...f.querySelectorAll('input[name="mk"]:checked')].map((x) => x.value), el.modelle.value, el.modelleAusschluss.value);
+    const fz = form.fz, fk = fz.multi ? fz.klassen.length : 0;
+    const modelle = fzZahl(fz);
+    const leer = fz.frei || modelle === null || (form.id && !fz.beruehrt) ? [] : fz.klassen.filter((k) => ![...fz.an.values()].some((n) => fzKlasseVon(fz, n) === k) && (autoKlasse(k) || !modelle));
     const gesamt = Number(wert("rennenGesamt")), gewertet = Number(wert("gewerteteRennen"));
     const punkte = wert("punkte").split(/[\s,;]+/).filter(Boolean).length;
     const pruefungen = [
@@ -783,7 +887,7 @@
       ["Klassen", ohneKlassen ? "ok" : /lückenlos/.test(klassenText) ? "ok" : "fehlt", ohneKlassen ? "Eine gemeinsame Wertung ohne iRating-Klassen" : klassenText || "Bitte Klassen prüfen"],
       ...(wert("kategorie") === "Formula" && !ohneKlassen && wert("einstufungArt") !== "sichtung" ? [["Formula-iRating", "info", "Fahrer brauchen für die Anmeldung ihr Formula-iRating im Profil"]] : []),
       ["Fahrzeugklassen", "ok", fk > 1 ? `${fk} Klassen, Multiclass` : fk === 1 ? "Eine Klasse" : "Keine Multiclass"],
-      ["Fahrzeuge", modelle === null ? "info" : modelle > MAX_JE_RENNEN ? "fehlt" : modelle ? "ok" : "frei", modelle === null ? "Ganze Klassen, die Zahl steht nach dem Speichern fest" : modelle > MAX_JE_RENNEN ? `${modelle} erlaubt, iRacing lässt nur ${MAX_JE_RENNEN} je Rennen zu` : modelle ? `${modelle} erlaubte Fahrzeuge` : "Keine Fahrzeugliste, jeder fährt, was erlaubt ist"],
+      ["Fahrzeuge", modelle === null ? "info" : modelle > MAX_JE_RENNEN || leer.length ? "fehlt" : modelle ? "ok" : "frei", modelle === null ? "Ganze Klassen, die Zahl steht nach dem Speichern fest" : modelle > MAX_JE_RENNEN ? `${modelle} erlaubt, iRacing lässt nur ${MAX_JE_RENNEN} je Rennen zu` : leer.length ? `Noch kein Auto erlaubt in: ${leer.join(", ")}` : modelle ? `${modelle} erlaubte Fahrzeuge` : "Keine Fahrzeugliste, jeder fährt, was erlaubt ist"],
       ...(event ? [] : [["Punkte", punkte ? "ok" : "fehlt", punkte ? `${punkte} Plätze mit Punkten` : "Bitte eine Punktetabelle eintragen oder eine Vorlage wählen"]]),
       ["Briefing-Vorlage", wert("briefingVorlage") ? "ok" : "frei", wert("briefingVorlage") ? "Wird in jedes neue Rennen übernommen" : "Leer, Briefings schreibt ihr je Rennen"],
       ["Status", wert("status") === "geplant" ? "info" : "ok", wert("status") === "geplant" ? "Geplant: Die Anmeldung bleibt geschlossen, bis ihr sie öffnet" : ({ anmeldung: "Anmeldung offen", laeuft: "Läuft", beendet: "Beendet" })[wert("status")] || wert("status")],
@@ -811,9 +915,7 @@
     const an = (n) => !!(el[n] && el[n].checked);
     const event = wert("typ") === "event";
     const text = (s) => (s.options[s.selectedIndex] || {}).text || "";
-    const fk = [...f.querySelectorAll('input[name="fk"]:checked')].map((x) => x.value).concat(wert("fkWeitere").split(",").map((x) => x.trim()).filter(Boolean));
-    const mk = [...f.querySelectorAll('input[name="mk"]:checked')].length;
-    const modelle = wert("modelle").split("\n").filter((x) => x.trim()).length;
+    const fz = form.fz, autos = fzZahl(fz);
     const klassen = [...f.querySelectorAll('#a-klassen [name="k_name"]')].map((x) => x.value.trim()).filter(Boolean);
     const punkte = wert("punkte").split(/[\s,;]+/).filter(Boolean);
     const partner = [...f.querySelectorAll('select[name="partnerTitel"], select[name^="pk__"]')].filter((s) => s.value).length;
@@ -822,7 +924,7 @@
       grund: [wert("name") || "Noch ohne Namen", event ? `Event${wert("eventReihe") ? ` · ${wert("eventReihe")}` : ""}` : wert("saison"), text(el.kategorie)],
       anmeldung: [text(el.status), wert("status") === "geplant" ? "" : an("anmeldungOffen") ? "Anmeldung offen" : "Anmeldung zu", an("entwurf") && "Entwurf", an("testlauf") && "Testlauf", !event && wert("discordRolle") && (wert("discordRolle") === "neu" ? `Neue Rolle ${wert("discordRolleNeu") || "ohne Namen"}` : `Rolle ${text(el.discordRolle)}`), !event && an("aufAnfrage") && "Privat", `Schluss ${wert("anmeldeschlussMinuten") || 0} Min. vor Start`],
       rennen: [!event && `${wert("gewerteteRennen")} von ${wert("rennenGesamt")} gewertet`, `Report-Frist ${wert("reportStunden")} h`, Number(wert("strafpunkteGrenze")) ? `Strafpunkte-Grenze ${wert("strafpunkteGrenze")}` : "Strafpunkte-Grenze aus", wert("uebertragung") && "mit Stream"],
-      fahrzeuge: [fk.length > 1 ? `Multiclass: ${fk.join(", ")}` : fk.length ? fk[0] : "Keine Multiclass", mk ? zahl(mk, "Klasse automatisch", "Klassen automatisch") : "", modelle ? zahl(modelle, "Fahrzeug von Hand", "Fahrzeuge von Hand") : !mk && "freie Fahrzeugwahl", Number(wert("freieWechsel")) ? zahl(Number(wert("freieWechsel")), "freier Wechsel", "freie Wechsel") : ""],
+      fahrzeuge: [fz.klassen.length > 1 && fz.multi ? `Multiclass: ${fz.klassen.join(", ")}` : fz.klassen.join(", "), autos ? zahl(autos, "Auto erlaubt", "Autos erlaubt") : fz.frei ? "Freie Fahrzeugwahl" : "", Number(wert("freieWechsel")) ? zahl(Number(wert("freieWechsel")), "freier Wechsel", "freie Wechsel") : ""],
       klassen: an("ohneKlassen") ? ["Ohne iRating-Klassen, eine Wertung"] : [klassen.length ? `${zahl(klassen.length, "Klasse", "Klassen")}: ${klassen.join(", ")}` : "Keine Klassen", text(el.einstufungArt)],
       punkte: [punkte.length ? `${punkte.slice(0, 3).join(", ")}${punkte.length > 3 ? " …" : ""} (${zahl(punkte.length, "Platz", "Plätze")})` : "Keine Punkte", Number(wert("bonusPole")) && `Pole +${wert("bonusPole")}`, Number(wert("bonusSchnellsteRunde")) && `Schnellste Runde +${wert("bonusSchnellsteRunde")}`],
       briefing: [wert("briefingVorlage") ? `${wert("briefingVorlage").split("\n").find((z) => z.trim()).replace(/[#*_>`]/g, "").trim().slice(0, 60)}${/\[[^\]]+\]/.test(wert("briefingVorlage")) ? " · enthält noch Platzhalter [ ]" : ""}` : "Leer"],
@@ -876,11 +978,10 @@
         ${feld("Strafpunkte-Grenze (0 = aus)", eingabe("strafpunkteGrenze", w.strafpunkteGrenze ?? 0, 'type="number" min="0"'))}
         ${feld("Übertragung (Twitch- oder YouTube-Link, leer lassen ohne Stream)", eingabe("uebertragung", w.uebertragung || "", 'maxlength="150" placeholder="https://www.twitch.tv/…" autocomplete="off"'), true)}
       </div>`)}
-      ${serieTeil(4, "fahrzeuge", "Fahrzeuge", `<div class="a-felder unten">${fahrzeugklassenFeld(w)}</div>
+      ${serieTeil(4, "fahrzeuge", "Fahrzeuge", `${fzFeld(w)}
       <div class="a-felder">
-        ${modelleFeld(w)}
         ${feld("Freie Fahrzeugwechsel je Fahrer", eingabe("freieWechsel", w.freieWechsel ?? 0, 'type="number" min="0" max="10"'))}
-      </div><p class="a-hinweis">Mit Fahrzeugliste wählt jeder Fahrer bei der Anmeldung sein Modell. Weitere Wechsel als die freien nur mit eurer Zustimmung. Fährt jemand ein anderes Auto als gemeldet, erscheint das nach dem Einlesen im Cockpit.</p>`)}
+      </div><p class="a-hinweis">Mit ausgewählten Autos meldet jeder Fahrer bei der Anmeldung sein Modell. Weitere Wechsel als die freien nur mit eurer Zustimmung. Fährt jemand ein anderes Auto als gemeldet, erscheint das nach dem Einlesen im Cockpit.</p>`)}
       ${serieTeil(5, "klassen", "Klassen nach iRating", `<label class="a-check"><input type="checkbox" name="ohneKlassen" id="s-ohne-klassen"${w.ohneKlassen ? " checked" : ""}> Keine Klassen nach iRating: alle fahren in einer gemeinsamen Wertung, bei Multiclass je Fahrzeugklasse</label>
         <div class="a-spalte" id="a-klassen-bereich"${w.ohneKlassen ? " hidden" : ""}><div class="a-klassen-kopf"><span>Name</span><span>Farbe</span><span>Von</span><span>Bis</span><span></span></div><div class="a-klassen" id="a-klassen">${w.klassen.map(klasseZeile).join("")}</div><div><button type="button" class="a-knopf zweit klein" data-klasse-neu="1">Klasse hinzufügen</button></div><div id="a-klassen-check"></div>
           <div class="a-felder">
@@ -2577,7 +2678,20 @@
     document.getElementById("r-keine").hidden = treffer > 0;
   }
   app.addEventListener("input", (e) => { if (e.target.id === "r-suche") reportFilter(); });
-  app.addEventListener("input", (e) => { if ((e.target.name === "modelle" || e.target.name === "modelleAusschluss") && e.target.closest("#f-serie")) modelleZahlNeu(); });
+  // Fahrzeugwahl im Season-Formular: Liste laden, sobald der Abschnitt offen ist; Suche, Plätze und Haken
+  app.addEventListener("toggle", (e) => { if (e.target.open && e.target.dataset && e.target.dataset.teil === "fahrzeuge") fzLaden(); }, true);
+  app.addEventListener("input", (e) => {
+    const t = e.target, fz = form && form.fz;
+    if (!fz || !t.closest("#s-fz")) return;
+    if (t.id === "fz-suche") { fzSuche = t.value; document.getElementById("fz-treffer").innerHTML = fzTrefferHtml(fz); return; }
+    if (!t.dataset.fzFeld) return;
+    fz.beruehrt = true;
+    if (t.dataset.fzFeld === "plaetze") fz.plaetze[t.dataset.klasse] = t.value;
+    if (t.dataset.fzFeld === "auto") fz.auto = t.checked;
+    if (t.dataset.fzFeld === "multi") { fz.multi = t.checked; fzZeichnen(); const n = document.querySelector('#s-fz [data-fz-feld="multi"]'); if (n) n.focus(); }
+  });
+  // Eingabetaste in Suche oder Plätzen soll nicht die ganze Season speichern
+  app.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest("#s-fz")) { e.preventDefault(); if (e.target.id === "fz-suche") { const k = document.querySelector("#fz-treffer [data-fz]"); if (k) k.click(); } } });
   // Klick irgendwo in die Zeile eines entschiedenen Reports öffnet ihn wie der Knopf „Öffnen“
   app.addEventListener("click", (e) => { const z = e.target.closest("[data-r-oeffnen]"); if (z && !e.target.closest("button,a,input,select")) { const k = z.querySelector("[data-report]"); if (k) k.click(); } });
   app.addEventListener("change", (e) => {
@@ -2888,45 +3002,7 @@
       if (!window.confirm(verkuerzt ? "Dieses Rennen als verkürzt werten? Es gibt dann nur noch anteilige Platzpunkte, die Tabelle wird neu berechnet." : "Wieder volle Punkte für dieses Rennen vergeben?")) return;
       return aktion({ aktion: "ergebnis-distanz", serie: serieId, id: b.dataset.ergebnisDistanz, verkuerzt }, "Renndistanz geändert, die Tabelle ist aktualisiert.");
     }
-    if (b.dataset.modelleLaden || b.dataset.modellKlasse) {
-      // Formular-Eingaben bleiben erhalten: Das Formular wird nicht neu gezeichnet, die Rückmeldung steht direkt neben dem Knopf.
-      const status = document.getElementById("s-modelle-status");
-      if (b.dataset.modelleLaden) fahrzeugListe = null; // „Liste neu laden“ holt immer frisch
-      if (!fahrzeugListe) {
-        b.disabled = true;
-        status.textContent = "Lade Fahrzeuge aus Garage 61 …";
-        const a = await sende({ aktion: "fahrzeugliste" }, "");
-        b.disabled = false;
-        if (!a) { status.textContent = (meldung && meldung.text) || "Garage 61 hat nicht geantwortet. Bitte versuche es gleich noch einmal."; setzeMeldung(""); return; }
-        fahrzeugListe = a.fahrzeuge;
-        const dl = document.getElementById("a-modelle");
-        if (dl) dl.innerHTML = fahrzeugListe.map((n) => `<option value="${esc(n)}"></option>`).join("");
-        const laden = document.querySelector("[data-modelle-laden]");
-        if (laden) laden.textContent = "Liste neu laden";
-        status.textContent = `${fahrzeugListe.length} Fahrzeuge aus Garage 61 geladen. Tippe einen Teil des Namens und wähle aus den Vorschlägen.`;
-        modelleZahlNeu();
-      }
-      if (!b.dataset.modellKlasse) { const feldNeu = document.getElementById("s-modell-neu"); if (feldNeu) feldNeu.focus(); return; }
-      // Ganze Klasse: alle passenden Modelle anhängen, schon eingetragene bleiben einmalig
-      const [klasse, passt] = FAHRZEUGKLASSEN.find(([k]) => k === b.dataset.modellKlasse);
-      const liste = document.getElementById("s-modelle");
-      const zeilen = liste.value.split("\n").map((x) => x.trim()).filter(Boolean);
-      const neu = fahrzeugListe.filter(passt).filter((n) => !veraltet(n)).filter((n) => !zeilen.some((x) => x.toLowerCase() === n.toLowerCase()));
-      liste.value = [...zeilen, ...neu].join("\n");
-      modelleZahlNeu();
-      status.textContent = neu.length ? `${klasse}: ${neu.length} Fahrzeuge hinzugefügt (${neu.join(", ")}). Bitte kurz prüfen und ältere Modelle, die ihr nicht zulassen wollt, aus der Liste löschen.` : `${klasse}: Keine weiteren Fahrzeuge gefunden, alle passenden stehen schon in der Liste.`;
-      return;
-    }
-    if (b.dataset.modellNeu) {
-      const feldNeu = document.getElementById("s-modell-neu"), liste = document.getElementById("s-modelle");
-      const wert = feldNeu.value.trim();
-      if (!wert) return;
-      const zeilen = liste.value.split("\n").map((x) => x.trim()).filter(Boolean);
-      if (!zeilen.some((x) => x.toLowerCase() === wert.toLowerCase())) liste.value = [...zeilen, wert].join("\n");
-      feldNeu.value = "";
-      modelleZahlNeu();
-      return feldNeu.focus();
-    }
+    if (b.dataset.fz) return fzKlick(b);
     if (b.dataset.anfrageEntscheid) {
       const ja = b.dataset.anfrageEntscheid === "ja";
       if (ja && !window.confirm(`${b.dataset.name || "Diesen Fahrer"} für die Season freigeben? Er ist danach angemeldet und bekommt eine Direktnachricht.`)) return;
@@ -3104,17 +3180,10 @@
       w.testlauf = f.elements.testlauf.checked;
       w.aufAnfrage = f.elements.aufAnfrage.checked;
       w.ohneKlassen = f.elements.ohneKlassen.checked;
-      // Fahrzeugklassen aus der Auswahl und der freien Eingabe, ohne doppelte
-      w.fahrzeugklassen = [...new Set([...fd.getAll("fk"), ...String(w.fkWeitere || "").split(",")].map((x) => x.trim()).filter(Boolean))];
-      delete w.fk; delete w.fkWeitere;
       w.partnerKlassen = {};
       for (const k of Object.keys(w).filter((x) => x.startsWith("pk__"))) { if (w[k]) w.partnerKlassen[k.slice(4)] = w[k]; delete w[k]; }
-      w.klassenPlaetze = {};
-      for (const k of Object.keys(w).filter((x) => x.startsWith("kp_"))) { if (String(w[k]).trim() && w.fahrzeugklassen.includes(k.slice(3))) w.klassenPlaetze[k.slice(3)] = Number(w[k]); delete w[k]; }
-      // Automatische Fahrzeugliste: mit Klassen ist das Textfeld nur der Zusatz, die Liste rechnet der Server aus.
-      w.modelleKlassen = fd.getAll("mk"); delete w.mk;
-      w.modelleZusatz = w.modelleKlassen.length ? w.modelle : "";
-      w.modelleAusschluss = w.modelleKlassen.length ? (w.modelleAusschluss || "") : "";
+      // Klassen, Plätze und erlaubte Autos kommen aus der Kachel-Auswahl
+      Object.assign(w, fzWerte(form.fz, form.werte));
       // Eingaben merken, damit sie bei einem Fehler im Formular stehen bleiben
       form.werte = { ...w, punkte: String(w.punkte).split(/[\s,;]+/).filter(Boolean) };
       // Nach dem Speichern steht man im Reiter, in den die Serie jetzt gehört.
@@ -3157,9 +3226,6 @@
 
   app.addEventListener("change", async (e) => {
     const t = e.target;
-    if (t.name === "fk") plaetzeNeu(t.form);
-    // Ausschlussfeld nur, solange eine Klasse für die automatische Fahrzeugliste gewählt ist
-    if (t.name === "mk") { const a = document.getElementById("s-ausschluss"); if (a) a.hidden = !t.form.querySelector('input[name="mk"]:checked'); modelleZahlNeu(); }
     if (t.id === "a-serie") {
       serieId = t.value; vorschau = null; datei = null; zugelassen = []; sichtungForm = null; ergebnisOffen = null; setzeMeldung("");
       await lade().catch(() => setzeMeldung("Die Daten konnten nicht geladen werden.", true));
@@ -3275,19 +3341,8 @@
   app.addEventListener("input", (e) => {
     const t = e.target;
     if (t.name === "k_farbe") { const feld = t.parentElement.querySelector(".a-farbfeld"); if (feld) feld.style.background = window.LigaKarte.klassenFarbwert(t.value) || ""; }
-    // Andere Kategorie: passende Fahrzeugklassen anbieten, Gewähltes bleibt erhalten (Unbekanntes wandert in „Weitere“)
-    if (t.name === "kategorie" && document.getElementById("s-fk")) {
-      const f = t.form;
-      const gewaehlt = [...new Set([...[...f.querySelectorAll('input[name="fk"]:checked')].map((x) => x.value), ...String(f.elements.fkWeitere.value || "").split(",").map((x) => x.trim()).filter(Boolean)])];
-      const neu = document.createElement("div");
-      neu.innerHTML = fahrzeugklassenFeld({ kategorie: t.value, fahrzeugklassen: gewaehlt });
-      const alt = document.getElementById("s-fk").closest(".a-feld");
-      const werte = Object.fromEntries([...f.querySelectorAll('input[name^="kp_"]')].map((x) => [x.name.slice(3), x.value]));
-      document.getElementById("s-kp").remove();
-      alt.replaceWith(...neu.children);
-      document.getElementById("s-kp").innerHTML = plaetzeFelder(gewaehlt, werte);
-    }
-    if (t.name === "fkWeitere") plaetzeNeu(t.form);
+    // Andere Kategorie: passende Klassen anbieten, Gewähltes bleibt erhalten
+    if (t.name === "kategorie" && t.form && t.form.id === "f-serie") fzZeichnen();
     if (t.closest && t.closest("#a-klassen")) { klassenKontrolle(); return serienCheck(); }
     if (t.closest && t.closest("#f-serie")) serienCheck();
     if (t.id === "a-strecken-suche") { streckenSuche = t.value; streckenAlle = false; return streckenListeNeu(); }

@@ -2113,6 +2113,16 @@ const tests = {
     const hand = await F.automatisch({ ...s16, modelleZusatz: ["Mazda MX-5"] }, gt3(17), true);
     assert.deepStrictEqual([hand.modelle.length, hand.modelle.includes("Mazda MX-5"), hand.modelleWartend], [17, true, ["Auto 26 GT3"]]);
   },
+  "Fahrzeugliste: Auswahl aus den Kacheln geht wartenden Fahrzeugen vor": async () => {
+    const F = require("../api/_lib/liga-fahrzeuge");
+    const namen = Array.from({ length: 19 }, (_, i) => `Auto ${i + 10} GT3`);
+    // 10 bis 26 waren erlaubt, 27 wartet. Im Cockpit: 10 aus, 28 an. Das wartende 27 darf 28 nicht verdrängen.
+    const wahl = [...namen.slice(1, 17), "Auto 28 GT3"];
+    const neu = await F.automatisch({ modelleKlassen: ["GT3"], modelleZusatz: [], modelleAusschluss: ["Auto 10 GT3"], modelle: wahl, modelleWartend: ["Auto 27 GT3"], modelleStand: "wahl" }, namen, true);
+    assert.deepStrictEqual([neu.modelle, neu.modelleWartend], [wahl, ["Auto 27 GT3"]]);
+    const K = require("../api/_lib/fahrzeugklassen");
+    assert.deepStrictEqual(K.passende(["GT3"], ["Ferrari 488 GT3 Evo 2020", "Lamborghini Huracán GT3 EVO", "Ferrari 296 GT3"]), ["Ferrari 296 GT3"]);
+  },
   "Status: Beendet wird nie automatisch verändert": () => {
     assert.strictEqual(D.wirksamerStatus({ id: "gt3", status: "beendet" }, [SERIENRENNEN], START + 1), "beendet");
     assert.strictEqual(D.wirksamerStatus({ id: "gt3", status: "laeuft" }, [], 0), "laeuft");

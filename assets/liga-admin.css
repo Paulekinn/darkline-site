@@ -466,6 +466,30 @@ details.a-karte>summary{margin-top:0}
 .a-sortier{display:inline-flex;gap:4px;margin-left:auto}
 .a-sortier .a-knopf[disabled]{opacity:.35;cursor:default}
 /* Plätze je Fahrzeugklasse im Season-Formular */
+.a-felder>.breit{grid-column:1/-1}
+.a-autoklassen{display:grid;gap:10px}
+.a-autoklasse{border:1px solid var(--a-linie);border-radius:10px;padding:10px 12px;background:var(--a-seite)}
+.a-autoklasse header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.a-autoklasse h4{margin:0;font-size:1rem}
+.a-autoklasse header>span{flex:1;min-width:90px;color:var(--a-leise);font-size:.8rem}
+.a-autoklasse header label{display:flex;align-items:center;gap:6px;margin:0;font-size:.8rem}
+.a-autoklasse header input{width:76px;padding:6px 8px}
+.a-autos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-top:10px}
+.a-autos:empty{display:none}
+.a-auto{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:9px;min-height:44px;padding:7px 11px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:var(--a-flaeche);color:var(--a-leise);font-size:.84rem;line-height:1.25}
+.a-auto i{font-style:normal;font-weight:800;width:1em;text-align:center}
+.a-auto small{display:block;color:var(--a-gelb);font-size:.72rem}
+.a-auto:hover{border-color:var(--a-leise)}
+.a-auto[aria-pressed="true"]{border-color:var(--a-ok);background:color-mix(in srgb,var(--a-ok) 14%,var(--a-flaeche));color:var(--a-text)}
+.a-auto[aria-pressed="true"] i{color:var(--a-ok)}
+.a-auto:focus-visible{outline:2px solid var(--a-text);outline-offset:2px}
+.a-auto-stand p{display:flex;justify-content:space-between;gap:10px;margin:0 0 6px;font-size:.9rem}
+.a-auto-stand p span{color:var(--a-leise)}
+.a-auto-stand div{display:flex;gap:3px}
+.a-auto-stand div i{flex:1;height:7px;border-radius:2px;background:var(--a-linie)}
+.a-auto-stand div i.an{background:var(--a-ok)}
+.a-auto-stand.voll div i.an{background:var(--a-rot-hell)}
+.a-auto-stand small{display:block;min-height:1.4em;margin-top:6px;font-size:.8rem}
 .a-plaetze{display:flex;flex-wrap:wrap;gap:8px}
 .a-plaetze label{display:flex;align-items:center;gap:6px;margin:0}
 .a-plaetze span{font-size:.8rem;font-weight:700;letter-spacing:.04em}

@@ -34,7 +34,7 @@ global.fetch = async (url, o = {}) => {
   const u = new URL(url);
   // Garage 61: kleine erfundene Fahrzeugliste für die automatische Fahrzeugwahl
   if (u.hostname === "garage61.net" && u.pathname.endsWith("/cars")) {
-    const namen = ["BMW M4 GT3 EVO", "Porsche 911 GT3 R (992)", "Ferrari 296 GT3", "Mercedes-AMG GT3 2020", "Porsche 911 GT3 Cup (992)", "BMW M4 G82 GT4 EVO", "Aston Martin Vantage GT4", "Dallara P217", "Ligier JS P320"];
+    const namen = ["Acura ARX-06 GTP", "Acura NSX GT3 EVO 22", "Aston Martin Valkyrie AMR-LMH", "Aston Martin Vantage GT3 EVO", "Aston Martin Vantage GT4", "Audi R8 LMS EVO II GT3", "Audi R8 LMS GT3", "BMW M Hybrid V8 (Evo)", "BMW M4 G82 GT4 EVO", "BMW M4 GT3 EVO", "Cadillac V-Series.R GTP", "Chevrolet Corvette Z06 GT3.R", "Dallara P217", "Ferrari 296 GT3", "Ferrari 488 GT3", "Ferrari 488 GT3 Evo 2020", "Ferrari 499P", "Ford Mustang GT3", "Ford Mustang GT4", "Lamborghini Huracán GT3 EVO", "Lamborghini Temerario GT3", "Ligier JS P320", "McLaren 570S GT4", "McLaren 720S GT3 EVO", "Mercedes-AMG GT3 2020", "Mercedes-AMG GT4", "Mazda MX-5 Cup", "Porsche 718 Cayman GT4 Clubsport MR", "Porsche 911 GT3 Cup (992)", "Porsche 911 GT3 R (992)", "Porsche 963 GTP"];
     return { ok: true, status: 200, json: async () => ({ items: namen.map((name, i) => ({ id: i + 1, name })) }), text: async () => "" };
   }
   // Discord: Rollen und Mitglieder für die Karte „Zugriff auf die Rennleitung“ (erfundene Namen)
