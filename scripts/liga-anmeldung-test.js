@@ -962,7 +962,7 @@ const tests = {
     assert.strictEqual(H.hatInhalt(serien, tabellen), true);
     assert.strictEqual(H.hatInhalt(serien.filter((s) => ["test", "s3"].includes(s.id)), tabellen), false, "Ohne beendete Season bleibt der Reiter weg");
   },
-  "Stewards: der Server lässt nur Report-Aktionen zu und sperrt Protokoll und Teams": async () => {
+  "Stewards: der Server lässt nur Reports und das Eintragen von Strafen zu und sperrt Protokoll und Teams": async () => {
     const S = require("../api/_lib/session");
     const Admin = require("../api/_lib/liga-admin");
     const alt = process.env.SESSION_SECRET;
@@ -975,7 +975,7 @@ const tests = {
       const steward = cookieFuer({ id: "111111", name: "Steward", rolle: "steward" });
       assert.strictEqual(Admin.istSteward(S.getLigaAdminSession({ headers: { cookie: steward } })), true);
       assert.strictEqual(Admin.istSteward(S.getLigaAdminSession({ headers: { cookie: cookieFuer({ id: "1", name: "Alt" }) } })), false, "Alte Sitzungen ohne Rolle sind volle Rennleitung");
-      for (const aktion of ["serie-loeschen", "profil-bearbeiten", "ergebnis-veroeffentlichen", "team-admin-loeschen", "reglement-speichern", "strafe-hinzufuegen"]) {
+      for (const aktion of ["serie-loeschen", "profil-bearbeiten", "ergebnis-veroeffentlichen", "team-admin-loeschen", "reglement-speichern", "strafe-loeschen", "ergebnis-loeschen"]) {
         const r = antwort();
         await Admin(anfrage(steward, "POST", { body: { aktion } }), r);
         assert.strictEqual(r.code, 403, `${aktion} muss für Stewards gesperrt sein`);
@@ -985,7 +985,7 @@ const tests = {
         await Admin(anfrage(steward, "GET", { query: { nur } }), r);
         assert.strictEqual(r.code, 403, `nur=${nur} muss für Stewards gesperrt sein`);
       }
-      assert.deepStrictEqual([...Admin.STEWARD_AKTIONEN].sort(), ["report-notiz", "report-status", "report-stimme", "report-uebernehmen", "report-urteil"]);
+      assert.deepStrictEqual([...Admin.STEWARD_AKTIONEN].sort(), ["report-notiz", "report-status", "report-stimme", "report-uebernehmen", "report-urteil", "strafe-hinzufuegen"]);
     } finally {
       if (alt === undefined) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = alt;
     }

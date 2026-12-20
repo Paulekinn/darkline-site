@@ -359,7 +359,7 @@ async function bearbeite(req, res) {
   if (u.pathname === "/api/discord-login") {
     const admin = u.searchParams.get("ziel") === "liga-admin";
     const wahl = admin
-      ? [["steward", "Steward Test", "Reports entscheiden, Rest nur lesen"], ["leitung", "Rennleitung Test", "Alles im Cockpit"]]
+      ? [["steward", "Steward Test", "Reports entscheiden, Strafen eintragen, Rest nur lesen"], ["leitung", "Rennleitung Test", "Alles im Cockpit"]]
       : [["anna", "Anna Racer #12", "Stammfahrerin GT3 Sprint Cup, Report offen, erste Schritte erledigt"], ["ben", "Ben Neu #7", "Ohne Season, Chef von Night Racers"], ["carla", "Carla Fast #21", "GT3 Sprint Cup, Night Racers"], ["neu", "Neuling", "Discord-Konto ohne Fahrerprofil"], ["steward", "Steward Test", "Cockpit"], ["leitung", "Rennleitung Test", "Cockpit"]];
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     return res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Demo-Anmeldung</title>

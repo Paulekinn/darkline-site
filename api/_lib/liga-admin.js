@@ -28,10 +28,11 @@ const Verlauf = require("./liga-verlauf");
 const TERMIN_AKTIONEN = new Set(["serie-speichern", "serie-loeschen", "rennen-speichern", "rennen-loeschen", "rennen-verschieben", "rennen-duplizieren", "saison-planen", "community-entscheiden", "community-aenderung-entscheiden", "community-absagen", "community-banner-weg"]);
 const { leseErgebnis, berechneTabelle, klasseFuer } = require("../../assets/liga-wertung.js");
 
-// Stewards: Reports abstimmen und entscheiden, dazu Fahrer-Akten, Ergebnisse, Strafenkatalog und Reglement nur lesen.
+// Stewards: Reports abstimmen und entscheiden, dazu Strafen bei den Ergebnissen eintragen. Fahrer-Akten, Strafenkatalog und Reglement nur lesen.
 // Ältere Sitzungen ohne Rolle gelten als volle Rennleitung.
 const istSteward = (s) => !!s && s.rolle === "steward";
-const STEWARD_AKTIONEN = new Set(["report-stimme", "report-status", "report-uebernehmen", "report-notiz", "report-urteil"]);
+// Strafen nach einem Rennen (etwa Runde 1) tragen Stewards selbst ein. Löschen darf nur die volle Rennleitung.
+const STEWARD_AKTIONEN = new Set(["report-stimme", "report-status", "report-uebernehmen", "report-notiz", "report-urteil", "strafe-hinzufuegen"]);
 const NUR_LEITUNG = "Das darf nur die volle Rennleitung.";
 
 const eintraege = async () => (await blobList(A.PREFIX)).map(A.leseEintrag).filter(Boolean);

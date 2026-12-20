@@ -494,7 +494,7 @@
     return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Stewards · ${esc(d.name)}</span><h1>Cockpit</h1><p>${offene.length ? `${offene.length} ${offene.length === 1 ? "Report wartet" : "Reports warten"} auf eine Entscheidung.` : "Keine offenen Reports, alles erledigt."}</p></div></section>
       <div class="a-kennzahlen">${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "")}</div>
       <section class="a-karte"><h2>Zu entscheiden</h2>${offene.length ? `<div class="a-liste">${offene.slice(0, 8).map(reportZeile).join("")}</div>` : '<p class="a-leer">Aktuell liegt kein Report vor.</p>'}</section>
-      <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports. Fahrer-Akten, Ergebnisse, Reglement, Strafenkatalog und Flaggen kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
+      <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports und trägst unter „Ergebnisse“ Strafen ein, zum Beispiel nach Runde 1. Fahrer-Akten, Ergebnisse, Reglement, Strafenkatalog und Flaggen kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
   }
 
   function cockpitTab() {
@@ -1499,7 +1499,7 @@
       return `<li class="${live ? "live" : ""}"><span class="a-zugang-bild">${bild(m)}${live ? '<i class="a-zugang-punkt" title="Gerade im Cockpit"></i>' : ""}</span><div><b>${esc(m.name)}${m.bot ? ' <span class="a-chip">Bot</span>' : ""}${live ? ' <span class="a-chip gruen">Gerade im Cockpit</span>' : ""}</b><small>${esc(m.rollen.join(", "))}</small>${daten}</div></li>`;
     };
     const gruppe = (titel, art, text) => { const l = zugang.mitglieder.filter((m) => m.art === art); return `<div class="a-zugang-gruppe"><h3>${titel} <span class="a-chip">${l.length}</span></h3><p class="a-hinweis">${text}</p>${l.length ? `<ul class="a-zugang">${l.map(person).join("")}</ul>` : '<p class="a-leer">Niemand.</p>'}</div>`; };
-    const stewards = zugang.rollen.stewards.length ? gruppe("Stewards", "steward", `Nur Reports entscheiden, alles andere lesen. Rolle: ${esc(zugang.rollen.stewards.join(", "))}`) : "";
+    const stewards = zugang.rollen.stewards.length ? gruppe("Stewards", "steward", `Reports entscheiden und Strafen eintragen, alles andere lesen. Rolle: ${esc(zugang.rollen.stewards.join(", "))}`) : "";
     return `<section class="a-karte">${kopf}<div class="a-zugang-raster">${gruppe("Rennleitung", "leitung", `Voller Zugriff. Rolle: ${esc(zugang.rollen.leitung.join(", "))}`)}${stewards}</div>
       <p class="a-hinweis">Zugriff gebt ihr über die Rollen in Discord, nicht hier. Ein Login gilt 12 Stunden: Wird eine Rolle entzogen, endet der Zugriff spätestens dann. „Gesehen“ wird höchstens alle 10 Minuten aktualisiert, erfasst seit dem 15.12.2026.</p></section>`;
   }
@@ -2020,7 +2020,7 @@
       </form>` : '<p class="a-leer">Strafen sind möglich, sobald ein Ergebnis eingelesen ist.</p>';
     if (lesen) {
       return `<section class="a-karte"><div class="a-kartenkopf"><h2>Rennen und Ergebnisse</h2>${serienAuswahl()}</div>${rennenListe}</section>
-      <section class="a-karte"><h2>Strafen</h2>${strafen ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Rennen</th><th class="rechts">Strafe</th><th>Grund</th><th></th></tr></thead><tbody>${strafen}</tbody></table></div>` : '<p class="a-leer">Keine Strafen in dieser Serie.</p>'}</section>`;
+      <section class="a-karte"><h2>Strafen</h2>${strafForm}<p class="a-hinweis">Deine Strafe gilt sofort und ändert die Tabelle. Löschen kann sie nur ein Liga-Admin. Geht es um einen Report, entscheide ihn bitte dort.</p>${strafen ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Rennen</th><th class="rechts">Strafe</th><th>Grund</th><th></th></tr></thead><tbody>${strafen}</tbody></table></div>` : '<p class="a-leer">Keine Strafen in dieser Serie.</p>'}</section>`;
     }
     return `<section class="a-karte"><div class="a-kartenkopf"><h2>Ergebnis einlesen</h2>${serienAuswahl()}</div>
       <label class="a-ablage" for="a-datei" id="a-ablage"><b>JSON-Datei hierher ziehen</b><span>oder klicken und auswählen</span><small>In iRacing das Ergebnis öffnen und „Export Results“ wählen. Veröffentlicht wird erst nach deiner Prüfung.</small><input type="file" id="a-datei" accept=".json,application/json"></label>
@@ -3176,6 +3176,8 @@
       return;
     }
     if (["f-strafe", "f-akte-strafe"].includes(f.id) && !w.art) { f.elements.art.required = true; f.elements.art.reportValidity(); return; }
+    // Stewards können eine Strafe nicht selbst löschen, deshalb fragt die Seite vorher nach.
+    if (f.id === "f-strafe" && istSteward() && !window.confirm(`${f.elements.art.selectedOptions[0].textContent}${w.art === "zeit" ? ` ${w.wert} s` : w.art === "punkte" ? ` (${w.wert})` : ""} für ${(f.elements.cust.selectedOptions[0] || {}).textContent} eintragen? Löschen kann das nur ein Liga-Admin.`)) return;
     if (f.id === "f-akte-strafe") {
       const [serie, rennen] = String(w.rennen || "").split("|");
       const r = (akte.daten.rennen || []).find((x) => x.serie === serie && x.id === rennen);
