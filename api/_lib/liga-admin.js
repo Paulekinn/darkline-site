@@ -218,7 +218,7 @@ async function protokollText(b, kat) {
     "flaggen-speichern": () => "Anlage C (Flaggensignale) geändert",
     "ergebnis-distanz": () => `Renndistanz ${b.verkuerzt ? "als verkürzt markiert" : "wieder als voll gewertet"} in ${serie(b.serie)}`,
     "saison-planen": () => `${(b.rennen || []).length} Rennen geplant in ${serie(b.serie)}`,
-    "rennen-speichern": () => `${b.id ? "Rennen geändert" : "Rennen angelegt"}: ${(b.rennen || {}).titel}`,
+    "rennen-speichern": () => `${b.id ? "Rennen geändert" : "Rennen angelegt"}: ${(b.rennen || {}).titel}${b.hinweise ? `, Streckenhinweise geändert: ${(b.rennen || {}).strecke}` : ""}`,
     "rennen-loeschen": () => `Rennen gelöscht: ${rennen(b.id)}`,
     "rennen-verschieben": () => `Rennen um ${b.tage} Tage verschoben${b.folgende ? ", inklusive aller folgenden" : ""}: ${rennen(b.id)}`,
     "rennen-duplizieren": () => `Rennen dupliziert: ${rennen(b.id)}`,
@@ -891,6 +891,14 @@ const aktionen = {
       if (!bisher) throw new Hinweis("Dieses Rennen gibt es nicht.");
       D.nichtUeberschreiben(b.vorher, bisher, ["streckenBild", "streckenInfo", "streckenHinweise"], "Dieses Rennen");
     } else id = D.neueRennenId(daten);
+    // Streckenhinweise aus dem Rennen-Formular: erst prüfen, dann an der Strecke speichern. Alle anderen Angaben der Strecke bleiben.
+    if (b.hinweise) {
+      const strecke = kat.strecken.find((s) => s.id === daten.streckeId);
+      if (!strecke) throw new Hinweis("Diese Strecke gibt es nicht mehr. Bitte wähle die Strecke neu aus.");
+      const { id: streckeId, ...rest } = strecke;
+      D.nichtUeberschreiben({ hinweise: String(b.hinweise.vorher || "").trim() }, { hinweise: String(rest.hinweise || "").trim() }, [], "Die Streckenhinweise");
+      await D.streckeSpeichern(streckeId, { ...rest, hinweise: D.pruefeStrecke({ ...rest, hinweise: b.hinweise.text }).hinweise });
+    }
     await D.rennenSpeichern(id, daten);
     // Wird ein Rennen zur Sichtung, wieder zum Wertungsrennen oder einer anderen Serie zugeordnet, ändert sich die Tabelle.
     const vorher = kat.rennen.find((r) => r.id === id);

@@ -404,6 +404,8 @@
   const streckeBild = (s) => (s.kartenVersion ? kartenUrl({ k: `strecke-${s.id}`, v: s.kartenVersion }) : "");
   const streckeLabel = (s) => [s.name, s.variante].filter(Boolean).join(" · ");
   const streckeAus = (text) => d.strecken.find((s) => streckeLabel(s).toLowerCase() === String(text || "").trim().toLowerCase());
+  // Im Rennen-Formular zählt bei unverändertem Namen die gespeicherte Verknüpfung, auch wenn die Strecke inzwischen anders heißt.
+  const streckeImRennen = (text) => streckeAus(text) || (form && form.vorher && form.vorher.streckeId && String(text || "").trim() === String(form.vorher.strecke || "").trim() ? d.strecken.find((s) => s.id === form.vorher.streckeId) : undefined);
   // Bekannte iRacing-Strecken als Vorschlag beim Eintippen, die eigene Bibliothek steht immer zuerst.
   const VORSCHLAEGE = ["Circuit de Spa-Francorchamps", "Autodromo Nazionale Monza", "Imola", "Nürburgring Grand-Prix-Strecke", "Nürburgring Nordschleife", "Silverstone Circuit", "Brands Hatch Circuit", "Donington Park", "Oulton Park", "Snetterton Circuit", "Circuit de Barcelona-Catalunya", "Circuit de Nevers Magny-Cours", "Circuit Paul Ricard", "Circuit des 24 Heures du Mans", "Hockenheimring", "Red Bull Ring", "Circuit Zandvoort", "Algarve International Circuit", "Mugello Circuit", "Misano World Circuit", "Suzuka International Racing Course", "Fuji International Speedway", "Okayama International Circuit", "Mount Panorama Circuit", "Phillip Island Circuit", "Sebring International Raceway", "Daytona International Speedway", "Road Atlanta", "Watkins Glen International", "Road America", "Virginia International Raceway", "Mid-Ohio Sports Car Course", "WeatherTech Raceway Laguna Seca", "Sonoma Raceway", "Long Beach Street Circuit", "Circuit of the Americas", "Indianapolis Motor Speedway", "Circuit Gilles Villeneuve", "Canadian Tire Motorsport Park", "Autodromo Jose Carlos Pace"];
   const streckenDatalist = () => `<datalist id="a-strecken">${[...d.strecken.map(streckeLabel), ...VORSCHLAEGE.filter((v) => !d.strecken.some((s) => s.name === v))].map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>`;
@@ -1117,7 +1119,7 @@
     const wert = (n) => (f.elements[n] ? String(f.elements[n].value || "").trim() : "");
     const s = serieVon(wert("serie"));
     const strecke = wert("strecke");
-    const ausBibliothek = strecke && streckeAus(strecke);
+    const ausBibliothek = strecke && streckeImRennen(strecke);
     const zugang = brauchtZugang(s);
     const pruefungen = [
       ["Titel", wert("titel") ? "ok" : "fehlt", wert("titel") || "Bitte einen Titel eintragen"],
@@ -1141,6 +1143,7 @@
       })(),
       ...(zugang ? [["Zugang", wert("server") && wert("passwort") ? "ok" : "info", wert("server") && wert("passwort") ? "Session-Name und Passwort eingetragen" : "Session-Name oder Passwort fehlt, Fahrer sehen dann „Kommt im Discord“"]] : []),
       ["Briefing", wert("briefing") ? "ok" : "info", wert("briefing") ? "Eingetragen" : "Noch kein Briefing"],
+      ...(ausBibliothek ? [["Streckenhinweise", wert("streckenHinweise") ? "ok" : "info", wert("streckenHinweise") ? "Eingetragen" : "Für diese Strecke gibt es noch keine Hinweise"]] : []),
       ...(wert("status") === "abgesagt" ? [["Status", "info", "Abgesagt: Gemeldete sehen das Rennen als abgesagt"]] : []),
     ];
     const zeichen = { ok: "✓", fehlt: "!", frei: "○", info: "i" };
@@ -1169,7 +1172,7 @@
     const w = form.werte;
     const season = serieVon(w.serie || serieId) || {};
     const uebArt = w.ohneUebertragung ? "keine" : w.uebertragung ? "eigen" : "season";
-    const karte = (streckeAus(w.strecke) || {});
+    const karte = (streckeImRennen(w.strecke) || {});
     return `<form class="a-karte a-form" id="f-rennen" novalidate>
       <div class="a-kartenkopf"><h2>${form.id ? `${esc(w.titel)} bearbeiten` : "Neues Rennen"}</h2></div>
       ${streckenDatalist()}
@@ -1194,7 +1197,7 @@
           </div>`, "Session-Name und Passwort braucht es nur bei Events und Serien mit ein oder zwei Rennen, Ligen laufen über die iRacing-Liga. Das Passwort sehen nur Fahrer mit Startplatz und erst ab 1 Stunde vor dem Start, ihr könnt es also schon vorher eintragen. Das Briefing sehen alle angemeldeten Fahrer.")}
         </div>
         <aside class="a-spalte">
-          ${abschnittForm(4, "Strecke", `${feld("Strecke", eingabe("strecke", w.strecke, 'maxlength="80" list="a-strecken" id="r-strecke" autocomplete="off" placeholder="Name eintippen"'))}<div id="a-karte-vorschau">${kartenVorschau(karte)}</div>`, "Strecken aus der Bibliothek bringen ihre Streckenkarte und ihre Fahrerhinweise automatisch mit. Die Hinweise erscheinen unter dem Briefing.")}
+          ${abschnittForm(4, "Strecke", `${feld("Strecke", eingabe("strecke", w.strecke, 'maxlength="80" list="a-strecken" id="r-strecke" autocomplete="off" placeholder="Name eintippen"'))}<div id="a-karte-vorschau">${kartenVorschau(karte)}</div><div id="r-hinweise" data-fuer="${esc(karte.id || "")}">${hinweiseFeld(karte)}</div>`, "Strecken aus der Bibliothek bringen Streckenkarte und Streckenhinweise automatisch mit. Die Fahrer sehen die Hinweise unter dem Briefing.")}
           ${abschnittForm(5, "Streaming", `<div id="r-ueb">${wahlKarten("uebArt", uebArt, [["season", "Wie in der Season", season.uebertragung ? season.uebertragung.replace(/^https?:\/\/(www\.)?/, "") : "Dort ist kein Stream eingetragen"], ["eigen", "Eigener Link", "Dieses Rennen läuft woanders"], ["keine", "Kein Stream", "Dieses Rennen wird nicht übertragen"]])}</div>
             <div id="r-ueb-link"${uebArt === "eigen" ? "" : " hidden"}>${feld("Stream-Link (Twitch oder YouTube)", eingabe("uebertragung", w.uebertragung || "", 'maxlength="150" placeholder="https://www.twitch.tv/…"'), true)}</div>
             <div id="r-ueb-wer"${uebArt === "keine" ? " hidden" : ""}>${feld("Broadcaster oder Kommentatoren", eingabe("broadcaster", w.broadcaster || "", 'maxlength="80" placeholder="z. B. Max Muster & Lisa Beispiel"'), true)}</div>`)}
@@ -1206,6 +1209,15 @@
     </form>`;
   }
   const kartenVorschau = (s) => (s && s.id ? (s.kartenVersion ? `<img class="a-karten-bild" src="${esc(streckeBild(s))}" alt="Streckenkarte ${esc(streckeLabel(s))}">` : '<p class="a-leer">Für diese Strecke gibt es noch keine Karte. Du kannst sie unter „Strecken“ erzeugen oder hochladen.</p>') : '<p class="a-leer">Noch keine Strecke aus der Bibliothek gewählt.</p>');
+
+  // Streckenhinweise direkt im Rennen: gespeichert werden sie an der Strecke, damit jedes Rennen dort dasselbe zeigt.
+  // form.hinweise merkt sich Eingaben je Strecke, bis das Rennen gespeichert ist.
+  const hinweiseFeld = (s) => {
+    if (!s || !s.id) return '<p class="a-hinweis">Streckenhinweise (Event Notes) kannst du eintragen, sobald eine Strecke aus der Bibliothek gewählt ist. Fehlt sie dort, lege sie unter „Strecken“ an.</p>';
+    const eigene = (form.hinweise || {})[s.id], anzahl = d.rennen.filter((r) => r.streckeId === s.id && r.id !== form.id).length;
+    return `${feld("Streckenhinweise für Fahrer (Event Notes, Markdown)", `<textarea name="streckenHinweise" style="min-height:170px" data-strecke="${esc(s.id)}" maxlength="4000" placeholder="**Track Limits:** z. B. Ausgang Kurve 4 und letzte Schikane&#10;&#10;**Boxeneinfahrt:** z. B. durchgezogene Linie nicht überfahren">${esc(eigene ? eigene.text : s.hinweise || "")}</textarea>`, true)}
+      <p class="a-hinweis">Die Hinweise gehören zur Strecke und gelten für alle Rennen hier${anzahl ? `, zurzeit auch für ${anzahl} ${anzahl === 1 ? "weiteres" : "weitere"} Rennen` : ""}. Was nur für dieses Rennen gilt, schreibst du ins Briefing.</p>`;
+  };
 
   // Nach Datum und Uhrzeit, Rennen ohne Datum („Termin folgt“) zuletzt
   const nachTermin = (a, b) => (!a.datum - !b.datum) || `${a.datum} ${a.startzeit}`.localeCompare(`${b.datum} ${b.startzeit}`);
@@ -3245,8 +3257,13 @@
       w.ohneGaeste = f.elements.ohneGaeste ? f.elements.ohneGaeste.checked : false;
       if (w.terminOffen) w.datum = "";
       dauernSetzen(w);
+      delete w.streckenHinweise;
       form.werte = w;
-      aktion({ aktion: "rennen-speichern", id: form.id, rennen: { ...w, streckeId: (streckeAus(w.strecke) || {}).id || "" }, vorher: form.vorher },"Rennen gespeichert.");
+      // Geänderte Streckenhinweise gehen im selben Schritt mit, gespeichert werden sie an der Strecke.
+      const streckeId = (streckeImRennen(w.strecke) || {}).id || "", notiz = (form.hinweise || {})[streckeId];
+      const hinweise = notiz && notiz.text.trim() !== notiz.vorher.trim() ? { text: notiz.text, vorher: notiz.vorher } : null;
+      const a = await aktion({ aktion: "rennen-speichern", id: form.id, rennen: { ...w, streckeId }, vorher: form.vorher, ...(hinweise ? { hinweise } : {}) }, hinweise ? "Rennen und Streckenhinweise gespeichert." : "Rennen gespeichert.");
+      if (!a && konflikt && notiz) notiz.vorher = (d.strecken.find((s) => s.id === streckeId) || {}).hinweise || "";
     } else if (f.id === "f-partner") {
       const neu = !form.id;
       w.startseite = f.elements.startseite.checked;
@@ -3416,7 +3433,15 @@
       app.querySelectorAll("tr[data-suche]").forEach((z) => { z.hidden = !!q && !z.dataset.suche.includes(q); });
       return;
     }
-    if (t.id === "r-strecke") document.getElementById("a-karte-vorschau").innerHTML = kartenVorschau(streckeAus(t.value));
+    if (t.name === "streckenHinweise") {
+      const id = t.dataset.strecke, bisher = (form.hinweise || {})[id];
+      form.hinweise = { ...form.hinweise, [id]: { text: t.value, vorher: bisher ? bisher.vorher : (d.strecken.find((s) => s.id === id) || {}).hinweise || "" } };
+    }
+    if (t.id === "r-strecke") {
+      const s = streckeImRennen(t.value), feldHinweise = document.getElementById("r-hinweise");
+      document.getElementById("a-karte-vorschau").innerHTML = kartenVorschau(s);
+      if (feldHinweise.dataset.fuer !== ((s || {}).id || "")) { feldHinweise.dataset.fuer = (s || {}).id || ""; feldHinweise.innerHTML = hinweiseFeld(s); rennenCheck(); }
+    }
   });
 
   lade().catch(() => { d = null; }).then(() => {
