@@ -652,3 +652,9 @@ details.a-mehr[open]{display:grid;gap:4px}
 .a-partner-text b{font-size:.98rem;font-weight:800}
 .a-partner-text small{display:flex;flex-wrap:wrap;gap:6px;font:.72rem/1.35 var(--a-mono);color:var(--a-leise)}
 @media (max-width:700px){.a-partner{grid-template-columns:90px 1fr}.a-partner>.a-leiste{grid-column:1/-1}}
+
+/* Cockpit: wer das Briefing noch nicht bestätigt hat */
+.a-abschluss > span.a-briefing{flex:1 1 260px}
+.a-abschluss > span.a-briefing + .a-chip{align-self:flex-start}
+.a-briefing-liste{display:grid;gap:5px;margin:6px 0 0;padding:0;list-style:none}
+.a-briefing-liste li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}

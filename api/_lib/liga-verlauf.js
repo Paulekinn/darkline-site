@@ -60,6 +60,7 @@ function eintragFuer(b, discordId, vor, nach) {
     "serie-abmelden": () => (vor.alle || []).some((e) => e.typ === "serie" && e.serieId === b.serie && e.discordId === discordId) && `Von der Season abgemeldet: ${serie(b.serie)}`,
     "serie-anfragen": () => nach.ergebnis === true && `Beitritt zur Season angefragt: ${serie(b.serie)}${klasse}${modell}`,
     "serie-anfrage-zurueck": () => nach.ergebnis === true && `Beitrittsanfrage zurückgezogen: ${serie(b.serie)}`,
+    "briefing-bestaetigen": () => nach.ergebnis === true && `Briefing bestätigt: ${rennen(b.rennen)}`,
     "gast-anfragen": () => nach.ergebnis === true && `Gaststart angefragt: ${rennen(b.rennen)}${klasse}`,
     "gast-anfrage-zurueck": () => nach.ergebnis === true && `Gastanfrage zurückgezogen: ${rennen(b.rennen)}`,
   };

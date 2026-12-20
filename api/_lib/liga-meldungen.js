@@ -22,6 +22,8 @@ const botToken = () => process.env.LIGA_BOT_TOKEN || "";
 const BEREICHE = {
   anfragen: { kanal: "LIGA_DISCORD_KANAL_ANFRAGEN", archiv: "LIGA_DISCORD_KANAL_ARCHIV", webhook: () => (process.env.LIGA_DISCORD_WEBHOOK_ANFRAGEN ? "LIGA_DISCORD_WEBHOOK_ANFRAGEN" : "LIGA_DISCORD_WEBHOOK_TEAM") },
   reports: { kanal: "LIGA_DISCORD_KANAL_REPORTS", archiv: "LIGA_DISCORD_KANAL_REPORT_ARCHIV", webhook: () => "LIGA_DISCORD_WEBHOOK_TEAM" },
+  // Wer das Briefing eine Stunde vorher nicht bestätigt hat. Ohne eigenen Kanal (LIGA_DISCORD_KANAL_BRIEFING) geht es in den Anfragen-Kanal.
+  briefing: { get kanal() { return process.env.LIGA_DISCORD_KANAL_BRIEFING ? "LIGA_DISCORD_KANAL_BRIEFING" : "LIGA_DISCORD_KANAL_ANFRAGEN"; }, archiv: "", webhook: () => BEREICHE.anfragen.webhook() },
 };
 const bereich = (e) => BEREICHE[(e && e.bereich) || "anfragen"] || BEREICHE.anfragen;
 const kanalVon = (e) => process.env[bereich(e).kanal] || "";
@@ -35,6 +37,7 @@ const ERGEBNIS = {
   zurueck: ["↩️", "Vom Fahrer zurückgezogen", 0x6b7280],
   erledigt: ["✅", "Erledigt", 0x1fa64a],
   team: ["✅", "Im Garage-61-Team", 0x1fa64a],
+  briefing: ["✅", "Alle haben bestätigt", 0x1fa64a],
   ohneTeam: ["⚪", "Erledigt, Fahrer ist nicht im Garage-61-Team", 0x6b7280],
 };
 const FARBE_BEARBEITUNG = 0xf5c518;
@@ -188,6 +191,11 @@ async function melden(schluessel, karte, rollen = [], extra = {}) {
   await speichern(schluessel, { ...e, ...ort }).catch((err) => console.warn("Liga-Meldung merken:", err.message));
   return true;
 }
+
+// Nachricht ohne Status, Knöpfe und Ping
+const einmal = async (karte, name = "anfragen") => !!(await posten({ bereich: name, status: "offen", karte }, [], false));
+// Rennleitung und Stewards, je die erste eingetragene Rolle
+const leitungsRollen = () => ["LIGA_ADMIN_ROLE_IDS", "LIGA_STEWARD_ROLE_IDS"].map((n) => rollenAus(n)[0]).filter(Boolean);
 
 // Stand einer Meldung setzen und im Discord nachziehen. felder: Objekt oder (e) => Objekt.
 // pruefen(e) entscheidet, ob sich etwas ändern darf (sonst null).
@@ -465,7 +473,7 @@ async function knopf(i) {
     const neu = (await setzen(e.schluessel, { status: "bearbeitung", wer, werId: idVon(i.member) })) || { ...e, status: "bearbeitung", wer, werId: idVon(i.member) };
     return { type: 7, data: nachricht(neu) };
   }
-  if (e.typ !== "anfrage") return kurz("Entschieden wird im Cockpit.");
+  if (e.typ !== "anfrage" && e.typ !== "briefing") return kurz("Entschieden wird im Cockpit.");
   // Erledigt: bei Garage 61 steht dabei, ob der Fahrer wirklich im Team ist
   let ergebnis = "erledigt";
   if (e.schluessel.startsWith("g61:") && e.name) {
@@ -499,4 +507,4 @@ async function regelmaessig(req, res) {
   return res ? res.status(200).json({ ok: true, erinnert: erinnert.length, g61: g61.length }) : { erinnert, g61 };
 }
 
-module.exports = { melden, abschliessen, setzen, nachAktion, reportStand, reportAbgleichen, erinnern, faelligeErinnerungen, reportName, regelmaessig, g61Abgleichen, interaktion, knopf, nachricht, karteMitStatus, signaturOk, darf, mitBot, lesen, PFAD, NACH_AKTION, ERINNERN_STUNDEN };
+module.exports = { melden, einmal, leitungsRollen, abschliessen, setzen, nachAktion, reportStand, reportAbgleichen, erinnern, faelligeErinnerungen, reportName, regelmaessig, g61Abgleichen, interaktion, knopf, nachricht, karteMitStatus, signaturOk, darf, mitBot, lesen, PFAD, NACH_AKTION, ERINNERN_STUNDEN };

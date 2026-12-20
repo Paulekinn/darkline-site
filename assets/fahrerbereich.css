@@ -524,3 +524,22 @@ a.fb-link{text-decoration:none}
 
 /* Season-Warteliste je Fahrzeugklasse */
 .fb-dabei.warten{background:color-mix(in srgb,var(--liga-gelb,#ffb020) 14%,#07090a);box-shadow:inset 0 0 0 1.5px var(--liga-gelb,#ffb020);color:var(--liga-gelb,#ffb020)}
+
+/* Pflicht-Briefing: offen, bis der Fahrer es bestätigt */
+.fb-pflicht{display:grid;gap:10px;padding:16px;background:color-mix(in srgb,var(--liga-gelb) 9%,var(--black));box-shadow:inset 0 0 0 1.5px var(--liga-gelb)}
+.fb-pflicht-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.fb-pflicht h4{margin:0;font:900 1.05rem/1.15 var(--f-wide);font-variation-settings:"wdth" 116;text-transform:uppercase}
+.fb-pflicht p{margin:0}
+.fb-pflicht-marke{padding:4px 8px;background:var(--liga-gelb);color:#17120a;font:700 .68rem/1 var(--f-mono);text-transform:uppercase}
+.fb-pflicht-frist{font-size:.92rem;line-height:1.45}
+.fb-pflicht .fb-briefing{margin:0;padding:12px 14px;background:color-mix(in srgb,var(--black) 60%,transparent)}
+.fb-pflicht-fuss{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.fb-pflicht-fuss p{flex:1 1 240px;font-size:.8rem;line-height:1.4;color:var(--muted)}
+.fb-pflicht-fuss .fb-knopf,.fb-pflicht-kurz .fb-knopf{padding:15px 24px;font-size:.86rem;text-align:center}
+.fb-briefing-box .fb-pflicht-fuss{margin-top:12px}
+.fb-pflicht-kurz{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.fb-pflicht-kurz p{flex:1 1 280px;font-size:.92rem;line-height:1.45}
+.fb-briefing-ok{display:inline-block;margin-left:10px;font:600 .72rem/1.2 var(--f-mono);text-transform:none;color:var(--liga-gruen)}
+.fb-briefing-neu{margin:10px 0 0;color:var(--liga-gelb);font-size:.88rem}
+.fb-renntag-fertig{font-size:.9rem;color:var(--liga-gruen)}
+@media (max-width:600px){.fb-pflicht-fuss .fb-knopf,.fb-pflicht-kurz .fb-knopf{width:100%}}

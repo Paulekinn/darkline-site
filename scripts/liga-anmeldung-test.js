@@ -2795,6 +2795,94 @@ const tests = {
     for (const t of ["Rennen 3 · Spa", "Rundenjagd Monza", "Letzte Runde 24h", ""]) assert.strictEqual(D.rennenTitel(t), t);
     assert.strictEqual(D.pruefeRennen({ titel: "Runde 4 · Monza", serie: "gt3", datum: "2026-11-27", startzeit: "20:00", strecke: "Monza", plaetze: 30 }, ["gt3"]).titel, "Rennen 4 · Monza");
   },
+  "Briefing: Pflicht, Gültigkeit nach Änderungen und Stufen der Erinnerung": () => {
+    const Br = require("../api/_lib/liga-briefing");
+    const start = iso(START), vor = (h) => START - h * 3600e3;
+    assert.deepStrictEqual([25, 24, 2.1, 2, 0.5, 0].map((h) => Br.stufe(start, vor(h))), [null, "24", "24", "2", "2", null]);
+    assert.strictEqual(Br.gueltig("", "", start), false);
+    assert.strictEqual(Br.gueltig(iso(vor(50)), "", start), true);
+    assert.strictEqual(Br.gueltig(iso(vor(50)), iso(vor(30)), start), false, "Änderung vor der ersten Erinnerung: neu bestätigen");
+    assert.strictEqual(Br.gueltig(iso(vor(50)), iso(vor(3)), start), true, "Späte Änderung macht niemanden ungültig");
+    const r = { id: "r", briefing: "Text", status: "geplant", serieTyp: "liga", start, ich: { status: "starter" } };
+    assert.strictEqual(Br.pflicht(r), true);
+    for (const x of [{ briefing: " " }, { status: "abgesagt" }, { serieTyp: "community" }]) assert.strictEqual(Br.pflicht({ ...r, ...x }), false);
+    assert.strictEqual(Br.fuerFahrer({ ...r, ich: null }, "").briefingPflicht, false);
+    assert.strictEqual(Br.fuerFahrer({ ...r, briefingGeaendert: iso(vor(3)) }, iso(vor(50))).briefingNeu, true);
+    assert.match(Br.erinnerungText(r, "2", vor(2)), /bis \*\*19:00 Uhr\*\*.*ausgeschlossen/s);
+    assert.match(Br.erinnerungText(r, "2", vor(0.5)), /sofort/);
+    assert.match(Br.erinnerungText(r, "24", vor(24)), /fahrerbereich\?briefing=r/);
+  },
+  "Briefing: Erinnerungen einmal je Stufe, dann Liste an die Rennleitung": async () => {
+    const sb = supabaseAttrappe();
+    const Br = require("../api/_lib/liga-briefing");
+    const namen = ["DISCORD_BOT_TOKEN", "DISCORD_GUILD_ID", "LIGA_ROLLE_INTERESSENT", "LIGA_ROLLE_FAHRER", "LIGA_BOT_TOKEN", "LIGA_DISCORD_KANAL_ANFRAGEN", "LIGA_DISCORD_KANAL_BRIEFING", "LIGA_ADMIN_ROLE_IDS", "LIGA_STEWARD_ROLE_IDS"];
+    const alt = Object.fromEntries(namen.map((k) => [k, process.env[k]]));
+    Object.assign(process.env, { DISCORD_BOT_TOKEN: "t", DISCORD_GUILD_ID: "100", LIGA_ROLLE_INTERESSENT: "1", LIGA_ROLLE_FAHRER: "2", LIGA_BOT_TOKEN: "b", LIGA_DISCORD_KANAL_ANFRAGEN: "700", LIGA_DISCORD_KANAL_BRIEFING: "701", LIGA_ADMIN_ROLE_IDS: "10", LIGA_STEWARD_ROLE_IDS: "11" });
+    const speicher = global.fetch;
+    const dms = [], kanal = [];
+    let ausfall = false;
+    global.fetch = async (url, o = {}) => {
+      const u = new URL(url);
+      if (u.hostname !== "discord.com") return speicher(url, o);
+      const body = o.body ? JSON.parse(o.body) : {};
+      if (u.pathname.endsWith("/users/@me/channels")) return { ok: true, status: 200, json: async () => ({ id: `9${body.recipient_id}` }) };
+      const ziel = u.pathname.split("/")[4];
+      if (ziel === "701") { kanal.push([o.method, body]); return { ok: true, status: 200, json: async () => ({ id: "m1" }) }; }
+      if (ausfall) return { ok: false, status: 500 };
+      if (ziel === "93") return { ok: false, status: 403 };
+      dms.push([ziel.slice(1), body.content]);
+      return { ok: true, status: 200, json: async () => ({}) };
+    };
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      const vor = (h) => START - h * 3600e3;
+      D.katalogVerwerfen();
+      await D.serieSpeichern("gt3", { name: "GT3", typ: "liga", status: "laeuft" });
+      await D.rennenSpeichern("r1", { titel: "Spa", serie: "gt3", status: "geplant", datum: "2026-12-10", startzeit: "20:00", plaetze: 30, briefing: "Lies mich" });
+      for (const id of ["1", "2", "3"]) sb.zeilen.set(A.mitgliedPfad("gt3", id, "GT3", `F${id}`), { pfad: A.mitgliedPfad("gt3", id, "GT3", `F${id}`), inhalt: "1", geaendert: iso(vor(200)) });
+      const rennenFuer = async (id) => { const kat = await D.katalog(true); return A.baueRennen(kat.rennen, [...sb.zeilen.values()].map((z) => A.leseEintrag({ pathname: z.pfad, uploadedAt: z.geaendert })).filter(Boolean), { ...OPT, jetzt: vor(30), discordId: id, serien: { gt3: kat.serien[0] } })[0]; };
+      await Br.lauf(vor(25));
+      assert.strictEqual(dms.length, 0, "Vor 24 Stunden passiert nichts");
+      await assert.rejects(async () => Br.bestaetigen("1", await rennenFuer("1"), "alt", vor(30)), /neu und lies/);
+      assert.strictEqual(await Br.bestaetigen("1", await rennenFuer("1"), "", vor(30)), true);
+      assert.strictEqual(await Br.bestaetigen("1", await rennenFuer("1"), "", vor(29)), false, "Doppelt zählt nicht");
+      await assert.rejects(async () => Br.bestaetigen("8", await rennenFuer("8"), "", vor(30)), /nicht gemeldet/);
+      ausfall = true;
+      await Br.lauf(vor(24));
+      ausfall = false;
+      await Br.lauf(vor(23.8));
+      await Promise.all([Br.lauf(vor(23)), Br.lauf(vor(23))]);
+      assert.deepStrictEqual(dms.map(([id]) => id), ["2"], "Nach einem Ausfall noch einmal, wer bestätigt hat bekommt nichts");
+      await Promise.all([Br.lauf(vor(2)), Br.lauf(vor(2))]);
+      assert.deepStrictEqual(dms.map(([id]) => id), ["2", "2"]);
+      assert.match(dms[1][1], /ausgeschlossen/);
+      assert.strictEqual(kanal.length, 0);
+      await Promise.all([Br.lauf(vor(1)), Br.lauf(vor(1))]);
+      await Br.lauf(vor(0.8));
+      assert.strictEqual(kanal.length, 1, "Die Liste kommt genau einmal");
+      const karte = kanal[0][1];
+      assert.match(karte.embeds[0].title, /2 von 3/);
+      assert.match(karte.embeds[0].description, /<@2> F2.*erinnert um 18:00.*<@3> F3.*nicht zustellbar/s);
+      assert.ok(!karte.embeds[0].description.includes("F1"));
+      assert.deepStrictEqual(karte.allowed_mentions, { roles: ["10", "11"] });
+      const cockpit = await Br.fuerCockpit(await D.katalog(true), vor(0.9));
+      assert.deepStrictEqual([cockpit.briefings[0].bestaetigt, cockpit.briefings[0].offen.map((f) => f.name)], [1, ["F2", "F3"]]);
+      for (const id of ["2", "3"]) await Br.bestaetigen(id, await rennenFuer(id), "", vor(0.5));
+      await Br.listeAktualisieren("r1", vor(0.5));
+      const letzte = kanal[kanal.length - 1];
+      assert.strictEqual(letzte[0], "PATCH");
+      assert.match(letzte[1].embeds[0].title, /alle 3/);
+      assert.match(letzte[1].embeds[0].author.name, /Alle haben bestätigt/);
+      await Br.fahrerLoeschen("2");
+      assert.ok(![...sb.zeilen.keys()].some((p) => p.startsWith("liga-briefing/") && p.endsWith("/2")));
+    } finally {
+      console.warn = warn;
+      sb.ende();
+      D.katalogVerwerfen();
+      for (const k of namen) { if (alt[k] === undefined) delete process.env[k]; else process.env[k] = alt[k]; }
+    }
+  },
   "Manipuliertes Cookie wird abgelehnt": () => {
     const r = res();
     S.createLigaSession(r, { id: "1", name: "A" });

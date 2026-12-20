@@ -162,19 +162,21 @@ async function alleAbgleichen({ nur = null, serien = null, bis = Infinity } = {}
 }
 
 // Direktnachricht an einen Fahrer. Sie kann scheitern, wenn er Nachrichten vom Server gesperrt hat. Der Hinweis im Fahrerbereich bleibt davon unberührt.
-async function nachricht(discordId, text) {
+// nachrichtCode liefert den Grund als HTTP-Code: 200 zugestellt, 403 vom Fahrer gesperrt, 0 nicht eingerichtet oder nicht erreichbar.
+const nachricht = async (discordId, text) => (await nachrichtCode(discordId, text)) === 200;
+async function nachrichtCode(discordId, text) {
   const z = zugang();
-  if (!z) return false;
+  if (!z) return 0;
   const senden = (url, daten) => fetch(url, { method: "POST", headers: { Authorization: `Bot ${z.token}`, "Content-Type": "application/json" }, body: JSON.stringify(daten), signal: AbortSignal.timeout(4000) });
   try {
     const kanal = await senden(`${API}/users/@me/channels`, { recipient_id: discordId });
-    if (!kanal.ok) { console.warn(`Liga: Discord öffnet keine Direktnachricht (Code ${kanal.status}).`); return false; }
+    if (!kanal.ok) { console.warn(`Liga: Discord öffnet keine Direktnachricht (Code ${kanal.status}).`); return kanal.status; }
     const r = await senden(`${API}/channels/${(await kanal.json()).id}/messages`, { content: String(text).slice(0, 1900), allowed_mentions: { parse: [] } });
     if (!r.ok) console.warn(`Liga: Discord lehnt die Direktnachricht ab (Code ${r.status}).`);
-    return r.ok;
+    return r.ok ? 200 : r.status;
   } catch (e) {
     console.warn("Liga: Direktnachricht fehlgeschlagen:", e.message);
-    return false;
+    return 0;
   }
 }
 
@@ -286,4 +288,4 @@ async function zugangLesen() {
   }
 }
 
-module.exports = { harmloseRollen, saisonRollen, rollePruefen, rolleAnlegen, nachSchritt, zugangLesen, zugangZuordnen, aktiv, abgleichen, alleAbgleichen, nachricht, soll, schritte, servername, nachPruefung };
+module.exports = { harmloseRollen, saisonRollen, rollePruefen, rolleAnlegen, nachSchritt, zugangLesen, zugangZuordnen, aktiv, abgleichen, alleAbgleichen, nachricht, nachrichtCode, soll, schritte, servername, nachPruefung };

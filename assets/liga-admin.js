@@ -488,11 +488,34 @@
   // Stewards sehen im Cockpit nur, was Reports betrifft.
   // Offene Reports: der am längsten wartende oben (überall gleich: Cockpit, Reports, Stewards)
   const nachWartezeit = (liste) => [...liste].sort((a, b) => String(a.erstellt).localeCompare(String(b.erstellt)));
+  // Wer hat das Briefing bestätigt? Rennen der nächsten 7 Tage, für Rennleitung und Stewards gleich.
+  function briefingKarte() {
+    const liste = d.briefings || [];
+    if (!liste.length) return "";
+    const stunde = 3600e3, jetzt = Date.now();
+    const uhrzeit = (iso) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+    // Der Zeitplan läuft alle 10 Minuten. Bleibt er vor einem Rennen aus, kämen keine Erinnerungen.
+    const bald = liste.some((b) => !b.fehlt && new Date(b.start) - jetzt < 25 * stunde && new Date(b.start) > jetzt);
+    const steht = bald && (!d.briefingLauf || jetzt - new Date(d.briefingLauf) > stunde / 2);
+    const warnung = steht ? `<p class="a-hinweis a-warn-text">Die automatischen Erinnerungen laufen gerade nicht regelmäßig (${d.briefingLauf ? `zuletzt ${esc(zeit(d.briefingLauf))}` : "noch nie gelaufen"}). Bitte erinnert die Fahrer selbst im Discord.</p>` : "";
+    const fahrer = (f, info) => `<li>${akteName(f.name, "", f.discordId, esc(f.name))}<small>${esc([f.klasse, info].filter(Boolean).join(" · "))}</small></li>`;
+    return `<section class="a-karte"><div class="a-kartenkopf"><h2>Briefing bestätigt</h2></div>${warnung}<div class="a-liste">${liste.map((b) => {
+      const kopf = `<b>${esc(b.titel)}</b><small>${esc([b.serieName, `${terminLang(b.start)} Uhr`].filter(Boolean).join(" · "))}</small>`;
+      if (b.fehlt) return `<div class="a-abschluss ${serienFarbe(b.serie)}"><span>${kopf}<small class="a-warn-text">Noch kein Briefing eingetragen, die Fahrer werden nicht erinnert.</small></span>${istSteward() ? "" : `<button type="button" class="a-knopf zweit klein" data-rennen-bearbeiten="${esc(b.rennen)}">Briefing eintragen</button>`}</div>`;
+      const knapp = new Date(b.start) - jetzt <= stunde;
+      const chip = `<em class="a-chip ${!b.offen.length ? "gruen" : knapp ? "rot" : "gelb"}">${b.bestaetigt} von ${b.gesamt}</em>`;
+      return `<div class="a-abschluss ${serienFarbe(b.serie)}"><span class="a-briefing">${kopf}
+        ${b.offen.length ? `<details class="a-mehr"${knapp ? " open" : ""}><summary>${b.offen.length} ${b.offen.length === 1 ? "Fahrer fehlt" : "Fahrer fehlen"} noch</summary><ul class="a-briefing-liste">${b.offen.map((f) => fahrer(f, f.post)).join("")}</ul></details>` : b.gesamt ? "<small>Alle Starter haben bestätigt.</small>" : "<small>Noch niemand gemeldet.</small>"}
+        ${b.spaet.length ? `<small>Nachträglich bestätigt: ${esc(b.spaet.map((f) => `${f.name} (${uhrzeit(f.zeit)} Uhr)`).join(", "))}</small>` : ""}</span>${chip}</div>`;
+    }).join("")}</div><p class="a-hinweis">Der Bot erinnert 24 und 2 Stunden vor dem Serverstart. 1 Stunde vorher geht die Liste in den Discord. Ausgeschlossen wird niemand automatisch, das entscheidet die Rennleitung.</p></section>`;
+  }
+
   function stewardCockpit(offene) {
     offene = nachWartezeit(offene);
     const kachel = (wert, text, art) => `<button type="button" class="a-kennzahl ${art}${+wert === 0 ? " null" : ""}" data-tab="reports"><b>${wert}</b><span>${esc(text)}</span></button>`;
     return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Stewards · ${esc(d.name)}</span><h1>Cockpit</h1><p>${offene.length ? `${offene.length} ${offene.length === 1 ? "Report wartet" : "Reports warten"} auf eine Entscheidung.` : "Keine offenen Reports, alles erledigt."}</p></div></section>
       <div class="a-kennzahlen">${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "")}</div>
+      ${briefingKarte()}
       <section class="a-karte"><h2>Zu entscheiden</h2>${offene.length ? `<div class="a-liste">${offene.slice(0, 8).map(reportZeile).join("")}</div>` : '<p class="a-leer">Aktuell liegt kein Report vor.</p>'}</section>
       <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports und trägst unter „Ergebnisse“ Strafen ein, zum Beispiel nach Runde 1. Fahrer-Akten, Ergebnisse, Reglement, Strafenkatalog und Flaggen kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
   }
@@ -623,6 +646,7 @@
     return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Rennleitung · ${esc(d.name)}</span><h1>Cockpit</h1><p>${satz}</p></div></section>
       ${entscheidenHtml}
       ${faelligHtml}
+      ${briefingKarte()}
       <h2 class="a-bereichskopf">Überblick</h2>
       <div class="a-kennzahlen">
         ${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "", "reports")}
@@ -1194,7 +1218,7 @@
             ${feld("Session-Name in iRacing", eingabe("server", w.server))}
             ${feld("Session-Passwort", eingabe("passwort", w.passwort, 'autocomplete="off"'))}
             ${feld("Briefing und Renninfos (Markdown)", `<textarea name="briefing" maxlength="10000">${esc(w.briefing)}</textarea>`, true)}
-          </div>`, "Session-Name und Passwort braucht es nur bei Events und Serien mit ein oder zwei Rennen, Ligen laufen über die iRacing-Liga. Das Passwort sehen nur Fahrer mit Startplatz und erst ab 1 Stunde vor dem Start, ihr könnt es also schon vorher eintragen. Das Briefing sehen alle angemeldeten Fahrer.")}
+          </div>`, "Session-Name und Passwort braucht es nur bei Events und Serien mit ein oder zwei Rennen, Ligen laufen über die iRacing-Liga. Das Passwort sehen nur Fahrer mit Startplatz und erst ab 1 Stunde vor dem Start, ihr könnt es also schon vorher eintragen. Das Briefing sehen alle angemeldeten Fahrer, und jeder Starter muss es bestätigen. Änderst du es mehr als 24 Stunden vor dem Start, müssen alle neu bestätigen. Danach gelten die Bestätigungen weiter, die Fahrer sehen nur einen Hinweis.")}
         </div>
         <aside class="a-spalte">
           ${abschnittForm(4, "Strecke", `${feld("Strecke", eingabe("strecke", w.strecke, 'maxlength="80" list="a-strecken" id="r-strecke" autocomplete="off" placeholder="Name eintippen"'))}<div id="a-karte-vorschau">${kartenVorschau(karte)}</div><div id="r-hinweise" data-fuer="${esc(karte.id || "")}">${hinweiseFeld(karte)}</div>`, "Strecken aus der Bibliothek bringen Streckenkarte und Streckenhinweise automatisch mit. Die Fahrer sehen die Hinweise unter dem Briefing.")}

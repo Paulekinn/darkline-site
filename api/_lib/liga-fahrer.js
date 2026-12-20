@@ -17,6 +17,7 @@ const Community = require("./liga-community");
 const Sperren = require("./liga-sperren");
 const Meldungen = require("./liga-meldungen");
 const Verlauf = require("./liga-verlauf");
+const Briefing = require("./liga-briefing");
 // Garage-61-Anfrage im Discord: Link zum Team und der Name für den Abgleich mit der Mitgliederliste
 const g61Extra = (name) => ({ name, link: Sichtung.teamLink(), linkText: "In Garage 61 öffnen" });
 // Was ein gesperrter Fahrer nicht mehr darf: sich zu Seasons, Rennen und Community-Rennen anmelden oder selbst eines beantragen
@@ -94,7 +95,7 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
   // Fahrzeug je Season mit Fahrzeugwahl, in der der Fahrer gemeldet ist
   const mitWahl = kat.serien.filter((x) => (x.modelle || []).length && x.status !== "beendet" && alle.some((e) => e.typ === "serie" && e.serieId === x.id && e.discordId === s.id));
   // Die Abfragen hängen nicht voneinander ab und laufen deshalb gleichzeitig.
-  const [oeffentlich, wunsch, tabellen, reports, fahrzeuge, sichtungOffen, anfragen, imTeam, teams, community, gastAnfragen, sperre] = await Promise.all([
+  const [oeffentlich, wunsch, tabellen, reports, fahrzeuge, sichtungOffen, anfragen, imTeam, teams, community, gastAnfragen, sperre, briefings] = await Promise.all([
     pid ? P.angabenVon(pid).catch(() => null) : null,
     P.wunschLesen(s.id).catch(() => null),
     profil ? laufendeTabellen(kat) : null,
@@ -109,6 +110,8 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     Community.alle(frisch).catch(() => []),
     Gaeste.eigeneAnfragen(s.id).catch(() => new Set()),
     Sperren.lesen(s.id).catch(() => null),
+    // Ohne Antwort (null) blendet der Fahrerbereich die Pflicht aus, statt jemanden fälschlich zu mahnen.
+    Briefing.eigene(s.id).catch((e) => { console.warn("Briefing:", e.message); return null; }),
   ]);
   const meinTeam = Teams.teamVon(teams, s.id);
   // Eigene Abzeichen mit Fortschritt. Ein Fehler blendet nur die Karte aus.
@@ -127,7 +130,7 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     .map((r) => {
       const a = nachAntrag.get(r.id);
       const mitTeam = (f) => { const t = a && a.art === "team" ? Teams.teamVon(teams, f.discordId) : null; return { ...ohneId(f), ...(t ? { team: t.kuerzel } : {}) }; };
-      return { ...r, starter: r.starter.map(mitTeam), warteliste: r.warteliste.map(mitTeam), ich: r.ich ? { ...r.ich, discordId: undefined } : null, ...(a ? { community: Community.info(a, s.id) } : {}) };
+      return { ...r, ...(briefings ? Briefing.fuerFahrer(r, briefings.get(r.id)) : {}), starter: r.starter.map(mitTeam), warteliste: r.warteliste.map(mitTeam), ich: r.ich ? { ...r.ich, discordId: undefined } : null, ...(a ? { community: Community.info(a, s.id) } : {}) };
     });
   return res.status(200).json({
     ...extra,
@@ -466,6 +469,12 @@ module.exports = async (req, res) => {
     vorher.community = communityListe;
     const katMit = mitCommunity(kat, communityListe);
     alle = body.aktion === "anmelden" ? await anmelden(s, profil, body, alle, katMit, communityListe) : await abmelden(s, body, alle, katMit);
+  } else if (body.aktion === "briefing-bestaetigen") {
+    // Frisch gelesen, damit niemand eine Fassung bestätigt, die gerade ersetzt wurde
+    const katFrisch = await D.katalog(true);
+    const r = A.baueRennen(katFrisch.rennen, alle, optionen(s, katFrisch)).find((x) => x.id === body.rennen);
+    ergebnisAktion = await Briefing.bestaetigen(s.id, r, body.fassung);
+    await Briefing.listeAktualisieren(r.id).catch((e) => console.warn("Briefing-Liste:", e.message));
   } else if (body.aktion === "gast-anfragen") {
     ergebnisAktion = await gastAnfragen(s, profil, body, alle, kat);
   } else if (body.aktion === "gast-anfrage-zurueck") {

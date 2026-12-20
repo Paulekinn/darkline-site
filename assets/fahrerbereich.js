@@ -184,16 +184,35 @@
   // Das Passwort ist eingetragen, aber erst kurz vor dem Start sichtbar: dann steht da, ab wann
   const passwortFeld = (r, sonst) => zugangsFeld("Passwort", r.passwort, r.passwortAb ? `Ab ${uhr(r.passwortAb)}` : sonst, r.passwortAb ? "1 Std. vor dem Start" : "");
 
+  // Pflicht-Briefing: bis zum Start offen, solange der Fahrer es nicht bestätigt hat
+  const briefingFehlt = (r) => !!r.briefingPflicht && !r.briefingBestaetigt && new Date(r.start) > new Date();
+  const briefingFristText = (r) => (new Date(r.briefingFrist) > new Date() ? `bis ${wann(r.briefingFrist)}` : "jetzt sofort");
+  // Das Briefing steht immer an derselben Stelle, direkt unter der Ablaufleiste. Unbestätigt ist es offen und hervorgehoben, der Knopf steht unter dem Text.
+  function briefingBlock(r) {
+    const text = `<div class="fb-briefing">${r.briefing ? md(r.briefing) : "<p>Das Briefing folgt vor dem Rennen.</p>"}</div>`;
+    const bestaetigen = (knopf) => `<button type="button" class="fb-knopf" data-briefing-ok="${esc(r.id)}">${knopf}</button>`;
+    if (briefingFehlt(r)) return `<section class="fb-pflicht" id="fb-briefing" aria-labelledby="fb-pflicht-titel">
+      <div class="fb-pflicht-kopf"><span class="fb-pflicht-marke">Pflicht</span><h4 id="fb-pflicht-titel">Briefing lesen und bestätigen</h4></div>
+      <p class="fb-pflicht-frist">Bitte bestätige <b>${esc(briefingFristText(r))}</b>. Ohne Bestätigung wirst du vom Rennen ausgeschlossen.</p>
+      ${text}
+      <div class="fb-pflicht-fuss">${bestaetigen("Gelesen und bestätigt")}<p>Damit bestätigst du, dass du das Briefing gelesen hast und dich daran hältst.</p></div>
+    </section>`;
+    const ok = r.briefingPflicht && r.briefingBestaetigt;
+    const neu = ok && r.briefingNeu && new Date(r.start) > new Date();
+    return `<details class="fb-briefing-box" id="fb-briefing"${briefingOffen || neu ? " open" : ""}><summary>${r.community ? "Beschreibung des Veranstalters" : "Briefing und Renninfos"}${ok ? `<span class="fb-briefing-ok">✓ Bestätigt am ${esc(zeitFormat({ day: "2-digit", month: "2-digit" }).format(new Date(r.briefingBestaetigt)))}, ${esc(uhr(r.briefingBestaetigt))}</span>` : ""}</summary>
+      ${neu ? '<p class="fb-briefing-neu">Das Briefing wurde nach deiner Bestätigung noch geändert. Deine Bestätigung gilt weiter, bitte lies es trotzdem noch einmal.</p>' : ""}${text}${neu ? `<div class="fb-pflicht-fuss">${bestaetigen("Neue Fassung gelesen")}</div>` : ""}</details>`;
+  }
+
   // Ablauf bis zum Start als Leuchten: grün erledigt, gelb Warteliste, dunkel noch offen
   function ablauf(r) {
     const schritte = [
       ["Profil", stand.fahrer.profil ? "on" : ""],
       ["Gemeldet", r.ich ? (r.ich.status === "starter" ? "on" : "warte") : ""],
-      ["Briefing", r.briefing || r.streckenHinweise ? "on" : ""],
+      r.briefingPflicht ? ["Briefing", r.briefingBestaetigt ? "on" : "warte", r.briefingBestaetigt ? "" : "noch bestätigen"] : ["Briefing", r.briefing || r.streckenHinweise ? "on" : ""],
       ...(zeigeZugang(r) ? [["Zugangsdaten", r.passwort ? "on" : ""]] : []),
     ];
     const text = { on: "erledigt", warte: "Warteliste", "": "noch offen" };
-    return `<ol class="fb-ablauf" aria-label="Ablauf bis zum Start">${schritte.map(([name, st]) => `<li class="${st}" aria-label="${name}: ${text[st]}"><i aria-hidden="true"></i><span aria-hidden="true">${name}</span></li>`).join("")}</ol>`;
+    return `<ol class="fb-ablauf" aria-label="Ablauf bis zum Start">${schritte.map(([name, st, zusatz]) => `<li class="${st}" aria-label="${name}: ${zusatz || text[st]}"><i aria-hidden="true"></i><span aria-hidden="true">${name}${zusatz ? ` ${zusatz}` : ""}</span></li>`).join("")}</ol>`;
   }
 
   function hauptRennen(r) {
@@ -210,13 +229,13 @@
       ${ablauf(r)}
       ${window.LigaKarte.streamPill(window.LigaKarte.stream(r)) ? `<p class="fb-stream">${window.LigaKarte.streamPill(window.LigaKarte.stream(r))}</p>` : ""}
       ${konflikt}
+      ${briefingBlock(r)}
       <div class="fb-aktion">${aktionHtml(r)}<p>${esc(schluss)}</p></div>
       <dl class="fb-fakten">
         ${r.community ? `${fakt("Veranstalter", `${r.community.veranstalter}${r.community.nummer ? ` #${r.community.nummer}` : ""}`)}${fakt("Stewarding", r.community.stewarding === "darkline" ? "Durch Darkline" : "Auf eigene Verantwortung")}${fakt("Voraussetzungen", voraussetzungen(r.community))}` : ""}
         ${fakt("Belegung", belegung(r))}${fakt("Fahrzeuge", r.fahrzeuge)}${fakt("Training", r.training)}${fakt("Qualifying", r.qualifying)}${fakt("Rennen", r.renndauer)}${fakt("Wetter", r.wetter)}
       </dl>
       ${zugang ? `<div class="fb-zugang">${zugang}</div>` : ""}
-      <details class="fb-briefing-box"${briefingOffen ? " open" : ""}><summary>${r.community ? "Beschreibung des Veranstalters" : "Briefing und Renninfos"}</summary><div class="fb-briefing">${r.briefing ? md(r.briefing) : "<p>Das Briefing folgt vor dem Rennen.</p>"}</div></details>
       ${r.streckenHinweise ? `<details class="fb-briefing-box fb-hinweise-box"${hinweiseOffen ? " open" : ""}><summary>Streckenhinweise · ${esc(r.streckenHinweise.name)}</summary><div class="fb-briefing">${md(r.streckenHinweise.text)}</div></details>` : ""}
       ${starterBlock(r)}
     </article>`;
@@ -288,14 +307,14 @@
 
   /* ---------- Renntag ---------- */
   const berlinTag = (t) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
-  const RENNTAG_LISTE = [["sim", "Sim und Inhalte aktualisiert"], ["setup", "Setup geladen"], ["briefing", "Briefing gelesen"], ["discord", "Discord offen"]];
+  const RENNTAG_LISTE = [["sim", "Sim und Inhalte aktualisiert"], ["setup", "Setup geladen"], ["discord", "Discord offen"]];
   const hakenLesen = (id) => { try { return JSON.parse(localStorage.getItem(`dsrs-renntag-${id}`) || "{}"); } catch (e) { return {}; } };
   const hakenSetzen = (id, w) => { try { localStorage.setItem(`dsrs-renntag-${id}`, JSON.stringify(w)); } catch (e) { /* ohne Speicher gilt der Haken nur bis zum Neuladen */ } };
 
   // Erscheint nur am Tag eines eigenen Rennens, mit allem, was man vor dem Start braucht.
+  const renntagRennen = () => stand.rennen.find((x) => x.ich && x.ich.status === "starter" && x.status !== "abgesagt" && berlinTag(x.start) === berlinTag(Date.now()));
   function renntagPanel() {
-    const heute = berlinTag(Date.now());
-    const r = stand.rennen.filter((x) => x.ich && x.ich.status === "starter" && x.status !== "abgesagt" && berlinTag(x.start) === heute)[0];
+    const r = renntagRennen();
     if (!r) return "";
     const haken = hakenLesen(r.id);
     return `<section class="fb-renntag ${farbe(r.serieFarbe)}">
@@ -308,7 +327,8 @@
         ${zeigeZugang(r) ? `${zugangsFeld("Session", r.server, r.community ? "Kommt vom Veranstalter" : "Kommt im Discord")}${passwortFeld(r, r.community ? "Kommt vom Veranstalter" : "Kommt im Discord")}` : ""}
         <dl class="fb-fakten">${fakt("Training", r.training)}${fakt("Qualifying", r.qualifying)}${fakt("Rennen", r.renndauer)}${fakt("Wetter", r.wetter)}</dl>
       </div>
-      <ul class="fb-renntag-liste">${RENNTAG_LISTE.map(([k, t]) => `<li><label><input type="checkbox" data-haken="${k}" data-rennen="${esc(r.id)}"${haken[k] ? " checked" : ""}> ${esc(t)}</label></li>`).join("")}</ul>
+      ${briefingFehlt(r) ? `<div class="fb-pflicht fb-pflicht-kurz"><p><b>Du hast das Briefing noch nicht bestätigt.</b> Bitte hol das ${esc(briefingFristText(r))} nach, sonst wirst du vom Rennen ausgeschlossen.</p><button type="button" class="fb-knopf" data-briefing-oeffnen="${esc(r.id)}">Briefing lesen und bestätigen</button></div>` : ""}
+      <ul class="fb-renntag-liste">${r.briefingBestaetigt ? '<li class="fb-renntag-fertig">✓ Briefing bestätigt</li>' : ""}${RENNTAG_LISTE.map(([k, t]) => `<li><label><input type="checkbox" data-haken="${k}" data-rennen="${esc(r.id)}"${haken[k] ? " checked" : ""}> ${esc(t)}</label></li>`).join("")}</ul>
       <p class="fb-profil-link"><button type="button" class="fb-knopf zweit" data-rennen-oeffnen="${esc(r.id)}">Briefing und Starterliste</button></p>
     </section>`;
   }
@@ -740,6 +760,9 @@
     if (stand.sperre) liste.push([`<b>Gesperrt.</b> ${esc(stand.sperre.text)}`, '<a class="fb-knopf zweit" href="/discord" target="_blank" rel="noopener">Rennleitung im Discord</a>']);
     if (!ersteSichtbar && !p) liste.push(["Registriere dich als Fahrer und sichere dir deine Startnummer. Eine Season brauchst du dafür nicht.", knopf('data-profil="alle"', "Jetzt registrieren")]);
     if (!ersteSichtbar && p && !p.nummer) liste.push(["Trag eine Startnummer ein, dann kannst du dich für Serien und Rennen anmelden.", knopf('data-profil="nummer"', "Nummer eintragen")]);
+    // Briefing: in der letzten Woche vor dem Rennen. Für das Rennen im Renntag-Kasten steht es schon dort.
+    stand.rennen.filter((r) => r.ich && r.ich.status === "starter" && briefingFehlt(r) && new Date(r.start) - Date.now() < 7 * 864e5 && r !== renntagRennen())
+      .forEach((r) => liste.push([`<b>Briefing bestätigen:</b> ${esc(r.titel)}, ${esc(briefingFristText(r))}.`, knopf(`data-briefing-oeffnen="${esc(r.id)}"`, "Briefing lesen")]));
     const e = (p || {}).nummerEntscheid;
     if (e) liste.push([`Startnummer: ${e.text}`, '<button type="button" class="fb-knopf zweit" id="fb-nummer-gelesen">Verstanden</button>']);
     if (p && typeof p.uebersicht !== "boolean") liste.push([`Möchtest du in der <a href="/fahrer" target="_blank" rel="noopener">Fahrerübersicht</a> mit iRacing-Name${p.nummer ? ` und #${esc(p.nummer)}` : ""} erscheinen, auch bevor du ein Rennen gefahren bist?`, `${knopf('data-uebersicht="ja"', "Ja, zeig mich")}${knopf('data-uebersicht="nein"', "Nein, danke", true)}`, true]);
@@ -769,7 +792,7 @@
         <div class="fb-haupt-rechts"><div class="fb-countdown" data-start="${esc(r.start)}" aria-hidden="true"></div></div>
       </div>
       ${r.ich ? ablauf(r) : ""}
-      <div class="fb-aktion"><button type="button" class="fb-knopf" data-rennen-oeffnen="${esc(r.id)}">${r.ich ? "Renninfos und Briefing" : r.offen && !r.anmeldungZu ? "Zur Anmeldung" : "Zum Rennen"}</button><p>${esc(belegung(r))}</p></div>
+      <div class="fb-aktion"><button type="button" class="fb-knopf" data-rennen-oeffnen="${esc(r.id)}">${r.ich ? (r.briefingPflicht ? "Renninfos und Briefing" : "Renninfos") : r.offen && !r.anmeldungZu ? "Zur Anmeldung" : "Zum Rennen"}</button><p>${esc(belegung(r))}</p></div>
     </article>`;
   }
 
@@ -843,7 +866,7 @@
     const sichtbar = stand.rennen.filter((r) => filter === "alle" || (filter === "meine" ? r.ich : r.serie === filter));
     const haupt = sichtbar.find((r) => r.id === auswahl) || sichtbar[0];
     const rest = sichtbar.filter((r) => r !== haupt);
-    const box = main.querySelector(".fb-briefing-box");
+    const box = main.querySelector(".fb-briefing-box:not(.fb-hinweise-box)");
     if (box) briefingOffen = box.open;
     const hinweiseBox = main.querySelector(".fb-hinweise-box");
     if (hinweiseBox) hinweiseOffen = hinweiseBox.open;
@@ -1331,6 +1354,12 @@
     }
     if (b.dataset.karteWahl !== undefined) { karteWahl = Number(b.dataset.karteWahl); return zeichne(); }
     if (b.dataset.waehle) { auswahl = b.dataset.waehle; zeichne(); return main.querySelector(".fb-haupt").scrollIntoView({ block: "start" }); }
+    if (b.dataset.briefingOeffnen) { ansicht = "rennen"; filter = "alle"; auswahl = b.dataset.briefingOeffnen; zeichne(); return zumBriefing(); }
+    if (b.dataset.briefingOk) {
+      const r = stand.rennen.find((x) => x.id === b.dataset.briefingOk);
+      sende({ aktion: "briefing-bestaetigen", rennen: r.id, fassung: r.briefingGeaendert || "" }).then((ok) => { if (ok) meldung("Danke, deine Bestätigung ist gespeichert.", true); });
+      return;
+    }
     if (b.dataset.rennenOeffnen) {
       const r = stand.rennen.find((x) => x.id === b.dataset.rennenOeffnen);
       ansicht = "rennen";
@@ -1548,20 +1577,41 @@
     zeichne();
   }
 
-  // Direktlink auf ein Rennen (?rennen=<id>), etwa von der Ligaseite. Überlebt den Discord-Login wie der Einladungslink.
+  // Springt zum Briefing des gezeigten Rennens und klappt es auf
+  function zumBriefing() {
+    const ziel = $("fb-briefing");
+    if (!ziel) return;
+    if (ziel.tagName === "DETAILS") ziel.open = true;
+    const hin = () => { const z = $("fb-briefing"); if (z) scrollBy({ top: z.getBoundingClientRect().top - document.querySelector(".bar").offsetHeight - 16, behavior: "instant" }); };
+    hin();
+    // Beim Laden verschieben Schriften und Bilder die Seite noch: kurz nachführen, bis der Fahrer selbst etwas tut.
+    if (!window.ResizeObserver) return;
+    const wache = new ResizeObserver(hin);
+    const ende = () => { wache.disconnect(); ["wheel", "touchstart", "pointerdown", "keydown"].forEach((e) => removeEventListener(e, ende)); };
+    ["wheel", "touchstart", "pointerdown", "keydown"].forEach((e) => addEventListener(e, ende, { passive: true }));
+    wache.observe(document.body);
+    setTimeout(ende, 2500);
+  }
+
+  // Direktlink auf ein Rennen (?rennen=<id>), etwa von der Ligaseite, oder auf sein Briefing (?briefing=<id>) aus der Discord-Erinnerung. Überlebt den Discord-Login wie der Einladungslink.
+  let briefingLink = false;
   const rennenAusLink = (() => {
-    const ausLink = new URLSearchParams(location.search).get("rennen");
+    const p = new URLSearchParams(location.search);
+    const ausLink = p.get("briefing") || p.get("rennen");
+    briefingLink = p.has("briefing");
     try {
-      if (ausLink) sessionStorage.setItem("dsrs-rennen", ausLink);
+      if (ausLink) { sessionStorage.setItem("dsrs-rennen", ausLink); sessionStorage.setItem("dsrs-briefing", briefingLink ? "1" : ""); }
+      else briefingLink = sessionStorage.getItem("dsrs-briefing") === "1";
       return ausLink || sessionStorage.getItem("dsrs-rennen");
     } catch (e) { return ausLink; }
   })();
   function rennenOeffnen() {
     if (!rennenAusLink || !stand.angemeldet) return;
-    try { sessionStorage.removeItem("dsrs-rennen"); } catch (e) { /* ohne Speicher egal */ }
-    const u = new URL(location.href); u.searchParams.delete("rennen"); history.replaceState(null, "", u);
+    try { sessionStorage.removeItem("dsrs-rennen"); sessionStorage.removeItem("dsrs-briefing"); } catch (e) { /* ohne Speicher egal */ }
+    const u = new URL(location.href); u.searchParams.delete("rennen"); u.searchParams.delete("briefing"); history.replaceState(null, "", u);
     if (!stand.rennen.some((r) => r.id === rennenAusLink)) return;
     ansicht = "rennen"; filter = "alle"; auswahl = rennenAusLink;
+    return briefingLink;
   }
 
   // Vorschau: Beispieldaten laden und alle Termine um die Tage seit der Aufnahme verschieben, damit „nächstes Rennen“ immer stimmt.
@@ -1607,6 +1657,6 @@
 
   if (VORSCHAU) vorschauRahmen();
   (VORSCHAU ? vorschauLaden() : fetch(API, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(); return r.json(); }))
-    .then((d) => { stand = d; rennenOeffnen(); zeichne(); if (d.angemeldet && !VORSCHAU) einladungLaden(); })
+    .then((d) => { stand = d; const briefing = rennenOeffnen(); zeichne(); if (briefing) zumBriefing(); if (d.angemeldet && !VORSCHAU) einladungLaden(); })
     .catch(() => { main.innerHTML = abschnitt("Fahrerbereich", "Darkline Simracing Series", '<p class="fb-leer">Der Fahrerbereich ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.</p>'); });
 })();

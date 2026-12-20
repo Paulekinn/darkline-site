@@ -1,0 +1,244 @@
+// Briefing bestätigen: Jeder Starter muss das Briefing vor dem Rennen im Fahrerbereich lesen und bestätigen.
+//   liga-briefing/ja/<rennen>/<discordId>               { zeit }                   bestätigt
+//   liga-briefing/post/<rennen>@<start>/<stufe>/<discordId>  { zeit, stand, versuche }  Erinnerung 24 oder 2 Stunden vorher
+//   liga-briefing/post/<rennen>@<start>/leitung         { zeit }                   Liste an die Rennleitung ist raus
+//   liga-briefing/lauf                                  Zeitpunkt des letzten Laufs, fürs Cockpit
+// Alle Fristen zählen bis zum Serverstart (eingetragene Startzeit), wie beim Anmeldeschluss. Vom Rennen ausschließen kann nur die Rennleitung,
+// hier wird niemand automatisch abgemeldet. Community-Rennen haben kein verpflichtendes Briefing.
+const { blobGet, blobGetMitStand, blobPut, blobPutWenn, blobDelete, blobList, blobInhalte } = require("./blob");
+const A = require("./liga-anmeldung");
+const D = require("./liga-daten");
+const { Hinweis } = D;
+
+const WURZEL = "liga-briefing/";
+const JA = `${WURZEL}ja/`;
+const POST = `${WURZEL}post/`;
+const LAUF = `${WURZEL}lauf`;
+const LINK = "https://darklineperformance.de";
+const STUNDE = 3600e3;
+const TAGE = 90;
+// So lange gilt ein angefangener oder fehlgeschlagener Versand als belegt, danach versucht es der nächste Lauf noch einmal.
+const WARTEN = 4 * 60e3;
+const VERSUCHE = 4;
+const BUDGET = 40e3;
+
+const jaPfad = (rennen, id) => `${JA}${rennen}/${id}`;
+// Der Start gehört zum Pfad: Wird ein Rennen verschoben, gehen alle Nachrichten zum neuen Termin noch einmal raus.
+const termin = (r) => `${r.id}@${new Date(r.start).getTime()}`;
+const postPfad = (r, stufe, id) => `${POST}${termin(r)}/${stufe}/${id}`;
+const leitungPfad = (r) => `${POST}${termin(r)}/leitung`;
+const meldung = (r) => `briefing:${termin(r)}`;
+const json = (t) => { try { return JSON.parse(t); } catch (e) { return null; } };
+const uhr = (t) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
+const tag = (t) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
+const datum = (t) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit" }).format(new Date(t));
+const wann = (t, jetzt) => `${tag(t) === tag(jetzt) ? "heute" : tag(t) === tag(jetzt + 24 * STUNDE) ? "morgen" : `am ${datum(t)}`} um ${uhr(t)} Uhr`;
+
+/* ---------- Regeln (ohne Speicher) ---------- */
+
+const pflicht = (r) => !!String(r.briefing || "").trim() && r.status !== "abgesagt" && r.serieTyp !== "community";
+
+// Wird das Briefing mehr als 24 Stunden vor dem Start geändert, zählt eine ältere Bestätigung nicht mehr: Die Erinnerungen kommen ja noch.
+// Spätere Änderungen machen niemanden ungültig, sonst flöge wegen eines Tippfehlers kurz vor dem Start das halbe Feld raus.
+function gueltig(zeit, geaendert, start) {
+  if (!zeit) return false;
+  const z = new Date(zeit).getTime(), g = geaendert ? new Date(geaendert).getTime() : 0;
+  return z >= g || g >= new Date(start).getTime() - 24 * STUNDE;
+}
+
+// Welche Erinnerung ist dran? "24", "2" oder null. Wer die erste verpasst hat, bekommt nur noch die zweite.
+function stufe(start, jetzt) {
+  const rest = new Date(start).getTime() - jetzt;
+  return rest <= 0 || rest > 24 * STUNDE ? null : rest > 2 * STUNDE ? "24" : "2";
+}
+
+// Angaben für den Fahrerbereich, nur für eigene Rennen
+function fuerFahrer(r, zeit) {
+  if (!r.ich || !pflicht(r)) return { briefingPflicht: false };
+  const ok = gueltig(zeit, r.briefingGeaendert, r.start);
+  return {
+    briefingPflicht: true, briefingBestaetigt: ok ? zeit : "", briefingFrist: new Date(new Date(r.start).getTime() - STUNDE).toISOString(),
+    // Seit der Bestätigung geändert: sagt dem Fahrer, dass er noch einmal hineinschauen soll
+    briefingNeu: !!zeit && !!r.briefingGeaendert && new Date(zeit) < new Date(r.briefingGeaendert),
+  };
+}
+
+/* ---------- Bestätigen ---------- */
+
+// Eigene Bestätigungen: Map Rennen → Zeitpunkt
+async function eigene(discordId) {
+  return new Map((await blobInhalte(JA)).map(([p, t]) => [p.slice(JA.length).split("/"), json(t)]).filter(([[, id], e]) => id === String(discordId) && e).map(([[rennen], e]) => [rennen, e.zeit]));
+}
+
+// r: Rennen aus baueRennen. fassung: Stand des Briefings, den der Fahrer vor sich hatte.
+async function bestaetigen(discordId, r, fassung, jetzt = Date.now()) {
+  if (!r || !r.ich) throw new Hinweis("Du bist für dieses Rennen nicht gemeldet.");
+  if (!pflicht(r)) throw new Hinweis("Für dieses Rennen gibt es noch kein Briefing zum Bestätigen.");
+  if (jetzt >= new Date(r.start).getTime()) throw new Hinweis("Das Rennen hat schon begonnen, das Briefing lässt sich nicht mehr bestätigen.");
+  if (String(fassung || "") !== String(r.briefingGeaendert || "")) throw new Hinweis("Das Briefing wurde gerade geändert. Bitte lade die Seite neu und lies die neue Fassung.");
+  const alt = json(await blobGet(jaPfad(r.id, discordId)));
+  // Doppelter Klick: Der erste Zeitpunkt bleibt stehen.
+  if (alt && new Date(alt.zeit) >= new Date(r.briefingGeaendert || 0)) return false;
+  await blobPut(jaPfad(r.id, discordId), JSON.stringify({ zeit: new Date(jetzt).toISOString() }), "application/json");
+  return true;
+}
+
+/* ---------- Stand je Rennen ---------- */
+
+// Alle Rennen mit Startern, die in den nächsten „voraus“ Stunden starten (oder vor höchstens „zurueck“ Stunden gestartet sind)
+async function rennenImFenster(kat, jetzt, voraus, zurueck = 0) {
+  const serien = Object.fromEntries(kat.serien.map((s) => [s.id, s]));
+  const passend = kat.rennen.filter((r) => {
+    const start = A.berlinNachUtc(r.datum, r.startzeit), s = serien[r.serie];
+    return start !== null && start - jetzt <= voraus * STUNDE && jetzt - start < zurueck * STUNDE + 1 && r.status !== "abgesagt" && s && s.status !== "beendet" && s.status !== "geplant";
+  });
+  if (!passend.length) return [];
+  const alle = (await blobList(A.PREFIX)).map(A.leseEintrag).filter(Boolean);
+  return A.baueRennen(passend, alle, { jetzt, schlussMinuten: 60, discordId: "", serien, mitIds: true, auchVergangene: true });
+}
+
+// Starter mit Bestätigung und Erinnerungen
+async function standJe(r) {
+  const [ja, post] = await Promise.all([blobInhalte(`${JA}${r.id}/`), blobInhalte(`${POST}${termin(r)}/`)]);
+  const zeiten = new Map(ja.map(([p, t]) => [p.split("/").pop(), (json(t) || {}).zeit]));
+  const gesendet = new Map(post.map(([p, t]) => [p.slice(`${POST}${termin(r)}/`.length), json(t) || {}]));
+  return r.starter.map((f) => {
+    const zeit = zeiten.get(f.discordId) || "";
+    return { name: f.name, discordId: f.discordId, klasse: f.fahrzeugklasse || "", zeit: gueltig(zeit, r.briefingGeaendert, r.start) ? zeit : "", post: { 24: gesendet.get(`24/${f.discordId}`) || null, 2: gesendet.get(`2/${f.discordId}`) || null } };
+  });
+}
+
+const spaet = (f, r) => !!f.zeit && new Date(f.zeit).getTime() > new Date(r.start).getTime() - STUNDE;
+// Kam die letzte Erinnerung an? "zu" heißt: Der Fahrer lässt keine Direktnachrichten vom Server zu.
+function postText(f) {
+  const letzte = f.post[2] || f.post[24];
+  if (!letzte) return "nicht erinnert";
+  return letzte.stand === "ok" ? `erinnert um ${uhr(letzte.zeit)} Uhr` : letzte.stand === "zu" ? "Direktnachricht nicht zustellbar" : "Erinnerung fehlgeschlagen";
+}
+
+/* ---------- Texte ---------- */
+
+const direktlink = (id) => `${LINK}/fahrerbereich?briefing=${encodeURIComponent(id)}`;
+function erinnerungText(r, art, jetzt) {
+  const name = [r.serieName, r.titel].filter(Boolean).join(": ");
+  const frist = new Date(r.start).getTime() - STUNDE;
+  const weg = `👉 ${direktlink(r.id)}\nDer Link öffnet das Briefing direkt. Darunter ist der Knopf **„Gelesen und bestätigt“**.`;
+  if (art === "24") return `📋 **Bitte Briefing bestätigen · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart). Lies vorher das Briefing und bestätige es im Fahrerbereich, spätestens bis ${uhr(frist)} Uhr am Renntag.\n\n${weg}`;
+  return `⚠️ **Letzte Erinnerung: Briefing nicht bestätigt · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart), und du hast das Briefing noch nicht bestätigt. Bitte hol das ${jetzt < frist ? `bis **${uhr(frist)} Uhr**` : "**sofort**"} nach. **Ohne Bestätigung wirst du vom Rennen ausgeschlossen.**\n\n${weg}`;
+}
+
+const zeilen = (liste, max) => `${liste.slice(0, max).join("\n")}${liste.length > max ? `\n… und ${liste.length - max} weitere, siehe Cockpit` : ""}`;
+function leitungKarte(r, stand, jetzt) {
+  const offen = stand.filter((f) => !f.zeit), nach = stand.filter((f) => spaet(f, r));
+  return {
+    title: (offen.length ? `Briefing nicht bestätigt: ${offen.length} von ${stand.length} Startern` : `Briefing: alle ${stand.length} Starter haben bestätigt`).slice(0, 256),
+    url: `${LINK}/liga-admin`, color: offen.length ? 0xd3121b : 0x1fa64a,
+    description: `**${[r.serieName, r.titel].filter(Boolean).join(": ")}** · Serverstart ${uhr(r.start)} Uhr${offen.length ? `\n\n${zeilen(offen.map((f) => `• <@${f.discordId}> ${f.name}${f.klasse ? ` (${f.klasse})` : ""} · ${postText(f)}`), 30)}` : ""}`,
+    ...(nach.length ? { fields: [{ name: "Nachträglich bestätigt", value: zeilen(nach.map((f) => `${f.name}, ${uhr(f.zeit)} Uhr`), 15).slice(0, 1024), inline: false }] } : {}),
+    footer: { text: `Stand ${uhr(jetzt)} Uhr.${offen.length ? " Bestätigt jemand nach, ändert sich diese Liste. Ausschließen müsst ihr selbst." : ""}` },
+  };
+}
+
+/* ---------- Lauf: Erinnerungen und Liste ---------- */
+
+// Reserviert einen Versand, bevor er losgeht: Zwei gleichzeitige Läufe schreiben niemandem doppelt.
+async function reservieren(pfad, jetzt) {
+  const { text, stand } = await blobGetMitStand(pfad);
+  const alt = text ? json(text) : null;
+  if (alt && (alt.stand === "ok" || alt.stand === "zu" || alt.versuche >= VERSUCHE || jetzt - new Date(alt.zeit).getTime() < WARTEN)) return null;
+  const neu = { zeit: new Date(jetzt).toISOString(), stand: "offen", versuche: ((alt && alt.versuche) || 0) + 1 };
+  return (await blobPutWenn(pfad, JSON.stringify(neu), "application/json", stand)) ? neu : null;
+}
+
+const offenePost = (f, art, jetzt) => { const p = f.post[art]; return !p || (p.stand !== "ok" && p.stand !== "zu" && p.versuche < VERSUCHE && jetzt - new Date(p.zeit).getTime() >= WARTEN); };
+
+async function erinnern(r, stand, jetzt, bis) {
+  const art = stufe(r.start, jetzt);
+  if (!art) return 0;
+  const Dc = require("./liga-discord");
+  if (!Dc.aktiv()) return 0;
+  const offen = stand.filter((f) => !f.zeit && offenePost(f, art, jetzt));
+  let gesendet = 0;
+  for (let i = 0; i < offen.length && Date.now() < bis; i += 3) {
+    await Promise.all(offen.slice(i, i + 3).map(async (f) => {
+      const pfad = postPfad(r, art, f.discordId);
+      const platz = await reservieren(pfad, jetzt);
+      if (!platz) return;
+      const code = await Dc.nachrichtCode(f.discordId, erinnerungText(r, art, jetzt));
+      // 403: Der Fahrer lässt keine Direktnachrichten zu. Alles andere versucht der nächste Lauf noch einmal.
+      const ergebnis = code === 200 ? "ok" : code === 403 ? "zu" : "fehler";
+      if (ergebnis === "ok") gesendet++;
+      const p = { ...platz, stand: ergebnis };
+      f.post[art] = p;
+      await blobPut(pfad, JSON.stringify(p), "application/json");
+    }));
+  }
+  return gesendet;
+}
+
+// Eine Stunde vor dem Start: Wer fehlt noch? Einmal je Rennen an Rennleitung und Stewards.
+async function leitungMelden(r, stand, jetzt) {
+  const start = new Date(r.start).getTime();
+  if (!stand.length || jetzt < start - STUNDE || jetzt >= start) return false;
+  if (!(await blobPutWenn(leitungPfad(r), JSON.stringify({ zeit: new Date(jetzt).toISOString() }), "application/json", null))) return false;
+  const M = require("./liga-meldungen");
+  const karte = leitungKarte(r, stand, jetzt);
+  const geklappt = stand.every((f) => f.zeit)
+    ? await M.einmal(karte, "briefing").catch(() => false)
+    : await M.melden(meldung(r), karte, M.leitungsRollen(), { typ: "briefing", bereich: "briefing" });
+  if (!geklappt) await blobDelete([leitungPfad(r)]).catch(() => {});
+  return geklappt;
+}
+
+// Nach einer späten Bestätigung die Liste im Discord nachziehen. Vor der Meldung gibt es nichts zu tun.
+async function listeAktualisieren(rennenId, jetzt = Date.now()) {
+  const M = require("./liga-meldungen");
+  const r = (await rennenImFenster(await D.katalog(false), jetzt, 2)).find((x) => x.id === rennenId);
+  if (!r || !(await blobGet(leitungPfad(r)))) return;
+  const stand = await standJe(r);
+  await M.setzen(meldung(r), { karte: leitungKarte(r, stand, jetzt), ...(stand.every((f) => f.zeit) ? { status: "erledigt", ergebnisText: "", ergebnis: "briefing", erledigt: new Date(jetzt).toISOString() } : {}) }, (e) => e.status !== "erledigt");
+}
+
+async function lauf(jetzt = Date.now()) {
+  const bis = Date.now() + BUDGET;
+  await blobPut(LAUF, new Date(jetzt).toISOString(), "text/plain").catch(() => {});
+  const ergebnis = { erinnert: 0, gemeldet: 0 };
+  const rennen = (await rennenImFenster(await D.katalog(true), jetzt, 24)).filter(pflicht);
+  for (const r of rennen) {
+    const stand = await standJe(r);
+    ergebnis.erinnert += await erinnern(r, stand, jetzt, bis);
+    if (await leitungMelden(r, stand, jetzt)) ergebnis.gemeldet++;
+  }
+  return ergebnis;
+}
+const takt = async (req, res) => res.status(200).json({ ok: true, ...(await lauf()) });
+
+/* ---------- Cockpit ---------- */
+
+// Rennen der nächsten 7 Tage (und bis 3 Stunden nach dem Start) mit der Liste, wer noch fehlt
+async function fuerCockpit(kat, jetzt = Date.now()) {
+  const sichtbar = { ...kat, serien: kat.serien.filter((s) => !s.entwurf) };
+  const [rennen, letzter] = await Promise.all([rennenImFenster(sichtbar, jetzt, 7 * 24, 3), blobGet(LAUF)]);
+  const briefings = await Promise.all(rennen.map(async (r) => {
+    const stand = pflicht(r) ? await standJe(r) : [];
+    return {
+      rennen: r.id, titel: r.titel, serie: r.serie, serieName: r.serieName, start: r.start, fehlt: !pflicht(r), gesamt: r.starter.length, bestaetigt: stand.filter((f) => f.zeit).length,
+      offen: stand.filter((f) => !f.zeit).map((f) => ({ name: f.name, discordId: f.discordId, klasse: f.klasse, post: stufe(r.start, jetzt) || new Date(r.start).getTime() <= jetzt ? postText(f) : "" })),
+      spaet: stand.filter((f) => spaet(f, r)).map((f) => ({ name: f.name, discordId: f.discordId, zeit: f.zeit })),
+    };
+  }));
+  return { briefings, briefingLauf: letzter || "" };
+}
+
+/* ---------- Aufräumen ---------- */
+
+async function loeschenWenn(bedingung) {
+  const weg = (await blobList(WURZEL)).filter((z) => z.pathname !== LAUF && bedingung(z)).map((z) => z.pathname);
+  if (weg.length) await blobDelete(weg);
+  return weg.length;
+}
+const aufraeumen = (jetzt = Date.now()) => loeschenWenn((z) => new Date(z.uploadedAt).getTime() < jetzt - TAGE * 24 * STUNDE);
+const fahrerLoeschen = (discordId) => loeschenWenn((z) => z.pathname.endsWith(`/${discordId}`));
+const rennenLoeschen = (rennenId) => loeschenWenn((z) => z.pathname.startsWith(`${JA}${rennenId}/`) || z.pathname.startsWith(`${POST}${rennenId}@`));
+
+module.exports = { pflicht, gueltig, stufe, fuerFahrer, eigene, bestaetigen, erinnerungText, leitungKarte, lauf, takt, listeAktualisieren, fuerCockpit, aufraeumen, fahrerLoeschen, rennenLoeschen, jaPfad, postPfad, WURZEL };

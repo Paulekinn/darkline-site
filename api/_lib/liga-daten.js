@@ -372,7 +372,7 @@ function pruefeBild(daten) {
 }
 
 // Öffentliche Sicht: Passwort, Session-Name und Briefing bleiben intern.
-const oeffentlichesRennen = ({ passwort, briefing, server, ...rest }) => rest;
+const oeffentlichesRennen = ({ passwort, briefing, briefingGeaendert, server, ...rest }) => rest;
 
 const zufall = () => crypto.randomBytes(3).toString("hex");
 const neueRennenId = (e) => `${String(e.datum || "").slice(0, 7) || "termin-folgt"}-${slug(e.titel).slice(0, 50) || "rennen"}-${zufall()}`;

@@ -5,6 +5,8 @@ name: Liga stündlich
 
 on:
   schedule:
+    # GitHub lässt viele Läufe aus, in der Praxis kommt nur alle paar Stunden einer. Pünktlich ist nur der Zeitplan in Supabase
+    # (scripts/supabase-zeitplan.sql), hier läuft die Briefing-Erinnerung zur Sicherheit mit.
     - cron: "23 * * * *"
   workflow_dispatch:
 
@@ -14,3 +16,5 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: curl -fsS --max-time 60 "https://darklineperformance.de/api/liga?r=stuendlich"
+      - if: always()
+        run: curl -fsS --max-time 60 "https://darklineperformance.de/api/liga?r=takt"

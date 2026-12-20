@@ -7,7 +7,7 @@
 .fb-haupt,.fb-panel,.fb-kachel,.fb-aufgaben,.fb-vorteile li,.fb-meldung,.fb-fall,.fb-schritte li,.fb-lizenz,.fb-leer,.fb-renntag,
 .fb-serien li,.fb-tm-liste li,.fb-team-liste li,.fb-konflikt,.fb-sicht-warum{border-radius:var(--r-karte);overflow:hidden}
 .fb-haupt,.fb-panel,.fb-kachel,.fb-aufgaben,.fb-leer,.fb-renntag,.fb-serien li{border:var(--rahmen)}
-.fb-briefing-box,.fb-starter-box,.fb-fakten div,.fb-ablauf li,.fb-countdown span,.fb-renntag-zugang,.fb-team-mitglieder li,.fb-einladung-link{border-radius:10px}
+.fb-pflicht,.fb-pflicht .fb-briefing,.fb-pflicht-marke,.fb-briefing-box,.fb-starter-box,.fb-fakten div,.fb-ablauf li,.fb-countdown span,.fb-renntag-zugang,.fb-team-mitglieder li,.fb-einladung-link{border-radius:10px}
 /* Farbige Oberkanten werden zu einer feinen Akzentlinie innen, damit sie zu den runden Ecken passen */
 .fb-haupt{border-top:var(--rahmen);box-shadow:inset 0 4px 0 var(--s,var(--red))}
 .fb-panel{border-top:var(--rahmen);box-shadow:inset 0 3px 0 var(--s,#3a4144)}

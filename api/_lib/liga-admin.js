@@ -23,6 +23,7 @@ const Teams = require("./liga-teams");
 const Community = require("./liga-community");
 const Sperren = require("./liga-sperren");
 const Verlauf = require("./liga-verlauf");
+const Briefing = require("./liga-briefing");
 // Aktionen, nach denen sich Liga-Termine in Discord ändern können
 // Community-Rennen erscheinen nur mit „Darkline Sponsored“ in Discord. Der Abgleich prüft das selbst.
 const TERMIN_AKTIONEN = new Set(["serie-speichern", "serie-loeschen", "rennen-speichern", "rennen-loeschen", "rennen-verschieben", "rennen-duplizieren", "saison-planen", "community-entscheiden", "community-aenderung-entscheiden", "community-absagen", "community-banner-weg"]);
@@ -901,6 +902,11 @@ const aktionen = {
       D.nichtUeberschreiben({ hinweise: String(b.hinweise.vorher || "").trim() }, { hinweise: String(rest.hinweise || "").trim() }, [], "Die Streckenhinweise");
       await D.streckeSpeichern(streckeId, { ...rest, hinweise: D.pruefeStrecke({ ...rest, hinweise: b.hinweise.text }).hinweise });
     }
+    // Zeitpunkt der letzten Änderung am Briefing: Bestätigungen von davor zählen nur noch, wenn die Änderung in den letzten 24 Stunden vor dem Start kam.
+    const bisher = kat.rennen.find((r) => r.id === id);
+    const glatt = (t) => String(t || "").replace(/\r\n/g, "\n").trim();
+    const briefingGeaendert = bisher && glatt(bisher.briefing) === glatt(daten.briefing) ? bisher.briefingGeaendert : daten.briefing ? new Date().toISOString() : "";
+    if (briefingGeaendert) daten.briefingGeaendert = briefingGeaendert;
     await D.rennenSpeichern(id, daten);
     // Wird ein Rennen zur Sichtung, wieder zum Wertungsrennen oder einer anderen Serie zugeordnet, ändert sich die Tabelle.
     const vorher = kat.rennen.find((r) => r.id === id);
@@ -920,6 +926,7 @@ const aktionen = {
     if (meldungen.length) await blobDelete(meldungen.map((e) => e.pfad));
     await Gaeste.anfragenDesRennens(b.id).catch(() => {});
     await Gaeste.gaesteDesRennens(b.id).catch(() => {});
+    await Briefing.rennenLoeschen(b.id).catch(() => {});
     await D.rennenLoeschen(b.id);
     return {};
   },
@@ -1269,6 +1276,7 @@ const aktionen = {
     await P.wunschLoeschen(discordId).catch(() => {});
     // Vor dem Profil: Klappt das nicht, lässt sich das Löschen wiederholen.
     await Verlauf.fahrerLoeschen(discordId);
+    await Briefing.fahrerLoeschen(discordId);
     await blobDelete([A.profilPfad(discordId)]);
     return {};
   },
@@ -1342,9 +1350,11 @@ module.exports = async (req, res) => {
     const reports = alleReports.map((r) => ({ ...r, ichBeteiligt: R.beteiligt(r, s.id), ichBearbeiter: !!(r.bearbeiter && r.bearbeiter.id === s.id), stimmen: R.stimmenSicht(r, s.id), kontext: R.rennKontext(r, ergebnisseJe.get(r.serie) || []), ...(Community.idAusRennen(r.serie) ? { communityErgebnis: communityErgebnis(r.serie) } : {}) }));
     // Discord nachziehen: Garage-61-Anfragen schließen, wenn der Fahrer im Team ist, und fällige Report-Erinnerungen
     await Meldungen.regelmaessig().catch((e) => console.warn("Liga-Meldungen:", e.message));
+    // Wer hat das Briefing bestätigt? Für Rennleitung und Stewards gleich.
+    const briefing = await Briefing.fuerCockpit(kat).catch((e) => { console.warn("Briefing:", e.message); return { briefings: [], briefingLauf: "" }; });
     // Stewards bekommen nur, was sie für Reports und zum Nachlesen brauchen, ohne Anträge und Hinweise der Rennleitung.
-    if (istSteward(s)) return res.status(200).json({ angemeldet: true, rolle: "steward", name: s.name, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogLesen(), reglement: await Regeln.reglementLesen(), flaggen: await Regeln.flaggenLesen(), ...COCKPIT_LEER, nummernWuensche: [], fahrzeugAntraege: [], beitrittsAnfragen: [], communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [], details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0 });
-    return res.status(200).json({ angemeldet: true, rolle: "leitung", name: s.name, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogLesen(), reglement: await Regeln.reglementLesen(), flaggen: await Regeln.flaggenLesen(), ...(await cockpitHinweise(kat).catch(() => COCKPIT_LEER)), nummernWuensche: await P.wuenscheLesen().catch(() => []), fahrzeugAntraege: (await F.offeneAntraege().catch(() => [])).map((a) => ({ ...a, serieName: (kat.serien.find((x) => x.id === a.serie) || {}).name || a.serie })), beitrittsAnfragen: (await Anfragen.alle().catch(() => [])).filter((a) => kat.serien.some((x) => x.id === a.serie)).map((a) => ({ ...a, serieName: kat.serien.find((x) => x.id === a.serie).name })), ...(await gastDaten(kat).catch(() => ({ gastAnfragen: [], gastHinweise: [], iracingLigaLink: "" }))), ...(await Promise.all([Community.alle(true), eintraege()]).then(([liste, meldungen]) => ({ communityAntraege: Community.offeneFuerCockpit(liste, kat), communityAenderungen: Community.aenderungenFuerCockpit(liste, kat), communityKommend: Community.kommendeFuerCockpit(liste, meldungen), communityErgebnisse: Community.ergebnisseFuerCockpit(liste, alleReports) })).catch(() => ({ communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [] }))), gesperrt: await gesperrteFahrer().catch(() => []), details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0, partner: kat.partner || [] });
+    if (istSteward(s)) return res.status(200).json({ angemeldet: true, rolle: "steward", name: s.name, ...briefing, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogLesen(), reglement: await Regeln.reglementLesen(), flaggen: await Regeln.flaggenLesen(), ...COCKPIT_LEER, nummernWuensche: [], fahrzeugAntraege: [], beitrittsAnfragen: [], communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [], details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0 });
+    return res.status(200).json({ angemeldet: true, rolle: "leitung", name: s.name, ...briefing, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogLesen(), reglement: await Regeln.reglementLesen(), flaggen: await Regeln.flaggenLesen(), ...(await cockpitHinweise(kat).catch(() => COCKPIT_LEER)), nummernWuensche: await P.wuenscheLesen().catch(() => []), fahrzeugAntraege: (await F.offeneAntraege().catch(() => [])).map((a) => ({ ...a, serieName: (kat.serien.find((x) => x.id === a.serie) || {}).name || a.serie })), beitrittsAnfragen: (await Anfragen.alle().catch(() => [])).filter((a) => kat.serien.some((x) => x.id === a.serie)).map((a) => ({ ...a, serieName: kat.serien.find((x) => x.id === a.serie).name })), ...(await gastDaten(kat).catch(() => ({ gastAnfragen: [], gastHinweise: [], iracingLigaLink: "" }))), ...(await Promise.all([Community.alle(true), eintraege()]).then(([liste, meldungen]) => ({ communityAntraege: Community.offeneFuerCockpit(liste, kat), communityAenderungen: Community.aenderungenFuerCockpit(liste, kat), communityKommend: Community.kommendeFuerCockpit(liste, meldungen), communityErgebnisse: Community.ergebnisseFuerCockpit(liste, alleReports) })).catch(() => ({ communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [] }))), gesperrt: await gesperrteFahrer().catch(() => []), details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0, partner: kat.partner || [] });
   }
   if (req.method !== "POST") return res.status(405).json({ error: "Nicht erlaubt" });
   if (!gleicheHerkunft(req)) return res.status(403).json({ error: "Anfrage abgelehnt." });
