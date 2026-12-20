@@ -344,10 +344,11 @@ const tests = {
   },
   "Fallakte: Rennkontext aus dem passenden Ergebnis, Vorlage bleibt am Urteil": () => {
     const start = Date.UTC(2026, 10, 10, 19);
-    const ergebnis = (id, t) => ({ id, start: iso(t), fahrer: [{ cust: "1", name: "A", start: 3, gesamt: 1, runden: 30, incidents: 2, besteRunde: 1 }, { cust: "2", name: "B", start: 1, gesamt: 2, runden: 30, incidents: 6, besteRunde: 2 }] });
+    const ergebnis = (id, t) => ({ id, start: iso(t), fahrer: [{ cust: "1", name: "A", start: 3, gesamt: 1, runden: 30, incidents: 2, besteRunde: 1 }, { cust: "2", name: "B", start: 1, gesamt: 2, runden: 30, incidents: 6, besteRunde: 2, klassenAbstand: -1 }] });
     const k = R.rennKontext({ start: iso(start), von: { cust: "1" }, gegen: { cust: "2" } }, [ergebnis("alt", start - 7 * 864e5), ergebnis("neu", start + 6e5)]);
     assert.strictEqual(k.ergebnis, "neu");
     assert.deepStrictEqual([k.von.ziel, k.gegen.incidents], [1, 6]);
+    assert.deepStrictEqual([k.von.fuehrungsrunde, k.gegen.fuehrungsrunde], [null, false], "Überrundet nur, wenn die Datei das sagt");
     assert.strictEqual(R.rennKontext({ start: iso(start), von: { cust: "1" }, gegen: { cust: "2" } }, [ergebnis("alt", start - 7 * 864e5)]), null);
     assert.strictEqual(R.pruefeUrteil({ art: "verwarnung", begruendung: "Leichter Kontakt", vergehen: "kontakt-leicht" }).vergehen, "kontakt-leicht");
   },

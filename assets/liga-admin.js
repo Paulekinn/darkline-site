@@ -2373,13 +2373,18 @@
   function rennKontextHtml(r) {
     const k = r.kontext;
     if (!k || (!k.von && !k.gegen)) return "";
-    if (k.umfeld && k.umfeld.length) {
-      const rolle = { melder: "Melder", gemeldet: "Gemeldet" };
-      const zeilen = k.umfeld.map((f) => `<tr class="${f.rolle ? `a-rolle-${f.rolle}` : "a-umfeld"}"><td class="rechts">P${f.ziel}</td><td class="umbruch">${esc(f.name)}${f.rolle ? ` <span class="a-chip${f.rolle === "gemeldet" ? " rot" : ""}">${rolle[f.rolle]}</span>` : ""}</td><td class="rechts">${f.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${f.runden}</td><td class="rechts">${f.incidents}</td></tr>`).join("");
-      return `<div class="a-kontext"><span class="a-beschriftung">Ergebnis rund um die Beteiligten</span><div class="a-scroll"><table><thead><tr><th class="rechts">Ziel</th><th>Fahrer</th><th class="rechts">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Incidents</th></tr></thead><tbody>${zeilen}</tbody></table></div></div>`;
-    }
-    const zeile = (rolle, f) => (f ? `<tr><td>${esc(rolle)}</td><td class="umbruch">${esc(f.name)}</td><td class="rechts">${f.start ?? "–"}</td><td class="rechts">${f.ziel}</td><td class="rechts">${f.runden}</td><td class="rechts">${f.incidents}</td></tr>` : "");
-    return `<div class="a-scroll"><table><thead><tr><th></th><th>Fahrer</th><th class="rechts">Start</th><th class="rechts">Ziel</th><th class="rechts">Runden</th><th class="rechts">Incidents</th></tr></thead><tbody>${zeile("Melder", k.von)}${zeile("Gemeldet", k.gegen)}</tbody></table></div>`;
+    const karte = (rolle, person, f) => {
+      const kopf = `<div class="a-bet-kopf"><span class="a-chip${rolle === "Gemeldet" ? " rot" : ""}">${rolle}</span><b>${esc(person.name)}</b></div>`;
+      if (!f) return `<div class="a-bet${rolle === "Gemeldet" ? " gemeldet" : ""}">${kopf}<p class="a-hinweis">Steht nicht im eingelesenen Ergebnis.</p></div>`;
+      const plus = f.start ? f.start - f.ziel : null;
+      const wort = Math.abs(plus) === 1 ? "Platz" : "Plätze";
+      const bilanz = plus === null ? "" : `<span class="a-bet-bilanz ${plus > 0 ? "plus" : plus < 0 ? "minus" : ""}">${plus > 0 ? `▲ ${plus} ${wort}` : plus < 0 ? `▼ ${-plus} ${wort}` : "gleicher Platz"}</span>`;
+      return `<div class="a-bet${rolle === "Gemeldet" ? " gemeldet" : ""}">${kopf}
+        <div class="a-bet-weg"><span><small>Start</small><b>${f.start ? `P${f.start}` : "–"}</b></span><i aria-hidden="true">→</i><span><small>Ziel</small><b>P${f.ziel}</b></span>${bilanz}</div>
+        <div class="a-bet-werte"><span><b>${f.runden}</b> ${f.runden === 1 ? "Runde" : "Runden"}</span><span><b>${f.incidents}</b> Incidents</span>${f.fuehrungsrunde === false ? "<span>Nicht in der Führungsrunde</span>" : ""}</div>
+        ${rolle === "Gemeldet" && f.fuehrungsrunde === false && !r.urteil ? '<p class="a-hinweis">Eine Zeitstrafe würde hier nicht wirken, bitte Strafpunkte nehmen.</p>' : ""}</div>`;
+    };
+    return `<div class="a-bet-block"><span class="a-beschriftung">Die Beteiligten im Rennen</span><div class="a-bet-karten">${karte("Melder", r.von, k.von)}${karte("Gemeldet", r.gegen, k.gegen)}</div></div>`;
   }
 
   function urteilForm(r) {

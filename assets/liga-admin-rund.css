@@ -237,8 +237,6 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 /* Bearbeitbarer Strafenkatalog bleibt eng, damit die Felder Platz haben */
 .a-katalog td{padding:4px 6px}
 /* Report-Umfeld: Markierung von Melder und Gemeldetem bleibt über den Zebra-Streifen */
-.a-scroll.a-kontext tbody tr.a-rolle-gemeldet td,.a-kontext .a-scroll tbody tr.a-rolle-gemeldet td{background:rgba(255,74,84,.1)}
-.a-scroll.a-kontext tbody tr.a-rolle-melder td,.a-kontext .a-scroll tbody tr.a-rolle-melder td{background:rgba(255,255,255,.06)}
 /* Entschiedene Reports: zweizeilige Zellen, Serienpunkt, Entscheidung nach Schwere gefärbt, ganze Zeile klickbar */
 .a-r-tabelle{font-family:var(--a-breit)}
 .a-r-tabelle td{vertical-align:middle}

@@ -566,10 +566,23 @@ details.a-mehr[open]{display:grid;gap:4px}
 .a-report-raster{display:grid;gap:16px;align-items:start}
 .a-report-spalte{display:grid;gap:16px;min-width:0}
 @media (min-width:1180px){.a-report-raster{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
-.a-kontext{display:grid;gap:6px}
-.a-kontext tr.a-umfeld td{color:var(--a-leise)}
-.a-kontext tr.a-rolle-gemeldet td{background:rgba(255,74,84,.08)}
-.a-kontext tr.a-rolle-melder td{background:rgba(255,255,255,.04)}
+/* Report: je eine Karte für Melder und Gemeldeten mit Start, Ziel, Runden und Incidents */
+.a-bet-block{display:grid;gap:6px}
+.a-bet-karten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:8px}
+.a-bet{display:grid;align-content:start;gap:10px;min-width:0;padding:12px 14px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:var(--a-flaeche2)}
+.a-bet.gemeldet{border-color:color-mix(in srgb,var(--a-rot-hell) 55%,transparent);background:color-mix(in srgb,var(--a-rot-hell) 7%,var(--a-flaeche2))}
+.a-bet-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;min-width:0}
+.a-bet-kopf b{font-weight:700;overflow-wrap:anywhere}
+.a-bet-weg{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 12px}
+.a-bet-weg small{display:block;font-size:.72rem;color:var(--a-leise)}
+.a-bet-weg span>b{font:800 1.55rem/1.1 var(--a-breit)}
+.a-bet-weg i{font-style:normal;font-size:1.2rem;line-height:1.5;color:var(--a-leise)}
+.a-bet-bilanz{margin-left:auto;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.08);font-size:.78rem;font-weight:700;white-space:nowrap}
+.a-bet-bilanz.plus{color:var(--a-ok);background:color-mix(in srgb,var(--a-ok) 14%,transparent)}
+.a-bet-bilanz.minus{color:var(--a-rot-hell);background:color-mix(in srgb,var(--a-rot-hell) 14%,transparent)}
+.a-bet-werte{display:flex;flex-wrap:wrap;gap:3px 14px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1);font-size:.86rem;color:var(--a-leise)}
+.a-bet-werte b{color:var(--a-text)}
+.a-bet .a-hinweis{margin:0}
 .a-vorgeschichte{display:grid;gap:6px}
 .a-vorgeschichte ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
 .a-vorgeschichte li{display:flex;flex-wrap:wrap;gap:4px 10px;padding:7px 10px;background:var(--a-flaeche2);font-size:.86rem}
