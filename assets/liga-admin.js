@@ -1795,7 +1795,7 @@
   }
 
   /* ---------- Alle registrierten Fahrer, unabhängig von Seasons ---------- */
-  let fahrerAnsicht = "serie";  // "serie" (Standard) oder "alle"; Stewards sehen immer „alle“
+  let fahrerAnsicht = "alle";   // "alle" (Standard) oder "serie"; Stewards sehen immer „alle“
   let fahrerSeite = "liste";    // in „Nach Season“: "liste", "fahrzeuge" oder "starter"
   let alleFilter = "alle";
   let alleFahrer = null;
@@ -2666,7 +2666,64 @@
     klassenKontrolle();
     serienCheck();
     rennenCheck();
+    tabellenSortierbar();
   }
+
+  /* ---------- Tabellen per Klick auf die Überschrift sortieren ---------- */
+  // Gilt für alle Listen im Cockpit, nicht für Reglement, Strafenkatalog und Flaggen. Die Wahl bleibt beim Neuzeichnen erhalten.
+  const sortierWahl = new Map();
+  const ZAHL_ZELLE = /^([+−-])?(P)?\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?\s*(?:s|P\.|!|·.*)?$/;
+  function zellWert(td) {
+    if (!td) return null;
+    const wahl = td.querySelector("select");
+    const k = td.cloneNode(true);
+    k.querySelectorAll(".a-avatar,.a-nr,small").forEach((x) => x.remove());
+    const text = (wahl ? (wahl.selectedOptions[0] || {}).textContent || "" : k.textContent).replace(/\s+/g, " ").trim().replace(/^Automatisch \((.+)\)$/, "$1");
+    if (!text || text === "–" || text === "?" || text === "Keine") return null;
+    const datum = /^(\d{2})\.(\d{2})\.(\d{4})(?:, (\d{2}:\d{2}))?/.exec(text);
+    if (datum) return { art: "datum", text: `${datum[3]}-${datum[2]}-${datum[1]} ${datum[4] || ""}` };
+    const z = ZAHL_ZELLE.exec(text);
+    return z ? { art: "zahl", text, platz: !!z[2], zahl: (z[1] && z[1] !== "+" ? -1 : 1) * Number(`${z[3].replace(/\./g, "")}.${z[4] || 0}`) } : { art: "text", text };
+  }
+  function spalteLesen(tabelle, spalte) {
+    const zeilen = [...tabelle.tBodies[0].rows].map((tr) => ({ tr, w: zellWert(tr.cells[spalte]) }));
+    const voll = zeilen.filter((z) => z.w);
+    return { zeilen, art: voll.length && voll.every((z) => z.w.art === voll[0].w.art) ? voll[0].w.art : "text", platz: voll.some((z) => z.w.platz) };
+  }
+  function tabelleSortieren(tabelle, { spalte, richtung }) {
+    const { zeilen, art } = spalteLesen(tabelle, spalte);
+    const vergleich = (a, b) => (art === "zahl" ? a.zahl - b.zahl : a.text.localeCompare(b.text, "de", { numeric: true }));
+    // Leere Felder stehen immer unten, egal in welche Richtung sortiert wird.
+    zeilen.sort((a, b) => (a.w && b.w ? vergleich(a.w, b.w) * richtung : (a.w ? 0 : 1) - (b.w ? 0 : 1)));
+    tabelle.tBodies[0].append(...zeilen.map((z) => z.tr));
+    [...tabelle.tHead.rows[0].cells].forEach((th, i) => { if (i === spalte) th.setAttribute("aria-sort", richtung === 1 ? "ascending" : "descending"); else th.removeAttribute("aria-sort"); });
+  }
+  function tabellenSortierbar() {
+    if (["reglement", "katalog", "flaggen"].includes(tab)) return;
+    const gezaehlt = new Map();
+    app.querySelectorAll(".a-scroll > table").forEach((t) => {
+      if (!t.tHead || t.tBodies.length !== 1 || t.tBodies[0].rows.length < 2 || t.querySelector("tbody [colspan]")) return;
+      const koepfe = [...t.tHead.rows[0].cells];
+      const name = `${tab}|${koepfe.map((th) => th.textContent).join("|")}`;
+      const nr = gezaehlt.get(name) || 0;
+      gezaehlt.set(name, nr + 1);
+      t.dataset.sortierung = `${name}|${nr}`;
+      koepfe.forEach((th, i) => { if (th.textContent.trim()) th.innerHTML = `<button type="button" class="a-sortkopf" data-sortspalte="${i}">${th.innerHTML}</button>`; });
+      const wahl = sortierWahl.get(t.dataset.sortierung);
+      if (wahl) tabelleSortieren(t, wahl);
+    });
+  }
+  app.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-sortspalte]");
+    if (!b) return;
+    const t = b.closest("table"), spalte = Number(b.dataset.sortspalte), alt = sortierWahl.get(t.dataset.sortierung);
+    // Erster Klick: Namen von A bis Z, Plätze ab P1, andere Zahlen und Daten mit dem höchsten zuerst. Nochmal klicken dreht um.
+    const { art, platz } = spalteLesen(t, spalte);
+    const aufsteigend = art === "text" || platz || /^(Platz|Ziel|Start|iRacing-ID)$/.test(b.textContent.trim());
+    const wahl = { spalte, richtung: alt && alt.spalte === spalte ? -alt.richtung : aufsteigend ? 1 : -1 };
+    sortierWahl.set(t.dataset.sortierung, wahl);
+    tabelleSortieren(t, wahl);
+  });
 
   // Öffnet ein Formular oder den Planer und bringt es in den sichtbaren Bereich.
   function zeigeFormular() {
