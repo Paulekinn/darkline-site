@@ -467,6 +467,41 @@ details.a-karte>summary{margin-top:0}
 .a-sortier .a-knopf[disabled]{opacity:.35;cursor:default}
 /* Plätze je Fahrzeugklasse im Season-Formular */
 .a-felder>.breit{grid-column:1/-1}
+@media (min-width:641px){.a-felder>.zweispaltig{grid-column:span 2}}
+/* Auswahl als Karten, Schalter, Schnellwahl und Punkte je Platz (Season- und Rennen-Formular) */
+.a-wahl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px}
+.a-wahl.kurz{display:flex;flex-wrap:wrap}
+.a-wahl label,.a-schalter{position:relative;display:block;margin:0;cursor:pointer;text-transform:none;letter-spacing:0;font:inherit}
+.a-wahl input{position:absolute;opacity:0;width:1px;height:1px}
+.a-wahl span{display:block;box-sizing:border-box;height:100%;padding:10px 13px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:var(--a-flaeche);color:var(--a-leise)}
+.a-wahl.kurz span{padding:9px 14px}
+.a-wahl b,.a-schalter b{display:block;font:700 .9rem/1.3 var(--a-breit);color:inherit}
+.a-wahl small,.a-schalter small{display:block;margin-top:2px;font:400 .78rem/1.4 var(--a-breit);color:var(--a-leise);overflow-wrap:anywhere}
+.a-wahl label:hover span,.a-schalter:hover{border-color:var(--a-leise)}
+.a-wahl input:checked+span{border-color:var(--a-ok);background:color-mix(in srgb,var(--a-ok) 14%,var(--a-flaeche));color:var(--a-text)}
+.a-wahl input:focus-visible+span{outline:2px solid var(--a-text);outline-offset:2px}
+.a-schalter-liste{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px}
+.a-schalter{display:flex;gap:12px;align-items:flex-start;box-sizing:border-box;height:100%;padding:10px 13px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:var(--a-flaeche);color:var(--a-text)}
+.a-schalter input[type="checkbox"]{appearance:none;flex:none;position:relative;width:36px;height:20px;margin:1px 0 0;padding:0;border:0;border-radius:10px;background:#414a51;cursor:pointer;transition:background .15s}
+.a-schalter input[type="checkbox"]::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.a-schalter input[type="checkbox"]:checked{background:var(--a-ok)}
+.a-schalter input[type="checkbox"]:checked::after{transform:translateX(16px)}
+.a-schalter:has(input:checked){border-color:var(--a-ok);background:color-mix(in srgb,var(--a-ok) 10%,var(--a-flaeche))}
+.a-zahlwahl .a-chips{margin-top:3px}
+.a-punkte{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px;align-items:end}
+.a-punkte label{display:grid;gap:3px;margin:0;padding:6px;border:1px solid var(--a-linie);border-radius:9px;background:var(--a-seite);text-align:center}
+.a-punkte label span{font:700 .74rem/1.2 var(--a-breit);color:var(--a-leise)}
+.a-punkte input{padding:6px 2px;text-align:center}
+.a-punkte .p1{border-color:#e6b93c}.a-punkte .p2{border-color:#b9c2c9}.a-punkte .p3{border-color:#c07b45}
+.a-punkte .a-knopf{align-self:center}
+#f-serie .a-klapp{border:1px solid rgba(255,255,255,.08);border-radius:12px;overflow:hidden}
+#f-serie .a-klapp[open]{border-color:color-mix(in srgb,var(--a-rot) 55%,transparent)}
+#f-serie .a-klapp.fehlt{border-color:var(--a-rot-hell)}
+#f-serie .a-klapp>summary>small{font:500 .8rem/1.35 var(--a-breit)}
+#f-serie .a-klapp-inhalt{gap:14px}
+#f-rennen .a-abschnitt,#f-plan .a-abschnitt{border:1px solid rgba(255,255,255,.08);border-radius:12px}
+#r-uebernommen:empty,#s-streicher:empty{display:none}
+@media (prefers-reduced-motion:reduce){.a-schalter input,.a-schalter input::after{transition:none!important}}
 .a-autoklassen{display:grid;gap:10px}
 .a-autoklasse{border:1px solid var(--a-linie);border-radius:10px;padding:10px 12px;background:var(--a-seite)}
 .a-autoklasse header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}

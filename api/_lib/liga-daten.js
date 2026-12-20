@@ -237,7 +237,7 @@ function pruefeRennen(e, serienIds) {
   if (!serienIds.includes(e.serie)) throw new Hinweis("Bitte wähle eine Serie aus.");
   // „Termin folgt“: Strecke steht fest, Datum noch nicht. Ohne Datum gibt es keine Anmeldung, kein Discord-Event und keine Erinnerung.
   const terminOffen = e.terminOffen === true || e.terminOffen === "true" || e.terminOffen === "on";
-  if (!terminOffen && !/^\d{4}-\d{2}-\d{2}$/.test(String(e.datum || ""))) throw new Hinweis("Bitte gib ein Datum an oder hake „Datum steht noch nicht fest“ an.");
+  if (!terminOffen && !/^\d{4}-\d{2}-\d{2}$/.test(String(e.datum || ""))) throw new Hinweis("Bitte gib ein Datum an oder schalte „Datum steht noch nicht fest“ ein.");
   const zeit = String(e.startzeit || "").trim();
   if (!(terminOffen && !zeit) && !/^\d{1,2}:\d{2}$/.test(zeit)) throw new Hinweis("Bitte gib die Startzeit als 20:00 an.");
   return {

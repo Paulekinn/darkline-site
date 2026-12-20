@@ -189,6 +189,14 @@
     const hex = window.LigaKarte.klassenFarbwert(wert);
     return `<span class="a-klasse-farbe"><i class="a-farbfeld" style="${hex ? `background:${hex}` : ""}" aria-hidden="true"></i><select name="k_farbe" aria-label="Klassenfarbe"><option value="">Automatisch</option>${window.LigaKarte.KLASSEN_FARBEN.map(([n, t]) => `<option value="${n}"${n === wert ? " selected" : ""}>${t}</option>`).join("")}</select></span>`;
   };
+  // Auswahl als Karten statt Aufklappliste: echte Radioknöpfe, deshalb bleiben Formularwerte und Tastatur wie gewohnt
+  const wahlKarten = (name, wert, optionen) => `<div class="a-wahl" role="radiogroup">${optionen.map(([v, t, text]) => `<label><input type="radio" name="${name}" value="${esc(v)}"${String(v) === String(wert) ? " checked" : ""}><span><b>${esc(t)}</b>${text ? `<small>${esc(text)}</small>` : ""}</span></label>`).join("")}</div>`;
+  // Haken als Schalter mit Titel und Erklärung
+  const schalter = (name, an, titel, text, attr) => `<label class="a-schalter"><input type="checkbox" name="${name}"${an ? " checked" : ""} ${attr || ""}><span><b>${esc(titel)}</b>${text ? `<small>${esc(text)}</small>` : ""}</span></label>`;
+  // Zahlenfeld mit üblichen Werten zum Anklicken
+  const zahlWahl = (name, wert, titel, werte, attr, kopf) => `<div class="a-feld a-zahlwahl"${kopf || ""}><label>${esc(titel)}</label>${eingabe(name, wert, `type="number" ${attr || 'min="0"'}`)}<div class="a-chips">${werte.map(([v, t]) => `<button type="button" class="a-filter" data-setze="${esc(v)}" aria-pressed="${String(v) === String(wert)}">${esc(t)}</button>`).join("")}</div></div>`;
+  // Punkte je Platz als einzelne Felder; gespeichert wird weiter die Liste im versteckten Feld „punkte“
+  const punkteHtml = (punkte) => `${punkte.map((p, i) => `<label class="p${i + 1}"><span>P${i + 1}</span><input type="number" min="0" max="1000" data-punkt="${i}" value="${esc(p)}" aria-label="Punkte für Platz ${i + 1}"></label>`).join("")}<button type="button" class="a-knopf zweit klein" data-punkt-mehr="1">+ Platz</button>${punkte.length > 1 ? '<button type="button" class="a-knopf zweit klein" data-punkt-weg="1">− Platz</button>' : ""}`;
   const klasseZeile = (k) => `<div class="a-klasse"><input name="k_name" value="${esc(k.name)}" placeholder="Name" aria-label="Klassenname">${farbAuswahl(k.farbe || "")}<input name="k_min" type="number" min="0" value="${esc(k.min)}" aria-label="iRating von"><input name="k_max" type="number" min="0" value="${esc(k.max ?? "")}" placeholder="offen" aria-label="iRating bis"><button type="button" class="a-knopf weg klein" data-klasse-weg="1">Weg</button></div>`;
 
   /* ---------- Partner-Auswahl ---------- */
@@ -382,6 +390,7 @@
     serienCheck();
   }
   const PUNKTE_VORLAGEN = [["DSRS-Reglement, 16 Plätze", NEUE_SERIE.punkte], ["F1, Top 10", [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]], ["Linear, 20 bis 1", Array.from({ length: 20 }, (_, i) => 20 - i)]];
+  const KLASSEN_VORLAGEN = [["PRO und AM, Grenze 2.500", [{ name: "PRO", min: 2500, max: null }, { name: "AM", min: 0, max: 2499 }]], ["Pro, Pro-Am und Am", NEUE_SERIE.klassen]];
   const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   const heute = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
   const plusTage = (iso, tage) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + tage)).toISOString().slice(0, 10) : ""; };
@@ -744,7 +753,7 @@
   const fzKachel = (n, an, zusatz) => `<button type="button" class="a-auto" data-fz="auto" data-wert="${esc(n)}" aria-pressed="${an}"><i aria-hidden="true">${an ? "✓" : "+"}</i><span>${esc(n)}${zusatz ? `<small>${esc(zusatz)}</small>` : ""}</span></button>`;
   const fzSchalter = (art, wert, text, an) => `<button type="button" class="a-filter" data-fz="${art}" data-wert="${esc(wert)}" aria-pressed="${!!an}">${esc(text)}</button>`;
   function fzKopfHtml(fz) {
-    const kat = (document.querySelector('#f-serie [name="kategorie"]') || {}).value || form.werte.kategorie;
+    const kat = (document.querySelector('#f-serie [name="kategorie"]:checked') || {}).value || form.werte.kategorie;
     const angebot = KLASSEN_AUSWAHL[kat] || KLASSEN_AUSWAHL.Sports_Car;
     const n = fz.an.size, zuViel = n - MAX_JE_RENNEN;
     return `<div class="a-feld breit"><label>Wer darf was fahren?</label><div class="a-chips">${fzSchalter("modus", "wahl", "Nur ausgewählte Autos", !fz.frei)}${fzSchalter("modus", "frei", "Freie Fahrzeugwahl", fz.frei)}</div>${fz.frei ? '<small class="a-hinweis">Fahrer melden bei der Anmeldung kein Auto.</small>' : ""}</div>
@@ -910,11 +919,14 @@
   }
   // Kurzfassung je Abschnitt, steht zugeklappt in der Kopfzeile
   function serienKurz(f) {
+    f.querySelectorAll("[data-setze]").forEach((b) => b.setAttribute("aria-pressed", String(b.closest(".a-zahlwahl").querySelector("input").value === b.dataset.setze)));
+    const streicher = document.getElementById("s-streicher"), weg = Number(f.elements.rennenGesamt.value) - Number(f.elements.gewerteteRennen.value);
+    if (streicher) streicher.textContent = weg > 0 ? `${weg === 1 ? "Das schlechteste Ergebnis" : `Die ${weg} schlechtesten Ergebnisse`} jedes Fahrers ${weg === 1 ? "wird" : "werden"} gestrichen.` : weg < 0 ? "Es können nicht mehr Rennen gewertet werden, als gefahren werden." : "Alle Rennen zählen, es gibt kein Streichergebnis.";
     const el = f.elements;
     const wert = (n) => (el[n] ? String(el[n].value || "").trim() : "");
     const an = (n) => !!(el[n] && el[n].checked);
     const event = wert("typ") === "event";
-    const text = (s) => (s.options[s.selectedIndex] || {}).text || "";
+    const text = (s) => (s.options ? (s.options[s.selectedIndex] || {}).text || "" : (([...s].find((x) => x.checked) || { closest: () => null }).closest("label") || document.createElement("i")).querySelector("b")?.textContent || "");
     const fz = form.fz, autos = fzZahl(fz);
     const klassen = [...f.querySelectorAll('#a-klassen [name="k_name"]')].map((x) => x.value.trim()).filter(Boolean);
     const punkte = wert("punkte").split(/[\s,;]+/).filter(Boolean);
@@ -922,7 +934,7 @@
     const zahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
     const kurz = {
       grund: [wert("name") || "Noch ohne Namen", event ? `Event${wert("eventReihe") ? ` · ${wert("eventReihe")}` : ""}` : wert("saison"), text(el.kategorie)],
-      anmeldung: [text(el.status), wert("status") === "geplant" ? "" : an("anmeldungOffen") ? "Anmeldung offen" : "Anmeldung zu", an("entwurf") && "Entwurf", an("testlauf") && "Testlauf", !event && wert("discordRolle") && (wert("discordRolle") === "neu" ? `Neue Rolle ${wert("discordRolleNeu") || "ohne Namen"}` : `Rolle ${text(el.discordRolle)}`), !event && an("aufAnfrage") && "Privat", `Schluss ${wert("anmeldeschlussMinuten") || 0} Min. vor Start`],
+      anmeldung: [text(el.status), /^(anmeldung|laeuft)$/.test(wert("status")) && !an("anmeldungOffen") && "Anmeldung gestoppt", an("entwurf") && "Entwurf", an("testlauf") && "Testlauf", !event && wert("discordRolle") && (wert("discordRolle") === "neu" ? `Neue Rolle ${wert("discordRolleNeu") || "ohne Namen"}` : `Rolle ${text(el.discordRolle)}`), !event && an("aufAnfrage") && "Privat", Number(wert("anmeldeschlussMinuten")) ? `Schluss ${((m) => (m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? "Tag" : "Tage"}` : m % 60 === 0 ? `${m / 60} Std.` : `${m} Min.`))(Number(wert("anmeldeschlussMinuten")))} vor Start` : "Anmeldung bis zum Start"],
       rennen: [!event && `${wert("gewerteteRennen")} von ${wert("rennenGesamt")} gewertet`, `Report-Frist ${wert("reportStunden")} h`, Number(wert("strafpunkteGrenze")) ? `Strafpunkte-Grenze ${wert("strafpunkteGrenze")}` : "Strafpunkte-Grenze aus", wert("uebertragung") && "mit Stream"],
       fahrzeuge: [fz.klassen.length > 1 && fz.multi ? `Multiclass: ${fz.klassen.join(", ")}` : fz.klassen.join(", "), autos ? zahl(autos, "Auto erlaubt", "Autos erlaubt") : fz.frei ? "Freie Fahrzeugwahl" : "", Number(wert("freieWechsel")) ? zahl(Number(wert("freieWechsel")), "freier Wechsel", "freie Wechsel") : ""],
       klassen: an("ohneKlassen") ? ["Ohne iRating-Klassen, eine Wertung"] : [klassen.length ? `${zahl(klassen.length, "Klasse", "Klassen")}: ${klassen.join(", ")}` : "Keine Klassen", text(el.einstufungArt)],
@@ -947,57 +959,61 @@
       <div class="a-kartenkopf"><h2>${form.id ? `${esc(w.name)} bearbeiten` : w.typ === "event" ? "Neues Event" : "Neue Season"}</h2>${form.id ? statusChip(w.status) : ""}<span class="a-klapp-alle"><button type="button" class="a-knopf zweit klein" data-teile="auf">Alle aufklappen</button><button type="button" class="a-knopf zweit klein" data-teile="zu">Alle zuklappen</button></span></div>
       <p class="a-hinweis">Tippe auf einen Abschnitt, um ihn aufzuklappen. Die graue Zeile zeigt, was gerade eingestellt ist.</p>
       <div class="a-klapp-liste">
-      ${serieTeil(1, "grund", "Grundlagen", `<div class="a-felder unten">
-        ${feld("Name", eingabe("name", w.name, 'maxlength="60"'))}
-        ${feld("Art", auswahl("typ", w.typ, [["liga", "Liga"], ["event", "Event"]]))}
+      ${serieTeil(1, "grund", "Grundlagen", `${wahlKarten("typ", w.typ, [["liga", "Season", "Mehrere Rennen mit Punkten und Tabelle"], ["event", "Event", "Ein einzelnes Rennen, es zählt die Platzierung"]])}
+      <div class="a-felder unten">
+        <div class="a-feld zweispaltig"><label>Name</label>${eingabe("name", w.name, 'maxlength="60"')}</div>
         <div class="a-feld" data-nur-event${w.typ === "event" ? "" : " hidden"}><label>Eventreihe</label>${eingabe("eventReihe", w.eventReihe || "", 'maxlength="60" list="a-eventreihen" autocomplete="off" placeholder="z. B. 6h Nürburgring"')}<datalist id="a-eventreihen">${[...new Set(d.serien.map((s) => s.eventReihe).filter(Boolean))].map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist></div>
         <div class="a-feld" data-nur-liga${nurLiga}><label>Saison</label>${eingabe("saison", w.saison, 'maxlength="40" placeholder="Saison 1"')}</div>
-        ${feld("iRacing-Kategorie", auswahl("kategorie", w.kategorie, [["Sports_Car", "Sports Car"], ["Formula", "Formula"], ["Oval", "Oval"], ["Dirt_Road", "Dirt Road"], ["Dirt_Oval", "Dirt Oval"]]))}
         ${farben}
+        <div class="a-feld breit"><label>iRacing-Kategorie</label>${wahlKarten("kategorie", w.kategorie, [["Sports_Car", "Sports Car"], ["Formula", "Formula"], ["Oval", "Oval"], ["Dirt_Road", "Dirt Road"], ["Dirt_Oval", "Dirt Oval"]]).replace("a-wahl", "a-wahl kurz")}</div>
         ${feld("Beschreibung", `<textarea name="beschreibung" maxlength="400" style="min-height:60px">${esc(w.beschreibung)}</textarea>`, true)}
       </div>`)}
-      ${serieTeil(2, "anmeldung", "Anmeldung und Sichtbarkeit", `<div class="a-felder unten">
-        ${feld("Status", auswahl("status", w.status, [["geplant", "Geplant"], ["anmeldung", "Anmeldung"], ["laeuft", "Läuft"], ["beendet", "Beendet"]]))}
-        ${feld("Anmeldeschluss (Min. vor Start)", eingabe("anmeldeschlussMinuten", w.anmeldeschlussMinuten, 'type="number" min="0"'))}
+      ${serieTeil(2, "anmeldung", "Anmeldung und Sichtbarkeit", `${wahlKarten("status", w.status, [["geplant", "Geplant", "Sichtbar, Anmeldung noch zu"], ["anmeldung", "Anmeldung", "Fahrer können sich anmelden"], ["laeuft", "Läuft", "Kommt mit dem ersten Rennen von selbst"], ["beendet", "Beendet", "Wandert ins Archiv"]])}
+      <div class="a-schalter-liste">
+        <div id="s-anmeldung-offen"${/^(anmeldung|laeuft)$/.test(w.status) ? "" : " hidden"}>${schalter("anmeldungOffen", w.anmeldungOffen !== false, "Anmeldung offen", "Ausschalten stoppt neue Anmeldungen, auch während die Season läuft")}</div>
+        ${schalter("entwurf", w.entwurf, "Entwurf", "Nur die Rennleitung sieht die Season, nicht die Liga-Seite, der Fahrerbereich oder Discord")}
+        ${schalter("testlauf", w.testlauf, "Testlauf", "Zum Beispiel ein Pre-Test: zählt nicht für Abzeichen und nicht als erste Season der Liga")}
+        <div data-nur-liga${nurLiga}>${schalter("aufAnfrage", w.aufAnfrage, "Private Season", "Anmeldung nur auf Anfrage, ihr gebt jeden Fahrer frei. Gäste gibt es dann nicht", 'id="s-auf-anfrage"')}</div>
       </div>
-      <label class="a-check"><input type="checkbox" name="anmeldungOffen"${w.anmeldungOffen !== false ? " checked" : ""}> Fahrer können sich anmelden</label><p class="a-hinweis">Solange der Status „Geplant“ ist, bleibt die Anmeldung immer geschlossen.</p>
-      <label class="a-check"><input type="checkbox" name="entwurf"${w.entwurf ? " checked" : ""}> Entwurf: nur für die Rennleitung sichtbar, nicht auf der Liga-Seite, im Fahrerbereich oder im Discord</label>
-      <label class="a-check"><input type="checkbox" name="testlauf"${w.testlauf ? " checked" : ""}> Testlauf (z. B. Pre-Test): zählt nicht für Abzeichen. Als erste Season der Liga gilt dann die nächste echte Season.</label>
-      <div data-nur-liga${nurLiga}><label class="a-check"><input type="checkbox" name="aufAnfrage" id="s-auf-anfrage"${w.aufAnfrage ? " checked" : ""}> Private Season: Anmeldung nur auf Anfrage, ihr gebt jeden Fahrer frei</label>
+      <div data-nur-liga${nurLiga}>
       <div class="a-felder" id="s-voraussetzungen"${w.aufAnfrage ? "" : " hidden"}>${feld("Voraussetzungen (öffentlich sichtbar, leer lassen ohne)", `<textarea name="voraussetzungen" maxlength="400" style="min-height:60px" placeholder="z. B. iRating ab 1.500, Teilnahme am Pre-Test">${esc(w.voraussetzungen || "")}</textarea>`, true)}</div>
-      <p class="a-hinweis">Anfragen erscheinen im Cockpit und im Rennleitungs-Kanal. Gäste für einzelne Rennen gibt es in einer privaten Season nicht.</p></div>
+      </div>
+      <div class="a-felder zwei">${zahlWahl("anmeldeschlussMinuten", w.anmeldeschlussMinuten, "Anmeldeschluss in Minuten vor dem Start", [[0, "Zum Start"], [30, "30 Min."], [60, "1 Std."], [1440, "1 Tag"]])}</div>
       <div data-nur-liga${nurLiga}><div class="a-felder unten">
         <div class="a-feld"><label for="s-discord-rolle">Discord-Rolle der Season</label><select name="discordRolle" id="s-discord-rolle">${rollenOptionen(w.discordRolle || "")}</select></div>
         <div class="a-feld" id="s-rolle-neu"${w.discordRolle === "neu" ? "" : " hidden"}><label for="s-rolle-name">Name der neuen Rolle</label>${eingabe("discordRolleNeu", w.discordRolleNeu || "", 'id="s-rolle-name" maxlength="40" placeholder="z. B. GT S1" autocomplete="off"')}</div>
       </div><p class="a-hinweis">Wer sich für die Season anmeldet, bekommt die Rolle in Discord automatisch, beim Abmelden ist sie wieder weg. Nach dem Saisonende bleibt sie. Zur Auswahl stehen nur Rollen ohne Rechte. <span id="s-rollen-fehler">${esc(rollenHinweis())}</span></p></div>`)}
-      ${serieTeil(3, "rennen", "Rennen und Fristen", `<div class="a-felder unten">
-        <div class="a-feld" data-nur-liga${nurLiga}><label>Rennen gesamt</label>${eingabe("rennenGesamt", w.rennenGesamt, 'type="number" min="1"')}</div>
-        <div class="a-feld" data-nur-liga${nurLiga}><label>Gewertete Rennen</label>${eingabe("gewerteteRennen", w.gewerteteRennen, 'type="number" min="1"')}</div>
-        ${feld("Report-Frist (Stunden)", eingabe("reportStunden", w.reportStunden ?? 24, 'type="number" min="1"'))}
+      ${serieTeil(3, "rennen", "Rennen und Fristen", `<div class="a-felder" data-nur-liga${nurLiga}>
+        <div class="a-feld"><label>Rennen gesamt</label>${eingabe("rennenGesamt", w.rennenGesamt, 'type="number" min="1"')}</div>
+        <div class="a-feld"><label>Gewertete Rennen</label>${eingabe("gewerteteRennen", w.gewerteteRennen, 'type="number" min="1"')}</div>
+        <p class="a-hinweis breit" id="s-streicher"></p>
+      </div>
+      <div class="a-felder zwei">
+        ${zahlWahl("reportStunden", w.reportStunden ?? 24, "Report-Frist in Stunden nach dem Rennen", [[24, "24 Std."], [48, "48 Std."], [72, "72 Std."]], 'min="1"')}
+        ${zahlWahl("strafpunkteGrenze", w.strafpunkteGrenze ?? 0, "Strafpunkte-Grenze", [[0, "Aus"], [8, "8"], [10, "10"], [12, "12"]])}
         ${eingabe("einspruchStunden", w.einspruchStunden ?? 48, 'type="hidden"')}
-        ${feld("Strafpunkte-Grenze (0 = aus)", eingabe("strafpunkteGrenze", w.strafpunkteGrenze ?? 0, 'type="number" min="0"'))}
-        ${feld("Übertragung (Twitch- oder YouTube-Link, leer lassen ohne Stream)", eingabe("uebertragung", w.uebertragung || "", 'maxlength="150" placeholder="https://www.twitch.tv/…" autocomplete="off"'), true)}
-      </div>`)}
+        ${feld("Stream für alle Rennen (Twitch oder YouTube, leer = kein Stream)", eingabe("uebertragung", w.uebertragung || "", 'maxlength="150" placeholder="https://www.twitch.tv/…" autocomplete="off"'), true)}
+      </div>`, "Das gilt für die ganze Season. Termin, Strecke, Uhrzeit und Ablauf trägst du danach bei den Rennen ein.")}
       ${serieTeil(4, "fahrzeuge", "Fahrzeuge", `${fzFeld(w)}
       <div class="a-felder">
-        ${feld("Freie Fahrzeugwechsel je Fahrer", eingabe("freieWechsel", w.freieWechsel ?? 0, 'type="number" min="0" max="10"'))}
+        ${zahlWahl("freieWechsel", w.freieWechsel ?? 0, "Freie Fahrzeugwechsel je Fahrer", [[0, "Keine"], [1, "1"], [2, "2"], [3, "3"]], 'min="0" max="10"')}
       </div><p class="a-hinweis">Mit ausgewählten Autos meldet jeder Fahrer bei der Anmeldung sein Modell. Weitere Wechsel als die freien nur mit eurer Zustimmung. Fährt jemand ein anderes Auto als gemeldet, erscheint das nach dem Einlesen im Cockpit.</p>`)}
-      ${serieTeil(5, "klassen", "Klassen nach iRating", `<label class="a-check"><input type="checkbox" name="ohneKlassen" id="s-ohne-klassen"${w.ohneKlassen ? " checked" : ""}> Keine Klassen nach iRating: alle fahren in einer gemeinsamen Wertung, bei Multiclass je Fahrzeugklasse</label>
-        <div class="a-spalte" id="a-klassen-bereich"${w.ohneKlassen ? " hidden" : ""}><div class="a-klassen-kopf"><span>Name</span><span>Farbe</span><span>Von</span><span>Bis</span><span></span></div><div class="a-klassen" id="a-klassen">${w.klassen.map(klasseZeile).join("")}</div><div><button type="button" class="a-knopf zweit klein" data-klasse-neu="1">Klasse hinzufügen</button></div><div id="a-klassen-check"></div>
-          <div class="a-felder">
-            ${feld("Einstufung der Fahrer", auswahl("einstufungArt", w.einstufungArt || "irating", [["irating", "Nach iRating"], ["sichtung", "Nach Sichtung (Garage 61)"]]))}
-          </div>
+      ${serieTeil(5, "klassen", "Klassen nach iRating", `${schalter("ohneKlassen", w.ohneKlassen, "Keine Klassen nach iRating", "Alle fahren in einer gemeinsamen Wertung, bei Multiclass je Fahrzeugklasse", 'id="s-ohne-klassen"')}
+        <div class="a-spalte" id="a-klassen-bereich"${w.ohneKlassen ? " hidden" : ""}><div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${KLASSEN_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-klassen-vorlage="${i}">${esc(t)}</button>`).join("")}</div><div class="a-klassen-kopf"><span>Name</span><span>Farbe</span><span>Von</span><span>Bis</span><span></span></div><div class="a-klassen" id="a-klassen">${w.klassen.map(klasseZeile).join("")}</div><div><button type="button" class="a-knopf zweit klein" data-klasse-neu="1">Klasse hinzufügen</button></div><div id="a-klassen-check"></div>
+          <div class="a-feld"><label>Einstufung der Fahrer</label>${wahlKarten("einstufungArt", w.einstufungArt || "irating", [["irating", "Nach iRating", "Das iRating aus dem Profil entscheidet"], ["sichtung", "Nach Sichtung", "Rundenzeiten aus Garage 61 entscheiden"]])}</div>
           <p class="a-hinweis" data-nur-sichtung${w.einstufungArt === "sichtung" ? "" : " hidden"}>Zeitraum, Strecken, Runden, Wertung, Pace-Grenzen und Steckbrief richtest du nach dem Speichern im Menüpunkt „Sichtung“ ein. Wer nicht alle Strecken abgibt, wird nach den iRating-Grenzen oben eingestuft.</p></div>`)}
-      <div data-nur-liga${nurLiga}>${serieTeil(6, "punkte", "Punkte", `<div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${PUNKTE_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-punkte-vorlage="${i}">${esc(t)}</button>`).join("")}</div><div class="a-felder unten">
-        ${feld("Punkte nach Platz", eingabe("punkte", w.punkte.join(", ")), true)}
-        ${feld("Punkte für alle danach", eingabe("punkteDanach", w.punkteDanach, 'type="number" min="0"'))}
-        ${feld("Bonus Pole", eingabe("bonusPole", w.bonusPole, 'type="number" min="0"'))}
-        ${feld("Bonus schnellste Runde", eingabe("bonusSchnellsteRunde", w.bonusSchnellsteRunde, 'type="number" min="0"'))}
-        ${feld("Mindestrunden in Prozent", eingabe("mindestRundenProzent", w.mindestRundenProzent, 'type="number" min="0" max="100"'))}
+      <div data-nur-liga${nurLiga}>${serieTeil(6, "punkte", "Punkte", `<div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${PUNKTE_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-punkte-vorlage="${i}">${esc(t)}</button>`).join("")}</div><input type="hidden" name="punkte" value="${esc(w.punkte.join(", "))}"><div class="a-punkte" id="s-punkte">${punkteHtml(w.punkte)}</div>
+      <h4 class="a-klapp-unter">Zusatzpunkte</h4><div class="a-felder unten">
+        ${feld("Jeder Platz danach", eingabe("punkteDanach", w.punkteDanach, 'type="number" min="0"'))}
+        ${feld("Pole-Position", eingabe("bonusPole", w.bonusPole, 'type="number" min="0"'))}
+        ${feld("Schnellste Runde", eingabe("bonusSchnellsteRunde", w.bonusSchnellsteRunde, 'type="number" min="0"'))}
+      </div>
+      <h4 class="a-klapp-unter">Wann gibt es Punkte?</h4><div class="a-felder unten">
+        ${feld("Mindestrunden (% der Siegerrunden)", eingabe("mindestRundenProzent", w.mindestRundenProzent, 'type="number" min="0" max="100"'))}
         ${feld("Mindestzahl an Startern", eingabe("mindestStarter", w.mindestStarter ?? 5, 'type="number" min="0"'))}
-        ${feld("Punkte bei verkürzter Distanz (%)", eingabe("punkteVerkuerztProzent", w.punkteVerkuerztProzent ?? 50, 'type="number" min="0" max="100"'))}
+        ${feld("Bei verkürztem Rennen (% der Punkte)", eingabe("punkteVerkuerztProzent", w.punkteVerkuerztProzent ?? 50, 'type="number" min="0" max="100"'))}
       </div>`)}</div>
-      ${serieTeil(7, "briefing", "Briefing-Vorlage", `<textarea name="briefingVorlage" maxlength="10000" placeholder="Wird bei jedem neuen Rennen automatisch eingefügt">${esc(w.briefingVorlage || "")}</textarea>`, "Markdown ist möglich. Bereits angelegte Rennen bleiben unverändert.")}
+      ${serieTeil(7, "briefing", "Briefing-Vorlage", `<textarea name="briefingVorlage" maxlength="10000" placeholder="Wird bei jedem neuen Rennen automatisch eingefügt">${esc(w.briefingVorlage || "")}</textarea>`, "Der Text steht automatisch in jedem neuen Rennen und lässt sich dort anpassen. Bereits angelegte Rennen bleiben unverändert. Markdown ist möglich.")}
       ${serieTeil(8, "extras", "Bild und Partner", `<h4 class="a-klapp-unter">Bild der Serie</h4>${form.id ? bildFeld(form.id) : '<p class="a-hinweis">Ein eigenes Bild kannst du hinzufügen, sobald die Serie gespeichert ist.</p>'}
         <h4 class="a-klapp-unter">Partner</h4><p class="a-hinweis">Erscheint auf der Serienkarte, im Kopf der Serienseite und an der Tabelle der jeweiligen Klasse. Neue Klassen bekommen ihren Partner nach dem Speichern.</p>${(d.partner || []).length ? `<div class="a-felder unten">
         ${feld("Partner der Serie („presented by“)", partnerAuswahl("partnerTitel", w.partnerTitel))}
@@ -1133,26 +1149,42 @@
     f.querySelectorAll("details[data-teil]").forEach((x) => x.classList.toggle("fehlt", fehlend.has(x.dataset.teil)));
   }
 
+  // Neues Rennen: Titel, Uhrzeit und Ablauf kommen vom letzten Rennen der Season, Briefing und Plätze aus der Season selbst
+  function rennenVorgabe(id) {
+    const s = serieVon(id);
+    if (!s) return { hinweis: "" };
+    const alle = d.rennen.filter((r) => r.serie === id && !r.sichtung), letztes = [...alle].filter((r) => r.status !== "abgesagt").sort(nachTermin).pop();
+    const v = { titel: s.typ === "event" ? s.name : `Rennen ${alle.length + 1}`, briefing: s.briefingVorlage || "", plaetze: startplaetzeVorschlag(s), hinweis: "" };
+    if (!letztes) return v;
+    return { ...v, plaetze: klassenGrenzen(s).summe || letztes.plaetze || v.plaetze, startzeit: letztes.startzeit || "20:00", training: letztes.training || "", qualifying: letztes.qualifying || "", renndauer: letztes.renndauer || "", hinweis: `Uhrzeit und Ablauf sind von „${letztes.titel}“ übernommen.` };
+  }
+  function neuesRennen(serie) {
+    const id = serie || serieId || (d.serien[0] || {}).id, { hinweis, ...v } = rennenVorgabe(id);
+    return { art: "rennen", id: null, hinweis, werte: { ...NEUES_RENNEN, ...v, serie: id } };
+  }
+
   function rennenForm() {
     const w = form.werte;
+    const season = serieVon(w.serie || serieId) || {};
+    const uebArt = w.ohneUebertragung ? "keine" : w.uebertragung ? "eigen" : "season";
     const karte = (streckeAus(w.strecke) || {});
     return `<form class="a-karte a-form" id="f-rennen" novalidate>
       <div class="a-kartenkopf"><h2>${form.id ? `${esc(w.titel)} bearbeiten` : "Neues Rennen"}</h2></div>
       ${streckenDatalist()}
       <div class="a-rennen-form">
         <div class="a-spalte">
-          ${abschnittForm(1, "Termin", `<div class="a-felder unten">
+          ${abschnittForm(1, "Termin", `<p class="a-hinweis a-gut" id="r-uebernommen">${esc(form.hinweis || "")}</p><div class="a-felder unten">
             ${feld("Titel", eingabe("titel", w.titel, 'maxlength="80" placeholder="Rennen 1 · Spa"'))}
             ${feld("Serie oder Event", auswahl("serie", w.serie || serieId, d.serien.map((s) => [s.id, s.name])))}
             ${feld("Status", auswahl("status", w.status, [["geplant", "Geplant"], ["abgesagt", "Abgesagt"]]))}
             ${feld("Datum", eingabe("datum", w.datum, `type="date"${w.terminOffen ? " disabled" : ""}`))}
             ${feld("Serverstart, Beginn Training (deutsche Zeit)", eingabe("startzeit", w.startzeit, 'type="time"'))}
             ${feld("Startplätze gesamt", eingabe("plaetze", w.plaetze, 'type="number" min="1" title="Für alle Klassen zusammen, z. B. Boxenplätze der Strecke"'))}
-          </div><label class="a-check"><input type="checkbox" name="terminOffen"${w.terminOffen ? " checked" : ""}> Datum steht noch nicht fest: Das Rennen erscheint mit Strecke und „Termin folgt“. Anmeldung, Discord-Event und Erinnerung gibt es erst, wenn das Datum eingetragen ist.</label>${(serieVon(w.serie || serieId) || {}).typ === "event" ? "" : `<label class="a-check a-check-gast"><input type="checkbox" name="ohneGaeste"${w.ohneGaeste ? " checked" : ""}> Keine Gaststarter in diesem Rennen: Nur Fahrer der Season können starten, Gastanfragen sind gesperrt (z. B. Saisonauftakt und Finale).</label>`}${w.sichtung ? '<label class="a-check"><input type="checkbox" name="sichtung" checked> Altes Sichtungsrennen: zählt nicht für die Tabelle. Die Sichtung läuft inzwischen über Garage 61.</label>' : ""}`)}
+          </div><div class="a-schalter-liste">${schalter("terminOffen", w.terminOffen, "Datum steht noch nicht fest", "Das Rennen erscheint mit Strecke und „Termin folgt“. Anmeldung, Discord-Event und Erinnerung kommen erst mit dem Datum")}${season.typ === "event" ? "" : schalter("ohneGaeste", w.ohneGaeste, "Keine Gaststarter", "Nur Fahrer der Season können starten, zum Beispiel beim Auftakt oder Finale")}</div>${w.sichtung ? '<label class="a-check"><input type="checkbox" name="sichtung" checked> Altes Sichtungsrennen: zählt nicht für die Tabelle. Die Sichtung läuft inzwischen über Garage 61.</label>' : ""}`)}
           ${abschnittForm(2, "Ablauf", `<div class="a-felder unten">
             ${ablaufFelder(w)}
-            ${feld("Abweichende Fahrzeuge (nur wenn anders als in der Season)", eingabe("fahrzeuge", w.fahrzeuge, 'maxlength="80" placeholder="Leer lassen: Angaben der Season"'), true)}
-          </div>`)}
+          </div>${schalter("andereAutos", !!w.fahrzeuge, "Andere Fahrzeuge als in der Season", "Nur einschalten, wenn dieses Rennen eine Ausnahme ist. Sonst gelten Klassen und Autos der Season")}
+          <div id="r-autos"${w.fahrzeuge ? "" : " hidden"}>${feld("Fahrzeuge in diesem Rennen", eingabe("fahrzeuge", w.fahrzeuge, 'maxlength="80" placeholder="z. B. Mazda MX-5"'), true)}</div>`)}
           ${abschnittForm(3, "Zugang und Briefing", `<div class="a-felder unten">
             ${feld("Session-Name in iRacing", eingabe("server", w.server))}
             ${feld("Session-Passwort", eingabe("passwort", w.passwort, 'autocomplete="off"'))}
@@ -1161,10 +1193,9 @@
         </div>
         <aside class="a-spalte">
           ${abschnittForm(4, "Strecke", `${feld("Strecke", eingabe("strecke", w.strecke, 'maxlength="80" list="a-strecken" id="r-strecke" autocomplete="off" placeholder="Name eintippen"'))}<div id="a-karte-vorschau">${kartenVorschau(karte)}</div>`, "Strecken aus der Bibliothek bringen ihre Streckenkarte und ihre Fahrerhinweise automatisch mit. Die Hinweise erscheinen unter dem Briefing.")}
-          ${abschnittForm(5, "Übertragung", `<div class="a-felder unten">
-            ${feld("Stream-Link (Twitch oder YouTube)", eingabe("uebertragung", w.uebertragung || "", `maxlength="150" placeholder="${esc((serieVon(w.serie || serieId) || {}).uebertragung || "https://www.twitch.tv/…")}"`), true)}
-            ${feld("Broadcaster / Kommentatoren", eingabe("broadcaster", w.broadcaster || "", 'maxlength="80" placeholder="z. B. Max Muster & Lisa Beispiel"'), true)}
-          </div><label class="a-check"><input type="checkbox" name="ohneUebertragung"${w.ohneUebertragung ? " checked" : ""}> Dieses Rennen wird nicht übertragen</label>`, (serieVon(w.serie || serieId) || {}).uebertragung ? "Leer lassen: Es gilt der Link der Season. Nur ausfüllen, wenn dieses Rennen woanders läuft." : "Die Season hat keinen Stream-Link. Trag hier einen ein, wenn dieses Rennen übertragen wird.")}
+          ${abschnittForm(5, "Übertragung", `<div id="r-ueb">${wahlKarten("uebArt", uebArt, [["season", "Wie in der Season", season.uebertragung ? season.uebertragung.replace(/^https?:\/\/(www\.)?/, "") : "Dort ist kein Stream eingetragen"], ["eigen", "Eigener Link", "Dieses Rennen läuft woanders"], ["keine", "Kein Stream", "Dieses Rennen wird nicht übertragen"]])}</div>
+            <div id="r-ueb-link"${uebArt === "eigen" ? "" : " hidden"}>${feld("Stream-Link (Twitch oder YouTube)", eingabe("uebertragung", w.uebertragung || "", 'maxlength="150" placeholder="https://www.twitch.tv/…"'), true)}</div>
+            <div id="r-ueb-wer"${uebArt === "keine" ? " hidden" : ""}>${feld("Broadcaster oder Kommentatoren", eingabe("broadcaster", w.broadcaster || "", 'maxlength="80" placeholder="z. B. Max Muster & Lisa Beispiel"'), true)}</div>`)}
           ${(d.partner || []).length ? abschnittForm(6, "Rennpartner", feld("Partner dieses Rennens („presented by“)", partnerAuswahl("partnerRennen", w.partnerRennen)), "Erscheint beim nächsten Rennen im Kopf der Serienseite und auf der Rennkarte.") : ""}
         </aside>
       </div>
@@ -1218,10 +1249,9 @@
           ${abschnittForm(2, "Gilt für alle Rennen", `<div class="a-felder unten">
             ${feld("Startplätze gesamt", eingabe("plaetze", planer.plaetze, 'type="number" min="1" title="Für alle Klassen zusammen, z. B. Boxenplätze der Strecke"'))}
             ${ablaufFelder(planer)}
-            ${feld("Abweichende Fahrzeuge (nur wenn anders als in der Season)", eingabe("fahrzeuge", planer.fahrzeuge, 'maxlength="80" placeholder="Leer lassen: Angaben der Season"'), true)}
           </div><p class="a-warnung a-plaetze-hinweis" id="p-plaetze-hinweis">${esc(plaetzeAbweichung(serieVon(planer.serie), Number(planer.plaetze)))}</p>`)}
         </div>
-        <div class="a-spalte">${abschnittForm(3, "Rennkalender", `<div class="a-plan" id="a-plan-zeilen">${planerZeilenHtml()}</div>`, "Das Briefing trägst du später je Rennen ein.")}</div>
+        <div class="a-spalte">${abschnittForm(3, "Rennkalender", `<div class="a-plan" id="a-plan-zeilen">${planerZeilenHtml()}</div>`, s.briefingVorlage ? "Die Briefing-Vorlage der Season steht automatisch in jedem Rennen. Fahrzeuge und Stream kommen ebenfalls aus der Season." : "Das Briefing trägst du später je Rennen ein. Fahrzeuge und Stream kommen aus der Season.")}</div>
       </div>
       ${formLeiste("Rennen anlegen")}
     </form>`;
@@ -1231,7 +1261,8 @@
     const s = serieVon(serie);
     const anzahl = Math.max(1, s.rennenGesamt - d.rennen.filter((r) => r.serie === serie).length);
     const start = plusTage(heute(), 7);
-    return { serie, start, abstand: 7, startzeit: "20:00", plaetze: startplaetzeVorschlag(s), fahrzeuge: "", training: "", qualifying: "", renndauer: "", wetter: "", zeilen: Array.from({ length: anzahl }, (_, i) => ({ datum: plusTage(start, i * 7), strecke: "" })) };
+    const v = rennenVorgabe(serie);
+    return { serie, start, abstand: 7, startzeit: v.startzeit || "20:00", plaetze: v.plaetze, fahrzeuge: "", training: v.training || "", qualifying: v.qualifying || "", renndauer: v.renndauer || "", wetter: "", zeilen: Array.from({ length: anzahl }, (_, i) => ({ datum: plusTage(start, i * 7), strecke: "" })) };
   }
 
   // Merkt sich die Zeilen, bevor sie neu aufgebaut werden.
@@ -1242,7 +1273,7 @@
     const daten = fd.getAll("p_datum");
     const strecken = fd.getAll("p_strecke");
     planer.zeilen = daten.map((datum, i) => ({ datum, strecke: strecken[i] }));
-    ["startzeit", "plaetze", "fahrzeuge", "training", "qualifying", "renndauer", "wetter"].forEach((k) => { planer[k] = fd.get(k); });
+    ["startzeit", "plaetze", "training", "qualifying", "renndauer", "wetter"].forEach((k) => { planer[k] = fd.get(k); });
     planer.start = document.getElementById("p-start").value;
     planer.abstand = Number(document.getElementById("p-abstand").value) || 7;
   }
@@ -2857,7 +2888,7 @@
     if (b.dataset.abbrechen) { form = null; planer = null; sichtungForm = null; return zeichne(); }
     if (b.dataset.serienReiter) { serienReiter = b.dataset.serienReiter; form = null; setzeMeldung(""); return zeichne(); }
     if (b.dataset.serieNeu) { form = { art: "serie", id: null, werte: b.dataset.serieNeu === "event" ? { ...NEUE_SERIE, typ: "event", rennenGesamt: 1, gewerteteRennen: 1 } : NEUE_SERIE }; planer = null; return zeigeFormular(); }
-    if (b.dataset.terminNeu) { const s = serieVon(b.dataset.terminNeu); rennenFilter = s.id; tab = "rennen"; planer = null; form = { art: "rennen", id: null, werte: { ...NEUES_RENNEN, serie: s.id, titel: s.name, briefing: s.briefingVorlage || "", plaetze: startplaetzeVorschlag(s) } }; return zeigeFormular(); }
+    if (b.dataset.terminNeu) { const s = serieVon(b.dataset.terminNeu); rennenFilter = s.id; tab = "rennen"; planer = null; form = neuesRennen(s.id); return zeigeFormular(); }
     if (b.dataset.serieSchieben) {
       // Nur innerhalb der sichtbaren Liste tauschen, die Gesamtreihenfolge der übrigen Serien bleibt gleich.
       const sichtbar = d.serien.filter((s) => (serienReiter === "archiv" ? s.status === "beendet" : s.status !== "beendet" && (serienReiter === "event") === (s.typ === "event")));
@@ -2890,7 +2921,18 @@
     }
     if (b.dataset.planer) { planer = neuerPlaner(b.dataset.planer); tab = "rennen"; form = null; return zeigeFormular(); }
     if (b.dataset.rennenFilter) { rennenFilter = b.dataset.rennenFilter; return zeichne(); }
-    if (b.dataset.punkteVorlage) { app.querySelector('#f-serie [name="punkte"]').value = PUNKTE_VORLAGEN[Number(b.dataset.punkteVorlage)][1].join(", "); return; }
+    if (b.dataset.setze !== undefined) { b.closest(".a-zahlwahl").querySelector("input").value = b.dataset.setze; return; }
+    if (b.dataset.punkteVorlage || b.dataset.punktMehr || b.dataset.punktWeg) {
+      const feldPunkte = app.querySelector('#f-serie [name="punkte"]'), jetzt = feldPunkte.value.split(/[\s,;]+/).filter(Boolean);
+      const neu = b.dataset.punkteVorlage ? PUNKTE_VORLAGEN[Number(b.dataset.punkteVorlage)][1] : b.dataset.punktMehr ? [...jetzt, Math.max(0, (Number(jetzt[jetzt.length - 1]) || 0) - 1)] : jetzt.slice(0, -1);
+      const art = b.dataset.punktMehr ? "[data-punkt-mehr]" : b.dataset.punktWeg ? "[data-punkt-weg]" : "";
+      feldPunkte.value = neu.join(", ");
+      document.getElementById("s-punkte").innerHTML = punkteHtml(neu);
+      const wieder = art && document.querySelector(`#s-punkte ${art}`);
+      if (wieder) wieder.focus({ preventScroll: true });
+      return;
+    }
+    if (b.dataset.klassenVorlage) { document.getElementById("a-klassen").innerHTML = KLASSEN_VORLAGEN[Number(b.dataset.klassenVorlage)][1].map(klasseZeile).join(""); return klassenKontrolle(); }
     if (b.dataset.rgNeu || b.dataset.rgWeg || b.dataset.rguNeu || b.dataset.rguWeg) {
       const stand = reglementAktuell().stand;
       reglementEntwurf = { ...reglementAusFormular(b.form), stand };
@@ -2957,8 +2999,7 @@
     if (b.dataset.streckeBearbeiten) { const st = d.strecken.find((s) => s.id === b.dataset.streckeBearbeiten); form = { art: "strecke", id: b.dataset.streckeBearbeiten, werte: st, vorher: kopie(st) }; return zeigeFormular(); }
     if (b.dataset.streckeLoeschen && window.confirm("Diese Strecke wirklich löschen? Geplante Rennen behalten den Namen, die Karte entfällt.")) return aktion({ aktion: "strecke-loeschen", id: form.id }, "Strecke gelöscht.");
     if (b.dataset.rennenNeu) {
-      const serie = rennenFilter === "alle" ? "" : rennenFilter;
-      form = { art: "rennen", id: null, werte: { ...NEUES_RENNEN, serie, briefing: (serieVon(serie || serieId) || {}).briefingVorlage || "", plaetze: startplaetzeVorschlag(serieVon(serie || serieId)) } };
+      form = neuesRennen(rennenFilter === "alle" ? "" : rennenFilter);
       planer = null;
       return zeigeFormular();
     }
@@ -3191,7 +3232,11 @@
     } else if (f.id === "f-rennen") {
       w.sichtung = f.elements.sichtung ? f.elements.sichtung.checked : false;
       w.terminOffen = f.elements.terminOffen.checked;
-      w.ohneUebertragung = f.elements.ohneUebertragung.checked;
+      // Stream wie in der Season, eigener Link oder keiner. Ein versteckter Link zählt nicht mit.
+      w.ohneUebertragung = w.uebArt === "keine";
+      if (w.uebArt !== "eigen") w.uebertragung = "";
+      if (!f.elements.andereAutos.checked) w.fahrzeuge = "";
+      delete w.uebArt; delete w.andereAutos;
       w.ohneGaeste = f.elements.ohneGaeste ? f.elements.ohneGaeste.checked : false;
       if (w.terminOffen) w.datum = "";
       dauernSetzen(w);
@@ -3233,11 +3278,23 @@
     }
     if (t.dataset.bildZiel && t.files[0]) return bildHochladen(t.dataset.bildZiel, t.files[0]);
     if (t.name === "serie" && t.closest("#f-rennen") && !form.id) {
-      // Eine noch unveränderte Vorlage wird beim Wechsel der Serie mitgetauscht, eigener Text bleibt stehen.
-      const feldBriefing = t.closest("#f-rennen").elements.briefing;
-      if (!feldBriefing.value.trim() || d.serien.some((s) => s.briefingVorlage === feldBriefing.value)) feldBriefing.value = (serieVon(t.value) || {}).briefingVorlage || "";
+      // Andere Serie: Vorgaben tauschen, soweit sie noch unverändert sind. Eigene Eingaben bleiben stehen.
+      const el = t.form.elements, alt = form.vorgabe || rennenVorgabe(form.werte.serie), neu = rennenVorgabe(t.value);
+      const dauer = (k, v) => (["training", "qualifying", "renndauer"].includes(k) ? String(minutenAus(v)) : String(v ?? ""));
+      for (const k of ["titel", "briefing", "plaetze", "startzeit", "training", "qualifying", "renndauer"]) {
+        const vorher = alt[k] ?? NEUES_RENNEN[k];
+        if (!el[k].value.trim() || el[k].value === dauer(k, vorher)) el[k].value = dauer(k, neu[k] ?? NEUES_RENNEN[k]);
+      }
+      form.vorgabe = neu; form.hinweis = neu.hinweis;
+      document.getElementById("r-uebernommen").textContent = neu.hinweis;
+      const s = serieVon(t.value) || {}, zeile = document.querySelector('#r-ueb input[value="season"] + span small');
+      if (zeile) zeile.textContent = s.uebertragung ? s.uebertragung.replace(/^https?:\/\/(www\.)?/, "") : "Dort ist kein Stream eingetragen";
+      rennenCheck();
       return;
     }
+    if (t.name === "status" && t.closest("#f-serie")) { document.getElementById("s-anmeldung-offen").hidden = !/^(anmeldung|laeuft)$/.test(t.value); return; }
+    if (t.name === "uebArt") { const f = t.form; f.querySelector("#r-ueb-link").hidden = t.value !== "eigen"; f.querySelector("#r-ueb-wer").hidden = t.value === "keine"; return; }
+    if (t.name === "andereAutos") { const z = document.getElementById("r-autos"); z.hidden = !t.checked; if (t.checked) z.querySelector("input").focus(); return; }
     if (t.id === "s-ohne-klassen") { document.getElementById("a-klassen-bereich").hidden = t.checked; return; }
     if (t.id === "s-discord-rolle") { const neu = document.getElementById("s-rolle-neu"); neu.hidden = t.value !== "neu"; if (!neu.hidden) neu.querySelector("input").focus(); serienCheck(); return; }
     if (t.id === "s-auf-anfrage") { document.getElementById("s-voraussetzungen").hidden = !t.checked; return; }
@@ -3343,6 +3400,7 @@
     if (t.name === "k_farbe") { const feld = t.parentElement.querySelector(".a-farbfeld"); if (feld) feld.style.background = window.LigaKarte.klassenFarbwert(t.value) || ""; }
     // Andere Kategorie: passende Klassen anbieten, Gewähltes bleibt erhalten
     if (t.name === "kategorie" && t.form && t.form.id === "f-serie") fzZeichnen();
+    if (t.dataset.punkt !== undefined) t.form.elements.punkte.value = [...t.form.querySelectorAll("[data-punkt]")].map((x) => Number(x.value) || 0).join(", ");
     if (t.closest && t.closest("#a-klassen")) { klassenKontrolle(); return serienCheck(); }
     if (t.closest && t.closest("#f-serie")) serienCheck();
     if (t.id === "a-strecken-suche") { streckenSuche = t.value; streckenAlle = false; return streckenListeNeu(); }
