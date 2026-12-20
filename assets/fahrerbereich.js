@@ -439,7 +439,7 @@
     const verknuepfungen = `<section class="fb-panel fb-pkarte"><div class="fb-pkarte-kopf"><h3>Verknüpfungen</h3></div>
       <ul class="fb-profil-status">
         <li><span>Discord</span><b>${esc(f.name)}</b></li>
-        ${stand.g61 ? `<li><span>Garage-61-Team</span>${stand.g61.imTeam === true ? "<b>Mitglied</b>" : stand.g61.gemeldet ? '<span class="fb-wartet">Wartet auf Freigabe</span>' : g61Knopf("Beitreten")}</li>` : ""}
+        ${stand.g61 ? `<li><span>Garage-61-Team${g61Fertig() || g61Noetig() ? "" : ' <em class="fb-frei-marke">Freiwillig</em>'}</span>${stand.g61.imTeam === true ? "<b>Mitglied</b>" : stand.g61.gemeldet ? '<span class="fb-wartet">Wartet auf Freigabe</span>' : g61Knopf("Beitreten")}</li>` : ""}
       </ul></section>`;
     return `<div class="fb-raster">
       <div class="fb-haupt-spalte"><div class="fb-pkarten">${nummer}${iracing}${oeffentlich}${verknuepfungen}${abzeichenKarte(oeffentlichLink ? f.pid : "")}</div></div>
@@ -768,6 +768,7 @@
     if (p && typeof p.uebersicht !== "boolean") liste.push([`Möchtest du in der <a href="/fahrer" target="_blank" rel="noopener">Fahrerübersicht</a> mit iRacing-Name${p.nummer ? ` und #${esc(p.nummer)}` : ""} erscheinen, auch bevor du ein Rennen gefahren bist?`, `${knopf('data-uebersicht="ja"', "Ja, zeig mich")}${knopf('data-uebersicht="nein"', "Nein, danke", true)}`, true]);
     const einspruch = stand.reports.meine.filter((r) => r.kannEinspruch).length;
     if (einspruch) liste.push([`${einspruch === 1 ? "Gegen ein Urteil kannst du" : `Gegen ${einspruch} Urteile kannst du`} noch Einspruch einlegen.`, knopf('data-ansicht="reports"', "Zu den Reports", true)]);
+    if (g61Noetig()) liste.push([`Für die Sichtung brauchen wir dich im <b>Garage-61-Team</b>, sonst sehen wir deine Runden nicht. Dein Name dort muss zu deinem Profil passen: ${esc((p || {}).iracingName || "")}.`, g61Knopf("Team beitreten")]);
     const sichtung = stand.sichtungOffen || 0;
     if (sichtung && (stand.sichtung || []).length) liste.push([`Für die Sichtung ${sichtung === 1 ? "fehlt noch eine Strecke" : `fehlen noch ${sichtung} Strecken`}.`, knopf('data-ansicht="sichtung"', "Zur Sichtung", true)]);
     const team = stand.team && stand.team.istChef ? (stand.team.anfragen || []).length : 0;
@@ -777,7 +778,7 @@
     stand.rennen.filter((r) => r.ich && r.konflikt && r.konflikt.length && r.status !== "abgesagt").slice(0, 1).forEach((r) => liste.push([`${esc(r.titel)} überschneidet sich mit ${esc(r.konflikt.join(", "))}.`, knopf(`data-rennen-oeffnen="${esc(r.id)}"`, "Ansehen", true)]));
     if (!liste.length) return "";
     // Texte sind schon maskiert, weil manche einen Link enthalten
-    return `<section class="fb-aufgaben"><h3>Zu erledigen <span>${liste.length}</span></h3><ul>${liste.map(([t, k]) => `<li><p>${t}</p><div class="fb-aufgabe-aktion">${k}</div></li>`).join("")}</ul></section>`;
+    return `<section class="fb-aufgaben fb-offen"><h3>Zu erledigen <span>${liste.length}</span></h3><ul>${liste.map(([t, k]) => `<li><p>${t}</p><div class="fb-aufgabe-aktion">${k}</div></li>`).join("")}</ul></section>`;
   }
 
   // Der nächste eigene Start, kompakt. Anmelden und alle Details gibt es im Reiter „Rennen“.
@@ -883,7 +884,7 @@
       const erste = erstePanel();
       // Am Renntag steht der Renntag-Kasten an der Stelle des nächsten Starts, nicht zusätzlich.
       const renntag = renntagPanel();
-      main.innerHTML = rahmen(`${einladungPanel()}${erste}${aufgaben(!!erste)}<div class="fb-raster">
+      main.innerHTML = rahmen(`${einladungPanel()}${aufgaben(!!erste)}${erste}<div class="fb-raster">
         <div class="fb-haupt-spalte">${renntag || naechsterStart()}${kacheln()}</div>
         <aside class="fb-seiten-spalte">${fahrerkartePanel()}${(() => { const r = stand.rennen.find((x) => x.ich && x.status !== "abgesagt"); return r ? feldPanel(r, true) : ""; })()}${kalenderPanel()}</aside>
       </div>`);
@@ -1197,26 +1198,37 @@
 
   /* ---------- Erste Schritte: Registrierung, Garage-61-Team, Season (freiwillig) ---------- */
   const g61Fertig = () => !!stand.g61 && (stand.g61.imTeam === true || stand.g61.gemeldet);
-  const g61Knopf = (text) => `<a class="fb-knopf fb-team-knopf" href="${esc(stand.g61.link)}" target="_blank" rel="noopener" data-g61-beitritt="1">${esc(text)} ↗</a>`;
+  const g61Knopf = (text, zweit) => `<a class="fb-knopf fb-team-knopf${zweit ? " zweit" : ""}" href="${esc(stand.g61.link)}" target="_blank" rel="noopener" data-g61-beitritt="1">${esc(text)} ↗</a>`;
 
-  // Verschwindet, sobald Profil und Garage-61-Beitritt erledigt sind. Die Season bleibt freiwillig.
+  // Garage 61 braucht nur, wer in einer Season mit Sichtung noch Strecken abgeben muss. Sonst ist der Beitritt freiwillig.
+  const g61Noetig = () => !!stand.g61 && !g61Fertig() && (stand.sichtung || []).length > 0 && (stand.sichtungOffen || 0) > 0;
+  const FREIWILLIG_WEG = "dsrs-freiwillig-weg";
+  let freiwilligWeg = (() => { try { return localStorage.getItem(FREIWILLIG_WEG) === "1"; } catch (e) { return false; } })();
+
+  // Vor der Registrierung: die ersten Schritte. Danach bleibt nur ein ruhiger Kasten mit Freiwilligem, der sich ausblenden lässt.
+  // Was wirklich ansteht, steht immer darüber unter „Zu erledigen“.
   function erstePanel() {
-    if (!stand.g61 || (profilFertig() && g61Fertig())) return "";
+    if (!stand.g61) return "";
     const registriert = profilFertig();
-    const g61 = stand.g61.imTeam === true ? ["fertig", "Du bist im Team."]
-      : stand.g61.gemeldet ? ["warte", "Gemeldet. Die Rennleitung gibt dich in Garage 61 frei."]
-      : ["", registriert ? `Dort sehen wir deine Runden, etwa für die Sichtung. Deine Zeiten erscheinen auch in Rangliste und Wochenbericht der Community. Die Rennleitung gibt den Beitritt frei. Dein Name in Garage 61 muss zu deinem Profil passen: ${stand.fahrer.profil.iracingName}.` : "Geht nach der Registrierung."];
+    if (registriert && (g61Fertig() || freiwilligWeg)) return "";
     const inSeason = stand.serien.some((s) => s.ich);
-    // Ruhige Liste wie „Zu erledigen“: Haken für erledigt, Uhr für wartend, Nummer für offen
-    const schritt = (klasse, nr, titel, text, knopf) => `<li class="${klasse}"><i aria-hidden="true">${klasse === "fertig" ? "✓" : klasse === "warte" ? "…" : nr}</i><p><b>${esc(titel)}</b><span>${esc(text)}</span></p>${knopf ? `<div class="fb-aufgabe-aktion">${knopf}</div>` : ""}</li>`;
-    const erledigt = [registriert, g61[0] === "fertig", inSeason].filter(Boolean).length;
-    return `<section class="fb-aufgaben fb-erste"><h3>Deine ersten Schritte <span>${erledigt}/3</span></h3>
+    const schritt = (klasse, zeichen, titel, text, knopf, frei) => `<li class="${klasse}"><i aria-hidden="true">${zeichen}</i><p><b>${esc(titel)}${frei ? ' <em class="fb-frei-marke">Freiwillig</em>' : ""}</b><span>${esc(text)}</span></p>${knopf ? `<div class="fb-aufgabe-aktion">${knopf}</div>` : ""}</li>`;
+    const season = (zeichen, frei) => schritt("frei", zeichen, "Season oder Event wählen", "Jederzeit möglich. Deine Startnummer bleibt auch ohne Season reserviert.", '<button type="button" class="fb-knopf zweit" data-ansicht="rennen">Serien ansehen</button>', frei);
+    if (!registriert) {
+      return `<section class="fb-aufgaben fb-erste"><h3>Deine ersten Schritte</h3>
       <ol>
-        ${schritt(registriert ? "fertig" : "", 1, "Als Fahrer registrieren", registriert ? `Erledigt. Deine Startnummer: #${stand.fahrer.profil.nummer}.` : "iRacing-Name, iRacing-ID und deine Startnummer. Jede Nummer gibt es nur einmal.", registriert ? "" : '<button type="button" class="fb-knopf" data-profil="1">Jetzt registrieren</button>')}
-        ${schritt(g61[0], 2, "Garage-61-Team beitreten", g61[1], registriert && !g61[0] ? g61Knopf("Team beitreten") : "")}
-        ${schritt(inSeason ? "fertig" : "frei", 3, "Season oder Event wählen", inSeason ? "Du bist in einer Season gemeldet." : "Freiwillig und jederzeit. Deine Startnummer bleibt auch ohne Season reserviert.", inSeason ? "" : '<button type="button" class="fb-knopf zweit" data-ansicht="rennen">Serien ansehen</button>')}
+        ${schritt("", 1, "Als Fahrer registrieren", "iRacing-Name, iRacing-ID und deine Startnummer. Jede Nummer gibt es nur einmal.", '<button type="button" class="fb-knopf" data-profil="1">Jetzt registrieren</button>')}
+        ${season(2, true)}
+        ${schritt("frei", 3, "Garage-61-Team beitreten", "Nur für Seasons mit Sichtung nötig. Geht nach der Registrierung.", "", true)}
       </ol>
     </section>`;
+    }
+    const punkte = [
+      inSeason ? "" : season("＋"),
+      g61Noetig() ? "" : schritt("frei", "＋", "Garage-61-Team beitreten", `Nur für Seasons mit Sichtung nötig. Im Team erscheinen deine Zeiten auch in Rangliste und Wochenbericht der Community. Dein Name in Garage 61 muss zu deinem Profil passen: ${stand.fahrer.profil.iracingName}.`, g61Knopf("Team beitreten", true)),
+    ].filter(Boolean);
+    if (!punkte.length) return "";
+    return `<section class="fb-aufgaben fb-erste fb-freiwillig"><h3>Freiwillig <button type="button" class="fb-abmelden" id="fb-freiwillig-weg">Ausblenden</button></h3><ol>${punkte.join("")}</ol></section>`;
   }
 
   function meldung(text, gut) {
@@ -1267,6 +1279,12 @@
     const b = e.target.closest("button");
     if (!b || beschaeftigt) return;
     if (b.id === "fb-logout") { if (VORSCHAU) { location.href = "/fahrerbereich"; return; } return sende({ aktion: "logout" }).then(() => location.reload()); }
+    if (b.id === "fb-freiwillig-weg") {
+      freiwilligWeg = true;
+      if (!VORSCHAU) { try { localStorage.setItem(FREIWILLIG_WEG, "1"); } catch (x) { /* ohne Speicher bis zum Neuladen */ } }
+      zeichne();
+      return meldung("Ausgeblendet. Dem Garage-61-Team kannst du weiter im Profil beitreten.", true);
+    }
     if (b.dataset.kopieren) {
       const melden = (t) => { const alt = b.textContent; b.textContent = t; setTimeout(() => { b.textContent = alt; }, 1500); };
       navigator.clipboard.writeText(b.dataset.kopieren).then(() => melden("Kopiert"), () => melden("Nicht möglich"));
