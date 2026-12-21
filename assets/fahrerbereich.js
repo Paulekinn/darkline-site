@@ -186,19 +186,22 @@
 
   // Pflicht-Briefing: bis zum Start offen, solange der Fahrer es nicht bestätigt hat
   const briefingFehlt = (r) => !!r.briefingPflicht && !r.briefingBestaetigt && new Date(r.start) > new Date();
+  // Nach der eigenen Bestätigung geändert: Der Fahrer muss neu bestätigen, oder (in den letzten 24 Stunden) nur noch einmal hineinschauen
+  const briefingGeaendert = (r) => !!r.briefingPflicht && !!r.briefingNeu && new Date(r.start) > new Date();
   const briefingFristText = (r) => (new Date(r.briefingFrist) > new Date() ? `bis ${wann(r.briefingFrist)}` : "jetzt sofort");
   // Das Briefing steht immer an derselben Stelle, direkt unter der Ablaufleiste. Unbestätigt ist es offen und hervorgehoben, der Knopf steht unter dem Text.
   function briefingBlock(r) {
     const text = `<div class="fb-briefing">${r.briefing ? md(r.briefing) : "<p>Das Briefing folgt vor dem Rennen.</p>"}</div>`;
     const bestaetigen = (knopf) => `<button type="button" class="fb-knopf" data-briefing-ok="${esc(r.id)}">${knopf}</button>`;
     if (briefingFehlt(r)) return `<section class="fb-pflicht" id="fb-briefing" aria-labelledby="fb-pflicht-titel">
-      <div class="fb-pflicht-kopf"><span class="fb-pflicht-marke">Pflicht</span><h4 id="fb-pflicht-titel">Briefing lesen und bestätigen</h4></div>
+      <div class="fb-pflicht-kopf"><span class="fb-pflicht-marke">Pflicht</span><h4 id="fb-pflicht-titel">${briefingGeaendert(r) ? "Briefing geändert: bitte neu bestätigen" : "Briefing lesen und bestätigen"}</h4></div>
+      ${briefingGeaendert(r) ? `<p class="fb-pflicht-frist">Die Rennleitung hat das Briefing ${esc(wann(r.briefingGeaendert))} geändert. Deine frühere Bestätigung gilt deshalb nicht mehr.</p>` : ""}
       <p class="fb-pflicht-frist">Bitte bestätige <b>${esc(briefingFristText(r))}</b>. Ohne Bestätigung wirst du vom Rennen ausgeschlossen.</p>
       ${text}
       <div class="fb-pflicht-fuss">${bestaetigen("Gelesen und bestätigt")}<p>Damit bestätigst du, dass du das Briefing gelesen hast und dich daran hältst.</p></div>
     </section>`;
     const ok = r.briefingPflicht && r.briefingBestaetigt;
-    const neu = ok && r.briefingNeu && new Date(r.start) > new Date();
+    const neu = ok && briefingGeaendert(r);
     return `<details class="fb-briefing-box" id="fb-briefing"${briefingOffen || neu ? " open" : ""}><summary>${r.community ? "Beschreibung des Veranstalters" : "Briefing und Renninfos"}${ok ? `<span class="fb-briefing-ok">✓ Bestätigt am ${esc(zeitFormat({ day: "2-digit", month: "2-digit" }).format(new Date(r.briefingBestaetigt)))}, ${esc(uhr(r.briefingBestaetigt))}</span>` : ""}</summary>
       ${neu ? '<p class="fb-briefing-neu">Das Briefing wurde nach deiner Bestätigung noch geändert. Deine Bestätigung gilt weiter, bitte lies es trotzdem noch einmal.</p>' : ""}${text}${neu ? `<div class="fb-pflicht-fuss">${bestaetigen("Neue Fassung gelesen")}</div>` : ""}</details>`;
   }
@@ -327,7 +330,7 @@
         ${zeigeZugang(r) ? `${zugangsFeld("Session", r.server, r.community ? "Kommt vom Veranstalter" : "Kommt im Discord")}${passwortFeld(r, r.community ? "Kommt vom Veranstalter" : "Kommt im Discord")}` : ""}
         <dl class="fb-fakten">${fakt("Training", r.training)}${fakt("Qualifying", r.qualifying)}${fakt("Rennen", r.renndauer)}${fakt("Wetter", r.wetter)}</dl>
       </div>
-      ${briefingFehlt(r) ? `<div class="fb-pflicht fb-pflicht-kurz"><p><b>Du hast das Briefing noch nicht bestätigt.</b> Bitte hol das ${esc(briefingFristText(r))} nach, sonst wirst du vom Rennen ausgeschlossen.</p><button type="button" class="fb-knopf" data-briefing-oeffnen="${esc(r.id)}">Briefing lesen und bestätigen</button></div>` : ""}
+      ${briefingFehlt(r) ? `<div class="fb-pflicht fb-pflicht-kurz"><p><b>${briefingGeaendert(r) ? "Das Briefing wurde geändert, deine Bestätigung gilt nicht mehr." : "Du hast das Briefing noch nicht bestätigt."}</b> Bitte ${briefingGeaendert(r) ? `bestätige es ${esc(briefingFristText(r))} neu` : `hol das ${esc(briefingFristText(r))} nach`}, sonst wirst du vom Rennen ausgeschlossen.</p><button type="button" class="fb-knopf" data-briefing-oeffnen="${esc(r.id)}">Briefing lesen und bestätigen</button></div>` : briefingGeaendert(r) ? `<div class="fb-pflicht fb-pflicht-kurz"><p><b>Das Briefing wurde noch geändert.</b> Deine Bestätigung gilt weiter, bitte lies die neue Fassung.</p><button type="button" class="fb-knopf" data-briefing-oeffnen="${esc(r.id)}">Neue Fassung lesen</button></div>` : ""}
       <ul class="fb-renntag-liste">${r.briefingBestaetigt ? '<li class="fb-renntag-fertig">✓ Briefing bestätigt</li>' : ""}${RENNTAG_LISTE.map(([k, t]) => `<li><label><input type="checkbox" data-haken="${k}" data-rennen="${esc(r.id)}"${haken[k] ? " checked" : ""}> ${esc(t)}</label></li>`).join("")}</ul>
       <p class="fb-profil-link"><button type="button" class="fb-knopf zweit" data-rennen-oeffnen="${esc(r.id)}">Briefing und Starterliste</button></p>
     </section>`;
@@ -760,9 +763,9 @@
     if (stand.sperre) liste.push([`<b>Gesperrt.</b> ${esc(stand.sperre.text)}`, '<a class="fb-knopf zweit" href="/discord" target="_blank" rel="noopener">Rennleitung im Discord</a>']);
     if (!ersteSichtbar && !p) liste.push(["Registriere dich als Fahrer und sichere dir deine Startnummer. Eine Season brauchst du dafür nicht.", knopf('data-profil="alle"', "Jetzt registrieren")]);
     if (!ersteSichtbar && p && !p.nummer) liste.push(["Trag eine Startnummer ein, dann kannst du dich für Serien und Rennen anmelden.", knopf('data-profil="nummer"', "Nummer eintragen")]);
-    // Briefing: in der letzten Woche vor dem Rennen. Für das Rennen im Renntag-Kasten steht es schon dort.
-    stand.rennen.filter((r) => r.ich && r.ich.status === "starter" && briefingFehlt(r) && new Date(r.start) - Date.now() < 7 * 864e5 && r !== renntagRennen())
-      .forEach((r) => liste.push([`<b>Briefing bestätigen:</b> ${esc(r.titel)}, ${esc(briefingFristText(r))}.`, knopf(`data-briefing-oeffnen="${esc(r.id)}"`, "Briefing lesen")]));
+    // Briefing: in der letzten Woche vor dem Rennen, nach einer Änderung sofort. Für das Rennen im Renntag-Kasten steht es schon dort.
+    stand.rennen.filter((r) => r.ich && r.ich.status === "starter" && (briefingGeaendert(r) || (briefingFehlt(r) && new Date(r.start) - Date.now() < 7 * 864e5)) && r !== renntagRennen())
+      .forEach((r) => liste.push([!briefingGeaendert(r) ? `<b>Briefing bestätigen:</b> ${esc(r.titel)}, ${esc(briefingFristText(r))}.` : briefingFehlt(r) ? `<b>Briefing geändert:</b> ${esc(r.titel)}. Bitte ${esc(briefingFristText(r))} neu bestätigen.` : `<b>Briefing geändert:</b> ${esc(r.titel)}. Deine Bestätigung gilt weiter, bitte lies die neue Fassung.`, knopf(`data-briefing-oeffnen="${esc(r.id)}"`, "Briefing lesen")]));
     const e = (p || {}).nummerEntscheid;
     if (e) liste.push([`Startnummer: ${e.text}`, '<button type="button" class="fb-knopf zweit" id="fb-nummer-gelesen">Verstanden</button>']);
     if (p && typeof p.uebersicht !== "boolean") liste.push([`Möchtest du in der <a href="/fahrer" target="_blank" rel="noopener">Fahrerübersicht</a> mit iRacing-Name${p.nummer ? ` und #${esc(p.nummer)}` : ""} erscheinen, auch bevor du ein Rennen gefahren bist?`, `${knopf('data-uebersicht="ja"', "Ja, zeig mich")}${knopf('data-uebersicht="nein"', "Nein, danke", true)}`, true]);
