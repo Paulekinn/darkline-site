@@ -1701,6 +1701,14 @@ const tests = {
     assert.strictEqual(P.istBeantragt(wuensche, 42, "1"), false);
     assert.strictEqual(P.istBeantragt(wuensche, 7, "2"), false);
   },
+  "Startnummern sperren: Eingabe und Bereiche": () => {
+    const N = require("../api/_lib/liga-nummern");
+    assert.deepStrictEqual(N.pruefe("1, #88 100-110;200 bis 210, 88"), [{ von: 1, bis: 1 }, { von: 88, bis: 88 }, { von: 100, bis: 110 }, { von: 200, bis: 210 }]);
+    assert.deepStrictEqual(N.pruefe("5 – 9"), [{ von: 5, bis: 9 }]);
+    for (const falsch of ["", " , ", "0", "1000", "abc", "10-", "20-10", "1.5"]) assert.throws(() => N.pruefe(falsch), D.Hinweis, falsch);
+    const liste = [{ von: 1, bis: 1 }, { von: 100, bis: 110 }];
+    assert.deepStrictEqual([1, 2, 99, 100, 110, 111, null].map((n) => N.istGesperrt(liste, n)), [true, false, false, true, true, false, false]);
+  },
   "Discord: Rollen und Name folgen Profil und Liga-Anmeldung": () => {
     const Dc = require("../api/_lib/liga-discord");
     const profil = { iracingName: "Max Mustermann", custId: "1", nummer: 31 };

@@ -355,6 +355,8 @@ async function profilSpeichern(s, bisher, eingaben, spur = {}) {
   A.nummerPflicht(eingabe);
   const wunsch = bisher && bisher.nummer && eingabe.nummer !== bisher.nummer ? eingabe.nummer : null;
   const extras = wunsch ? { ...eingabe, nummer: bisher.nummer } : eingabe;
+  // Gesperrte Nummern gelten nur für eine neue Wahl. Wer seine Nummer schon hat, behält sie.
+  if (!(bisher && bisher.nummer)) await require("./liga-nummern").pruefeWahl(extras.nummer);
   const neu = wunsch ? await P.wunschSetzen(s, grunddaten.iracingName, bisher.nummer, wunsch) : false;
   const felder = { ...grunddaten, ...extras, discordId: s.id, gespeichert: new Date().toISOString() };
   // Discord-Stand und Nummernentscheid kommen aus dem aktuellen Profil, sie schreiben der Abgleich und die Rennleitung.

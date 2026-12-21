@@ -688,7 +688,7 @@
     });
     (d.nummernWuensche || []).forEach((w) => {
       const daten = `data-discord="${esc(w.discordId)}" data-name="${esc(w.name)}" data-nummer="${esc(w.nach)}"`;
-      neu("anfragen", `<div class="a-abschluss s-rot"><span>${art("Startnummer", "lila")}${mitAkte(w.name, "", w.discordId)}<small>Von #${esc(w.von)} auf #${esc(w.nach)}, beantragt ${esc(zeit(w.seit))}</small></span><div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div></div>`, w.seit);
+      neu("anfragen", `<div class="a-abschluss s-rot"><span>${art("Startnummer", "lila")}${mitAkte(w.name, "", w.discordId)}<small>Von #${esc(w.von)} auf #${esc(w.nach)}, beantragt ${esc(zeit(w.seit))}</small>${w.gesperrt ? `<small class="a-warn-text">Achtung: #${esc(w.nach)} steht inzwischen auf der Sperrliste.</small>` : ""}</span><div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div></div>`, w.seit);
     });
     (d.fahrzeugAntraege || []).forEach((a) => {
       const daten = `data-serie="${esc(a.serie)}" data-discord="${esc(a.discordId)}"`;
@@ -1959,11 +1959,14 @@
   let alleFilter = "alle";
   let alleFahrer = null;
   let alleFahrerLaedt = false;
+  let nummernSperren = null;    // nur für die Rennleitung, null = nicht geladen
+  let nummernForm = null;       // offene Karte mit Eingaben, damit sie ein Neuzeichnen übersteht
   async function alleFahrerLaden() {
     alleFahrerLaedt = true;
     const a = await fetch(`${API}&nur=fahrer`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     alleFahrerLaedt = false;
     alleFahrer = (a && a.fahrer) || [];
+    nummernSperren = (a && a.nummernSperren) || null;
     if (tab === "fahrer" && fahrerAnsicht === "alle") zeichne();
   }
   const ansichtSchalter = () => `<div class="a-leiste">${[["alle", "Alle registrierten"], ["serie", "Nach Season"]].map(([id, t]) => `<button type="button" class="a-filter" data-fahrer-ansicht="${id}" aria-pressed="${fahrerAnsicht === id}">${t}</button>`).join("")}</div>`;
@@ -1989,6 +1992,22 @@
     </tr>`;
   }
 
+  // Gesperrte Startnummern: Liste mit Fahrern, die eine davon schon haben, und Formular
+  function nummernKarte() {
+    if (istSteward() || !nummernSperren) return "";
+    const zeilen = nummernSperren.map((e) => {
+      const nr = e.von === e.bis ? `#${e.von}` : `#${e.von} bis #${e.bis}`;
+      const drin = (n) => n && Number(n) >= e.von && Number(n) <= e.bis;
+      const hat = alleFahrer.filter((f) => drin(f.nummer)).map((f) => akteName(f.name, f.custId, f.discordId, `#${esc(f.nummer)} ${esc(f.name)}`));
+      return `<div class="a-abschluss s-rot"><span><b><span class="a-nr">${esc(nr)}</span></b>${e.grund ? `<small>${esc(e.grund)}</small>` : ""}${hat.length ? `<small class="a-warn-text">Fährt schon damit: ${hat.join(", ")}</small>` : ""}</span><button type="button" class="a-knopf zweit klein" data-nummern-frei="${esc(e.von)}" data-bis="${esc(e.bis)}" data-text="${esc(nr)}">Freigeben</button></div>`;
+    }).join("");
+    const w = nummernForm || {};
+    return `<details class="a-karte a-einstellung" data-nummern-karte${nummernForm ? " open" : ""}><summary><b>Gesperrte Startnummern</b> <span class="a-hinweis">${nummernSperren.length ? `${nummernSperren.length} ${nummernSperren.length === 1 ? "Eintrag" : "Einträge"}` : "keine"}</span></summary>
+      <p class="a-hinweis">Diese Nummern können Fahrer nicht selbst wählen. Wer eine davon schon hat, behält sie. Über „Profil bearbeiten“ in der Akte könnt ihr sie trotzdem vergeben.</p>
+      <form class="a-leiste" data-nummern-form><input name="nummern" value="${esc(w.nummern || "")}" placeholder="Nummern, z. B. 1, 88, 100-110" aria-label="Startnummern" maxlength="200" autocomplete="off" required style="flex:1 1 200px"><input name="grund" value="${esc(w.grund || "")}" placeholder="Grund (freiwillig, nur intern)" aria-label="Grund, nur intern sichtbar" maxlength="120" autocomplete="off" style="flex:1 1 200px"><button type="submit" class="a-knopf klein">Sperren</button></form>
+      ${zeilen ? `<div class="a-liste">${zeilen}</div>` : ""}</details>`;
+  }
+
   function alleFahrerTab() {
     if (alleFahrer === null && !alleFahrerLaedt) alleFahrerLaden();
     const kopf = `<div class="a-kartenkopf"><h2>Fahrer</h2>${istSteward() ? "" : ansichtSchalter()}</div>`;
@@ -2007,7 +2026,7 @@
     const chips = [["alle", `Alle ${liste.length}`], ["season", `In einer Season ${gruppen.season.length}`], ["ohne", `Ohne Season ${gruppen.ohne.length}`], ["offen", `Übersicht nicht gefragt ${gruppen.offen.length}`]].map(([id, t]) => `<button type="button" class="a-filter" data-alle-filter="${id}" aria-pressed="${alleFilter === id}">${esc(t)}</button>`).join("");
     // Jede Kachel filtert die Liste darunter, ein zweiter Klick zeigt wieder alle.
     const kachel = (filter, t, art) => { const w = gruppen[filter].length; return `<button type="button" class="a-kennzahl ${w && art ? art : ""}${w === 0 ? " null" : ""}" data-alle-filter="${filter}" aria-pressed="${alleFilter === filter}"><b>${w}</b><span>${esc(t)}</span></button>`; };
-    return `${akteHtml()}<section class="a-karte">${kopf}
+    return `${akteHtml()}${nummernKarte()}<section class="a-karte">${kopf}
       <div class="a-kennzahlen">${kachel("alle", "Registriert")}${kachel("season", "In einer Season")}${kachel("ohne", "Ohne Season")}${kachel("sichtbar", "In der Fahrerübersicht")}${kachel("g61team", "Im Garage-61-Team")}${kachel("g61wartet", "Garage 61 wartet", "warnung")}</div>
       ${liste.length ? `<div class="a-leiste">${chips}<input type="search" id="a-fahrer-suche" class="a-suche" placeholder="Fahrer, ID, Team oder Season suchen" aria-label="Fahrer suchen"></div>
       ${gezeigt.length ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>iRacing-ID</th><th class="rechts">iRating</th><th>Seasons</th><th>Fahrerübersicht</th><th>Garage 61</th><th>Discord</th><th>Gespeichert</th></tr></thead><tbody>${gezeigt.map(alleFahrerZeile).join("")}</tbody></table></div>` : '<p class="a-leer">Keine Fahrer in dieser Ansicht.</p>'}
@@ -3122,6 +3141,13 @@
       if (ok) { alleFahrer = null; zeichne(); }
       return;
     }
+    if (b.dataset.nummernFrei) {
+      if (!window.confirm(`${b.dataset.text} wieder freigeben? Fahrer können die Nummer dann wieder wählen.`)) return;
+      nummernForm = nummernForm || {};
+      const a = await aktion({ aktion: "nummern-freigeben", von: Number(b.dataset.nummernFrei), bis: Number(b.dataset.bis) }, `${b.dataset.text} freigegeben.`);
+      if (a && a.nummernSperren) { nummernSperren = a.nummernSperren; zeichne(); }
+      return;
+    }
     if (b.dataset.passwortAlle) {
       const passwort = window.prompt("Session-Passwort für alle kommenden Rennen dieser Serie. Leer lassen löscht es.");
       if (passwort === null) return;
@@ -3469,6 +3495,12 @@
     const f = e.target;
     if (f.dataset.briefingForm) return briefingSpeichern(f.dataset.briefingForm);
     if (f.hasAttribute("data-gast-link-form")) return aktion({ aktion: "gast-liga-link", link: f.elements.link.value }, f.elements.link.value.trim() ? "Link zur iRacing-Liga gespeichert." : "Link zur iRacing-Liga entfernt.");
+    if (f.hasAttribute("data-nummern-form")) {
+      nummernForm = { nummern: f.elements.nummern.value.trim(), grund: f.elements.grund.value.trim() };
+      const a = await aktion({ aktion: "nummern-sperren", ...nummernForm }, "Startnummern gesperrt.");
+      if (a && a.nummernSperren) { nummernSperren = a.nummernSperren; nummernForm = {}; zeichne(); }
+      return;
+    }
     const w = werte(f);
     if (f.id === "a-team-form") {
       if (await aktion({ aktion: "team-admin-bearbeiten", team: f.dataset.team, ...w }, "Team gespeichert.")) { teamEdit = null; teamsDaten = null; zeichne(); }

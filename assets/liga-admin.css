@@ -459,6 +459,7 @@ details.a-rg summary small{margin-left:8px;font:500 .72rem var(--a-mono);color:v
 small .a-akte-name{display:inline;color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 small .a-akte-name:hover,small .a-akte-name:focus-visible{color:var(--a-text);text-decoration:underline solid var(--a-rot)}
 .a-einstellung{margin-top:4px}
+.a-einstellung form{margin:10px 0}
 
 /* Gaststarter im Cockpit */
 .a-unterkopf{margin:16px 0 8px;font-size:.74rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--a-leise)}

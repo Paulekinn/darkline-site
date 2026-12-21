@@ -7,6 +7,7 @@ const D = require("./liga-daten");
 const { fahrerKennung } = require("./session");
 const { Hinweis } = D;
 const { eventErfolge } = require("./liga-events");
+const Nummern = require("./liga-nummern");
 
 const PREFIX = "liga/fahrerprofile/";
 const PID = /^[0-9a-f]{16}$/;
@@ -120,6 +121,7 @@ async function wunschSetzen(s, name, von, nach) {
   const [alle, wuensche] = await Promise.all([alleProfile(true), wuenscheLesen()]);
   if (alle.some((p) => p.n === nach && p.o !== besitzerVon(s)) || istBeantragt(wuensche, nach, s.id)) throw new Hinweis(`Die Startnummer ${nach} ist schon vergeben. Bitte wähle eine andere.`);
   if (wuensche.some((w) => w.discordId === s.id && w.nach === nach)) return false;
+  await Nummern.pruefeWahl(nach);
   await blobPut(wunschPfad(s.id), JSON.stringify({ discordId: s.id, name, von, nach, seit: new Date().toISOString() }), "application/json");
   return true;
 }
