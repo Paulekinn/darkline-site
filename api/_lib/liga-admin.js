@@ -16,6 +16,7 @@ const Dc = require("./liga-discord");
 const F = require("./liga-fahrzeuge");
 const G61 = require("./g61");
 const Sichtung = require("./liga-sichtung");
+const Tippspiel = require("./liga-tippspiel");
 const Anfragen = require("./liga-anfragen");
 const Gaeste = require("./liga-gaeste");
 const DiscordEvents = require("./discord-events");
@@ -457,6 +458,7 @@ const aktionen = {
     if (hatDaten && b.bestaetigung !== serie.name) throw new Hinweis("Bitte bestätige das Löschen mit dem genauen Namen der Serie.");
     if (meldungen.length) await blobDelete(meldungen.map((e) => e.pfad));
     await Promise.all(rennen.map((r) => D.rennenLoeschen(r.id)));
+    for (const r of rennen) await Tippspiel.rennenLoeschen(r.id).catch(() => {});
     await R.derSerieLoeschen(b.id);
     await D.serieDatenLoeschen(b.id);
     await Sichtung.derSerieLoeschen(b.id).catch(() => {});
@@ -950,6 +952,7 @@ const aktionen = {
     await Gaeste.anfragenDesRennens(b.id).catch(() => {});
     await Gaeste.gaesteDesRennens(b.id).catch(() => {});
     await Briefing.rennenLoeschen(b.id).catch(() => {});
+    await Tippspiel.rennenLoeschen(b.id).catch(() => {});
     await D.rennenLoeschen(b.id);
     return {};
   },
@@ -1312,6 +1315,7 @@ const aktionen = {
     // Vor dem Profil: Klappt das nicht, lässt sich das Löschen wiederholen.
     await Verlauf.fahrerLoeschen(discordId);
     await Briefing.fahrerLoeschen(discordId);
+    await Tippspiel.fahrerLoeschen(discordId);
     await blobDelete([A.profilPfad(discordId)]);
     return {};
   },

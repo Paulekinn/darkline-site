@@ -2992,6 +2992,133 @@ const tests = {
       for (const k of namen) { if (alt[k] === undefined) delete process.env[k]; else process.env[k] = alt[k]; }
     }
   },
+  "Tippspiel: Öffnen und Schließen, Wertungen, Punkte und Rangliste": () => {
+    const Tp = require("../api/_lib/liga-tippspiel");
+    const tag = 24 * 3600e3, r = (id, tage, zusatz) => ({ id, startMs: START + tage * tag, ...zusatz });
+    const rennen = [r("a", 0), r("b", 7), r("c", 14, { status: "abgesagt" }), r("d", 21)], serie = { status: "laeuft" };
+    const st = (jetzt, tabelle) => [...Tp.staende(rennen, serie, tabelle, jetzt).values()].map((x) => x.status);
+    assert.deepStrictEqual(st(START - 8 * tag), ["spaeter", "spaeter", "abgesagt", "spaeter"]);
+    assert.deepStrictEqual(st(START - 6 * tag), ["offen", "spaeter", "abgesagt", "spaeter"]);
+    assert.deepStrictEqual(st(START), ["laeuft", "spaeter", "abgesagt", "spaeter"], "Beim Serverstart ist zu");
+    assert.deepStrictEqual(st(START + tag), ["wartet", "spaeter", "abgesagt", "spaeter"]);
+    assert.deepStrictEqual(st(START + tag, { rennen: [{ start: iso(START + 36e5) }] }), ["ausgewertet", "offen", "abgesagt", "spaeter"]);
+    assert.deepStrictEqual(st(START + 5 * tag), ["wartet", "offen", "abgesagt", "spaeter"], "Ohne Ergebnis spätestens drei Tage vorher");
+    // Das abgesagte Rennen hält das folgende nicht auf
+    assert.strictEqual(st(START + 8 * tag, { rennen: [{ start: iso(START) }, { start: iso(START + 7 * tag) }] })[3], "offen");
+    for (const [s, soll] of [[{}, true], [{ testlauf: true }, true], [{ ohneTippspiel: true }, false], [{ entwurf: true }, false], [{ typ: "event" }, false]]) assert.strictEqual(Tp.aktiv({ typ: "liga", status: "laeuft", ...s }), soll);
+
+    const f = (pid, fz, klasse) => ({ pid, name: pid.toUpperCase(), fz, klasse });
+    const starter = [..."abcdef"].map((x) => f(x, "GT3", "pro")).concat([..."gh"].map((x) => f(x, "GT3", "am")), f("i", "GT4", "am"));
+    const feld = Tp.feldBauen({ fahrzeugklassen: ["GT3", "GT4"], klassen: [{ id: "pro", name: "PRO" }, { id: "am", name: "AM" }] }, starter);
+    assert.deepStrictEqual(feld.gruppen.map((g) => [g.key, g.name, g.plaetze]), [["gt3.pro", "GT3 PRO", 3], ["gt3.am", "GT3 AM", 1]]);
+    assert.deepStrictEqual(feld.runden.map((x) => x.key), ["gt3"]);
+
+    const z = (pid, klasse, platz, besteRunde, zusatz) => ({ pid, name: pid, klasse, besteRunde, wertung: { platz, status: platz ? "OK" : "DSQ" }, ...zusatz });
+    const zeilen = (fz) => [z("a", `${fz}pro`, 1, 100), z("b", `${fz}pro`, 2, 99), z("c", `${fz}pro`, 3, 101), z("g", `${fz}am`, 1, 105), z("h", `${fz}am`, null, 90), z("x", "", null, 80, { gast: true })];
+    for (const fz of ["", "2523-"]) {
+      const erg = Tp.auswertung({ ergebnisse: [{ fahrzeugId: 2523, zeilen: zeilen(fz) }] }, feld);
+      assert.deepStrictEqual([erg.podien, erg.runden], [{ "gt3.pro": ["a", "b", "c"], "gt3.am": ["g"] }, { gt3: "b" }], "Gast und Disqualifizierte zählen nicht");
+      assert.strictEqual(Tp.punkteFuer({ p: { "gt3.pro": ["a", "b", "c"], "gt3.am": ["g"] }, r: { gt3: "b" } }, feld, erg).summe, 28);
+      assert.strictEqual(Tp.punkteFuer({ p: { "gt3.pro": ["b", "a", "f"] }, r: {}, joker: true }, feld, erg).summe, 8, "Zweimal falscher Podiumsplatz, Joker doppelt");
+      assert.strictEqual(Tp.punkteFuer({ p: { "gt3.am": ["h"] }, r: { gt3: "a" } }, feld, erg).summe, 0);
+    }
+    assert.throws(() => Tp.pruefeTipp({ p: { "gt3.pro": ["a", "a", null] } }, feld), /doppelt/);
+    assert.throws(() => Tp.pruefeTipp({ p: { "gt3.am": ["a"] } }, feld), /startet nicht mehr/);
+    assert.throws(() => Tp.pruefeTipp({ r: { gt3: "i" } }, feld), /startet nicht mehr/);
+    assert.deepStrictEqual(Tp.pruefeTipp({ p: { "gt3.pro": [null, "b"], boese: ["a"] }, r: "x" }, feld), { p: { "gt3.pro": [null, "b", null] }, r: {}, namen: { b: "B" }, leer: false });
+    assert.strictEqual(Tp.pruefeTipp({}, feld).leer, true);
+    assert.deepStrictEqual(Tp.rangliste([{ name: "A", punkte: 5, genau: 1 }, { name: "B", punkte: 9, genau: 0 }, { name: "C", punkte: 5, genau: 1 }, { name: "D", punkte: 5, genau: 0 }]).map((e) => [e.name, e.platz]), [["B", 1], ["A", 2], ["C", 2], ["D", 4]]);
+  },
+  "Tippspiel: tippen, sperren, Abmeldung melden, auswerten und löschen": async () => {
+    const sb = supabaseAttrappe();
+    const Tp = require("../api/_lib/liga-tippspiel");
+    const env = { DISCORD_BOT_TOKEN: "t", DISCORD_GUILD_ID: "100", LIGA_ROLLE_INTERESSENT: "1", LIGA_ROLLE_FAHRER: "2" };
+    const alt = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, env);
+    const speicher = global.fetch, dms = [];
+    let code = 500;
+    global.fetch = async (url, o = {}) => {
+      const u = new URL(url);
+      if (u.hostname !== "discord.com") return speicher(url, o);
+      const body = JSON.parse(o.body);
+      if (u.pathname.endsWith("/users/@me/channels")) return { ok: true, status: 200, json: async () => ({ id: body.recipient_id }) };
+      dms.push([u.pathname.split("/")[4], body.content]);
+      return { ok: code === 200, status: code, json: async () => ({}) };
+    };
+    const warn = console.warn;
+    console.warn = () => {};
+    const vor = (h) => START - h * 3600e3;
+    const pid = (i) => S.fahrerKennung(String(1000 + i));
+    const legen = (pfad, inhalt) => sb.zeilen.set(pfad, { pfad, inhalt: JSON.stringify(inhalt), geaendert: iso(vor(400)) });
+    const lies = (id, jetzt, q = {}) => Tp.lesen({ query: q }, id ? { id, name: `T${id}` } : null, jetzt);
+    try {
+      D.katalogVerwerfen();
+      await D.serieSpeichern("gt3", { name: "GT3", typ: "liga", status: "laeuft", ohneKlassen: true, fahrzeugklassen: ["GT3"] });
+      await D.rennenSpeichern("r1", { titel: "Spa", serie: "gt3", status: "geplant", datum: "2026-12-10", startzeit: "20:00", plaetze: 30 });
+      await D.rennenSpeichern("r2", { titel: "Monza", serie: "gt3", status: "geplant", datum: "2026-12-17", startzeit: "20:00", plaetze: 30 });
+      for (let i = 1; i <= 7; i++) {
+        legen(A.mitgliedPfad("gt3", String(i), "GT3", `F${i}`), 1);
+        legen(`liga/fahrer/${i}.json`, { custId: String(1000 + i), iracingName: `Fahrer ${i}`, nummer: i });
+      }
+      const tipp = (a, b, c, runde, joker) => ({ rennen: "r1", p: { "gt3.offen": [a, b, c].map(pid) }, r: { gt3: pid(runde) }, joker });
+      const leute = [{ id: "81", name: "Tom" }, { id: "82", name: "Uli" }];
+      await assert.rejects(() => Tp.tippen(leute[0], tipp(1, 2, 3, 1), vor(24 * 8)), /noch nicht tippen/);
+      await Tp.tippen(leute[0], tipp(1, 2, 7, 7, true), vor(48));
+      // Vor dem eigenen Tipp verrät die Antwort nichts über die anderen
+      const fremd = await lies("82", vor(47)), gast = await lies(null, vor(47));
+      assert.strictEqual(fremd.rennen.id, "r1");
+      assert.ok(!fremd.trend && !fremd.mein && !gast.tabelle && !gast.trend);
+      assert.ok(!/"81"|Tom/.test(JSON.stringify(gast) + JSON.stringify(fremd)));
+      await Tp.tippen(leute[1], tipp(2, 1, 3, 2), vor(46));
+      assert.deepStrictEqual((await lies("82", vor(45))).trend["gt3.offen"].map((x) => x.prozent), [50, 50]);
+      await assert.rejects(() => Tp.tippen(leute[0], { ...tipp(1, 2, 3, 1, true), rennen: "r2" }, vor(-24 * 5)), /Joker.*Spa/);
+
+      assert.strictEqual((await Tp.lauf(vor(40))).benachrichtigt, 0);
+      assert.strictEqual(dms.length, 0, "Ohne Abmeldung keine Nachricht");
+      sb.zeilen.delete(A.mitgliedPfad("gt3", "7", "GT3", "F7"));
+      await Tp.lauf(vor(30));
+      code = 200;
+      assert.strictEqual((await Tp.lauf(vor(29))).benachrichtigt, 1, "Nach einem Fehler noch einmal");
+      await Tp.lauf(vor(28));
+      assert.deepStrictEqual(dms.map(([id]) => id), ["81", "81"], "Danach nie wieder, und nur wer betroffen ist");
+      assert.match(dms[1][1], /Fahrer 7.*P3.*Fahrer 7.*schnellste Runde.*tippspiel\?serie=gt3&rennen=r1/s);
+      assert.strictEqual((await lies("81", vor(27))).mein.fehlt.length, 2);
+      await assert.rejects(() => Tp.tippen(leute[0], tipp(1, 2, 7, 1), vor(26)), /startet nicht mehr/);
+      await Tp.tippen(leute[0], tipp(1, 2, 3, 1, true), vor(25));
+
+      await assert.rejects(() => Tp.tippen(leute[0], tipp(1, 2, 3, 1), START), /gesperrt/);
+      await Tp.lauf(START + 60e3);
+      sb.zeilen.delete(A.mitgliedPfad("gt3", "1", "GT3", "F1"));
+      const gesperrt = await lies("81", START + 36e5);
+      assert.ok(gesperrt.rennen.status === "laeuft" && gesperrt.rennen.gruppen[0].fahrer.some((f) => f.pid === pid(1)), "Nach dem Start bleibt das Feld stehen");
+
+      const zeile = (i, platz, besteRunde) => ({ pid: pid(i), name: `Fahrer ${i}`, klasse: "offen", besteRunde, wertung: { platz, status: "OK" } });
+      legen("liga/daten/tabellen/gt3.json", { rennen: [{ start: iso(START), ergebnisse: [{ fahrzeugId: 1, zeilen: [zeile(1, 1, 100), zeile(2, 2, 101), zeile(3, 3, 102)] }] }], klassen: [] });
+      const fertig = await lies("81", START + 48 * 36e5, { rennen: "r1" });
+      assert.strictEqual(fertig.rennen.status, "ausgewertet");
+      assert.deepStrictEqual(fertig.tabelle.map((e) => [e.name, e.punkte, e.platz, e.ich]), [["Tom", 46, 1, true], ["Uli", 9, 2, false]]);
+      assert.ok(!/"8[12]"/.test(JSON.stringify(fertig)), "Keine Discord-IDs in der Antwort");
+
+      await D.rennenSpeichern("r1", { titel: "Spa", serie: "gt3", status: "abgesagt", datum: "2026-12-10", startzeit: "20:00", plaetze: 30 });
+      const ohne = await lies("81", START + 48 * 36e5);
+      assert.deepStrictEqual([ohne.tabelle.length, ohne.jokerBei], [0, ""], "Abgesagt: Punkte weg, Joker frei");
+
+      await Tp.fahrerLoeschen("81");
+      assert.deepStrictEqual([...sb.zeilen.keys()].filter((p) => p.startsWith("liga-tipps/") && p.endsWith("/81")), []);
+      await Tp.rennenLoeschen("r1");
+      assert.deepStrictEqual([...sb.zeilen.keys()].filter((p) => p.startsWith("liga-tipps/")), []);
+
+      const post = async (headers, body) => { let c = 0; const r = { setHeader() {}, status(x) { c = x; return this; }, json() { return this; } }; await Tp({ method: "POST", headers, body }, r); return c; };
+      assert.strictEqual(await post({ host: "a.de", origin: "https://b.de" }, {}), 403);
+      assert.strictEqual(await post({ host: "a.de", origin: "https://a.de" }, { aktion: "tippen" }), 401);
+    } finally {
+      console.warn = warn;
+      global.fetch = speicher;
+      sb.ende();
+      D.katalogVerwerfen();
+      for (const k of Object.keys(env)) { if (alt[k] === undefined) delete process.env[k]; else process.env[k] = alt[k]; }
+    }
+  },
   "Manipuliertes Cookie wird abgelehnt": () => {
     const r = res();
     S.createLigaSession(r, { id: "1", name: "A" });

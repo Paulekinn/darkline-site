@@ -7,13 +7,14 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const FARBEN = ["rot", "blau", "lila", "gruen", "gelb", "tuerkis"];
   const pfad = location.pathname.replace(/\/$/, "");
-  const aktuelleSerie = new URLSearchParams(location.search).get("serie");
+  // /tippspiel?serie=… wählt nur die Season im Tippspiel, markiert bleibt dort „Tippspiel“.
+  const aktuelleSerie = pfad === "/tippspiel" ? null : new URLSearchParams(location.search).get("serie");
   const lade = (u) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const bar = konto.closest("header");
   const LOGIN = "/api/discord-login?ziel=liga";
   const hier = (aktiv) => (aktiv ? ' aria-current="page"' : "");
   // Reihenfolge der Punkte am Computer und im Menü am Handy. „Ligen“ steht dazwischen und klappt auf.
-  const PUNKTE = [["/liga", "Übersicht"], ["ligen"], ["/fahrer", "Fahrer"], ["/teams", "Teams"], ["/regelwerk", "Regelwerk"], ["/liga#partner", "Partner"]];
+  const PUNKTE = [["/liga", "Übersicht"], ["ligen"], ["/fahrer", "Fahrer"], ["/teams", "Teams"], ["/tippspiel", "Tippspiel"], ["/regelwerk", "Regelwerk"], ["/liga#partner", "Partner"]];
   // Die Hall of Fame ist ein Reiter der Fahrerseite, deshalb ist dort „Fahrer“ markiert.
   const seite = pfad === "/hall-of-fame" ? "/fahrer" : pfad;
   const punkt = ([href, text]) => `<a href="${href}"${hier(seite === href && !aktuelleSerie)}>${text}</a>`;

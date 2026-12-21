@@ -86,6 +86,8 @@ function pruefeSerie(e) {
     entwurf: e.entwurf === true || e.entwurf === "true",
     // Testlauf (Pre-Test): echter Ligabetrieb, zählt aber nicht für die Abzeichen und nicht als erste Season der Liga
     testlauf: e.testlauf === true || e.testlauf === "true",
+    // Tippspiel (/tippspiel) läuft bei jeder Season mit, außer es ist hier abgeschaltet
+    ohneTippspiel: e.ohneTippspiel === true || e.ohneTippspiel === "true",
     voraussetzungen: e.typ !== "event" && (e.aufAnfrage === true || e.aufAnfrage === "true") ? text(e.voraussetzungen, 400) : "",
     // Eigene Discord-Rolle der Season (ID), die jeder gemeldete Fahrer automatisch bekommt. Events haben keine Season-Anmeldung.
     discordRolle: e.typ !== "event" && /^\d{5,25}$/.test(String(e.discordRolle || "")) ? String(e.discordRolle) : "",

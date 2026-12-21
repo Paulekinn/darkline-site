@@ -1136,6 +1136,7 @@
         <div id="s-anmeldung-offen"${/^(anmeldung|laeuft)$/.test(w.status) ? "" : " hidden"}>${schalter("anmeldungOffen", w.anmeldungOffen !== false, "Anmeldung offen", "Ausschalten stoppt neue Anmeldungen, auch während die Season läuft")}</div>
         ${schalter("entwurf", w.entwurf, "Entwurf", "Nur die Rennleitung sieht die Season, nicht die Liga-Seite, der Fahrerbereich oder Discord")}
         ${schalter("testlauf", w.testlauf, "Testlauf", "Zum Beispiel ein Pre-Test: zählt nicht für Abzeichen und nicht als erste Season der Liga")}
+        <div data-nur-liga${nurLiga}>${schalter("tippspiel", !w.ohneTippspiel, "Tippspiel", "Fahrer und Zuschauer tippen unter /tippspiel das Podium jeder Wertung")}</div>
         <div data-nur-liga${nurLiga}>${schalter("aufAnfrage", w.aufAnfrage, "Private Season", "Anmeldung nur auf Anfrage, ihr gebt jeden Fahrer frei. Gäste gibt es dann nicht", 'id="s-auf-anfrage"')}</div>
       </div>
       <div data-nur-liga${nurLiga}>
@@ -3589,6 +3590,8 @@
       w.anmeldungOffen = f.elements.anmeldungOffen.checked;
       w.entwurf = f.elements.entwurf.checked;
       w.testlauf = f.elements.testlauf.checked;
+      w.ohneTippspiel = !f.elements.tippspiel.checked;
+      delete w.tippspiel;
       w.aufAnfrage = f.elements.aufAnfrage.checked;
       w.ohneKlassen = w.einstufungArt === "keine";
       if (w.ohneKlassen) w.einstufungArt = "irating";

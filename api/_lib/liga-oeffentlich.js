@@ -122,3 +122,4 @@ module.exports = async (req, res) => {
 };
 module.exports.anmeldezahlen = anmeldezahlen;
 module.exports.startfeld = startfeld;
+module.exports.wertungsklassen = wertungsklassen;

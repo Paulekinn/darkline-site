@@ -6,9 +6,11 @@ const { appendCookie, readCookie, createSession, createLigaSession, createLigaAd
 module.exports = async (req, res) => {
   const origin = `https://${req.headers["x-forwarded-host"] || req.headers.host}`;
   const saved = readCookie(req, "discord_state");
-  const liga = saved.startsWith("liga.");
+  // Das Tippspiel nutzt dasselbe Liga-Cookie und führt nur auf eine andere Seite zurück.
+  const tippspiel = saved.startsWith("liga-tippspiel.");
+  const liga = saved.startsWith("liga.") || tippspiel;
   const ligaAdmin = saved.startsWith("liga-admin.");
-  const ziel = ligaAdmin ? "/liga-admin" : liga ? "/fahrerbereich" : "/team";
+  const ziel = ligaAdmin ? "/liga-admin" : tippspiel ? "/tippspiel" : liga ? "/fahrerbereich" : "/team";
   // Fehler werden als kurzer Code an die Seite übergeben, die dazu den passenden Text zeigt.
   const fail = (code) => res.redirect(302, `${ziel}?fehler=${code}`);
   try {

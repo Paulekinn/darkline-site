@@ -269,6 +269,21 @@ async function fuellen() {
   for (const e of multiErgebnisse) await D.ergebnisSpeichern("multiclass-s1", e);
   await D.tabelleNeu("multiclass-s1", SERIEN["multiclass-s1"], multiErgebnisse, rennenListe);
 
+  // Tippspiel: erfundene Tipper für die Multiclass-Season, zwei ausgewertete Rennen und das nächste offene. Carla hat mitgetippt, Anna noch nicht.
+  const Tippspiel = require(path.join(WURZEL, "api", "_lib", "liga-tippspiel.js"));
+  const wertungen = Object.entries(multi).flatMap(([fz, feld]) => [["pro", (f) => f.profil.irating >= 2500], ["am", (f) => f.profil.irating < 2500]].map(([k, passt]) => [`${fz.toLowerCase()}.${k}`, feld.filter(passt)]));
+  const tipper = [...["Kerbfresher", "BoxenstoppBernd", "Apex Anni", "SpätbremserTom", "RegenGott", "Slickbert", "Reifenflüsterer"].map((name, i) => ({ id: `66000000000000000${i}`, name })), NUTZER.carla];
+  // Die Meldungen sind in der Demo jünger als die gefahrenen Rennen, deshalb ist deren Starterfeld fest hinterlegt.
+  const feldFest = Tippspiel.feldBauen(SERIEN["multiclass-s1"], Object.entries(multi).flatMap(([fz, feld]) => feld.map((f) => ({ pid: S.fahrerKennung(f.profil.custId), name: f.profil.iracingName, nummer: f.profil.nummer || null, platz: null, fz, klasse: f.profil.irating >= 2500 ? "pro" : "am" }))));
+  for (const id of ["multi-r1", "multi-r2", "multi-r3", "multi-r4"]) await json(`liga-tipps/feld/${id}@${A.berlinNachUtc(RENNEN[id].datum, RENNEN[id].startzeit)}`, { ...feldFest, ohneKlasse: 0 });
+  for (const rennenId of ["multi-r3", "multi-r4", "multi-r5"]) for (const [i, t] of tipper.entries()) {
+    const wahl = (feld) => [...feld].sort((a, b) => staerke.get(b.profil.custId) + zufall() - staerke.get(a.profil.custId) - zufall()).slice(0, 3);
+    const p = Object.fromEntries(wertungen.map(([key, feld]) => [key, wahl(feld)])), r = { gt3: p["gt3.pro"][0], gt4: p["gt4.pro"][1] };
+    const pid = (f) => S.fahrerKennung(f.profil.custId);
+    await json(Tippspiel.tippPfad("multiclass-s1", rennenId, t.id), { name: t.name, p: Object.fromEntries(Object.entries(p).map(([k, l]) => [k, l.map(pid)])), r: { gt3: pid(r.gt3), gt4: pid(r.gt4) },
+      joker: rennenId === "multi-r4" && i === 2, namen: Object.fromEntries([...Object.values(p).flat(), r.gt3, r.gt4].map((f) => [pid(f), f.profil.iracingName])), zeit: vorTagen(1) });
+  }
+
   // GT3 Herbst Cup: vier Rennen, beendet
   const herbst = [2, 3, 4, 6].map((s, i) => ergebnis(RENNEN[`herbst-r${i + 1}`], 41 + i, 24, STRECKEN[s][2], gt3Feld.slice(0, 14)));
   for (const e of herbst) await D.ergebnisSpeichern("herbst-cup", e);
@@ -366,7 +381,7 @@ async function bearbeite(req, res) {
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d0e;color:#e8ece9;font:16px/1.4 system-ui,sans-serif;padding:16px}main{width:100%;max-width:440px}
 h1{font-size:1.3rem;margin:0 0 4px}p{color:#9aa5a0;margin:0 0 18px}a{display:block;padding:14px 16px;margin-bottom:8px;background:#15181a;border-left:3px solid #d3121b;color:inherit;text-decoration:none}
 a:hover{background:#1d2124}b{display:block}small{color:#9aa5a0}</style>
-<main><h1>Demo-Anmeldung</h1><p>Statt Discord: Als wen möchtest du dich anmelden?</p>${wahl.map(([k, n, t]) => `<a href="/login?als=${k}"><b>${n}</b><small>${t}</small></a>`).join("")}</main>`);
+<main><h1>Demo-Anmeldung</h1><p>Statt Discord: Als wen möchtest du dich anmelden?</p>${wahl.map(([k, n, t]) => `<a href="/login?als=${k}${u.searchParams.get("ziel") === "liga-tippspiel" ? "&ziel=/tippspiel" : ""}"><b>${n}</b><small>${t}</small></a>`).join("")}</main>`);
   }
   // Startseite der Demo: alle Seiten und Testnutzer auf einen Blick
   if (u.pathname === "/" || u.pathname === "/demo") {
@@ -379,6 +394,7 @@ a:hover{background:#1d2124}b{display:block}small{color:#9aa5a0}</style>
       ["/hall-of-fame", "Hall of Fame", "Champions, Event-Sieger und ewige Bestenliste"],
       ["", "Fahrerprofil Carla Fast", "Karte im Kopf, Erfolge, Formkurve, Ergebnisse", "profil"],
       ["/teams", "Teamliste", "Alle Teams"],
+      ["/tippspiel", "Tippspiel", "Podium je Wertung tippen, Punkte und Tipper-Tabelle"],
       ["", "Teamseite Night Racers", "Mitglieder und Teamfarbe", "team"],
     ];
     const eingeloggt = [
