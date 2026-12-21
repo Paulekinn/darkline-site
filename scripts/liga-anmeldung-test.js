@@ -2811,6 +2811,13 @@ const tests = {
     assert.match(Br.erinnerungText(r, "2", vor(2)), /bis \*\*19:00 Uhr\*\*.*ausgeschlossen/s);
     assert.match(Br.erinnerungText(r, "2", vor(0.5)), /sofort/);
     assert.match(Br.erinnerungText(r, "24", vor(24)), /fahrerbereich\?briefing=r/);
+    // Nach einer Änderung sagt jede Erinnerung, warum der Fahrer noch einmal bestätigen muss
+    for (const art of ["24", "2", "hand"]) {
+      const neu = Br.erinnerungText(r, art, vor(art === "24" ? 24 : 2), true);
+      assert.match(neu, /Briefing geändert, bitte neu bestätigen.*nach deiner Bestätigung geändert.*neue Fassung/s);
+      assert.doesNotMatch(neu, /noch nicht bestätigt/);
+      assert.doesNotMatch(Br.erinnerungText(r, art, vor(2)), /geändert/);
+    }
   },
   "Briefing: Erinnerungen einmal je Stufe, dann Liste an die Rennleitung": async () => {
     const sb = supabaseAttrappe();
@@ -2864,6 +2871,13 @@ const tests = {
       assert.match(dms[0][1], /Rennleitung.*am Renntag/s);
       assert.match((await Br.fuerCockpit(kat0, vor(28))).briefings[0].offen[0].post, /von Hand erinnert/);
       await assert.rejects(Br.vonHand(kat0, "r1", vor(-1)), /schon begonnen/);
+      // Fahrer 2 bestätigt, danach ändert die Rennleitung den Text: Er bekommt den Hinweis auf die Änderung
+      dms.length = 0;
+      await Br.bestaetigen("2", await rennenFuer("2"), "", vor(28));
+      const katNeu = { ...kat0, rennen: kat0.rennen.map((x) => ({ ...x, briefingGeaendert: iso(vor(27)) })) };
+      await Br.vonHand(katNeu, "r1", vor(26));
+      assert.match(dms.find(([id]) => id === "2")[1], /Briefing geändert, bitte neu bestätigen/);
+      sb.zeilen.delete(Br.jaPfad("r1", "2"));
       dms.length = 0;
       ausfall = true;
       await Br.lauf(vor(24));

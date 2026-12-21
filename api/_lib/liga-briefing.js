@@ -107,7 +107,7 @@ async function standJe(r) {
   const gesendet = new Map(post.map(([p, t]) => [p.slice(`${POST}${termin(r)}/`.length), json(t) || {}]));
   return r.starter.map((f) => {
     const zeit = zeiten.get(f.discordId) || "";
-    return { name: f.name, discordId: f.discordId, klasse: f.fahrzeugklasse || "", zeit: gueltig(zeit, r.briefingGeaendert, r.start) ? zeit : "", post: { 24: gesendet.get(`24/${f.discordId}`) || null, 2: gesendet.get(`2/${f.discordId}`) || null, hand: gesendet.get(`hand/${f.discordId}`) || null } };
+    return { name: f.name, discordId: f.discordId, klasse: f.fahrzeugklasse || "", zeit: gueltig(zeit, r.briefingGeaendert, r.start) ? zeit : "", veraltet: !!zeit && !gueltig(zeit, r.briefingGeaendert, r.start), post: { 24: gesendet.get(`24/${f.discordId}`) || null, 2: gesendet.get(`2/${f.discordId}`) || null, hand: gesendet.get(`hand/${f.discordId}`) || null } };
   });
 }
 
@@ -123,14 +123,18 @@ function postText(f) {
 /* ---------- Texte ---------- */
 
 const direktlink = (id) => `${LINK}/fahrerbereich?briefing=${encodeURIComponent(id)}`;
-function erinnerungText(r, art, jetzt) {
+// veraltet: Der Fahrer hatte schon bestätigt, danach wurde das Briefing geändert
+function erinnerungText(r, art, jetzt, veraltet = false) {
+  const grund = veraltet ? "das Briefing wurde nach deiner Bestätigung geändert. Deine alte Bestätigung gilt nicht mehr" : "du hast das Briefing noch nicht bestätigt";
+  const nochmal = veraltet ? "Bitte lies die neue Fassung und bestätige sie" : "Bitte hol das";
+  const ende = veraltet ? "" : " nach";
   const name = [r.serieName, r.titel].filter(Boolean).join(": ");
   const frist = new Date(r.start).getTime() - STUNDE;
   const weg = `👉 ${direktlink(r.id)}\nDer Link öffnet das Briefing direkt. Darunter ist der Knopf **„Gelesen und bestätigt“**.`;
   // Von der Rennleitung ausgelöst, auch Tage vorher möglich
-  if (art === "hand") return `📣 **Erinnerung der Rennleitung: Bitte Briefing bestätigen · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart), und du hast das Briefing noch nicht bestätigt. Bitte hol das ${jetzt < frist ? `spätestens bis **${uhr(frist)} Uhr**${tag(frist) === tag(jetzt) ? "" : " am Renntag"}` : "**sofort**"} nach. **Ohne Bestätigung wirst du vom Rennen ausgeschlossen.**\n\n${weg}`;
-  if (art === "24") return `📋 **Bitte Briefing bestätigen · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart). Lies vorher das Briefing und bestätige es im Fahrerbereich, spätestens bis ${uhr(frist)} Uhr am Renntag.\n\n${weg}`;
-  return `⚠️ **Letzte Erinnerung: Briefing nicht bestätigt · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart), und du hast das Briefing noch nicht bestätigt. Bitte hol das ${jetzt < frist ? `bis **${uhr(frist)} Uhr**` : "**sofort**"} nach. **Ohne Bestätigung wirst du vom Rennen ausgeschlossen.**\n\n${weg}`;
+  if (art === "hand") return `📣 **Erinnerung der Rennleitung: ${veraltet ? "Briefing geändert, bitte neu bestätigen" : "Bitte Briefing bestätigen"} · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart), und ${grund}. ${nochmal} ${jetzt < frist ? `spätestens bis **${uhr(frist)} Uhr**${tag(frist) === tag(jetzt) ? "" : " am Renntag"}` : "**sofort**"}${ende}. **Ohne Bestätigung wirst du vom Rennen ausgeschlossen.**\n\n${weg}`;
+  if (art === "24") return `📋 **${veraltet ? "Briefing geändert, bitte neu bestätigen" : "Bitte Briefing bestätigen"} · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart). ${veraltet ? "Das Briefing wurde nach deiner Bestätigung geändert, deine alte Bestätigung gilt nicht mehr. Bitte lies die neue Fassung und bestätige sie" : "Lies vorher das Briefing und bestätige es"} im Fahrerbereich, spätestens bis ${uhr(frist)} Uhr am Renntag.\n\n${weg}`;
+  return `⚠️ **Letzte Erinnerung: ${veraltet ? "Briefing geändert, bitte neu bestätigen" : "Briefing nicht bestätigt"} · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart), und ${grund}. ${nochmal} ${jetzt < frist ? `bis **${uhr(frist)} Uhr**` : "**sofort**"}${ende}. **Ohne Bestätigung wirst du vom Rennen ausgeschlossen.**\n\n${weg}`;
 }
 
 const zeilen = (liste, max) => `${liste.slice(0, max).join("\n")}${liste.length > max ? `\n… und ${liste.length - max} weitere, siehe Cockpit` : ""}`;
@@ -170,7 +174,7 @@ async function erinnern(r, stand, jetzt, bis) {
       const pfad = postPfad(r, art, f.discordId);
       const platz = await reservieren(pfad, jetzt);
       if (!platz) return;
-      const code = await Dc.nachrichtCode(f.discordId, erinnerungText(r, art, jetzt));
+      const code = await Dc.nachrichtCode(f.discordId, erinnerungText(r, art, jetzt, f.veraltet));
       // 403: Der Fahrer lässt keine Direktnachrichten zu. Alles andere versucht der nächste Lauf noch einmal.
       const ergebnis = code === 200 ? "ok" : code === 403 ? "zu" : "fehler";
       if (ergebnis === "ok") gesendet++;
@@ -233,7 +237,7 @@ async function vonHand(kat, id, jetzt = Date.now()) {
       const alt = text ? json(text) : null;
       const platz = { zeit: new Date(jetzt).toISOString(), stand: "offen" };
       if ((alt && alt.stand === "offen" && jetzt - new Date(alt.zeit).getTime() < WARTEN) || !(await blobPutWenn(pfad, JSON.stringify(platz), "application/json", stand))) return void zahl.gerade++;
-      const code = await Dc.nachrichtCode(f.discordId, erinnerungText(r, "hand", jetzt));
+      const code = await Dc.nachrichtCode(f.discordId, erinnerungText(r, "hand", jetzt, f.veraltet));
       const ergebnis = code === 200 ? "ok" : code === 403 ? "zu" : "fehler";
       zahl[ergebnis === "ok" ? "gesendet" : ergebnis]++;
       await blobPut(pfad, JSON.stringify({ ...platz, stand: ergebnis }), "application/json");
