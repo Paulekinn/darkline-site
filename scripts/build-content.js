@@ -178,6 +178,7 @@ const sitemapUrls = [
   { loc: `${SITE}/liga` },
   { loc: `${SITE}/fahrer` },
   { loc: `${SITE}/teams` },
+  { loc: `${SITE}/tippspiel` },
   { loc: `${SITE}/regelwerk` },
   { loc: `${SITE}/impressum` },
   { loc: `${SITE}/datenschutz` },
