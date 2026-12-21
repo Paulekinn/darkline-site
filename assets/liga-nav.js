@@ -13,8 +13,10 @@
   const LOGIN = "/api/discord-login?ziel=liga";
   const hier = (aktiv) => (aktiv ? ' aria-current="page"' : "");
   // Reihenfolge der Punkte am Computer und im Menü am Handy. „Ligen“ steht dazwischen und klappt auf.
-  const PUNKTE = [["/liga", "Übersicht"], ["ligen"], ["/fahrer", "Fahrer"], ["/teams", "Teams"], ["/hall-of-fame", "Hall of Fame"], ["/regelwerk", "Regelwerk"], ["/liga#partner", "Partner"]];
-  const punkt = ([href, text]) => `<a href="${href}"${hier(pfad === href && !aktuelleSerie)}>${text}</a>`;
+  const PUNKTE = [["/liga", "Übersicht"], ["ligen"], ["/fahrer", "Fahrer"], ["/teams", "Teams"], ["/regelwerk", "Regelwerk"], ["/liga#partner", "Partner"]];
+  // Die Hall of Fame ist ein Reiter der Fahrerseite, deshalb ist dort „Fahrer“ markiert.
+  const seite = pfad === "/hall-of-fame" ? "/fahrer" : pfad;
+  const punkt = ([href, text]) => `<a href="${href}"${hier(seite === href && !aktuelleSerie)}>${text}</a>`;
 
   const STATUS = { anmeldung: "Anmeldung offen", laeuft: "Läuft", geplant: "Geplant", beendet: "Beendet" };
   const serienPunkt = (s) => {
