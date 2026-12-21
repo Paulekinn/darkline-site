@@ -22,8 +22,9 @@ const botToken = () => process.env.LIGA_BOT_TOKEN || "";
 const BEREICHE = {
   anfragen: { kanal: "LIGA_DISCORD_KANAL_ANFRAGEN", archiv: "LIGA_DISCORD_KANAL_ARCHIV", webhook: () => (process.env.LIGA_DISCORD_WEBHOOK_ANFRAGEN ? "LIGA_DISCORD_WEBHOOK_ANFRAGEN" : "LIGA_DISCORD_WEBHOOK_TEAM") },
   reports: { kanal: "LIGA_DISCORD_KANAL_REPORTS", archiv: "LIGA_DISCORD_KANAL_REPORT_ARCHIV", webhook: () => "LIGA_DISCORD_WEBHOOK_TEAM" },
-  // Wer das Briefing eine Stunde vorher nicht bestätigt hat. Ohne eigenen Kanal (LIGA_DISCORD_KANAL_BRIEFING) geht es in den Anfragen-Kanal.
-  briefing: { get kanal() { return process.env.LIGA_DISCORD_KANAL_BRIEFING ? "LIGA_DISCORD_KANAL_BRIEFING" : "LIGA_DISCORD_KANAL_ANFRAGEN"; }, archiv: "", webhook: () => BEREICHE.anfragen.webhook() },
+  // Wer das Briefing eine Stunde vorher nicht bestätigt hat. Ins Archiv der Anfragen kommt die Liste nur über den Knopf „Archivieren“.
+  // Ohne eigenen Kanal (LIGA_DISCORD_KANAL_BRIEFING) geht es in den Anfragen-Kanal.
+  briefing: { get kanal() { return process.env.LIGA_DISCORD_KANAL_BRIEFING ? "LIGA_DISCORD_KANAL_BRIEFING" : "LIGA_DISCORD_KANAL_ANFRAGEN"; }, archiv: "LIGA_DISCORD_KANAL_ARCHIV", webhook: () => BEREICHE.anfragen.webhook() },
 };
 const bereich = (e) => BEREICHE[(e && e.bereich) || "anfragen"] || BEREICHE.anfragen;
 const kanalVon = (e) => process.env[bereich(e).kanal] || "";
@@ -38,6 +39,7 @@ const ERGEBNIS = {
   erledigt: ["✅", "Erledigt", 0x1fa64a],
   team: ["✅", "Im Garage-61-Team", 0x1fa64a],
   briefing: ["✅", "Alle haben bestätigt", 0x1fa64a],
+  archiv: ["📦", "Archiviert"],   // Farbe bleibt, damit man später sieht, ob jemand gefehlt hat
   ohneTeam: ["⚪", "Erledigt, Fahrer ist nicht im Garage-61-Team", 0x6b7280],
 };
 const FARBE_BEARBEITUNG = 0xf5c518;
@@ -68,6 +70,10 @@ function karteMitStatus(e) {
 // Reports: nur „Ich übernehme“, entschieden wird im Cockpit. Einsprüche: „Ich kümmere mich“, erledigt durch das neue Urteil.
 function knoepfe(e) {
   const link = { type: 2, style: 5, label: e.linkText || "Im Cockpit öffnen", url: e.link || COCKPIT };
+  if (e.typ === "briefing" && !e.archiviert) {
+    const nehmen = e.status === "erledigt" ? [] : [{ type: 2, style: e.status === "offen" ? 1 : 2, label: e.status === "offen" ? "Ich kümmere mich" : "Übernehmen", custom_id: `m:n:${e.nr}` }];
+    return [{ type: 1, components: [...nehmen, { type: 2, style: 2, label: "Archivieren", emoji: { name: "📦" }, custom_id: `m:r:${e.nr}` }, link] }];
+  }
   if (e.status === "erledigt") return [{ type: 1, components: [link] }];
   const offen = e.status === "offen";
   const nehmen = { type: 2, style: offen ? 1 : 2, label: offen ? (e.typ === "report" ? "Ich übernehme" : "Ich kümmere mich") : "Übernehmen", custom_id: `m:n:${e.nr}` };
@@ -129,7 +135,7 @@ async function aktualisieren(e) {
     if (!antwort.ok) throw new Error(`Webhook bearbeiten: ${antwort.status}`);
     return e;
   }
-  if (e.status === "erledigt" && archivVon(e) && e.kanal !== archivVon(e)) {
+  if ((e.typ === "briefing" ? e.archiviert : e.status === "erledigt") && archivVon(e) && e.kanal !== archivVon(e)) {
     const m = await discord("POST", `/channels/${archivVon(e)}/messages`, nachricht(e));
     await discord("DELETE", `/channels/${e.kanal}/messages/${e.id}`).catch((err) => console.warn("Liga-Meldung: alte Nachricht löschen:", err.message));
     return { ...e, kanal: archivVon(e), id: m.id };
@@ -149,6 +155,8 @@ async function lesen() {
 function aufraeumen(d, jetzt = Date.now()) {
   const grenze = jetzt - AUFHEBEN_TAGE * 864e5;
   for (const [k, e] of Object.entries(d.eintraege)) if (e.status === "erledigt" && new Date(e.erledigt).getTime() < grenze) delete d.eintraege[k];
+  // Briefing-Listen bleiben offen, bis sie jemand archiviert: nach derselben Zeit vergessen
+  else if (e.typ === "briefing" && new Date(e.zeit).getTime() < grenze) delete d.eintraege[k];
   return d;
 }
 const aendern = (fn) => D.jsonAendern(PFAD, (alt) => fn(aufraeumen({ eintraege: { ...((alt && alt.eintraege) || {}) } })), leer);
@@ -163,7 +171,9 @@ const speichern = (schluessel, e) => aendern((d) => {
 // Neue Meldung. Liefert true, wenn sie im Discord steht (auch, wenn sie dort schon offen war).
 // extra: { typ: "anfrage" | "report" | "einspruch", bereich: "anfragen" | "reports", link, linkText, name }
 // name ist z. B. der iRacing-Name für den Abgleich mit Garage 61.
-async function melden(schluessel, karte, rollen = [], extra = {}) {
+const melden = async (...a) => !!(await meldenWeg(...a));
+// Liefert den Weg: "bot" (richtiger Kanal), "webhook" (Ersatz, wenn der Bot dort nicht schreiben kann), "offen" (stand schon da) oder ""
+async function meldenWeg(schluessel, karte, rollen = [], extra = {}) {
   const nr = crypto.randomBytes(6).toString("hex");
   let schonOffen = false;
   const e = { nr, schluessel, typ: "anfrage", bereich: "anfragen", status: "offen", karte, inhalt: rollen.map((r) => `<@&${r}>`).join(" "), rollen, zeit: new Date().toISOString(), ...extra };
@@ -176,8 +186,8 @@ async function melden(schluessel, karte, rollen = [], extra = {}) {
     d.eintraege[schluessel] = e;
     return d;
   }).catch((err) => { gemerkt = false; console.warn("Liga-Meldung vormerken:", err.message); });
-  if (schonOffen) return true;
-  if (!gemerkt) return posten(e, rollen, false).then((ort) => !!ort, () => false);
+  if (schonOffen) return "offen";
+  if (!gemerkt) return posten(e, rollen, false).then((ort) => (ort || {}).art || "", () => "");
   let ort = null;
   try {
     ort = await posten(e, rollen);
@@ -186,16 +196,14 @@ async function melden(schluessel, karte, rollen = [], extra = {}) {
   }
   if (!ort) {
     await aendern((d) => (d.eintraege[schluessel] && d.eintraege[schluessel].nr === nr ? (delete d.eintraege[schluessel], d) : undefined)).catch(() => {});
-    return false;
+    return "";
   }
   await speichern(schluessel, { ...e, ...ort }).catch((err) => console.warn("Liga-Meldung merken:", err.message));
-  return true;
+  return ort.art;
 }
 
 // Nachricht ohne Status, Knöpfe und Ping
-const einmal = async (karte, name = "anfragen") => !!(await einmalWeg(karte, name));
-// Wie einmal, liefert aber den Weg: "bot" (richtiger Kanal), "webhook" (Ersatz, wenn der Bot dort nicht schreiben kann) oder ""
-const einmalWeg = async (karte, name) => ((await posten({ bereich: name, status: "offen", karte }, [], false)) || {}).art || "";
+const einmal = async (karte, name = "anfragen") => !!(await posten({ bereich: name, status: "offen", karte }, [], false));
 // Rennleitung und Stewards, je die erste eingetragene Rolle
 const leitungsRollen = () => ["LIGA_ADMIN_ROLE_IDS", "LIGA_STEWARD_ROLE_IDS"].map((n) => rollenAus(n)[0]).filter(Boolean);
 
@@ -204,6 +212,7 @@ const leitungsRollen = () => ["LIGA_ADMIN_ROLE_IDS", "LIGA_STEWARD_ROLE_IDS"].ma
 async function setzen(schluessel, felder, pruefen = () => true) {
   let neu = null;
   await aendern((d) => {
+    neu = null; // Bei gleichzeitigem Speichern läuft das noch einmal: Was der erste Versuch wollte, zählt nicht
     const e = d.eintraege[schluessel];
     if (!e || !pruefen(e)) return undefined;
     const kandidat = { ...e, ...(typeof felder === "function" ? felder(e) : felder) };
@@ -363,6 +372,7 @@ async function erinnern(jetzt = Date.now()) {
 async function setzenStill(schluessel, felder, pruefen) {
   let neu = null;
   await aendern((d) => {
+    neu = null; // Bei gleichzeitigem Speichern läuft das noch einmal: Was der erste Versuch wollte, zählt nicht
     const e = d.eintraege[schluessel];
     if (!e || !pruefen(e)) return undefined;
     neu = { ...e, ...felder };
@@ -452,15 +462,28 @@ async function reportUebernehmen(e, member, abgeben = false) {
   }
 }
 
+// „Archivieren“ unter der Briefing-Liste: Die Nachricht wandert in den Archiv-Kanal. Klappt das nicht, bleibt sie, wie sie war.
+async function briefingArchivieren(e, wer) {
+  if (e.archiviert) return kurz("Diese Liste ist schon im Archiv oder gerade auf dem Weg dorthin.");
+  if (!archivVon(e)) return kurz("Es ist noch kein Archiv-Kanal eingerichtet (LIGA_DISCORD_KANAL_ARCHIV in Vercel).");
+  const neu = await setzen(e.schluessel, { status: "erledigt", ergebnis: "archiv", wer, erledigt: new Date().toISOString(), archiviert: true }, (x) => !x.archiviert);
+  if (!neu) return kurz("Diese Liste ist schon im Archiv oder gerade auf dem Weg dorthin.");
+  if (neu.kanal === archivVon(e)) return { type: 6 };
+  const { status, ergebnis, wer: vorher, erledigt } = e;
+  await setzenStill(e.schluessel, { status, ergebnis, wer: vorher, erledigt, archiviert: false }, () => true);
+  return kurz("Das Archivieren hat nicht geklappt. Bitte prüfe, ob der Bot „Darkline Liga“ im Archiv-Kanal schreiben und Links einbetten darf.");
+}
+
 // Verarbeitet einen Knopfdruck und liefert die Antwort an Discord.
 async function knopf(i) {
-  const [, was, nr] = /^m:([nfa]):([0-9a-f]+)$/.exec((i.data && i.data.custom_id) || "") || [];
+  const [, was, nr] = /^m:([nfar]):([0-9a-f]+)$/.exec((i.data && i.data.custom_id) || "") || [];
   if (!was) return kurz("Diesen Knopf kenne ich nicht.");
   const e = Object.values((await lesen()).eintraege).find((x) => x.nr === nr);
   if (!e) return darf(i.member, "report") ? kurz("Diese Meldung ist nicht mehr gespeichert.") : kurz("Das kann nur die Rennleitung.");
   if (!darf(i.member, e.typ)) return kurz(e.typ === "anfrage" ? "Das kann nur die Rennleitung." : "Das können nur Rennleitung und Stewards.");
-  if (e.status === "erledigt") return { type: 7, data: nachricht(e) };
   const wer = nameVon(i.member);
+  if (e.typ === "briefing" && was === "r") return briefingArchivieren(e, wer);
+  if (e.status === "erledigt") return { type: 7, data: nachricht(e) };
   // Test-Reports haben keinen echten Report dahinter, dort ändert sich nur die Nachricht
   const echterReport = e.typ === "report" && e.schluessel.startsWith("report:");
   if (was === "n" && echterReport) return reportUebernehmen(e, i.member);
@@ -475,7 +498,7 @@ async function knopf(i) {
     const neu = (await setzen(e.schluessel, { status: "bearbeitung", wer, werId: idVon(i.member) })) || { ...e, status: "bearbeitung", wer, werId: idVon(i.member) };
     return { type: 7, data: nachricht(neu) };
   }
-  if (e.typ !== "anfrage" && e.typ !== "briefing") return kurz("Entschieden wird im Cockpit.");
+  if (e.typ !== "anfrage") return kurz("Entschieden wird im Cockpit.");
   // Erledigt: bei Garage 61 steht dabei, ob der Fahrer wirklich im Team ist
   let ergebnis = "erledigt";
   if (e.schluessel.startsWith("g61:") && e.name) {
@@ -509,4 +532,4 @@ async function regelmaessig(req, res) {
   return res ? res.status(200).json({ ok: true, erinnert: erinnert.length, g61: g61.length }) : { erinnert, g61 };
 }
 
-module.exports = { melden, einmal, einmalWeg, leitungsRollen, abschliessen, setzen, nachAktion, reportStand, reportAbgleichen, erinnern, faelligeErinnerungen, reportName, regelmaessig, g61Abgleichen, interaktion, knopf, nachricht, karteMitStatus, signaturOk, darf, mitBot, lesen, PFAD, NACH_AKTION, ERINNERN_STUNDEN };
+module.exports = { melden, meldenWeg, einmal, leitungsRollen, abschliessen, setzen, nachAktion, reportStand, reportAbgleichen, erinnern, faelligeErinnerungen, reportName, regelmaessig, g61Abgleichen, interaktion, knopf, nachricht, karteMitStatus, signaturOk, darf, mitBot, lesen, PFAD, NACH_AKTION, ERINNERN_STUNDEN };

@@ -501,6 +501,7 @@
   const briefingAuf = new Map();   // aufgeklappte Rennen, bleibt beim Neuzeichnen erhalten
   let briefingAntwort = null;      // Ergebnis von „Erinnern“ oder „Test“, steht direkt beim Rennen
   let briefingSendet = "";
+  let briefingFrage = "";          // Rennen, bei dem gerade „Wirklich erinnern?“ steht
   const briefingText = (text) => esc(text).replace(/^#{1,6}\s*(.+)$/gm, "<b>$1</b>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^[-*]\s+/gm, "• ");
   function bisStart(start) {
     const rest = new Date(start) - Date.now(), tage = Math.round((new Date(new Date(start).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })) - new Date(heute())) / (24 * STUNDE));
@@ -526,7 +527,8 @@
     const gruppe = (titel, liste) => `<div class="a-br-gruppe"><h3>${titel}</h3><ul>${liste}</ul></div>`;
     const spaet = new Set(b.spaet.map((f) => f.discordId));
     const warte = briefingSendet ? " disabled" : "";
-    const knoepfe = istSteward() || !kommt ? "" : `<div class="a-br-knoepfe">${b.offen.length ? `<button type="button" class="a-knopf klein" data-briefing-erinnern="${esc(b.rennen)}"${warte}>${briefingSendet === `erinnern:${b.rennen}` ? "Wird gesendet …" : `${b.offen.length} Fehlende erinnern`}</button>` : ""}${briefingKnopf(b.rennen, "Text bearbeiten")}<button type="button" class="a-knopf zweit klein" data-briefing-test="${esc(b.rennen)}"${warte} title="Geht nur an dich und in den Briefing-Kanal, nicht an Fahrer">${briefingSendet === `test:${b.rennen}` ? "Test läuft …" : "Test an Rennleitung"}</button></div>`;
+    const n = b.offen.length;
+    const knoepfe = istSteward() || !kommt ? "" : briefingFrage === b.rennen && n && !briefingSendet ? `<div class="a-br-frage" role="alertdialog" aria-label="Fehlende erinnern"><b>Wirklich ${n} Fahrer anschreiben?</b><p>${n === 1 ? "Der Fahrer" : "Alle"} unter „Fehlt noch“ ${n === 1 ? "bekommt" : "bekommen"} sofort eine Direktnachricht vom Bot. Das lässt sich nicht zurückholen.</p><div class="a-br-knoepfe"><button type="button" class="a-knopf zweit klein" data-briefing-doch-nicht>Abbrechen</button><button type="button" class="a-knopf klein" data-briefing-ja="${esc(b.rennen)}">Ja, ${n} Fahrer anschreiben</button></div></div>` : `<div class="a-br-knoepfe">${b.offen.length ? `<button type="button" class="a-knopf klein" data-briefing-erinnern="${esc(b.rennen)}"${warte}>${briefingSendet === `erinnern:${b.rennen}` ? "Wird gesendet …" : `${b.offen.length} Fehlende erinnern`}</button>` : ""}${briefingKnopf(b.rennen, "Text bearbeiten")}<button type="button" class="a-knopf zweit klein" data-briefing-test="${esc(b.rennen)}"${warte} title="Geht nur an dich und in den Briefing-Kanal, nicht an Fahrer">${briefingSendet === `test:${b.rennen}` ? "Test läuft …" : "Test an Rennleitung"}</button></div>`;
     const antwort = briefingAntwort && briefingAntwort.rennen === b.rennen ? `<p class="a-meldung${briefingAntwort.fehler ? " fehler" : ""}" role="status">${esc(briefingAntwort.text)}</p>` : "";
     const auf = briefingAuf.has(b.rennen) ? briefingAuf.get(b.rennen) : offen || (knapp && !fertig);
     return `<details class="a-br ${farbe}" data-briefing-karte="${esc(b.rennen)}"${auf ? " open" : ""}><summary class="a-br-kopf">${briefingKopf(b.start, b.titel, zeilen, stand)}</summary><div class="a-br-inhalt">
@@ -539,6 +541,7 @@
 
   async function briefingSenden(art, id) {
     if (briefingSendet) return;
+    briefingFrage = "";
     briefingAntwort = null; briefingSendet = `${art}:${id}`; briefingAuf.set(id, true);
     zeichne();
     const a = await sende({ aktion: `briefing-${art}`, rennen: id });
@@ -547,7 +550,7 @@
     if (!a) briefingAntwort = { rennen: id, text: (meldung || {}).text || "Das hat nicht geklappt.", fehler: true };
     else if (art === "test") {
       const { dm, kanal } = a.versand;
-      briefingAntwort = { rennen: id, fehler: dm !== "ok" || kanal !== "bot", text: `${dm === "ok" ? "Beide Erinnerungen sind als Direktnachricht bei dir angekommen." : dm === "zu" ? "Direktnachricht nicht zustellbar: Du lässt keine Nachrichten von Servermitgliedern zu." : "Die Direktnachricht an dich hat nicht geklappt."} ${kanal === "bot" ? "Die Liste steht im Briefing-Kanal." : kanal ? "Die Liste kam nur im Ersatzkanal für Anfragen an, weil der Bot im Briefing-Kanal nicht schreiben kann. Bitte seine Rechte dort prüfen." : "Die Liste ließ sich nicht in den Briefing-Kanal schreiben, bitte die Rechte des Bots dort prüfen."} Kein Fahrer wurde angeschrieben.` };
+      briefingAntwort = { rennen: id, fehler: dm !== "ok" || kanal !== "bot", text: `${dm === "ok" ? "Beide Erinnerungen sind als Direktnachricht bei dir angekommen." : dm === "zu" ? "Direktnachricht nicht zustellbar: Du lässt keine Nachrichten von Servermitgliedern zu." : "Die Direktnachricht an dich hat nicht geklappt."} ${kanal === "bot" ? "Die Liste steht im Briefing-Kanal, dort kannst du auch „Archivieren“ ausprobieren." : kanal ? "Die Liste kam nur im Ersatzkanal für Anfragen an, weil der Bot im Briefing-Kanal nicht schreiben kann. Bitte seine Rechte dort prüfen." : "Die Liste ließ sich nicht in den Briefing-Kanal schreiben, bitte die Rechte des Bots dort prüfen."} Kein Fahrer wurde angeschrieben.` };
     } else {
       const { offen, gesendet, zu, fehler, gerade } = a.versand;
       briefingAntwort = { rennen: id, fehler: zu + fehler > 0, text: !offen ? "Inzwischen haben alle bestätigt." : [gesendet && `${fahrer(gesendet)} erinnert.`, zu && `${fahrer(zu)} nicht erreichbar, Direktnachrichten sind gesperrt. Bitte im Discord ansprechen.`, fehler && `Bei ${fahrer(fehler).replace("Fahrer", fehler === 1 ? "Fahrer" : "Fahrern")} hat der Versand nicht geklappt, bitte noch einmal versuchen.`, gerade && `${fahrer(gerade)} übersprungen, in den letzten 30 Minuten schon erinnert.`].filter(Boolean).join(" ") };
@@ -2724,6 +2727,7 @@
     setTimeout(verlaufMerken);
     const inhalte = { reglement: reglementTab, katalog: katalogTab, flaggen: flaggenTab, protokoll: protokollTab, cockpit: cockpitTab, briefing: briefingTab, serien: serienTab, rennen: rennenTab, strecken: streckenTab, partner: partnerTab, fahrer: fahrerTab, teams: teamsTab, sichtung: sichtungTab, reports: reportsTab, ergebnisse: ergebnisTab };
     if (!tabErlaubt(tab)) tab = "cockpit";
+    if (tab !== "briefing" && tab !== "cockpit") briefingFrage = "";
     const steward = istSteward();
     const inhalt = steward && (tab === "reglement" || tab === "katalog" || tab === "flaggen") ? regelnLesen() : inhalte[tab]();
     const offene = d.reports.filter(braucht).length;
@@ -3234,8 +3238,16 @@
       return zeigeFormular();
     }
     if (b.dataset.briefingTest) return briefingSenden("test", b.dataset.briefingTest);
+    // Erst die Rückfrage in der Karte, dann noch die Sicherheitsfrage des Browsers
     if (b.dataset.briefingErinnern) {
-      const x = (d.briefings || []).find((y) => y.rennen === b.dataset.briefingErinnern);
+      briefingFrage = b.dataset.briefingErinnern; briefingAntwort = null; zeichne();
+      const nein = document.querySelector("[data-briefing-doch-nicht]");
+      if (nein) nein.focus({ preventScroll: true });
+      return;
+    }
+    if ("briefingDochNicht" in b.dataset) { briefingFrage = ""; return zeichne(); }
+    if (b.dataset.briefingJa) {
+      const x = (d.briefings || []).find((y) => y.rennen === b.dataset.briefingJa);
       if (!x || !window.confirm(`${x.offen.length} Fahrer ohne Bestätigung jetzt per Direktnachricht erinnern?\n\n${x.titel} · ${x.serieName}`)) return;
       return briefingSenden("erinnern", x.rennen);
     }

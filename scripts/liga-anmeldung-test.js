@@ -2815,12 +2815,13 @@ const tests = {
   "Briefing: Erinnerungen einmal je Stufe, dann Liste an die Rennleitung": async () => {
     const sb = supabaseAttrappe();
     const Br = require("../api/_lib/liga-briefing");
-    const namen = ["DISCORD_BOT_TOKEN", "DISCORD_GUILD_ID", "LIGA_ROLLE_INTERESSENT", "LIGA_ROLLE_FAHRER", "LIGA_BOT_TOKEN", "LIGA_DISCORD_KANAL_ANFRAGEN", "LIGA_DISCORD_KANAL_BRIEFING", "LIGA_ADMIN_ROLE_IDS", "LIGA_STEWARD_ROLE_IDS"];
+    const namen = ["DISCORD_BOT_TOKEN", "DISCORD_GUILD_ID", "LIGA_ROLLE_INTERESSENT", "LIGA_ROLLE_FAHRER", "LIGA_BOT_TOKEN", "LIGA_DISCORD_KANAL_ANFRAGEN", "LIGA_DISCORD_KANAL_BRIEFING", "LIGA_ADMIN_ROLE_IDS", "LIGA_STEWARD_ROLE_IDS", "LIGA_DISCORD_KANAL_ARCHIV"];
     const alt = Object.fromEntries(namen.map((k) => [k, process.env[k]]));
+    delete process.env.LIGA_DISCORD_KANAL_ARCHIV;
     Object.assign(process.env, { DISCORD_BOT_TOKEN: "t", DISCORD_GUILD_ID: "100", LIGA_ROLLE_INTERESSENT: "1", LIGA_ROLLE_FAHRER: "2", LIGA_BOT_TOKEN: "b", LIGA_DISCORD_KANAL_ANFRAGEN: "700", LIGA_DISCORD_KANAL_BRIEFING: "701", LIGA_ADMIN_ROLE_IDS: "10", LIGA_STEWARD_ROLE_IDS: "11" });
     const speicher = global.fetch;
-    const dms = [], kanal = [];
-    let ausfall = false;
+    const dms = [], kanal = [], archiv = [];
+    let ausfall = false, archivZu = true;
     global.fetch = async (url, o = {}) => {
       const u = new URL(url);
       if (u.hostname !== "discord.com") return speicher(url, o);
@@ -2828,6 +2829,7 @@ const tests = {
       if (u.pathname.endsWith("/users/@me/channels")) return { ok: true, status: 200, json: async () => ({ id: `9${body.recipient_id}` }) };
       const ziel = u.pathname.split("/")[4];
       if (ziel === "701") { kanal.push([o.method, body]); return { ok: true, status: 200, json: async () => ({ id: "m1" }) }; }
+      if (ziel === "702") { if (archivZu) return { ok: false, status: 403, text: async () => "" }; archiv.push([o.method, body]); return { ok: true, status: 200, json: async () => ({ id: "m2" }) }; }
       if (ausfall) return { ok: false, status: 500 };
       if (ziel === "93") return { ok: false, status: 403 };
       dms.push([ziel.slice(1), body.content]);
@@ -2883,12 +2885,31 @@ const tests = {
       assert.deepStrictEqual(karte.allowed_mentions, { roles: ["10", "11"] });
       const cockpit = await Br.fuerCockpit(await D.katalog(true), vor(0.9));
       assert.deepStrictEqual([cockpit.briefings[0].bestaetigt, cockpit.briefings[0].offen.map((f) => f.name)], [1, ["F2", "F3"]]);
+      // Archivieren: erst ohne Kanal, dann ohne Rechte, dann richtig. Die Liste zieht auch im Archiv noch nach.
+      const Meld = require("../api/_lib/liga-meldungen");
+      const knopfe = karte.components[0].components;
+      assert.deepStrictEqual(knopfe.map((k) => k.label), ["Ich kümmere mich", "Archivieren", "Im Cockpit öffnen"]);
+      const archivieren = (rolle) => Meld.knopf({ type: 3, data: { custom_id: knopfe[1].custom_id }, member: { roles: [rolle], nick: "Sam", user: { id: "7" } } });
+      assert.match((await archivieren("99")).data.content, /nur Rennleitung/);
+      assert.match((await archivieren("10")).data.content, /kein Archiv-Kanal/);
+      process.env.LIGA_DISCORD_KANAL_ARCHIV = "702";
+      assert.match((await archivieren("10")).data.content, /nicht geklappt/);
+      assert.strictEqual((await Meld.lesen()).eintraege[Object.keys((await Meld.lesen()).eintraege).find((k) => k.startsWith("briefing:"))].status, "offen", "Bleibt offen, wenn das Archiv nicht geht");
       for (const id of ["2", "3"]) await Br.bestaetigen(id, await rennenFuer(id), "", vor(0.5));
       await Br.listeAktualisieren("r1", vor(0.5));
       const letzte = kanal[kanal.length - 1];
       assert.strictEqual(letzte[0], "PATCH");
       assert.match(letzte[1].embeds[0].title, /alle 3/);
       assert.match(letzte[1].embeds[0].author.name, /Alle haben bestätigt/);
+      assert.deepStrictEqual(letzte[1].components[0].components.map((k) => k.label), ["Archivieren", "Im Cockpit öffnen"], "Auch eine fertige Liste lässt sich archivieren");
+      archivZu = false;
+      const beide = await Promise.all([archivieren("11"), archivieren("11")]);
+      assert.deepStrictEqual(beide.map((x) => x.type).sort(), [4, 6], "Doppelter Klick archiviert einmal");
+      assert.strictEqual(archiv.length, 1);
+      assert.strictEqual(kanal[kanal.length - 1][0], "DELETE");
+      assert.match(archiv[0][1].embeds[0].author.name, /📦 Archiviert · Sam/);
+      assert.match(archiv[0][1].embeds[0].description, /10\.12\./);
+      assert.deepStrictEqual(archiv[0][1].components[0].components.map((k) => k.label), ["Im Cockpit öffnen"]);
       await Br.fahrerLoeschen("2");
       assert.ok(![...sb.zeilen.keys()].some((p) => p.startsWith("liga-briefing/") && p.endsWith("/2")));
     } finally {

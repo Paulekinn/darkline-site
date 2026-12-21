@@ -139,7 +139,7 @@ function leitungKarte(r, stand, jetzt) {
   return {
     title: (offen.length ? `Briefing nicht bestätigt: ${offen.length} von ${stand.length} Startern` : `Briefing: alle ${stand.length} Starter haben bestätigt`).slice(0, 256),
     url: `${LINK}/liga-admin`, color: offen.length ? 0xd3121b : 0x1fa64a,
-    description: `**${[r.serieName, r.titel].filter(Boolean).join(": ")}** · Serverstart ${uhr(r.start)} Uhr${offen.length ? `\n\n${zeilen(offen.map((f) => `• <@${f.discordId}> ${f.name}${f.klasse ? ` (${f.klasse})` : ""} · ${postText(f)}`), 30)}` : ""}`,
+    description: `**${[r.serieName, r.titel].filter(Boolean).join(": ")}** · Serverstart ${datum(r.start)} um ${uhr(r.start)} Uhr${offen.length ? `\n\n${zeilen(offen.map((f) => `• <@${f.discordId}> ${f.name}${f.klasse ? ` (${f.klasse})` : ""} · ${postText(f)}`), 30)}` : ""}`,
     ...(nach.length ? { fields: [{ name: "Nachträglich bestätigt", value: zeilen(nach.map((f) => `${f.name}, ${uhr(f.zeit)} Uhr`), 15).slice(0, 1024), inline: false }] } : {}),
     footer: { text: `Stand ${uhr(jetzt)} Uhr.${offen.length ? " Bestätigt jemand nach, ändert sich diese Liste. Ausschließen müsst ihr selbst." : ""}` },
   };
@@ -182,6 +182,8 @@ async function erinnern(r, stand, jetzt, bis) {
   return gesendet;
 }
 
+const COCKPIT = `${LINK}/liga-admin#briefing`;
+const fertig = (jetzt) => ({ status: "erledigt", ergebnisText: "", ergebnis: "briefing", erledigt: new Date(jetzt).toISOString() });
 // Eine Stunde vor dem Start: Wer fehlt noch? Einmal je Rennen an Rennleitung und Stewards.
 async function leitungMelden(r, stand, jetzt) {
   const start = new Date(r.start).getTime();
@@ -189,20 +191,20 @@ async function leitungMelden(r, stand, jetzt) {
   if (!(await blobPutWenn(leitungPfad(r), JSON.stringify({ zeit: new Date(jetzt).toISOString() }), "application/json", null))) return false;
   const M = require("./liga-meldungen");
   const karte = leitungKarte(r, stand, jetzt);
-  const geklappt = stand.every((f) => f.zeit)
-    ? await M.einmal(karte, "briefing").catch(() => false)
-    : await M.melden(meldung(r), karte, M.leitungsRollen(), { typ: "briefing", bereich: "briefing" });
+  // Haben alle bestätigt, steht die Liste gleich als erledigt da und pingt niemanden
+  const alle = stand.every((f) => f.zeit);
+  const geklappt = await M.melden(meldung(r), karte, alle ? [] : M.leitungsRollen(), { typ: "briefing", bereich: "briefing", link: COCKPIT, ...(alle ? fertig(jetzt) : {}) });
   if (!geklappt) await blobDelete([leitungPfad(r)]).catch(() => {});
   return geklappt;
 }
 
-// Nach einer späten Bestätigung die Liste im Discord nachziehen. Vor der Meldung gibt es nichts zu tun.
+// Nach einer späten Bestätigung die Liste im Discord nachziehen, auch wenn sie schon im Archiv liegt. Vor der Meldung gibt es nichts zu tun.
 async function listeAktualisieren(rennenId, jetzt = Date.now()) {
   const M = require("./liga-meldungen");
   const r = (await rennenImFenster(await D.katalog(false), jetzt, 2)).find((x) => x.id === rennenId);
   if (!r || !(await blobGet(leitungPfad(r)))) return;
   const stand = await standJe(r);
-  await M.setzen(meldung(r), { karte: leitungKarte(r, stand, jetzt), ...(stand.every((f) => f.zeit) ? { status: "erledigt", ergebnisText: "", ergebnis: "briefing", erledigt: new Date(jetzt).toISOString() } : {}) }, (e) => e.status !== "erledigt");
+  await M.setzen(meldung(r), (e) => ({ karte: leitungKarte(r, stand, jetzt), ...(!e.archiviert && stand.every((f) => f.zeit) ? fertig(jetzt) : {}) }), (e) => e.archiviert || e.status !== "erledigt");
 }
 
 /* ---------- Von Hand: Erinnern und Testen ---------- */
@@ -251,7 +253,7 @@ async function test(kat, id, discordId, jetzt = Date.now()) {
   const stand = await standJe(r);
   const karte = leitungKarte(r, stand, jetzt);
   if (!stand.length) karte.title = "Briefing: noch keine Starter gemeldet";
-  const kanal = await M.einmalWeg({ ...karte, title: `🧪 TEST · ${karte.title}`.slice(0, 256), footer: { text: "Nur ein Test. Kein Fahrer wurde angeschrieben. Die echte Liste kommt 1 Stunde vor dem Serverstart." } }, "briefing").catch(() => "");
+  const kanal = await M.meldenWeg(`briefing-test:${r.id}:${jetzt}`, { ...karte, title: `🧪 TEST · ${karte.title}`.slice(0, 256), footer: { text: "Nur ein Test. Kein Fahrer wurde angeschrieben. Die echte Liste kommt 1 Stunde vor dem Serverstart." } }, [], { typ: "briefing", bereich: "briefing", link: COCKPIT }).catch(() => "");
   return { dm: codes.every((c) => c === 200) ? "ok" : codes.includes(403) ? "zu" : "fehler", kanal };
 }
 
