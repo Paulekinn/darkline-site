@@ -193,7 +193,9 @@ async function melden(schluessel, karte, rollen = [], extra = {}) {
 }
 
 // Nachricht ohne Status, Knöpfe und Ping
-const einmal = async (karte, name = "anfragen") => !!(await posten({ bereich: name, status: "offen", karte }, [], false));
+const einmal = async (karte, name = "anfragen") => !!(await einmalWeg(karte, name));
+// Wie einmal, liefert aber den Weg: "bot" (richtiger Kanal), "webhook" (Ersatz, wenn der Bot dort nicht schreiben kann) oder ""
+const einmalWeg = async (karte, name) => ((await posten({ bereich: name, status: "offen", karte }, [], false)) || {}).art || "";
 // Rennleitung und Stewards, je die erste eingetragene Rolle
 const leitungsRollen = () => ["LIGA_ADMIN_ROLE_IDS", "LIGA_STEWARD_ROLE_IDS"].map((n) => rollenAus(n)[0]).filter(Boolean);
 
@@ -507,4 +509,4 @@ async function regelmaessig(req, res) {
   return res ? res.status(200).json({ ok: true, erinnert: erinnert.length, g61: g61.length }) : { erinnert, g61 };
 }
 
-module.exports = { melden, einmal, leitungsRollen, abschliessen, setzen, nachAktion, reportStand, reportAbgleichen, erinnern, faelligeErinnerungen, reportName, regelmaessig, g61Abgleichen, interaktion, knopf, nachricht, karteMitStatus, signaturOk, darf, mitBot, lesen, PFAD, NACH_AKTION, ERINNERN_STUNDEN };
+module.exports = { melden, einmal, einmalWeg, leitungsRollen, abschliessen, setzen, nachAktion, reportStand, reportAbgleichen, erinnern, faelligeErinnerungen, reportName, regelmaessig, g61Abgleichen, interaktion, knopf, nachricht, karteMitStatus, signaturOk, darf, mitBot, lesen, PFAD, NACH_AKTION, ERINNERN_STUNDEN };

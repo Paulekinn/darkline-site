@@ -494,24 +494,67 @@
   // Der Zeitplan läuft alle 10 Minuten. Bleibt er aus, kämen keine Erinnerungen.
   const briefingSteht = () => !d.briefingLauf || Date.now() - new Date(d.briefingLauf) > STUNDE / 2;
   const briefingWarnung = () => `<p class="a-hinweis a-warn-text">Die automatischen Erinnerungen laufen gerade nicht regelmäßig (${d.briefingLauf ? `zuletzt ${esc(zeit(d.briefingLauf))}` : "noch nie gelaufen"}). Bitte erinnert die Fahrer selbst im Discord.</p>`;
-  const BRIEFING_HINWEIS = "Der Bot erinnert 24 und 2 Stunden vor dem Serverstart. 1 Stunde vorher geht die Liste in den Discord. Ausgeschlossen wird niemand automatisch, das entscheidet die Rennleitung.";
   // Rennen ohne Briefing in den nächsten 7 Tagen, als Zahl am Menüpunkt
   const briefingFehlend = () => (d.briefings || []).filter((b) => b.fehlt && new Date(b.start) > Date.now() && new Date(b.start) - Date.now() < 7 * 24 * STUNDE).length;
   const briefingKnopf = (id, text) => (istSteward() ? "" : `<button type="button" class="a-knopf zweit klein" data-briefing-bearbeiten="${esc(id)}">${text}</button>`);
 
-  // mitText: im eigenen Menüpunkt, dort lässt sich der Text nachlesen und ändern
-  function briefingZeile(b, mitText) {
-    const jetzt = Date.now();
-    const fahrer = (f, info) => `<li>${akteName(f.name, "", f.discordId, esc(f.name))}<small>${esc([f.klasse, info].filter(Boolean).join(" · "))}</small></li>`;
-    const kopf = `<b>${esc(b.titel)}</b><small>${esc([b.serieName, `${terminLang(b.start)} Uhr`].filter(Boolean).join(" · "))}</small>`;
-    if (b.fehlt) return `<div class="a-abschluss ${serienFarbe(b.serie)}"><span>${kopf}<small class="a-warn-text">${new Date(b.start) > jetzt ? "Noch kein Briefing eingetragen, die Fahrer werden nicht erinnert." : "Lief ohne Briefing."}</small></span>${new Date(b.start) > jetzt ? briefingKnopf(b.rennen, "Briefing eintragen") : ""}</div>`;
-    const knapp = new Date(b.start) - jetzt <= STUNDE && new Date(b.start) - jetzt > -3 * STUNDE;
-    const chip = b.gesamt ? `<em class="a-chip ${!b.offen.length ? "gruen" : knapp ? "rot" : "gelb"}">${b.bestaetigt} von ${b.gesamt}</em>` : "";
-    const text = mitText ? (d.rennen.find((r) => r.id === b.rennen) || {}).briefing : "";
-    return `<div class="a-abschluss ${serienFarbe(b.serie)}"><span class="a-briefing">${kopf}
-        ${b.offen.length ? `<details class="a-mehr"${knapp ? " open" : ""}><summary>${b.offen.length} Fahrer ${new Date(b.start) > jetzt ? (b.offen.length === 1 ? "fehlt noch" : "fehlen noch") : "ohne Bestätigung"}</summary><ul class="a-briefing-liste">${b.offen.map((f) => fahrer(f, f.post)).join("")}</ul></details>` : b.gesamt ? "<small>Alle Starter haben bestätigt.</small>" : "<small>Noch niemand gemeldet.</small>"}
-        ${b.spaet.length ? `<small>Nachträglich bestätigt: ${esc(b.spaet.map((f) => `${f.name} (${uhrzeit(f.zeit)} Uhr)`).join(", "))}</small>` : ""}
-        ${text ? `<details class="a-mehr"><summary>Briefing lesen</summary><div class="a-briefing-text">${esc(text)}</div></details>` : ""}</span>${chip}${mitText && new Date(b.start) > jetzt ? briefingKnopf(b.rennen, "Bearbeiten") : ""}</div>`;
+  const briefingAuf = new Map();   // aufgeklappte Rennen, bleibt beim Neuzeichnen erhalten
+  let briefingAntwort = null;      // Ergebnis von „Erinnern“ oder „Test“, steht direkt beim Rennen
+  let briefingSendet = "";
+  const briefingText = (text) => esc(text).replace(/^#{1,6}\s*(.+)$/gm, "<b>$1</b>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^[-*]\s+/gm, "• ");
+  function bisStart(start) {
+    const rest = new Date(start) - Date.now(), tage = Math.round((new Date(new Date(start).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })) - new Date(heute())) / (24 * STUNDE));
+    if (rest <= 0) return tage === 0 ? "heute gestartet" : tage === -1 ? "gestern" : `vor ${-tage} Tagen`;
+    return rest < STUNDE ? `in ${Math.max(1, Math.round(rest / 60e3))} Minuten` : tage === 0 ? `heute, in ${Math.floor(rest / STUNDE)} Std.` : tage === 1 ? "morgen" : `in ${tage} Tagen`;
+  }
+  // Kopf eines Rennens: Datum als Kachel, Titel, Serie, rechts der Stand
+  const briefingKopf = (tag, titel, zeilen, rechts) => {
+    const teil = (o) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", ...o }).format(new Date(tag)).replace(".", "");
+    return `<span class="a-br-tag" aria-hidden="true"><small>${teil({ weekday: "short" })}</small><b>${teil({ day: "2-digit" })}</b><small>${teil({ month: "short" })}</small></span><span class="a-br-titel"><b>${esc(titel)}</b><small>${esc(zeilen.filter(Boolean).join(" · "))}</small></span><span class="a-br-stand">${rechts}</span>`;
+  };
+  const briefingLesen = (text) => (text ? `<details class="a-mehr"><summary>Briefing lesen</summary><div class="a-briefing-text">${briefingText(text)}</div></details>` : "");
+
+  // offen: ohne Zutun aufgeklappt
+  function briefingZeile(b, offen) {
+    const rest = new Date(b.start) - Date.now(), kommt = rest > 0, farbe = serienFarbe(b.serie);
+    const zeilen = [b.serieName, `${uhrzeit(b.start)} Uhr`, bisStart(b.start)];
+    if (b.fehlt) return `<div class="a-br ${farbe}${kommt ? " fehlt" : ""}"><div class="a-br-kopf">${briefingKopf(b.start, b.titel, zeilen, `<em class="a-chip ${kommt ? "gelb" : ""}">Kein Briefing</em>`)}</div>${kommt ? `<div class="a-br-fuss"><small>Ohne Text werden die Fahrer nicht erinnert.</small>${briefingKnopf(b.rennen, "Briefing eintragen")}</div>` : ""}</div>`;
+    const knapp = kommt && rest <= 24 * STUNDE, fertig = b.gesamt && !b.offen.length;
+    const ton = !b.gesamt ? "" : fertig ? "gruen" : rest <= STUNDE ? "rot" : "gelb";
+    const stand = b.gesamt ? `<span class="a-br-zahl ${ton}"><b>${b.bestaetigt}</b> von ${b.gesamt} bestätigt</span><i class="a-br-balken ${ton}" aria-hidden="true"><i style="width:${Math.round((b.bestaetigt / b.gesamt) * 100)}%"></i></i>` : '<em class="a-chip">Noch keine Starter</em>';
+    const person = (f, art, info) => `<li class="${art}">${akteName(f.name, "", f.discordId, esc(f.name))}${f.klasse ? `<em class="a-chip">${esc(f.klasse)}</em>` : ""}${info ? `<small>${esc(info)}</small>` : ""}</li>`;
+    const gruppe = (titel, liste) => `<div class="a-br-gruppe"><h3>${titel}</h3><ul>${liste}</ul></div>`;
+    const spaet = new Set(b.spaet.map((f) => f.discordId));
+    const warte = briefingSendet ? " disabled" : "";
+    const knoepfe = istSteward() || !kommt ? "" : `<div class="a-br-knoepfe">${b.offen.length ? `<button type="button" class="a-knopf klein" data-briefing-erinnern="${esc(b.rennen)}"${warte}>${briefingSendet === `erinnern:${b.rennen}` ? "Wird gesendet …" : `${b.offen.length} Fehlende erinnern`}</button>` : ""}${briefingKnopf(b.rennen, "Text bearbeiten")}<button type="button" class="a-knopf zweit klein" data-briefing-test="${esc(b.rennen)}"${warte} title="Geht nur an dich und in den Briefing-Kanal, nicht an Fahrer">${briefingSendet === `test:${b.rennen}` ? "Test läuft …" : "Test an Rennleitung"}</button></div>`;
+    const antwort = briefingAntwort && briefingAntwort.rennen === b.rennen ? `<p class="a-meldung${briefingAntwort.fehler ? " fehler" : ""}" role="status">${esc(briefingAntwort.text)}</p>` : "";
+    const auf = briefingAuf.has(b.rennen) ? briefingAuf.get(b.rennen) : offen || (knapp && !fertig);
+    return `<details class="a-br ${farbe}" data-briefing-karte="${esc(b.rennen)}"${auf ? " open" : ""}><summary class="a-br-kopf">${briefingKopf(b.start, b.titel, zeilen, stand)}</summary><div class="a-br-inhalt">
+        ${antwort}
+        ${knoepfe}
+        ${b.offen.length ? gruppe(kommt ? `Fehlt noch (${b.offen.length})` : `Ohne Bestätigung (${b.offen.length})`, b.offen.map((f) => person(f, f.postStand === "zu" || f.postStand === "fehler" ? "problem" : "fehlt", f.post)).join("")) : ""}
+        ${(b.ja || []).length ? gruppe(`Bestätigt (${b.ja.length})`, b.ja.map((f) => person(f, "ja", spaet.has(f.discordId) ? `erst um ${uhrzeit(f.zeit)} Uhr` : "")).join("")) : ""}
+        ${briefingLesen((d.rennen.find((r) => r.id === b.rennen) || {}).briefing)}</div></details>`;
+  }
+
+  async function briefingSenden(art, id) {
+    if (briefingSendet) return;
+    briefingAntwort = null; briefingSendet = `${art}:${id}`; briefingAuf.set(id, true);
+    zeichne();
+    const a = await sende({ aktion: `briefing-${art}`, rennen: id });
+    briefingSendet = "";
+    const fahrer = (n) => `${n} Fahrer`;
+    if (!a) briefingAntwort = { rennen: id, text: (meldung || {}).text || "Das hat nicht geklappt.", fehler: true };
+    else if (art === "test") {
+      const { dm, kanal } = a.versand;
+      briefingAntwort = { rennen: id, fehler: dm !== "ok" || kanal !== "bot", text: `${dm === "ok" ? "Beide Erinnerungen sind als Direktnachricht bei dir angekommen." : dm === "zu" ? "Direktnachricht nicht zustellbar: Du lässt keine Nachrichten von Servermitgliedern zu." : "Die Direktnachricht an dich hat nicht geklappt."} ${kanal === "bot" ? "Die Liste steht im Briefing-Kanal." : kanal ? "Die Liste kam nur im Ersatzkanal für Anfragen an, weil der Bot im Briefing-Kanal nicht schreiben kann. Bitte seine Rechte dort prüfen." : "Die Liste ließ sich nicht in den Briefing-Kanal schreiben, bitte die Rechte des Bots dort prüfen."} Kein Fahrer wurde angeschrieben.` };
+    } else {
+      const { offen, gesendet, zu, fehler, gerade } = a.versand;
+      briefingAntwort = { rennen: id, fehler: zu + fehler > 0, text: !offen ? "Inzwischen haben alle bestätigt." : [gesendet && `${fahrer(gesendet)} erinnert.`, zu && `${fahrer(zu)} nicht erreichbar, Direktnachrichten sind gesperrt. Bitte im Discord ansprechen.`, fehler && `Bei ${fahrer(fehler).replace("Fahrer", fehler === 1 ? "Fahrer" : "Fahrern")} hat der Versand nicht geklappt, bitte noch einmal versuchen.`, gerade && `${fahrer(gerade)} übersprungen, in den letzten 30 Minuten schon erinnert.`].filter(Boolean).join(" ") };
+    }
+    setzeMeldung("");
+    await lade().catch(() => {});
+    zeichne();
   }
 
   // Im Cockpit nur, was in den nächsten 7 Tagen ansteht oder gerade läuft
@@ -520,7 +563,7 @@
     const liste = (d.briefings || []).filter((b) => new Date(b.start) - jetzt < 7 * 24 * STUNDE && jetzt - new Date(b.start) < 3 * STUNDE);
     if (!liste.length) return "";
     const bald = liste.some((b) => !b.fehlt && new Date(b.start) - jetzt < 25 * STUNDE && new Date(b.start) > jetzt);
-    return `<section class="a-karte"><div class="a-kartenkopf"><h2>Briefing bestätigt</h2><button type="button" class="a-knopf zweit klein" data-tab="briefing">Alle Briefings</button></div>${bald && briefingSteht() ? briefingWarnung() : ""}<div class="a-liste">${liste.map((b) => briefingZeile(b)).join("")}</div><p class="a-hinweis">${BRIEFING_HINWEIS}</p></section>`;
+    return `<section class="a-karte"><div class="a-kartenkopf"><h2>Briefing bestätigt</h2><button type="button" class="a-knopf zweit klein" data-tab="briefing">Alle Briefings</button></div>${bald && briefingSteht() ? briefingWarnung() : ""}<div class="a-liste">${liste.map((b) => briefingZeile(b)).join("")}</div></section>`;
   }
 
   // Eigener Menüpunkt: alle kommenden Rennen, auch ohne Briefing, dazu die letzten 7 Tage
@@ -531,12 +574,14 @@
     // Alles, was der Server nicht mitliefert: weiter weg als 30 Tage oder Season noch nicht gestartet
     const bekannt = new Set(alle.map((b) => b.rennen));
     const spaeter = d.rennen.filter((r) => !bekannt.has(r.id) && r.status !== "abgesagt" && !r.terminOffen && String(r.datum) >= heute() && (serieVon(r.serie) || {}).status !== "beendet").sort((a, b) => `${a.datum} ${a.startzeit}`.localeCompare(`${b.datum} ${b.startzeit}`));
-    const spaeterZeile = (r) => `<div class="a-abschluss ${serienFarbe(r.serie)}"><span class="a-briefing"><b>${esc(r.titel)}</b><small>${esc([(serieVon(r.serie) || {}).name, datumKurz(r.datum), r.startzeit && `${r.startzeit} Uhr`].filter(Boolean).join(" · "))}</small>${r.briefing ? `<details class="a-mehr"><summary>Briefing lesen</summary><div class="a-briefing-text">${esc(r.briefing)}</div></details>` : ""}</span><em class="a-chip ${r.briefing ? "gruen" : ""}">${r.briefing ? "Eingetragen" : "Kein Briefing"}</em>${briefingKnopf(r.id, r.briefing ? "Bearbeiten" : "Eintragen")}</div>`;
+    const spaeterZeile = (r) => `<div class="a-br ${serienFarbe(r.serie)}"><div class="a-br-kopf">${briefingKopf(`${r.datum}T12:00:00Z`, r.titel, [(serieVon(r.serie) || {}).name, r.startzeit && `${r.startzeit} Uhr`], `<em class="a-chip ${r.briefing ? "gruen" : ""}">${r.briefing ? "Text steht" : "Kein Briefing"}</em>${briefingKnopf(r.id, r.briefing ? "Bearbeiten" : "Eintragen")}`)}</div></div>`;
+    const erstes = kommend.find((b) => !b.fehlt);
+    const schritte = [["24 Std. vorher", "Erste Erinnerung an alle, die fehlen"], ["2 Std. vorher", "Letzte Erinnerung mit Hinweis auf den Ausschluss"], ["1 Std. vorher", "Liste an die Rennleitung im Discord"]];
     return `<section class="a-karte"><div class="a-kartenkopf"><h2>Briefing</h2><span class="a-chip ${briefingSteht() ? "rot" : "gruen"}">${briefingSteht() ? "Erinnerungen stehen" : `Erinnerungen laufen · zuletzt ${esc(uhrzeit(d.briefingLauf))} Uhr`}</span></div>
-        ${briefingSteht() ? briefingWarnung() : ""}<p class="a-hinweis">Jeder Starter muss das Briefing im Fahrerbereich lesen und bestätigen. ${BRIEFING_HINWEIS}</p></section>
-      <section class="a-karte"><h2>Kommende Rennen</h2>${kommend.length ? `<div class="a-liste">${kommend.map((b) => briefingZeile(b, true)).join("")}</div>` : '<p class="a-leer">In den nächsten 30 Tagen steht kein Rennen an.</p>'}</section>
+        ${briefingSteht() ? briefingWarnung() : ""}<ol class="a-br-ablauf">${schritte.map(([w, x]) => `<li><b>${w}</b><span>${x}</span></li>`).join("")}</ol><p class="a-hinweis">Das läuft von allein. Ausgeschlossen wird niemand automatisch, das entscheidet die Rennleitung.</p></section>
+      <section class="a-karte"><h2>Kommende Rennen</h2>${kommend.length ? `<div class="a-liste">${kommend.map((b) => briefingZeile(b, b === erstes)).join("")}</div>` : '<p class="a-leer">In den nächsten 30 Tagen steht kein Rennen an.</p>'}</section>
       ${spaeter.length ? `<section class="a-karte"><h2>Weitere geplante Rennen</h2><div class="a-liste">${spaeter.map(spaeterZeile).join("")}</div></section>` : ""}
-      ${vorbei.length ? `<section class="a-karte"><h2>Letzte 7 Tage</h2><div class="a-liste">${vorbei.map((b) => briefingZeile(b, true)).join("")}</div></section>` : ""}`;
+      ${vorbei.length ? `<section class="a-karte"><h2>Letzte 7 Tage</h2><div class="a-liste">${vorbei.map((b) => briefingZeile(b)).join("")}</div></section>` : ""}`;
   }
 
   function stewardCockpit(offene) {
@@ -2819,6 +2864,7 @@
     const h = t.dataset.rg && t.closest("details[data-rg-haupt]");
     if (h) h.querySelector(`[data-rg-sum="h-${t.dataset.rg}"]`).textContent = t.value;
   });
+  app.addEventListener("toggle", (e) => { if (e.target.dataset && e.target.dataset.briefingKarte) briefingAuf.set(e.target.dataset.briefingKarte, e.target.open); }, true);
   app.addEventListener("toggle", (e) => { if (e.target.closest && e.target.closest("#f-reglement")) alleTextHoehen(e.target); }, true);
   app.addEventListener("click", (e) => {
     const v = e.target.closest && e.target.closest("[data-verwerfen]");
@@ -3186,6 +3232,12 @@
       form = neuesRennen(rennenFilter === "alle" ? "" : rennenFilter);
       planer = null;
       return zeigeFormular();
+    }
+    if (b.dataset.briefingTest) return briefingSenden("test", b.dataset.briefingTest);
+    if (b.dataset.briefingErinnern) {
+      const x = (d.briefings || []).find((y) => y.rennen === b.dataset.briefingErinnern);
+      if (!x || !window.confirm(`${x.offen.length} Fahrer ohne Bestätigung jetzt per Direktnachricht erinnern?\n\n${x.titel} · ${x.serieName}`)) return;
+      return briefingSenden("erinnern", x.rennen);
     }
     if (b.dataset.briefingBearbeiten) {
       const re = d.rennen.find((r) => r.id === b.dataset.briefingBearbeiten);

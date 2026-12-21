@@ -2848,6 +2848,21 @@ const tests = {
       assert.strictEqual(await Br.bestaetigen("1", await rennenFuer("1"), "", vor(30)), true);
       assert.strictEqual(await Br.bestaetigen("1", await rennenFuer("1"), "", vor(29)), false, "Doppelt zählt nicht");
       await assert.rejects(async () => Br.bestaetigen("8", await rennenFuer("8"), "", vor(30)), /nicht gemeldet/);
+      // Von Hand und Test: Fahrer 1 hat bestätigt, 3 lässt keine Direktnachrichten zu
+      const kat0 = await D.katalog(true);
+      assert.deepStrictEqual(await Br.test(kat0, "r1", "77", vor(30)), { dm: "ok", kanal: "bot" });
+      assert.deepStrictEqual(dms.map(([id]) => id), ["77", "77"], "Der Test geht an keinen Fahrer");
+      assert.match(kanal[0][1].embeds[0].title, /TEST.*2 von 3/);
+      assert.deepStrictEqual((kanal[0][1].allowed_mentions || {}).roles || [], [], "Der Test pingt niemanden");
+      assert.strictEqual((await Br.fuerCockpit(kat0, vor(30))).briefings[0].offen[0].post, "", "Der Test hinterlässt keine Spur");
+      dms.length = 0; kanal.length = 0;
+      assert.deepStrictEqual(await Br.vonHand(kat0, "r1", vor(29)), { offen: 2, gesendet: 1, zu: 1, fehler: 0, gerade: 0 });
+      assert.strictEqual((await Br.vonHand(kat0, "r1", vor(28.9))).gerade, 1, "Nicht zweimal in 30 Minuten");
+      assert.deepStrictEqual(dms.map(([id]) => id), ["2"]);
+      assert.match(dms[0][1], /Rennleitung.*am Renntag/s);
+      assert.match((await Br.fuerCockpit(kat0, vor(28))).briefings[0].offen[0].post, /von Hand erinnert/);
+      await assert.rejects(Br.vonHand(kat0, "r1", vor(-1)), /schon begonnen/);
+      dms.length = 0;
       ausfall = true;
       await Br.lauf(vor(24));
       ausfall = false;

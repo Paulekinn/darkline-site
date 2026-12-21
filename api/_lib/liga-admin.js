@@ -218,6 +218,8 @@ async function protokollText(b, kat) {
     "ergebnis-endgueltig": () => `Ergebnis endgültig freigegeben in ${serie(b.serie)}`,
     "katalog-speichern": () => "Strafenkatalog geändert",
     "reglement-speichern": () => `Reglement geändert, Version ${(b.reglement || {}).version}`,
+    "briefing-erinnern": () => `Briefing: Fehlende von Hand erinnert (${rennen(b.rennen)})`,
+    "briefing-test": () => `Briefing: Testnachricht an die Rennleitung (${rennen(b.rennen)})`,
     "flaggen-speichern": () => "Anlage C (Flaggensignale) geändert",
     "ergebnis-distanz": () => `Renndistanz ${b.verkuerzt ? "als verkürzt markiert" : "wieder als voll gewertet"} in ${serie(b.serie)}`,
     "saison-planen": () => `${(b.rennen || []).length} Rennen geplant in ${serie(b.serie)}`,
@@ -988,6 +990,10 @@ const aktionen = {
     await Regeln.katalogSpeichern(Regeln.pruefeKatalog(b.katalog));
     return {};
   },
+  // Alle Starter ohne bestätigtes Briefing per Direktnachricht erinnern
+  "briefing-erinnern": async (b, kat) => ({ versand: await Briefing.vonHand(kat, b.rennen) }),
+  // Probelauf: geht nur an die Rennleitung
+  "briefing-test": async (b, kat, s) => ({ versand: await Briefing.test(kat, b.rennen, s.id) }),
   async "flaggen-speichern"(b) {
     await Regeln.flaggenSpeichern(Regeln.pruefeFlaggen(b.flaggen));
     return {};

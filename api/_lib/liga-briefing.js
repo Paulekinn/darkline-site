@@ -1,6 +1,7 @@
 // Briefing bestätigen: Jeder Starter muss das Briefing vor dem Rennen im Fahrerbereich lesen und bestätigen.
 //   liga-briefing/ja/<rennen>/<discordId>               { zeit }                   bestätigt
 //   liga-briefing/post/<rennen>@<start>/<stufe>/<discordId>  { zeit, stand, versuche }  Erinnerung 24 oder 2 Stunden vorher
+//   liga-briefing/post/<rennen>@<start>/hand/<discordId>    { zeit, stand }       von der Rennleitung von Hand erinnert
 //   liga-briefing/post/<rennen>@<start>/leitung         { zeit }                   Liste an die Rennleitung ist raus
 //   liga-briefing/lauf                                  Zeitpunkt des letzten Laufs, fürs Cockpit
 // Alle Fristen zählen bis zum Serverstart (eingetragene Startzeit), wie beim Anmeldeschluss. Vom Rennen ausschließen kann nur die Rennleitung,
@@ -21,6 +22,8 @@ const TAGE = 90;
 const WARTEN = 4 * 60e3;
 const VERSUCHE = 4;
 const BUDGET = 40e3;
+// Von Hand: frühestens nach dieser Zeit bekommt derselbe Fahrer die nächste Erinnerung, auch bei doppeltem Klick oder zwei Leuten im Cockpit.
+const PAUSE = 30 * 60e3;
 
 const jaPfad = (rennen, id) => `${JA}${rennen}/${id}`;
 // Der Start gehört zum Pfad: Wird ein Rennen verschoben, gehen alle Nachrichten zum neuen Termin noch einmal raus.
@@ -104,16 +107,17 @@ async function standJe(r) {
   const gesendet = new Map(post.map(([p, t]) => [p.slice(`${POST}${termin(r)}/`.length), json(t) || {}]));
   return r.starter.map((f) => {
     const zeit = zeiten.get(f.discordId) || "";
-    return { name: f.name, discordId: f.discordId, klasse: f.fahrzeugklasse || "", zeit: gueltig(zeit, r.briefingGeaendert, r.start) ? zeit : "", post: { 24: gesendet.get(`24/${f.discordId}`) || null, 2: gesendet.get(`2/${f.discordId}`) || null } };
+    return { name: f.name, discordId: f.discordId, klasse: f.fahrzeugklasse || "", zeit: gueltig(zeit, r.briefingGeaendert, r.start) ? zeit : "", post: { 24: gesendet.get(`24/${f.discordId}`) || null, 2: gesendet.get(`2/${f.discordId}`) || null, hand: gesendet.get(`hand/${f.discordId}`) || null } };
   });
 }
 
 const spaet = (f, r) => !!f.zeit && new Date(f.zeit).getTime() > new Date(r.start).getTime() - STUNDE;
 // Kam die letzte Erinnerung an? "zu" heißt: Der Fahrer lässt keine Direktnachrichten vom Server zu.
+const letztePost = (f) => Object.entries(f.post).filter(([, p]) => p).sort(([, a], [, b]) => new Date(b.zeit) - new Date(a.zeit))[0] || null;
 function postText(f) {
-  const letzte = f.post[2] || f.post[24];
+  const [art, letzte] = letztePost(f) || [];
   if (!letzte) return "nicht erinnert";
-  return letzte.stand === "ok" ? `erinnert um ${uhr(letzte.zeit)} Uhr` : letzte.stand === "zu" ? "Direktnachricht nicht zustellbar" : "Erinnerung fehlgeschlagen";
+  return letzte.stand === "ok" ? (art === "hand" ? `von Hand erinnert, ${datum(letzte.zeit)} ${uhr(letzte.zeit)} Uhr` : `erinnert um ${uhr(letzte.zeit)} Uhr`) : letzte.stand === "zu" ? "Direktnachricht nicht zustellbar" : "Erinnerung fehlgeschlagen";
 }
 
 /* ---------- Texte ---------- */
@@ -123,6 +127,8 @@ function erinnerungText(r, art, jetzt) {
   const name = [r.serieName, r.titel].filter(Boolean).join(": ");
   const frist = new Date(r.start).getTime() - STUNDE;
   const weg = `👉 ${direktlink(r.id)}\nDer Link öffnet das Briefing direkt. Darunter ist der Knopf **„Gelesen und bestätigt“**.`;
+  // Von der Rennleitung ausgelöst, auch Tage vorher möglich
+  if (art === "hand") return `📣 **Erinnerung der Rennleitung: Bitte Briefing bestätigen · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart), und du hast das Briefing noch nicht bestätigt. Bitte hol das ${jetzt < frist ? `spätestens bis **${uhr(frist)} Uhr**${tag(frist) === tag(jetzt) ? "" : " am Renntag"}` : "**sofort**"} nach. **Ohne Bestätigung wirst du vom Rennen ausgeschlossen.**\n\n${weg}`;
   if (art === "24") return `📋 **Bitte Briefing bestätigen · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart). Lies vorher das Briefing und bestätige es im Fahrerbereich, spätestens bis ${uhr(frist)} Uhr am Renntag.\n\n${weg}`;
   return `⚠️ **Letzte Erinnerung: Briefing nicht bestätigt · ${name}**\nDein Rennen startet ${wann(r.start, jetzt)} (Serverstart), und du hast das Briefing noch nicht bestätigt. Bitte hol das ${jetzt < frist ? `bis **${uhr(frist)} Uhr**` : "**sofort**"} nach. **Ohne Bestätigung wirst du vom Rennen ausgeschlossen.**\n\n${weg}`;
 }
@@ -199,6 +205,56 @@ async function listeAktualisieren(rennenId, jetzt = Date.now()) {
   await M.setzen(meldung(r), { karte: leitungKarte(r, stand, jetzt), ...(stand.every((f) => f.zeit) ? { status: "erledigt", ergebnisText: "", ergebnis: "briefing", erledigt: new Date(jetzt).toISOString() } : {}) }, (e) => e.status !== "erledigt");
 }
 
+/* ---------- Von Hand: Erinnern und Testen ---------- */
+
+async function rennenFuerVersand(kat, id, jetzt) {
+  const r = (await rennenImFenster({ ...kat, serien: kat.serien.filter((s) => !s.entwurf) }, jetzt, 30 * 24)).find((x) => x.id === String(id));
+  if (!r || new Date(r.start).getTime() <= jetzt) throw new Hinweis("Für dieses Rennen lässt sich nichts verschicken. Es hat schon begonnen, ist weiter als 30 Tage weg oder die Season läuft noch nicht.");
+  if (!pflicht(r)) throw new Hinweis("Für dieses Rennen steht noch kein Briefing.");
+  if (!require("./liga-discord").aktiv()) throw new Hinweis("Der Discord-Bot ist nicht eingerichtet, es wurde nichts verschickt.");
+  return r;
+}
+
+// Alle Starter ohne Bestätigung noch einmal anschreiben
+async function vonHand(kat, id, jetzt = Date.now()) {
+  const r = await rennenFuerVersand(kat, id, jetzt);
+  const Dc = require("./liga-discord"), bis = Date.now() + BUDGET;
+  const offen = (await standJe(r)).filter((f) => !f.zeit);
+  const zahl = { gesendet: 0, zu: 0, fehler: 0, gerade: 0 };
+  for (let i = 0; i < offen.length; i += 3) {
+    if (Date.now() >= bis) { zahl.fehler += offen.length - i; break; }
+    await Promise.all(offen.slice(i, i + 3).map(async (f) => {
+      const letzte = letztePost(f);
+      if (letzte && letzte[1].stand === "ok" && jetzt - new Date(letzte[1].zeit).getTime() < PAUSE) return void zahl.gerade++;
+      const pfad = postPfad(r, "hand", f.discordId);
+      const { text, stand } = await blobGetMitStand(pfad);
+      const alt = text ? json(text) : null;
+      const platz = { zeit: new Date(jetzt).toISOString(), stand: "offen" };
+      if ((alt && alt.stand === "offen" && jetzt - new Date(alt.zeit).getTime() < WARTEN) || !(await blobPutWenn(pfad, JSON.stringify(platz), "application/json", stand))) return void zahl.gerade++;
+      const code = await Dc.nachrichtCode(f.discordId, erinnerungText(r, "hand", jetzt));
+      const ergebnis = code === 200 ? "ok" : code === 403 ? "zu" : "fehler";
+      zahl[ergebnis === "ok" ? "gesendet" : ergebnis]++;
+      await blobPut(pfad, JSON.stringify({ ...platz, stand: ergebnis }), "application/json");
+    }));
+  }
+  return { offen: offen.length, ...zahl };
+}
+
+// Probelauf: beide Erinnerungen als Direktnachricht an den, der klickt, und die Liste ohne Erwähnung in den Kanal der Rennleitung.
+// Kein Fahrer bekommt etwas, und es wird nichts gemerkt: Die echten Erinnerungen laufen danach unverändert.
+async function test(kat, id, discordId, jetzt = Date.now()) {
+  const r = await rennenFuerVersand(kat, id, jetzt);
+  const Dc = require("./liga-discord"), M = require("./liga-meldungen");
+  const start = new Date(r.start).getTime();
+  const codes = [];
+  for (const h of ["24", "2"]) codes.push(await Dc.nachrichtCode(discordId, `🧪 **TEST, nur an dich.** So sieht die Erinnerung ${h} Stunden vorher aus:\n\n${erinnerungText(r, h, start - h * STUNDE)}`));
+  const stand = await standJe(r);
+  const karte = leitungKarte(r, stand, jetzt);
+  if (!stand.length) karte.title = "Briefing: noch keine Starter gemeldet";
+  const kanal = await M.einmalWeg({ ...karte, title: `🧪 TEST · ${karte.title}`.slice(0, 256), footer: { text: "Nur ein Test. Kein Fahrer wurde angeschrieben. Die echte Liste kommt 1 Stunde vor dem Serverstart." } }, "briefing").catch(() => "");
+  return { dm: codes.every((c) => c === 200) ? "ok" : codes.includes(403) ? "zu" : "fehler", kanal };
+}
+
 async function lauf(jetzt = Date.now()) {
   const bis = Date.now() + BUDGET;
   await blobPut(LAUF, new Date(jetzt).toISOString(), "text/plain").catch(() => {});
@@ -223,7 +279,8 @@ async function fuerCockpit(kat, jetzt = Date.now()) {
     const stand = pflicht(r) ? await standJe(r) : [];
     return {
       rennen: r.id, titel: r.titel, serie: r.serie, serieName: r.serieName, start: r.start, fehlt: !pflicht(r), gesamt: r.starter.length, bestaetigt: stand.filter((f) => f.zeit).length,
-      offen: stand.filter((f) => !f.zeit).map((f) => ({ name: f.name, discordId: f.discordId, klasse: f.klasse, post: stufe(r.start, jetzt) || new Date(r.start).getTime() <= jetzt ? postText(f) : "" })),
+      offen: stand.filter((f) => !f.zeit).map((f) => ({ name: f.name, discordId: f.discordId, klasse: f.klasse, post: letztePost(f) || stufe(r.start, jetzt) || new Date(r.start).getTime() <= jetzt ? postText(f) : "", postStand: (letztePost(f) || [, {}])[1].stand || "" })),
+      ja: stand.filter((f) => f.zeit).map((f) => ({ name: f.name, discordId: f.discordId, klasse: f.klasse, zeit: f.zeit })),
       spaet: stand.filter((f) => spaet(f, r)).map((f) => ({ name: f.name, discordId: f.discordId, zeit: f.zeit })),
     };
   }));
@@ -241,4 +298,4 @@ const aufraeumen = (jetzt = Date.now()) => loeschenWenn((z) => new Date(z.upload
 const fahrerLoeschen = (discordId) => loeschenWenn((z) => z.pathname.endsWith(`/${discordId}`));
 const rennenLoeschen = (rennenId) => loeschenWenn((z) => z.pathname.startsWith(`${JA}${rennenId}/`) || z.pathname.startsWith(`${POST}${rennenId}@`));
 
-module.exports = { pflicht, gueltig, stufe, fuerFahrer, eigene, bestaetigen, erinnerungText, leitungKarte, lauf, takt, listeAktualisieren, fuerCockpit, aufraeumen, fahrerLoeschen, rennenLoeschen, jaPfad, postPfad, WURZEL };
+module.exports = { pflicht, gueltig, stufe, fuerFahrer, eigene, bestaetigen, erinnerungText, leitungKarte, vonHand, test, lauf, takt, listeAktualisieren, fuerCockpit, aufraeumen, fahrerLoeschen, rennenLoeschen, jaPfad, postPfad, WURZEL };
