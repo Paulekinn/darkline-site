@@ -963,7 +963,7 @@ const tests = {
     assert.strictEqual(H.hatInhalt(serien, tabellen), true);
     assert.strictEqual(H.hatInhalt(serien.filter((s) => ["test", "s3"].includes(s.id)), tabellen), false, "Ohne beendete Season bleibt der Reiter weg");
   },
-  "Stewards: der Server lässt nur Reports und das Eintragen von Strafen zu und sperrt Protokoll und Teams": async () => {
+  "Stewards: der Server lässt nur Reports, Wechselanträge anderer und das Eintragen von Strafen zu und sperrt Protokoll und Teams": async () => {
     const S = require("../api/_lib/session");
     const Admin = require("../api/_lib/liga-admin");
     const alt = process.env.SESSION_SECRET;
@@ -986,7 +986,12 @@ const tests = {
         await Admin(anfrage(steward, "GET", { query: { nur } }), r);
         assert.strictEqual(r.code, 403, `nur=${nur} muss für Stewards gesperrt sein`);
       }
-      assert.deepStrictEqual([...Admin.STEWARD_AKTIONEN].sort(), ["report-notiz", "report-status", "report-stimme", "report-uebernehmen", "report-urteil", "strafe-hinzufuegen"]);
+      for (const aktion of ["fahrzeug-entscheiden", "nummer-bestaetigen", "nummer-ablehnen"]) {
+        const r = antwort();
+        await Admin(anfrage(steward, "POST", { body: { aktion, discordId: "111111", serie: "s1" } }), r);
+        assert.deepStrictEqual([r.code, /eigenen Antrag/.test(r.body.error)], [403, true], `${aktion}: nicht beim eigenen Antrag`);
+      }
+      assert.deepStrictEqual([...Admin.STEWARD_AKTIONEN].sort(), ["fahrzeug-entscheiden", "nummer-ablehnen", "nummer-bestaetigen", "report-notiz", "report-status", "report-stimme", "report-uebernehmen", "report-urteil", "strafe-hinzufuegen"]);
     } finally {
       if (alt === undefined) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = alt;
     }
@@ -2750,6 +2755,20 @@ const tests = {
       assert.deepStrictEqual(frei.data.components[0].components.map((k) => k.label), ["Ich übernehme", "Im Cockpit öffnen"]);
       assert.strictEqual((await R.lesen(id)).bearbeiter, undefined, "Im Cockpit ebenfalls frei");
       await klick({ roles: ["11"], nick: "Sam", user: { id: "7" } });
+      // Wechselanträge: Stewards dürfen, nur nicht beim eigenen. Andere Anfragen bleiben der Rennleitung.
+      process.env.LIGA_DISCORD_KANAL_ANFRAGEN = "500";
+      const anfrageKlick = async (schluessel, member) => {
+        await Meld.melden(schluessel, { title: "Antrag" }, []);
+        const e = Object.values((await Meld.lesen()).eintraege).find((x) => x.schluessel === schluessel);
+        return (await Meld.knopf({ type: 3, data: { custom_id: `m:n:${e.nr}` }, member })).data;
+      };
+      const sam = { roles: ["11"], nick: "Sam", user: { id: "7" } };
+      assert.match((await anfrageKlick("fahrzeug:s1:7", sam)).content, /eigenen Antrag/);
+      assert.match((await anfrageKlick("nummer:7", sam)).content, /eigenen Antrag/);
+      assert.match((await anfrageKlick("gast:r1:9", sam)).content, /nur die Rennleitung/);
+      assert.match((await anfrageKlick("nummer:9", sam)).embeds[0].author.name, /Sam/);
+      assert.match((await anfrageKlick("nummer:10", { roles: ["10"], nick: "Chef", user: { id: "10" } })).embeds[0].author.name, /Chef/, "Die volle Rennleitung darf auch beim eigenen");
+      delete process.env.LIGA_DISCORD_KANAL_ANFRAGEN;
       // Stimme im Cockpit: die Nachricht zeigt die Anzahl
       await R.aendern(id, (r) => R.stimmeSetzen(r, { id: "8", name: "Lea" }, { art: "verwarnung" }));
       await Meld.nachAktion({ aktion: "report-stimme", id }, "Lea");

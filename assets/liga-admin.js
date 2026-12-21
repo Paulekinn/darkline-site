@@ -645,14 +645,34 @@
       ${vorbei.length ? `<section class="a-karte"><h2>Letzte 7 Tage</h2><div class="a-liste">${vorbei.map((b) => briefingZeile(b)).join("")}</div></section>` : ""}`;
   }
 
+  // Etikett vor jeder Zeile, damit man in der gemeinsamen Liste sofort sieht, worum es geht
+  const art = (text, farbe) => `<em class="a-art ${farbe}">${esc(text)}</em>`;
+  // Der Name öffnet die Fahrer-Akte, damit man vor der Entscheidung nachsehen kann, wer das ist
+  const mitAkte = (name, cust, discord) => (cust || discord ? akteName(name || "Fahrer", cust, discord, `<b>${esc(name || "Fahrer")}</b>`) : `<b>${esc(name || "Fahrer")}</b>`);
+  const knoepfe = (attr, daten, ja = "Freigeben", nein = "Ablehnen") => `<div class="a-leiste"><button type="button" class="a-knopf ja klein" ${attr}="ja" ${daten}>${ja}</button><button type="button" class="a-knopf weg klein" ${attr}="nein" ${daten}>${nein}</button></div>`;
+  // Anträge auf eine andere Startnummer oder ein anderes Fahrzeug, für Rennleitung und Stewards gleich
+  const EIGENER_ANTRAG = '<small>Dein eigener Antrag, darüber entscheidet jemand anderes.</small>';
+  const nummernZeile = (w) => {
+    const daten = `data-discord="${esc(w.discordId)}" data-name="${esc(w.name)}" data-nummer="${esc(w.nach)}"`;
+    return `<div class="a-abschluss s-rot"><span>${art("Startnummer", "lila")}${mitAkte(w.name, "", w.discordId)}<span class="a-wechsel">Von <strong>#${esc(w.von)}</strong> auf <strong>#${esc(w.nach)}</strong></span><small>Beantragt am ${esc(zeit(w.seit).replace(", ", " um "))} Uhr</small>${w.grund ? `<small class="a-grund">Begründung: „${esc(w.grund)}“</small>` : ""}${w.gesperrt ? `<small class="a-warn-text">Achtung: #${esc(w.nach)} steht inzwischen auf der Sperrliste.</small>` : ""}</span>${w.eigen ? EIGENER_ANTRAG : `<div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div>`}</div>`;
+  };
+  const fahrzeugZeile = (a) => {
+    const daten = `data-serie="${esc(a.serie)}" data-discord="${esc(a.discordId)}"`;
+    return `<div class="a-abschluss ${serienFarbe(a.serie)}"><span>${art("Fahrzeug", "tuerkis")}${mitAkte(a.name, "", a.discordId)}<span class="a-wechsel">Von <strong>${esc(a.modell)}</strong> auf <strong>${esc(a.antrag.nach)}</strong></span><small>${esc(a.serieName)} · beantragt am ${esc(zeit(a.antrag.seit).replace(", ", " um "))} Uhr${(a.wechsel || []).length ? ` · schon ${a.wechsel.length}-mal gewechselt` : ""}</small>${a.antrag.grund ? `<small class="a-grund">Begründung: „${esc(a.antrag.grund)}“</small>` : ""}</span>${a.eigen ? EIGENER_ANTRAG : knoepfe("data-fahrzeug-entscheid", daten, "Bestätigen")}</div>`;
+  };
+
   function stewardCockpit(offene) {
     offene = nachWartezeit(offene);
+    // Älteste zuerst, eigene Anträge zählen nicht mit: darüber entscheidet jemand anderes
+    const antraege = [...(d.nummernWuensche || []).map((w) => ({ seit: w.seit, eigen: w.eigen, html: nummernZeile(w) })), ...(d.fahrzeugAntraege || []).map((a) => ({ seit: a.antrag.seit, eigen: a.eigen, html: fahrzeugZeile(a) }))].sort((x, y) => String(x.seit).localeCompare(String(y.seit)));
+    const wartend = antraege.filter((a) => !a.eigen).length;
+    const offenText = [offene.length ? `${offene.length} ${offene.length === 1 ? "Report" : "Reports"}` : "", wartend ? `${wartend} ${wartend === 1 ? "Antrag" : "Anträge"}` : ""].filter(Boolean).join(" und ");
     const kachel = (wert, text, art) => `<button type="button" class="a-kennzahl ${art}${+wert === 0 ? " null" : ""}" data-tab="reports"><b>${wert}</b><span>${esc(text)}</span></button>`;
-    return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Stewards · ${esc(d.name)}</span><h1>Cockpit</h1><p>${offene.length ? `${offene.length} ${offene.length === 1 ? "Report wartet" : "Reports warten"} auf eine Entscheidung.` : "Keine offenen Reports, alles erledigt."}</p></div></section>
+    return `<section class="a-held kompakt"><div class="a-held-bild" aria-hidden="true"></div><div><span class="a-kicker">Stewards · ${esc(d.name)}</span><h1>Cockpit</h1><p>${offenText ? `${offenText} ${offene.length + wartend === 1 ? "wartet" : "warten"} auf eine Entscheidung.` : "Alles erledigt, niemand wartet auf eine Entscheidung."}</p></div></section>
       <div class="a-kennzahlen">${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "")}</div>
       ${briefingKarte()}
-      <section class="a-karte"><h2>Zu entscheiden</h2>${offene.length ? `<div class="a-liste">${offene.slice(0, 8).map(reportZeile).join("")}</div>` : '<p class="a-leer">Aktuell liegt kein Report vor.</p>'}</section>
-      <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports und trägst unter „Ergebnisse“ Strafen ein, zum Beispiel nach Runde 1. Fahrer-Akten, Ergebnisse, Reglement, Strafenkatalog und Flaggen kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
+      <section class="a-karte"><h2>Zu entscheiden</h2>${offene.length || antraege.length ? `<div class="a-liste">${offene.slice(0, 8).map(reportZeile).join("")}${antraege.map((a) => a.html).join("")}</div>` : '<p class="a-leer">Aktuell liegt nichts vor.</p>'}</section>
+      <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports sowie über Anträge auf ein anderes Fahrzeug oder eine andere Startnummer, nur nicht über deine eigenen. Außerdem trägst du unter „Ergebnisse“ Strafen ein, zum Beispiel nach Runde 1. Fahrer-Akten, Ergebnisse, Reglement, Strafenkatalog und Flaggen kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
   }
 
   function cockpitTab() {
@@ -664,12 +684,7 @@
     const bald = plusTage(heute(), 7);
     const communityBild = (a) => `api/liga?r=bild&k=community-${encodeURIComponent(a.id)}&v=${encodeURIComponent(a.banner)}`;
     const iratingText = (a) => (a.iratingMin != null && a.iratingMax != null ? `iRating ${a.iratingMin} bis ${a.iratingMax}` : a.iratingMin != null ? `iRating ab ${a.iratingMin}` : a.iratingMax != null ? `iRating bis ${a.iratingMax}` : "");
-    // Etikett vor jeder Zeile, damit man in der gemeinsamen Liste sofort sieht, worum es geht
-    const art = (text, farbe) => `<em class="a-art ${farbe}">${esc(text)}</em>`;
     const mitArt = (html, text, farbe) => html.replace("<span>", `<span>${art(text, farbe)}`);
-    // Der Name öffnet die Fahrer-Akte, damit man vor der Entscheidung nachsehen kann, wer das ist
-    const mitAkte = (name, cust, discord) => (cust || discord ? akteName(name || "Fahrer", cust, discord, `<b>${esc(name || "Fahrer")}</b>`) : `<b>${esc(name || "Fahrer")}</b>`);
-    const knoepfe = (attr, daten, ja = "Freigeben", nein = "Ablehnen") => `<div class="a-leiste"><button type="button" class="a-knopf ja klein" ${attr}="ja" ${daten}>${ja}</button><button type="button" class="a-knopf weg klein" ${attr}="nein" ${daten}>${nein}</button></div>`;
 
     /* ---------- 1. Zu entscheiden: alles, wo jemand auf eine Antwort wartet ---------- */
     // Reihenfolge: betrifft ein Rennen in den nächsten 7 Tagen, dann Reports, dann der Rest. Innerhalb davon das Älteste zuerst.
@@ -686,14 +701,8 @@
       const infos = [`${a.serieName} · ${a.rennenTitel}`, datumKurz(a.datum) + (a.startzeit ? ` ${a.startzeit}` : ""), a.irating ? `iRating ${a.irating}` : "", a.fahrzeugklasse, a.plaetze ? `${a.gemeldet} von ${a.plaetze} Plätzen belegt` : "", `angefragt ${zeit(a.seit)}`].filter(Boolean).join(" · ");
       neu("anfragen", `<div class="a-abschluss ${serienFarbe(a.serie)}"><span>${art("Gast", "blau")}${mitAkte(a.name, a.custId, a.discordId)}<small>${esc(infos)}</small>${a.ohneGaeste ? '<small class="a-warn-text">Achtung: Für dieses Rennen habt ihr Gaststarter inzwischen gesperrt. Die Anfrage kam vorher.</small>' : ""}${a.nachricht ? `<small>„${esc(a.nachricht)}“</small>` : ""}</span>${knoepfe("data-gast-entscheid", daten)}</div>`, a.seit, a.datum);
     });
-    (d.nummernWuensche || []).forEach((w) => {
-      const daten = `data-discord="${esc(w.discordId)}" data-name="${esc(w.name)}" data-nummer="${esc(w.nach)}"`;
-      neu("anfragen", `<div class="a-abschluss s-rot"><span>${art("Startnummer", "lila")}${mitAkte(w.name, "", w.discordId)}<span class="a-wechsel">Von <strong>#${esc(w.von)}</strong> auf <strong>#${esc(w.nach)}</strong></span><small>Beantragt am ${esc(zeit(w.seit).replace(", ", " um "))} Uhr</small>${w.grund ? `<small class="a-grund">Begründung: „${esc(w.grund)}“</small>` : ""}${w.gesperrt ? `<small class="a-warn-text">Achtung: #${esc(w.nach)} steht inzwischen auf der Sperrliste.</small>` : ""}</span><div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div></div>`, w.seit);
-    });
-    (d.fahrzeugAntraege || []).forEach((a) => {
-      const daten = `data-serie="${esc(a.serie)}" data-discord="${esc(a.discordId)}"`;
-      neu("anfragen", `<div class="a-abschluss ${serienFarbe(a.serie)}"><span>${art("Fahrzeug", "tuerkis")}${mitAkte(a.name, "", a.discordId)}<span class="a-wechsel">Von <strong>${esc(a.modell)}</strong> auf <strong>${esc(a.antrag.nach)}</strong></span><small>${esc(a.serieName)} · beantragt am ${esc(zeit(a.antrag.seit).replace(", ", " um "))} Uhr${(a.wechsel || []).length ? ` · schon ${a.wechsel.length}-mal gewechselt` : ""}</small>${a.antrag.grund ? `<small class="a-grund">Begründung: „${esc(a.antrag.grund)}“</small>` : ""}</span>${knoepfe("data-fahrzeug-entscheid", daten, "Bestätigen")}</div>`, a.antrag.seit);
-    });
+    (d.nummernWuensche || []).forEach((w) => neu("anfragen", nummernZeile(w), w.seit));
+    (d.fahrzeugAntraege || []).forEach((a) => neu("anfragen", fahrzeugZeile(a), a.antrag.seit));
     // Community-Rennen: Bei der Freigabe legt die Rennleitung Stewarding und „Darkline Sponsored“ fest.
     (d.communityAntraege || []).forEach((a) => {
       const daten = `data-id="${esc(a.id)}" data-titel="${esc(a.titel)}" data-name="${esc(a.name)}"`;
@@ -1659,7 +1668,7 @@
       return `<li class="${live ? "live" : ""}"><span class="a-zugang-bild">${bild(m)}${live ? '<i class="a-zugang-punkt" title="Gerade im Cockpit"></i>' : ""}</span><div><b>${esc(m.name)}${m.bot ? ' <span class="a-chip">Bot</span>' : ""}${live ? ' <span class="a-chip gruen">Gerade im Cockpit</span>' : ""}</b><small>${esc(m.rollen.join(", "))}</small>${daten}</div></li>`;
     };
     const gruppe = (titel, art, text) => { const l = zugang.mitglieder.filter((m) => m.art === art); return `<div class="a-zugang-gruppe"><h3>${titel} <span class="a-chip">${l.length}</span></h3><p class="a-hinweis">${text}</p>${l.length ? `<ul class="a-zugang">${l.map(person).join("")}</ul>` : '<p class="a-leer">Niemand.</p>'}</div>`; };
-    const stewards = zugang.rollen.stewards.length ? gruppe("Stewards", "steward", `Reports entscheiden und Strafen eintragen, alles andere lesen. Rolle: ${esc(zugang.rollen.stewards.join(", "))}`) : "";
+    const stewards = zugang.rollen.stewards.length ? gruppe("Stewards", "steward", `Reports sowie Fahrzeug- und Nummernwechsel entscheiden, Strafen eintragen, alles andere lesen. Rolle: ${esc(zugang.rollen.stewards.join(", "))}`) : "";
     return `<section class="a-karte">${kopf}<div class="a-zugang-raster">${gruppe("Rennleitung", "leitung", `Voller Zugriff. Rolle: ${esc(zugang.rollen.leitung.join(", "))}`)}${stewards}</div>
       <p class="a-hinweis">Zugriff gebt ihr über die Rollen in Discord, nicht hier. Ein Login gilt 12 Stunden: Wird eine Rolle entzogen, endet der Zugriff spätestens dann. „Gesehen“ wird höchstens alle 10 Minuten aktualisiert, erfasst seit dem 15.12.2026.</p></section>`;
   }

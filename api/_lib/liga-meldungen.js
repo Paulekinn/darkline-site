@@ -4,7 +4,8 @@
 //
 // Zwei Bereiche mit eigenem Kanal:
 // - anfragen: LIGA_DISCORD_KANAL_ANFRAGEN, Archiv LIGA_DISCORD_KANAL_ARCHIV, ohne Bot Webhook LIGA_DISCORD_WEBHOOK_ANFRAGEN (sonst _TEAM)
-//   Knöpfe „Ich kümmere mich“ und „Erledigt“, bei Garage 61 dazu „Keine Anfrage da“ (setzt den Fahrer zurück und schreibt ihm). Drücken darf die Rolle aus LIGA_ADMIN_ROLE_IDS.
+//   Knöpfe „Ich kümmere mich“ und „Erledigt“, bei Garage 61 dazu „Keine Anfrage da“ (setzt den Fahrer zurück und schreibt ihm). Drücken darf die Rolle aus LIGA_ADMIN_ROLE_IDS,
+//   bei Fahrzeug- und Nummernwechsel auch die Stewards, nur nicht beim eigenen Antrag.
 // - reports: LIGA_DISCORD_KANAL_REPORTS, Archiv LIGA_DISCORD_KANAL_REPORT_ARCHIV, ohne Bot Webhook LIGA_DISCORD_WEBHOOK_TEAM
 //   Knopf „Ich übernehme“ setzt den Bearbeiter im Cockpit. Entschieden wird nur im Cockpit. Drücken dürfen auch die Stewards.
 // Die Klicks schickt Discord an /api/liga?r=discord (Interactions Endpoint URL der Anwendung, geprüft mit LIGA_BOT_PUBLIC_KEY).
@@ -400,7 +401,9 @@ async function g61Abgleichen(mitgliederLaden) {
 /* ---------- Klicks aus Discord ---------- */
 
 const rollenAus = (name) => String(process.env[name] || "").split(",").map((s) => s.trim()).filter(Boolean);
-// Anfragen: Rennleitung (LIGA_ADMIN_ROLE_IDS). Reports und Einsprüche: dazu die Stewards (LIGA_STEWARD_ROLE_IDS). Server-Admins immer.
+// Typ einer Meldung für die Rechte: Fahrzeug- und Nummernwechsel („wechsel“) dürfen auch Stewards bearbeiten.
+const rechteTyp = (e) => (e.typ === "anfrage" && /^(fahrzeug|nummer):/.test(e.schluessel) ? "wechsel" : e.typ);
+// Anfragen: Rennleitung (LIGA_ADMIN_ROLE_IDS). Reports, Einsprüche und Wechsel: dazu die Stewards (LIGA_STEWARD_ROLE_IDS). Server-Admins immer.
 function darf(member, typ = "anfrage") {
   if (!member) return false;
   const erlaubt = [...rollenAus("LIGA_ADMIN_ROLE_IDS"), ...(typ === "anfrage" ? [] : rollenAus("LIGA_STEWARD_ROLE_IDS"))];
@@ -484,7 +487,9 @@ async function knopf(i) {
   if (!was) return kurz("Diesen Knopf kenne ich nicht.");
   const e = Object.values((await lesen()).eintraege).find((x) => x.nr === nr);
   if (!e) return darf(i.member, "report") ? kurz("Diese Meldung ist nicht mehr gespeichert.") : kurz("Das kann nur die Rennleitung.");
-  if (!darf(i.member, e.typ)) return kurz(e.typ === "anfrage" ? "Das kann nur die Rennleitung." : "Das können nur Rennleitung und Stewards.");
+  if (!darf(i.member, rechteTyp(e))) return kurz(e.typ === "anfrage" ? "Das kann nur die Rennleitung." : "Das können nur Rennleitung und Stewards.");
+  // Wer nur Steward ist, fasst den eigenen Antrag nicht an
+  if (rechteTyp(e) === "wechsel" && !darf(i.member) && e.schluessel.split(":").pop() === idVon(i.member)) return kurz("Über deinen eigenen Antrag entscheidet jemand anderes.");
   const wer = nameVon(i.member);
   if (e.typ === "briefing" && was === "r") return briefingArchivieren(e, wer);
   if (e.status === "erledigt") return { type: 7, data: nachricht(e) };
