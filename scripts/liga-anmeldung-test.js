@@ -904,9 +904,9 @@ const tests = {
     const P = require("../api/_lib/liga-profil");
     assert.strictEqual(P.oeffentlich({ n: 7, o: "x" }).name, undefined);
     assert.strictEqual(P.oeffentlich({ n: 7, m: "Lena", o: "x" }).name, undefined);
-    // Starterliste: ohne Zustimmung keine Nummer, kein Land und kein Link
+    // Starterliste: Nummer und Land bei allen, der Link nur nach Zustimmung
     assert.deepStrictEqual(P.starterAngaben({ pid: "abc", n: 7, l: "DE", t: "Team", k: "https://x", v: 1, m: "Lena", o: "x" }), { pid: "abc", nummer: 7, land: "DE" });
-    assert.deepStrictEqual(P.starterAngaben({ pid: "abc", n: 7, l: "DE", o: "x" }), {});
+    assert.deepStrictEqual(P.starterAngaben({ pid: "abc", n: 7, l: "DE", o: "x" }), { nummer: 7, land: "DE" });
     assert.deepStrictEqual(P.starterAngaben(undefined), {});
     assert.deepStrictEqual(P.oeffentlich({ n: 7, v: 1, m: "Lena", o: "x" }), { nummer: 7, land: "", team: "", kanal: "", bild: "", uebersicht: true, name: "Lena" });
     assert.strictEqual(P.oeffentlich({ n: 7, v: 1, m: "Lena", o: "x" }).o, undefined);

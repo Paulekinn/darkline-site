@@ -26,10 +26,10 @@ function leseProfil(blob) {
 // Was öffentlich sichtbar ist. Der Name steht nur bei Fahrern drin, die der Fahrerübersicht zugestimmt haben ("v").
 const oeffentlich = (p) => (p ? { nummer: p.n || null, land: p.l || "", team: p.t || "", kanal: p.k || "", bild: p.b || "", ...(p.v === 1 && p.m ? { uebersicht: true, name: p.m } : {}) } : null);
 
-// Zusatz für die Starterliste: Startnummer, Land und Profil-Link nur bei Fahrern, die der Fahrerübersicht zugestimmt haben
+// Zusatz für die Starterliste: Startnummer und Land wie im öffentlichen Starterfeld der Season, der Profil-Link nur nach Zustimmung zur Fahrerübersicht
 const starterAngaben = (p) => {
-  const o = oeffentlich(p);
-  return o && o.uebersicht ? { pid: p.pid, ...(o.nummer ? { nummer: o.nummer } : {}), ...(o.land ? { land: o.land } : {}) } : {};
+  const o = oeffentlich(p) || {};
+  return { ...(o.uebersicht ? { pid: p.pid } : {}), ...(o.nummer ? { nummer: o.nummer } : {}), ...(o.land ? { land: o.land } : {}) };
 };
 
 const avatarUrl = (id, hash) => (/^\d{5,25}$/.test(String(id)) && /^(a_)?[0-9a-f]{32}$/.test(String(hash)) ? `https://cdn.discordapp.com/avatars/${id}/${hash}.webp?size=256` : null);
