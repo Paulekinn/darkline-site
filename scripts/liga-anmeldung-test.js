@@ -2885,15 +2885,35 @@ const tests = {
       const { id: _, ...daten1 } = kat0.rennen[0];
       dms.length = 0;
       await D.rennenSpeichern("r1", { ...daten1, briefingVorlaeufig: true });
+      // 48 Stunden vorher warnt der Bot die Rennleitung, genau einmal
+      await Br.lauf(vor(49));
+      assert.strictEqual(kanal.length, 0);
+      await Promise.all([Br.lauf(vor(47.9)), Br.lauf(vor(47.9))]);
       for (const h of [24, 2, 1]) assert.deepStrictEqual(await Br.lauf(vor(h)), { erinnert: 0, gemeldet: 0 });
+      assert.strictEqual(kanal.length, 1, "Die Warnung kommt einmal");
+      assert.match(kanal[0][1].embeds[0].title, /noch vorläufig/);
+      assert.match(kanal[0][1].embeds[0].description, /Spa.*bis \*\*Mi\., 09\.12\., 20:00 Uhr\*\* endgültig/s);
+      assert.deepStrictEqual(kanal[0][1].allowed_mentions, { roles: ["10"] }, "Nur die Rennleitung");
       const rv = await rennenFuer("2");
       await assert.rejects(Br.bestaetigen("2", rv, "", vor(28)), /noch vorläufig/);
       await assert.rejects(Br.vonHand(await D.katalog(true), "r1", vor(28)), /noch vorläufig/);
       const cv = (await Br.fuerCockpit(await D.katalog(true), vor(28))).briefings[0];
       assert.deepStrictEqual([cv.vorlaeufig, cv.fehlt, cv.bestaetigt], [true, false, 0]);
-      assert.deepStrictEqual([dms.length, kanal.length], [0, 0]);
+      assert.deepStrictEqual([dms.length, kanal.length], [0, 1]);
       assert.strictEqual("briefingVorlaeufig" in D.oeffentlichesRennen({ briefingVorlaeufig: true }), false);
       await D.rennenSpeichern("r1", daten1);
+      // Endgültig: Die Warnung wird grün. Wieder vorläufig: neue Warnung, kurz vor dem Start mit „sofort“
+      await Br.lauf(vor(30));
+      assert.deepStrictEqual([kanal.length, kanal[1][0]], [2, "PATCH"]);
+      assert.match(kanal[1][1].embeds[0].author.name, /Briefing ist endgültig/);
+      await Br.lauf(vor(29));
+      assert.strictEqual(kanal.length, 2);
+      await D.rennenSpeichern("r1", { ...daten1, briefingVorlaeufig: true });
+      await Br.lauf(vor(20));
+      assert.match(kanal[2][1].embeds[0].description, /\*\*sofort\*\* endgültig/);
+      await D.rennenSpeichern("r1", daten1);
+      await Br.lauf(vor(25));
+      kanal.length = 0;
       dms.length = 0;
       ausfall = true;
       await Br.lauf(vor(24));

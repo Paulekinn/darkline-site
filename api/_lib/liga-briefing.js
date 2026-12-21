@@ -3,6 +3,7 @@
 //   liga-briefing/post/<rennen>@<start>/<stufe>/<discordId>  { zeit, stand, versuche }  Erinnerung 24 oder 2 Stunden vorher
 //   liga-briefing/post/<rennen>@<start>/hand/<discordId>    { zeit, stand }       von der Rennleitung von Hand erinnert
 //   liga-briefing/post/<rennen>@<start>/leitung         { zeit }                   Liste an die Rennleitung ist raus
+//   liga-briefing/post/<rennen>@<start>/vorlaeufig      { zeit }                   Warnung „noch vorläufig“ ist raus
 //   liga-briefing/lauf                                  Zeitpunkt des letzten Laufs, fürs Cockpit
 // Alle Fristen zählen bis zum Serverstart (eingetragene Startzeit), wie beim Anmeldeschluss. Vom Rennen ausschließen kann nur die Rennleitung,
 // hier wird niemand automatisch abgemeldet. Community-Rennen haben kein verpflichtendes Briefing.
@@ -31,6 +32,10 @@ const termin = (r) => `${r.id}@${new Date(r.start).getTime()}`;
 const postPfad = (r, stufe, id) => `${POST}${termin(r)}/${stufe}/${id}`;
 const leitungPfad = (r) => `${POST}${termin(r)}/leitung`;
 const meldung = (r) => `briefing:${termin(r)}`;
+const vorlaeufigPfad = (r) => `${POST}${termin(r)}/vorlaeufig`;
+const vorlaeufigMeldung = (r) => `briefing-vorlaeufig:${termin(r)}`;
+// So lange vor dem Start warnt der Bot die Rennleitung, wenn das Briefing noch vorläufig ist
+const WARNEN = 48;
 const json = (t) => { try { return JSON.parse(t); } catch (e) { return null; } };
 const uhr = (t) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
 const tag = (t) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(t));
@@ -206,6 +211,28 @@ async function leitungMelden(r, stand, jetzt) {
   return geklappt;
 }
 
+// Noch vorläufig, obwohl das Rennen bald startet: einmal an die Rennleitung. Stewards können es nicht ändern und werden nicht erwähnt.
+function vorlaeufigKarte(r, jetzt) {
+  const start = new Date(r.start).getTime(), frist = start - 24 * STUNDE;
+  return {
+    title: "Briefing ist noch vorläufig", url: COCKPIT, color: 0xf5c518,
+    description: `**${[r.serieName, r.titel].filter(Boolean).join(": ")}** · Serverstart ${datum(start)} um ${uhr(start)} Uhr\n\nSo kann kein Fahrer bestätigen, und es gehen keine Erinnerungen raus. Bitte macht das Briefing im Cockpit ${jetzt < frist ? `bis **${datum(frist)}, ${uhr(frist)} Uhr** endgültig, dann kommen beide Erinnerungen pünktlich` : "**sofort** endgültig, die Erinnerungen haben schon begonnen"}.`,
+  };
+}
+async function vorlaeufigMelden(r, jetzt) {
+  if (!(await blobPutWenn(vorlaeufigPfad(r), JSON.stringify({ zeit: new Date(jetzt).toISOString() }), "application/json", null))) return false;
+  const M = require("./liga-meldungen");
+  const geklappt = await M.melden(vorlaeufigMeldung(r), vorlaeufigKarte(r, jetzt), M.leitungsRollen().slice(0, 1), { typ: "briefing", bereich: "briefing", link: COCKPIT });
+  if (!geklappt) await blobDelete([vorlaeufigPfad(r)]).catch(() => {});
+  return geklappt;
+}
+// Inzwischen endgültig: Die Warnung im Discord wird grün. Wird das Briefing noch einmal vorläufig, warnt der Bot neu.
+async function vorlaeufigErledigt(r, jetzt) {
+  if (!(await blobGet(vorlaeufigPfad(r)))) return;
+  await require("./liga-meldungen").setzen(vorlaeufigMeldung(r), { status: "erledigt", ergebnis: "endgueltig", wer: "", erledigt: new Date(jetzt).toISOString() }, (e) => e.status !== "erledigt");
+  await blobDelete([vorlaeufigPfad(r)]);
+}
+
 // Nach einer späten Bestätigung die Liste im Discord nachziehen, auch wenn sie schon im Archiv liegt. Vor der Meldung gibt es nichts zu tun.
 async function listeAktualisieren(rennenId, jetzt = Date.now()) {
   const M = require("./liga-meldungen");
@@ -270,8 +297,13 @@ async function lauf(jetzt = Date.now()) {
   const bis = Date.now() + BUDGET;
   await blobPut(LAUF, new Date(jetzt).toISOString(), "text/plain").catch(() => {});
   const ergebnis = { erinnert: 0, gemeldet: 0 };
-  const rennen = (await rennenImFenster(await D.katalog(true), jetzt, 24)).filter(pflicht);
+  const rennen = await rennenImFenster(await D.katalog(true), jetzt, WARNEN);
+  // Ein Fehler bei der Warnung darf die Erinnerungen an die Fahrer nicht aufhalten.
   for (const r of rennen) {
+    try {
+      if (vorlaeufig(r) && r.serieTyp !== "community") { if (await vorlaeufigMelden(r, jetzt)) ergebnis.gemeldet++; } else await vorlaeufigErledigt(r, jetzt);
+    } catch (e) { console.warn("Briefing-Warnung:", e.message); }
+    if (!pflicht(r) || new Date(r.start).getTime() - jetzt > 24 * STUNDE) continue;
     const stand = await standJe(r);
     ergebnis.erinnert += await erinnern(r, stand, jetzt, bis);
     if (await leitungMelden(r, stand, jetzt)) ergebnis.gemeldet++;

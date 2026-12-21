@@ -39,6 +39,7 @@ const ERGEBNIS = {
   erledigt: ["✅", "Erledigt", 0x1fa64a],
   team: ["✅", "Im Garage-61-Team", 0x1fa64a],
   briefing: ["✅", "Alle haben bestätigt", 0x1fa64a],
+  endgueltig: ["✅", "Briefing ist endgültig", 0x1fa64a],
   archiv: ["📦", "Archiviert"],   // Farbe bleibt, damit man später sieht, ob jemand gefehlt hat
   ohneTeam: ["⚪", "Erledigt, Fahrer ist nicht im Garage-61-Team", 0x6b7280],
 };
