@@ -215,10 +215,10 @@ const takt = async (req, res) => res.status(200).json({ ok: true, ...(await lauf
 
 /* ---------- Cockpit ---------- */
 
-// Rennen der nächsten 7 Tage (und bis 3 Stunden nach dem Start) mit der Liste, wer noch fehlt
+// Rennen der nächsten 30 und der letzten 7 Tage mit der Liste, wer noch fehlt
 async function fuerCockpit(kat, jetzt = Date.now()) {
   const sichtbar = { ...kat, serien: kat.serien.filter((s) => !s.entwurf) };
-  const [rennen, letzter] = await Promise.all([rennenImFenster(sichtbar, jetzt, 7 * 24, 3), blobGet(LAUF)]);
+  const [rennen, letzter] = await Promise.all([rennenImFenster(sichtbar, jetzt, 30 * 24, 7 * 24), blobGet(LAUF)]);
   const briefings = await Promise.all(rennen.map(async (r) => {
     const stand = pflicht(r) ? await standJe(r) : [];
     return {
