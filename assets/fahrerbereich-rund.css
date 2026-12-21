@@ -205,3 +205,9 @@
 .fb-g61-knoepfe{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:16px}
 .fb-g61-knoepfe a{text-decoration:none}
 @media (max-width:480px){.fb-g61-dialog{padding:18px}.fb-g61-knoepfe .fb-knopf{width:100%;box-sizing:border-box;text-align:center}}
+
+/* Begründung für einen Antrag auf anderes Fahrzeug oder andere Startnummer */
+.fb-fahrzeug .fb-grund{flex:1 1 100%;max-width:460px;margin:4px 0}
+.fb-fahrzeug .fb-grund small{color:var(--muted)}
+.fb-grund[hidden]{display:none}
+.fb-grund textarea[aria-invalid="true"]{border-color:var(--red)}

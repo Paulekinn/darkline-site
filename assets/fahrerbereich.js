@@ -120,6 +120,8 @@
     if (!modell) return;
     const s = (stand.serien || []).find((x) => x.id === modell.dataset.modell);
     if (!s) return;
+    const zeile = modell.closest(".fb-fahrzeug"), grund = zeile && zeile.querySelector(".fb-grund");
+    if (grund) { const f = (stand.fahrzeuge || {})[s.id] || {}; grund.hidden = !modell.value || modell.value === f.modell || modell.value === f.antrag; }
     if (klasse) {
       const bisher = modell.value;
       modell.innerHTML = modellOptionen(s, bisher, klasse.value);
@@ -135,13 +137,30 @@
     }
   });
   const seasonKnopf = (s) => `${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">Für die Season anmelden</button>`;
+  // Begründung für einen Antrag an die Rennleitung. Das Feld erscheint erst, wenn wirklich etwas anderes gewählt ist.
+  const grundFeld = (id, frage, beispiel) => `<div class="fb-feld fb-grund" hidden><label for="${esc(id)}">${frage}</label><textarea id="${esc(id)}" maxlength="300" rows="3" placeholder="${beispiel}"></textarea><small class="fb-klein">Pflichtfeld, die Rennleitung liest es bei ihrer Entscheidung.</small></div>`;
+  // Liefert die Begründung. Fehlt sie, wird das Feld markiert und null zurückgegeben.
+  function grundLesen(feld) {
+    const wert = feld.value.trim();
+    if (wert.length >= 5) return wert;
+    feld.setAttribute("aria-invalid", "true");
+    feld.focus();
+    meldung("Bitte schreib eine kurze Begründung dazu.");
+    return null;
+  }
+  // Startnummer: neu und noch nicht beantragt?
+  const nummerNeu = () => { const n = Number($("p-nr").value), p = stand.fahrer.profil || {}; return !!p.nummer && n > 0 && n !== p.nummer && n !== stand.fahrer.nummerWunsch; };
+  document.addEventListener("input", (e) => {
+    if (e.target.closest && e.target.closest(".fb-grund")) return e.target.removeAttribute("aria-invalid");
+    if (e.target.id === "p-nr" && $("p-grund")) $("p-grund").closest(".fb-grund").hidden = !nummerNeu();
+  });
   // Eigenes Fahrzeug in einer Season und Wechsel
   function fahrzeugZeile(s) {
     const f = (stand.fahrzeuge || {})[s.id];
     if (!f || !(s.modelle || []).length) return "";
     const regel = f.freiUebrig > 0 ? `${f.freiUebrig} freier Wechsel übrig` : "Wechsel nur mit Zustimmung der Rennleitung";
     const antrag = f.antrag ? `<small class="fb-antrag"><span class="fb-wartet">Wartet auf Freigabe</span>Wechsel auf ${esc(f.antrag)} beantragt, die Rennleitung entscheidet.</small>` : "";
-    return `<div class="fb-fahrzeug"><small>Dein Fahrzeug: <b>${esc(f.modell)}</b> · ${esc(regel)}</small>${antrag}<div class="fb-fahrzeug-wechsel">${modellAuswahl(s, f.antrag || f.modell)}<button type="button" class="fb-abmelden fb-a-aendern" data-fahrzeug-wechsel="${esc(s.id)}">${f.freiUebrig > 0 ? "Fahrzeug wechseln" : "Wechsel beantragen"}</button></div></div>`;
+    return `<div class="fb-fahrzeug"><small>Dein Fahrzeug: <b>${esc(f.modell)}</b> · ${esc(regel)}</small>${antrag}<div class="fb-fahrzeug-wechsel">${modellAuswahl(s, f.antrag || f.modell)}${f.freiUebrig > 0 ? "" : grundFeld(`fg-${s.id}`, "Warum möchtest du wechseln?", "Zum Beispiel: Ich komme mit dem Auto nicht zurecht.")}<button type="button" class="fb-abmelden fb-a-aendern" data-fahrzeug-wechsel="${esc(s.id)}">${f.freiUebrig > 0 ? "Fahrzeug wechseln" : "Wechsel beantragen"}</button></div></div>`;
   }
   const dabeiStatus = (r) => {
     if (r.ich.status !== "starter") return `<span class="fb-dabei warte">Warteliste, Platz ${Number(r.ich.platz)}</span>`;
@@ -392,6 +411,7 @@
       </div>
       <div class="fb-gruppe"${zeig("nummer")}>
         <div class="fb-feld fb-feld-nummer"><label for="p-nr">Startnummer</label><input id="p-nr" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="1 bis 999" value="${esc(wunsch ?? p.nummer ?? "")}" required></div>
+        ${p.nummer ? grundFeld("p-grund", "Warum möchtest du eine andere Nummer?", "Zum Beispiel: Mit der Nummer fahre ich in allen Ligen.") : ""}
         <p class="fb-klein">${nummerHinweis}</p>
       </div>
       <div class="fb-gruppe"${zeig("oeffentlich")}>
@@ -1319,6 +1339,7 @@
     const haken = felder.length ? [$("p-bild").checked, $("p-uebersicht").checked] : [];
     zeichne();
     felder.forEach((id, i) => { $(id).value = eingaben[i]; });
+    if (felder.length && $("p-grund")) { $("p-grund").value = daten.profil.nummerGrund || ""; $("p-grund").closest(".fb-grund").hidden = !nummerNeu(); }
     if (felder.length) { $("p-bild").checked = haken[0]; $("p-uebersicht").checked = haken[1]; }
     if (fehler) meldung(fehler);
     return !fehler;
@@ -1504,8 +1525,20 @@
       const f = (stand.fahrzeuge || {})[b.dataset.fahrzeugWechsel] || {};
       if (!modell || !modell.value || modell.value === (f.antrag || f.modell)) return;
       const frage = modell.value === f.modell ? "Antrag zurückziehen und beim bisherigen Fahrzeug bleiben?" : f.freiUebrig > 0 ? `Auf den ${modell.value} wechseln? Damit ist dein freier Wechsel verbraucht, er gilt ab dem nächsten Rennen.` : `Wechsel auf den ${modell.value} bei der Rennleitung beantragen?`;
-      if (!window.confirm(frage)) return;
-      return sende({ aktion: "fahrzeug-wechseln", serie: b.dataset.fahrzeugWechsel, modell: modell.value });
+      const feld = b.closest(".fb-fahrzeug").querySelector(".fb-grund textarea");
+      const mitGrund = feld && modell.value !== f.modell;
+      const grund = mitGrund ? grundLesen(feld) : "";
+      if (grund === null) return;
+      // Mit Begründung ist der Antrag schon bewusst ausgefüllt, eine Rückfrage braucht es nur ohne.
+      if (!mitGrund && !window.confirm(frage)) return;
+      const auto = modell.value, id = modell.dataset.modell;
+      return sende({ aktion: "fahrzeug-wechseln", serie: b.dataset.fahrzeugWechsel, modell: auto, grund }).then((ok) => {
+        if (!mitGrund) return;
+        if (ok) return meldung(`Dein Wechsel auf den ${auto} ist beantragt. Du bekommst eine Direktnachricht, sobald die Rennleitung entschieden hat.`, true);
+        // Nach einem Fehler Auswahl und Begründung wiederherstellen
+        const s2 = main.querySelector(`.fb-fahrzeug select[data-modell="${CSS.escape(id)}"]`), g2 = $(`fg-${id}`);
+        if (s2 && g2) { s2.value = auto; g2.value = grund; g2.closest(".fb-grund").hidden = false; }
+      });
     }
     if (b.dataset.serieAktion === "serie-abmelden" && window.confirm(window.LigaKarte.verlassenFrage(b.dataset.name, b.dataset.typ))) {
       sende({ aktion: "serie-abmelden", serie: b.dataset.serie });
@@ -1615,7 +1648,9 @@
     const neu = !stand.fahrer.profil;
     const alteNummer = (stand.fahrer.profil || {}).nummer;
     const nummerVorher = stand.fahrer.nummerWunsch;
-    sende({ aktion: "profil", profil: { iracingName: $("p-name").value, custId: $("p-cust").value, irating: $("p-ir").value, iratingFormula: $("p-irf").value, nummer: $("p-nr").value, land: $("p-land").value, team: $("p-team").value, kanal: $("p-kanal").value, zeigeBild: $("p-bild").checked, uebersicht: $("p-uebersicht").checked } })
+    const nummerGrund = $("p-grund") && nummerNeu() ? grundLesen($("p-grund")) : "";
+    if (nummerGrund === null) return;
+    sende({ aktion: "profil", profil: { nummerGrund, iracingName: $("p-name").value, custId: $("p-cust").value, irating: $("p-ir").value, iratingFormula: $("p-irf").value, nummer: $("p-nr").value, land: $("p-land").value, team: $("p-team").value, kanal: $("p-kanal").value, zeigeBild: $("p-bild").checked, uebersicht: $("p-uebersicht").checked } })
       .then((ok) => {
         if (!ok) return;
         const f = stand.fahrer;

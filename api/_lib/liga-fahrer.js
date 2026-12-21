@@ -348,7 +348,7 @@ async function serieAbmelden(s, body, alle, kat) {
 }
 
 // Eine geänderte Startnummer wird nicht übernommen, sondern geht als Antrag an die Rennleitung. Die erste Nummer darf der Fahrer selbst wählen.
-// spur.wunsch: neu beantragte Nummer, für das Fahrer-Protokoll
+// spur.wunsch und spur.grund: neu beantragte Nummer und Begründung, für das Fahrer-Protokoll
 async function profilSpeichern(s, bisher, eingaben, spur = {}) {
   const grunddaten = A.pruefeProfil(eingaben);
   const eingabe = A.pruefeExtras(eingaben);
@@ -357,7 +357,7 @@ async function profilSpeichern(s, bisher, eingaben, spur = {}) {
   const extras = wunsch ? { ...eingabe, nummer: bisher.nummer } : eingabe;
   // Gesperrte Nummern gelten nur für eine neue Wahl. Wer seine Nummer schon hat, behält sie.
   if (!(bisher && bisher.nummer)) await require("./liga-nummern").pruefeWahl(extras.nummer);
-  const neu = wunsch ? await P.wunschSetzen(s, grunddaten.iracingName, bisher.nummer, wunsch) : false;
+  const neu = wunsch ? await P.wunschSetzen(s, grunddaten.iracingName, bisher.nummer, wunsch, (eingaben || {}).nummerGrund) : false;
   const felder = { ...grunddaten, ...extras, discordId: s.id, gespeichert: new Date().toISOString() };
   // Discord-Stand und Nummernentscheid kommen aus dem aktuellen Profil, sie schreiben der Abgleich und die Rennleitung.
   const mitStand = (p) => ({ ...felder, ...(p && p.discord ? { discord: p.discord } : {}), ...(p && p.nummerEntscheid ? { nummerEntscheid: p.nummerEntscheid } : {}), ...(p && p.g61Anfrage ? { g61Anfrage: p.g61Anfrage } : {}), ...(p && p.g61Drin ? { g61Drin: p.g61Drin } : {}) });
@@ -376,8 +376,8 @@ async function profilSpeichern(s, bisher, eingaben, spur = {}) {
   }
   // Name und Nummer im Liga-Team aktuell halten. Ein Fehler hier darf das Speichern nicht verhindern.
   await Teams.mitgliedAktualisieren(s.id, profil).catch((e) => console.warn("Liga: Team aktualisieren:", e.message));
-  if (neu) spur.wunsch = wunsch;
-  if (neu) await R.teamMelden({ title: "Startnummer: Änderung beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: grunddaten.iracingName, inline: true }, { name: "Bisher", value: `#${bisher.nummer}`, inline: true }, { name: "Neu", value: `#${wunsch}`, inline: true }] }, { schluessel: `nummer:${s.id}` });
+  if (neu) Object.assign(spur, { wunsch, grund: F.begruendung(eingaben.nummerGrund) });
+  if (neu) await R.teamMelden({ title: "Startnummer: Änderung beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: grunddaten.iracingName, inline: true }, { name: "Bisher", value: `#${bisher.nummer}`, inline: true }, { name: "Neu", value: `#${wunsch}`, inline: true }, { name: "Begründung", value: spur.grund }] }, { schluessel: `nummer:${s.id}` });
   return profil;
 }
 
@@ -500,9 +500,9 @@ module.exports = async (req, res) => {
   } else if (body.aktion === "fahrzeug-wechseln") {
     const serie = kat.serien.find((x) => x.id === body.serie);
     if (!serie || serie.status === "beendet") throw new Hinweis("Diese Season gibt es nicht oder sie ist beendet.");
-    const { art, eintrag } = await F.wechseln(serie, s.id, String(body.modell || ""));
+    const { art, eintrag } = await F.wechseln(serie, s.id, String(body.modell || ""), body.grund);
     ergebnisAktion = { art, eintrag };
-    if (art === "antrag") await R.teamMelden({ title: "Fahrzeugwechsel beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: (profil && profil.iracingName) || s.name, inline: true }, { name: "Season", value: serie.name, inline: true }, { name: "Von → Nach", value: `${eintrag.modell} → ${eintrag.antrag.nach}` }] }, { schluessel: `fahrzeug:${serie.id}:${s.id}` }).catch(() => {});
+    if (art === "antrag") await R.teamMelden({ title: "Fahrzeugwechsel beantragt", url: "https://darklineperformance.de/liga-admin", color: 0xd3121b, fields: [{ name: "Fahrer", value: (profil && profil.iracingName) || s.name, inline: true }, { name: "Season", value: serie.name, inline: true }, { name: "Von → Nach", value: `${eintrag.modell} → ${eintrag.antrag.nach}` }, { name: "Begründung", value: eintrag.antrag.grund }] }, { schluessel: `fahrzeug:${serie.id}:${s.id}` }).catch(() => {});
     extra.fahrzeugWechsel = art;
   } else if (body.aktion === "sichtung-abgeben") {
     const serie = sichtungSerien(kat, alle, s.id).find((x) => x.id === body.serie);

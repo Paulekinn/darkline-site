@@ -21,13 +21,13 @@ const PROFILFELDER = [["iracingName", "Name"], ["custId", "iRacing-ID"], ["irati
 const SCHALTER = [["uebersicht", "Fahrerübersicht"], ["zeigeBild", "Discord-Bild"]];
 const wertText = (w) => (w === null || w === undefined || w === "" ? "leer" : String(w));
 
-function profilText(vorher, nachher, wunsch) {
+function profilText(vorher, nachher, wunsch, grund) {
   if (!nachher) return "";
   if (!vorher) return `Neu registriert: #${nachher.nummer}, iRating ${nachher.irating}, iRacing-ID ${nachher.custId}`;
   const teile = PROFILFELDER.filter(([k]) => wertText(vorher[k]) !== wertText(nachher[k])).map(([k, t]) => `${t} ${wertText(vorher[k])} → ${wertText(nachher[k])}`);
   SCHALTER.forEach(([k, t]) => { if (!!vorher[k] !== !!nachher[k]) teile.push(`${t} ${nachher[k] ? "an" : "aus"}`); });
   // Eine neue Startnummer wird erst nach der Freigabe übernommen und steht deshalb noch nicht im Profil
-  if (wunsch) teile.push(`Startnummer-Wechsel beantragt ${vorher.nummer} → ${wunsch}`);
+  if (wunsch) teile.push(`Startnummer-Wechsel beantragt ${vorher.nummer} → ${wunsch}${grund ? ` („${grund}“)` : ""}`);
   return teile.length ? `Profil geändert: ${teile.join(", ")}` : "";
 }
 
@@ -65,7 +65,7 @@ function eintragFuer(b, discordId, vor, nach) {
     "gast-anfrage-zurueck": () => nach.ergebnis === true && `Gastanfrage zurückgezogen: ${rennen(b.rennen)}`,
   };
   const profil = {
-    "profil": () => profilText(vor.profil, nach.profil, (nach.ergebnis || {}).wunsch),
+    "profil": () => profilText(vor.profil, nach.profil, (nach.ergebnis || {}).wunsch, (nach.ergebnis || {}).grund),
     "uebersicht": () => profilText(vor.profil, nach.profil),
     "g61-team": () => nach.ergebnis === true && "Beitritt zum Garage-61-Team angefragt (vom Fahrer bestätigt)",
   };
@@ -74,7 +74,7 @@ function eintragFuer(b, discordId, vor, nach) {
       const { art, eintrag = {} } = nach.ergebnis || {};
       const letzter = (eintrag.wechsel || []).slice(-1)[0] || {};
       if (art === "frei") return `Fahrzeug gewechselt in ${serie(b.serie)}: ${letzter.von} → ${letzter.nach}`;
-      if (art === "antrag") return `Fahrzeugwechsel beantragt in ${serie(b.serie)}: ${eintrag.modell} → ${eintrag.antrag.nach}`;
+      if (art === "antrag") return `Fahrzeugwechsel beantragt in ${serie(b.serie)}: ${eintrag.modell} → ${eintrag.antrag.nach}${eintrag.antrag.grund ? ` („${eintrag.antrag.grund}“)` : ""}`;
       return art === "zurueck" && `Antrag auf Fahrzeugwechsel zurückgezogen in ${serie(b.serie)}`;
     },
     "sichtung-abgeben": () => `Sichtungsrunde abgegeben: ${serie(b.serie)}`,

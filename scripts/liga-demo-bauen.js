@@ -167,8 +167,8 @@ const admin = {
   sichtungen: [{ serie: GT4.id, serieName: GT4.name, farbe: GT4.farbe, von: GT4.sichtungVon, bis: GT4.sichtungBis, laeuft: true, vorbei: false, eingerichtet: true, fahrer: sichtungStand.fahrer.length, komplett: sichtungStand.fahrer.filter((f) => f.vollstaendig).length, teil: sichtungStand.fahrer.filter((f) => !f.vollstaendig && f.strecken.some((z) => z.status === "abgegeben")).length }],
   pruefungen: [{ serie: "demo-gt3-sprint", serieName: SERIEN[0].name, id: letztes.id, strecke: letztes.strecke, start: letztes.start, noShows: [{ name: FAHRER[5].name, discordId: discordVon(FAHRER[5]) }], incidents: [{ name: FAHRER[12].name, cust: FAHRER[12].cust, incidents: 14 }], fahrzeuge: [{ name: FAHRER[8].name, cust: FAHRER[8].cust, discordId: discordVon(FAHRER[8]), gemeldet: modellVon(FAHRER[8]), gefahren: MODELLE.find((m) => m !== modellVon(FAHRER[8])) }] }],
   strafkonten: D.strafkonten(SERIEN[0], { ...privat, strafen: [...privat.strafen, { id: "demo-2", rennen: gt3Ergebnisse[3].id, cust: FAHRER[5].cust, name: FAHRER[5].name, punkte: 8, grund: "Wiederholt Track Limits" }] }),
-  nummernWuensche: [{ discordId: discordVon(FAHRER[10]), name: FAHRER[10].name, von: FAHRER[10].nummer, nach: 77, seit: vorTagen(0.5) }],
-  fahrzeugAntraege: [{ serie: "demo-gt3-sprint", serieName: SERIEN[0].name, discordId: discordVon(FAHRER[6]), name: FAHRER[6].name, modell: modellVon(FAHRER[6]), antrag: { nach: MODELLE.find((m) => m !== modellVon(FAHRER[6])), seit: vorTagen(0.3) }, wechsel: [{ art: "frei" }] }],
+  nummernWuensche: [{ discordId: discordVon(FAHRER[10]), name: FAHRER[10].name, von: FAHRER[10].nummer, nach: 77, grund: "Mit der 77 fahre ich in allen Ligen.", seit: vorTagen(0.5) }],
+  fahrzeugAntraege: [{ serie: "demo-gt3-sprint", serieName: SERIEN[0].name, discordId: discordVon(FAHRER[6]), name: FAHRER[6].name, modell: modellVon(FAHRER[6]), antrag: { nach: MODELLE.find((m) => m !== modellVon(FAHRER[6])), grund: "Ich komme mit dem Auto nicht zurecht.", seit: vorTagen(0.3) }, wechsel: [{ art: "frei" }] }],
   reports: adminReports,
 };
 const adminDetails = Object.fromEntries(SERIEN.map((s) => [s.id, detailsFuer(s)]));

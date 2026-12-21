@@ -152,6 +152,7 @@ tr[hidden]{display:none}
 .a-abschluss b{font-size:.96rem;font-weight:800;overflow-wrap:anywhere}
 .a-abschluss small{font-family:inherit;font-size:.82rem;line-height:1.4;color:var(--a-leise)}
 .a-abschluss .a-wechsel{display:block;font-size:.92rem;line-height:1.4;color:#c4cbc8}
+.a-abschluss small.a-grund{color:#dfe5e2;overflow-wrap:anywhere}
 .a-wechsel strong{font-weight:700;color:#fff}
 
 /* Reports */

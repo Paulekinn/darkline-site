@@ -117,12 +117,13 @@ function nummerEntscheid(art, nummer, bisher, grund) {
 }
 
 // Gibt true zurück, wenn der Antrag neu ist. Wer denselben Antrag noch einmal speichert, löst keine weitere Meldung aus.
-async function wunschSetzen(s, name, von, nach) {
+async function wunschSetzen(s, name, von, nach, text) {
   const [alle, wuensche] = await Promise.all([alleProfile(true), wuenscheLesen()]);
   if (alle.some((p) => p.n === nach && p.o !== besitzerVon(s)) || istBeantragt(wuensche, nach, s.id)) throw new Hinweis(`Die Startnummer ${nach} ist schon vergeben. Bitte wähle eine andere.`);
   if (wuensche.some((w) => w.discordId === s.id && w.nach === nach)) return false;
   await Nummern.pruefeWahl(nach);
-  await blobPut(wunschPfad(s.id), JSON.stringify({ discordId: s.id, name, von, nach, seit: new Date().toISOString() }), "application/json");
+  const grund = require("./liga-fahrzeuge").begruendung(text);
+  await blobPut(wunschPfad(s.id), JSON.stringify({ discordId: s.id, name, von, nach, grund, seit: new Date().toISOString() }), "application/json");
   return true;
 }
 

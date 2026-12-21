@@ -1,7 +1,7 @@
 // Fahrzeugwahl in einer Season: Bei der Anmeldung wählt jeder Fahrer sein Modell aus der Liste der Season.
 // Wechsel während der Season: so viele frei, wie die Season erlaubt, jeder weitere nur mit Zustimmung der Rennleitung.
 // Je Fahrer und Season eine Datei: liga/daten/fahrzeuge/<serie>/<discordId>.json
-//   { modell, seit, wechsel: [{ von, nach, zeit, art: "frei"|"genehmigt"|"rennleitung" }], antrag: { nach, seit } | null }
+//   { modell, seit, wechsel: [{ von, nach, zeit, art: "frei"|"genehmigt"|"rennleitung" }], antrag: { nach, grund, seit } | null }
 const { blobInhalte, blobDelete, blobGet } = require("./blob");
 const D = require("./liga-daten");
 const { Hinweis } = D;
@@ -86,6 +86,12 @@ function klassePruefen(serie, modell, klasse) {
   const gehoert = require("./fahrzeugklassen").zuordnen(serie.fahrzeugklassen || [], serie.modelle || [])[modellPruefen(serie, modell)];
   if (gehoert && gehoert !== klasse) throw new Hinweis(`Der ${modell} gehört zur Klasse ${gehoert}. Bitte wähle ein Fahrzeug aus der Klasse ${klasse}.`);
 }
+// Begründung zu einem Antrag (Fahrzeug oder Startnummer): Pflicht, damit die Rennleitung entscheiden kann, ohne nachzufragen.
+function begruendung(text) {
+  const grund = String(text || "").trim().replace(/\s+/g, " ").slice(0, 300);
+  if (grund.length < 5) throw new Hinweis("Bitte schreib eine kurze Begründung dazu. Siehst du kein Feld dafür, lade die Seite einmal neu.");
+  return grund;
+}
 const freiUebrig = (serie, eintrag) => Math.max(0, (serie.freieWechsel || 0) - ((eintrag && eintrag.wechsel) || []).filter((w) => w.art === "frei").length);
 
 const lesen = async (serieId, discordId) => { const t = await blobGet(pfad(serieId, discordId)); return t ? JSON.parse(t) : null; };
@@ -105,8 +111,9 @@ function waehlen(serie, discordId, modell, name) {
 }
 
 // Wechselwunsch des Fahrers: frei, solange die Season das erlaubt, sonst als Antrag an die Rennleitung.
+// Ein Antrag braucht eine Begründung, ein freier Wechsel nicht.
 // Liefert { art: "frei"|"antrag"|"zurueck"|"gleich", eintrag }
-async function wechseln(serie, discordId, modell) {
+async function wechseln(serie, discordId, modell, grund) {
   const nach = modellPruefen(serie, modell);
   if (!nach) throw new Hinweis("In dieser Season gibt es keine Fahrzeugwahl.");
   let art = "gleich";
@@ -115,7 +122,7 @@ async function wechseln(serie, discordId, modell) {
     if (nach === alt.modell) { art = alt.antrag ? "zurueck" : "gleich"; return alt.antrag ? { ...alt, antrag: null } : undefined; }
     if (freiUebrig(serie, alt) > 0) { art = "frei"; return { ...alt, modell: nach, antrag: null, wechsel: [...(alt.wechsel || []), { von: alt.modell, nach, zeit: new Date().toISOString(), art: "frei" }] }; }
     art = "antrag";
-    return { ...alt, antrag: { nach, seit: new Date().toISOString() } };
+    return { ...alt, antrag: { nach, grund: begruendung(grund), seit: new Date().toISOString() } };
   });
   return { art, eintrag };
 }
@@ -150,4 +157,4 @@ function abweichungen(ergebnis, discordVon, fahrzeuge) {
   });
 }
 
-module.exports = { grenzHinweis, klassePruefen, automatisch, alleAbgleichen, pruefeModelle, gleichesModell, modellPruefen, freiUebrig, lesen, derSerie, offeneAntraege, waehlen, wechseln, entscheiden, setzen, loeschen, abweichungen };
+module.exports = { begruendung, grenzHinweis, klassePruefen, automatisch, alleAbgleichen, pruefeModelle, gleichesModell, modellPruefen, freiUebrig, lesen, derSerie, offeneAntraege, waehlen, wechseln, entscheiden, setzen, loeschen, abweichungen };
