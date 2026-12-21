@@ -78,3 +78,18 @@
 @media (max-width:640px){.lk-fuss img{height:52px}}
 .lk-fuss img{max-width:none}
 @media (max-width:1020px){.lk-fuss .wrap{grid-template-columns:minmax(0,1fr)}}
+
+/* Aufruf für Broadcaster: auf der Startseite als Balken unter dem Titelbild, auf den anderen Seiten als Streifen unter dem Kopf */
+.st-suche{display:flex;align-items:center;gap:12px;margin-top:22px;padding:8px 8px 8px 16px;border-radius:12px;background:#6d35c9;color:#fff}
+.st-suche svg{flex:none;width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.st-suche div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;min-width:0}.st-suche b{font-size:1rem;font-weight:800;line-height:1.25}.st-suche p{margin:0;font-size:.92rem;color:#ece3fb}
+.st-suche a{flex:none;margin-left:auto;padding:9px 16px;border-radius:8px;background:#fff;color:#2b1157;font-size:.92rem;font-weight:800;text-decoration:none}.st-suche a:hover{background:#e9defc}
+.st-suche a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.st-suche .kanaele{display:flex;flex:none;align-items:center;gap:9px;margin-right:4px}.st-suche .kanaele svg{fill:#fff;stroke:none}
+.st-streifen{position:relative;z-index:2;background:#6d35c9}
+.st-streifen .st-suche{margin:0;padding:6px 0;border-radius:0;background:none}.st-streifen .st-suche a{padding-block:7px}
+@media (max-width:560px){
+  .st-suche{gap:10px;padding-left:12px}.st-suche>svg,.st-suche p{display:none}.st-suche b{font-size:.92rem}.st-suche a{padding:12px 14px}
+  .st-suche .kanaele{flex-direction:column;gap:4px;margin:0}.st-suche .kanaele svg{width:18px;height:18px}
+  .st-streifen .st-suche a{padding:10px 14px}
+}

@@ -76,13 +76,9 @@
 .st-gast .st-knopf.zweit::after{content:"";position:absolute;inset:-1px;border-radius:inherit;box-shadow:0 0 0 1px var(--red),0 0 20px 3px color-mix(in srgb,var(--red) 75%,transparent);opacity:0;pointer-events:none;animation:st-leuchten 2.8s ease-in-out infinite}
 @keyframes st-leuchten{50%{opacity:1}}
 .st-gast>a:last-child{color:#c5ccc9;font-weight:600;text-underline-offset:4px}.st-gast>a:last-child:hover{color:#fff}
-.liga-start :is(.st-knopf,.st-reiter>*,.st-gast a,.st-name a,.st-suche a,.st-termin,.st-filter button,.st-mehr,.st-karte a):focus-visible{outline:2px solid #fff;outline-offset:3px}
+.liga-start :is(.st-knopf,.st-reiter>*,.st-gast a,.st-name a,.st-termin,.st-filter button,.st-mehr,.st-karte a):focus-visible{outline:2px solid #fff;outline-offset:3px}
 
 /* Broadcaster gesucht */
-.st-suche{display:flex;align-items:center;gap:12px;margin-top:22px;padding:8px 8px 8px 16px;border-radius:12px;background:#6d35c9;color:#fff}
-.st-suche svg{flex:none;width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.st-suche div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;min-width:0}.st-suche b{font-size:1rem;font-weight:800;line-height:1.25}.st-suche p{margin:0;font-size:.92rem;color:#ece3fb}
-.st-suche a{flex:none;margin-left:auto;padding:9px 16px;border-radius:8px;background:#fff;color:#2b1157;font-size:.92rem;font-weight:800;text-decoration:none}.st-suche a:hover{background:#e9defc}
 
 /* Abschnitte: ruhiger Kopf ohne dicke Linie */
 .liga-start .sheet{padding-block:56px 0}
@@ -159,7 +155,6 @@
   .st-dock{grid-template-columns:96px 1fr}.st-dock>*{padding:18px 16px}.st-strecke{padding:8px}.st-strecke img{width:78px;height:96px}
   .st-uhr{gap:6px}.st-uhr b,.st-uhr[data-countdown] b{font-size:1.55rem}.st-felder>div{padding:10px 10px 12px}.st-frei strong{font-size:1.5rem}.st-startfeld{gap:2px}
   .st-gast p{flex-basis:100%}
-  .st-suche{gap:10px;padding-left:12px}.st-suche p{display:none}.st-suche b{font-size:.92rem}.st-suche a{padding:12px 14px}
   .st-raster:has(>:nth-child(4):last-child){grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.st-live::before,.st-gast .st-knopf.zweit::after{animation:none}}

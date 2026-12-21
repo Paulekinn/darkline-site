@@ -99,12 +99,11 @@
   /* Streifen über dem Inhalt: Übertragung am Renntag, sonst der Aufruf für Broadcaster.
      Live gilt nach den Rennzeiten im Kalender, nicht nach dem echten Stream-Status. */
   const LIVE_MS = 3.5 * 3600e3;
-  // Twitch-Logo für den Broadcaster-Aufruf; die beiden "Augen" sind eigene Rechtecke, damit sie blinzeln können (liga.css).
-  const TWITCH = '<svg class="liga-twitch" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 0 1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/><rect class="auge" x="11.571" y="4.714" width="1.715" height="5.143"/><rect class="auge" x="16.286" y="4.714" width="1.714" height="5.143"/></svg>';
+  const SUCHE = `<div class="st-suche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><span class="kanaele"><svg viewBox="0 0 24 24" role="img" aria-label="Twitch"><path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0 1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z"/></svg><svg viewBox="0 0 24 24" role="img" aria-label="YouTube"><path fill-rule="evenodd" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.2 3.6z"/></svg></span><div><b>Broadcaster und Kommentatoren gesucht</b><p>Kommentiere oder übertrage unsere Rennen.</p></div><a href="/discord" target="_blank" rel="noopener" aria-label="Auf Discord bewerben">Bewerben</a></div>`;
   function streamStreifen(daten) {
     const main = document.querySelector("main");
     if (!main || !daten) return;
-    const alt = main.querySelector(".liga-stream");
+    const alt = document.querySelector(".liga-stream, .st-streifen");
     if (alt) alt.remove();
     const serien = (daten.serien || []).filter((s) => s.status !== "beendet");
     const nachId = Object.fromEntries(serien.map((s) => [s.id, s]));
@@ -124,12 +123,13 @@
     if (live) html = `<a class="liga-stream live" href="${esc(live.link)}" target="_blank" rel="noopener"><div class="wrap"><i aria-hidden="true"></i><b>Live</b><span>${esc(titel(live))}</span><em>Jetzt ansehen →</em></div></a>`;
     else if (spaeter) html = `<a class="liga-stream heute" href="${esc(spaeter.link)}" target="_blank" rel="noopener"><div class="wrap"><b>📺 Heute</b><span>ab ${esc(spaeter.r.startzeit)} Uhr live: ${esc(titel(spaeter))}</span><em>Zum Kanal →</em></div></a>`;
     // Aufruf nur, solange eine laufende Serie weder einen eigenen Kanal noch Streams an kommenden Rennen hat
-    else if (serien.some((s) => !s.uebertragung && !(daten.rennen || []).some((r) => r.serie === s.id && r.uebertragung && !r.ohneUebertragung))) html = `<div class="liga-stream suche"><div class="wrap"><span class="liga-suche-tag">${TWITCH}Gesucht</span><b>Broadcaster &amp; Kommentatoren</b><span>Kommentiere oder übertrage unsere Rennen.</span><a class="liga-suche-knopf" href="/discord" target="_blank" rel="noopener">Discord · #bewerbung →</a></div></div>`;
+    else if (serien.some((s) => !s.uebertragung && !(daten.rennen || []).some((r) => r.serie === s.id && r.uebertragung && !r.ohneUebertragung))) html = `<div class="st-streifen"><div class="wrap">${SUCHE}</div></div>`;
     // Auf der Übersicht liegt der Kopf über dem Titelbild, dort steht der Aufruf groß darunter. Laufende und heutige Übertragungen zeigt der Titelbereich selbst.
     const start = document.body.classList.contains("liga-start") && main.querySelector(".liga-kopf");
-    if (start && html.includes("liga-stream suche")) html = `<div class="wrap"><div class="st-suche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><div><b>Broadcaster und Kommentatoren gesucht</b><p>Kommentiere oder übertrage unsere Rennen.</p></div><a href="/discord" target="_blank" rel="noopener" aria-label="Auf Discord bewerben">Bewerben</a></div></div>`;
+    if (start && html.includes("st-streifen")) html = `<div class="wrap">${SUCHE}</div>`;
     else if (start) return;
-    if (html) (start || main).insertAdjacentHTML(start ? "afterend" : "afterbegin", html);
+    // Direkt unter den Kopf, nicht in <main>: Fahrer, Teams und andere Seiten bauen ihren Inhalt später auf und würden den Streifen überschreiben.
+    if (html) (start || bar).insertAdjacentHTML("afterend", html);
   }
 
   /* Leiste „Partner der Liga“ über der Fußzeile, auf jeder Liga-Seite (die Navigation läuft überall mit) */
