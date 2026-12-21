@@ -931,13 +931,21 @@
     </article>`;
 
   // Startplätze als einzelne Felder je Fahrzeugklasse. Ohne Klassengrenzen zählt die Platzzahl des Rennens.
-  function sitze(s, r) {
+  // gross: im Titelbereich als Farbfelder nebeneinander, solange es höchstens drei sind.
+  function sitze(s, r, gross) {
     const z = anmeldeZahlen[s.id] || {};
     const fz = s.fahrzeugklassen || [];
     const grenzen = (fz.length > 1 && s.klassenPlaetze) || {};
     let zeilen = fz.filter((k) => grenzen[k] > 0).map((k) => ({ name: k, farbe: window.LigaKarte.fahrzeugFarbe(k), plaetze: grenzen[k], belegt: 0, warteliste: 0, ...((z.belegung || {})[k] || {}) }));
-    if (!zeilen.length && r && r.plaetze > 0) zeilen = [{ name: fz.length === 1 ? fz[0] : "Alle", farbe: fz.length === 1 ? window.LigaKarte.fahrzeugFarbe(fz[0]) : "var(--ink)", plaetze: +r.plaetze, belegt: z.gesamt || 0, warteliste: 0 }];
+    if (!zeilen.length && r && r.plaetze > 0) zeilen = [{ name: fz.length === 1 ? fz[0] : "Alle", farbe: fz.length === 1 ? window.LigaKarte.fahrzeugFarbe(fz[0]) : "var(--s)", plaetze: +r.plaetze, belegt: z.gesamt || 0, warteliste: 0 }];
     if (!zeilen.length) return "";
+    if (gross && zeilen.length <= 3) return `<div class="st-felder n${zeilen.length}">${zeilen.map((k) => {
+      const geplant = s.status === "geplant", belegt = geplant ? 0 : k.belegt, frei = Math.max(0, k.plaetze - belegt);
+      const zahl = geplant ? k.plaetze : frei || "Voll";
+      const wort = geplant ? "Plätze" : frei ? "frei" : k.warteliste ? `${k.warteliste} ${k.warteliste === 1 ? "wartet" : "warten"}` : "";
+      const spur = k.plaetze > 60 ? `<span class="st-spur voll"><i style="width:${Math.min(100, (belegt / k.plaetze) * 100)}%"></i></span>` : `<span class="st-startfeld" style="--sp:${Math.ceil(k.plaetze / Math.ceil(k.plaetze / [20, 15, 12][zeilen.length - 1]))}">${Array.from({ length: k.plaetze }, (_, i) => `<i${i < belegt ? ' class="an"' : ""}></i>`).join("")}</span>`;
+      return `<div style="--k:${k.farbe}" role="img" aria-label="${esc(k.name)}: ${belegt} von ${k.plaetze} Plätzen belegt${k.warteliste ? `, ${k.warteliste} auf der Warteliste` : ""}"><b>${esc(k.name)}</b><span class="st-frei"><strong>${zahl}</strong> ${wort}</span>${spur}</div>`;
+    }).join("")}</div>`;
     return `<div class="st-sitze">${zeilen.map((k) => {
       const frei = Math.max(0, k.plaetze - k.belegt);
       const text = s.status === "geplant" ? `${k.plaetze} Plätze` : frei ? `${frei} frei` : `voll${k.warteliste ? `, ${k.warteliste} ${k.warteliste === 1 ? "wartet" : "warten"}` : ""}`;
@@ -1152,7 +1160,7 @@
       $("st-text").innerHTML = `<div class="st-art">${live ? '<span class="st-live">Live</span>' : ""}<span>${s.typ === "event" ? "Event" : "Liga"}, ${esc(window.LigaKarte.KATEGORIEN[s.kategorie] || "Sports Car")}</span></div><h2 class="st-name${lang}"><a href="${serienLink(s)}">${esc(s.name)}</a></h2>${r ? `<p class="st-ort">${esc(kurzStrecke(r))}</p>` : ""}<p class="st-wann">${esc(wann)}${st ? `, live auf ${st.plattform === "youtube" ? "YouTube" : "Twitch"}` : ""}</p>${partnerZeile("Presented by", partnerListe.find((p) => p.kopf) || partnerVon(s.partnerTitel), "kopf")}`;
       const start = r ? startMs(r) : null;
       const z = anmeldeZahlen[s.id] || {};
-      const plaetze = sitze(s, r);
+      const plaetze = sitze(s, r, true);
       const karte = r && r.streckenBild ? `<div class="st-strecke"><img src="${esc(eigenesBild(r.streckenBild.k, r.streckenBild.v))}" alt="Streckenkarte ${esc(kurzStrecke(r))}"></div>` : "";
       const uhr = live ? `<p class="st-titel">Gerade auf der Strecke</p><div class="st-uhr"><span><b>${z.gesamt || "Live"}</b>${z.gesamt ? "<small>gemeldete Fahrer</small>" : ""}</span></div>`
         : start !== null ? `<p class="st-titel">Start in</p><div class="st-uhr" data-countdown="${start}"></div>`

@@ -37,24 +37,33 @@
 .st-reiter .wann{color:var(--s);font-weight:650}.st-reiter .wann.live{color:#ff6a70}
 .st-reiter .mehr{align-content:center;border-style:dashed;background:rgba(13,16,17,.69)}
 
-.st-dock{display:grid;grid-template-columns:150px 1fr 1.15fr 230px;border:1px solid var(--st-linie);border-radius:16px;background:rgba(13,16,17,.91);backdrop-filter:blur(14px);overflow:hidden}
-.st-dock.ohne-karte{grid-template-columns:1fr 1.15fr 230px}
-.st-dock>*{min-width:0;padding:22px 24px;border-left:1px solid var(--st-linie)}.st-dock>:first-child{border-left:0}
-.st-strecke{display:grid;place-items:center;padding:12px}.st-strecke img{display:block;width:126px;height:132px;object-fit:contain}
-.st-titel{margin:0 0 8px;font-size:.86rem;color:#9aa39f}
-.st-uhr{display:flex;gap:16px;min-height:62px;font-variant-numeric:tabular-nums}
+.st-dock{display:grid;grid-template-columns:170px 1fr 1.25fr 220px;border:1px solid color-mix(in srgb,var(--s) 38%,var(--st-linie));border-radius:16px;background:linear-gradient(100deg,color-mix(in srgb,var(--s) 24%,#0d1011),color-mix(in srgb,var(--s) 7%,#0d1011) 55%,#0d1011);backdrop-filter:blur(14px);overflow:hidden}
+.st-dock.ohne-karte{grid-template-columns:1fr 1.25fr 220px}
+.st-dock>*{min-width:0;padding:22px 24px}
+/* Streckenkarte auf der Farbe der Liga */
+.st-strecke{display:grid;place-items:center;padding:12px;background:repeating-linear-gradient(108deg,transparent 0 14px,rgba(255,255,255,.05) 14px 16px),linear-gradient(150deg,color-mix(in srgb,var(--s) 72%,#0d1011),color-mix(in srgb,var(--s) 34%,#0d1011))}.st-strecke img{display:block;width:126px;height:132px;object-fit:contain}
+.st-titel{margin:0 0 10px;font-size:.9rem;font-weight:600;color:#c5ccc9}
+.st-uhr{display:flex;gap:8px;min-height:62px;font-variant-numeric:tabular-nums}
 .st-uhr b{display:block;font:900 2.5rem/1 var(--f-wide);font-variation-settings:"wdth" 125}.st-uhr b.text{font-size:1.5rem}
-.st-uhr small{font-size:.82rem;color:#9aa39f}
+.st-uhr small{font-size:.84rem;color:#c5ccc9}
+.st-uhr[data-countdown]>span:not(.liga-live){flex:0 1 92px;padding:10px 6px 7px;border-radius:9px;background:color-mix(in srgb,var(--s) 20%,#0b0d0e);text-align:center}.st-uhr[data-countdown] b{font-size:2.1rem}
 .st-uhr .liga-live{font:800 1.3rem/1.2 var(--f-wide);color:#ff6a70}
 .st-ablauf{display:flex;gap:3px;margin-top:14px}
-.st-ablauf div{flex:28;min-width:0;font-size:.78rem;line-height:1.3;color:#9aa39f}.st-ablauf .rennen{flex:44}
-.st-ablauf div::before{content:"";display:block;height:4px;margin-bottom:6px;border-radius:2px;background:#465053}.st-ablauf .rennen::before{background:var(--ink)}
+.st-ablauf div{flex:28;min-width:0;font-size:.8rem;line-height:1.3;color:#b4bcb9}.st-ablauf .rennen{flex:44}
+.st-ablauf div::before{content:"";display:block;height:7px;margin-bottom:6px;border-radius:2px;background:color-mix(in srgb,var(--s) 40%,#22282a);transform:skewX(-18deg)}.st-ablauf div:nth-last-child(2)::before{background:color-mix(in srgb,var(--s) 66%,#22282a)}.st-ablauf .rennen::before{background:var(--s)}
 .st-ablauf b{display:block;font-weight:650;color:var(--ink)}
 .st-sitze{display:grid;align-content:start;gap:11px;width:100%}.st-dock .st-sitze{min-height:78px}
 .st-sitze>div{display:grid;grid-template-columns:minmax(44px,auto) 1fr auto;gap:12px;align-items:center;font-size:.92rem}
 .st-sitze b{color:var(--k)}.st-sitze em{font-style:normal;font-size:.88rem;color:#c5ccc9;font-variant-numeric:tabular-nums}.st-sitze em.voll{color:var(--liga-gelb)}
 .st-spur{display:flex;gap:2px;height:14px}.st-spur i{flex:1;min-width:0;border-radius:2px;background:#262c2e;transform:skewX(-14deg)}.st-spur i.an{background:var(--k)}
 .st-spur.voll{border-radius:3px;background:#262c2e;overflow:hidden}.st-spur.voll i{flex:none;transform:none;background:var(--k)}
+/* Startplätze im Titelbereich: je Klasse ein Farbfeld, darunter jeder Platz einzeln */
+.st-felder{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:calc(100% - 32px);min-height:122px}
+.st-felder>div{display:flex;flex-direction:column;min-width:0;padding:11px 13px 13px;border-radius:10px;background:linear-gradient(165deg,color-mix(in srgb,var(--k) 42%,#0d1011),color-mix(in srgb,var(--k) 13%,#0d1011))}
+.st-felder b{overflow:hidden;text-overflow:ellipsis;font:900 1rem/1.2 var(--f-wide);font-variation-settings:"wdth" 120;color:color-mix(in srgb,var(--k) 72%,#fff)}
+.st-frei{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 5px;margin-bottom:10px;font-size:.92rem;color:#e3e8e6}.st-frei strong{font:900 1.75rem/1.15 var(--f-wide);font-variation-settings:"wdth" 118;color:#fff}
+.st-startfeld{display:grid;grid-template-columns:repeat(var(--sp),minmax(0,1fr));gap:3px;margin-top:auto}
+.st-startfeld i{height:10px;border-radius:2px;background:rgba(255,255,255,.17);transform:skewX(-14deg)}.st-startfeld i.an{background:var(--k)}.st-felder .st-spur{margin-top:auto}
 .st-knoepfe{display:grid;align-content:center;gap:10px}
 .st-knopf{display:block;padding:13px 14px;border:1px solid var(--red);border-radius:10px;background:var(--red);color:#fff;font:800 1rem/1.4 var(--f-wide);font-variation-settings:"wdth" 112;text-align:center;text-decoration:none}
 .st-knopf:hover{background:#ec1f29;border-color:#ec1f29}
@@ -127,10 +136,10 @@
 
 @media (max-width:1020px){
   .liga-start .liga-kopf .photo,.liga-start .liga-kopf::after{inset:0 0 auto;height:620px}
-  .st-dock .st-sitze{min-height:0}
+  .st-dock .st-sitze{min-height:0}.st-felder{height:auto}
   .st-reiter{grid-auto-columns:minmax(190px,1fr);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}.st-reiter>*{scroll-snap-align:start}
   .st-dock{grid-template-columns:150px 1fr}.st-dock.ohne-karte{grid-template-columns:1fr}
-  .st-dock>:nth-child(n+3),.st-dock.ohne-karte>*{grid-column:1/-1;border-left:0;border-top:1px solid var(--st-linie)}.st-dock.ohne-karte>:first-child{border-top:0}
+  .st-dock>:nth-child(n+3),.st-dock.ohne-karte>*{grid-column:1/-1}.st-dock>.st-knoepfe{padding-top:0}
   .st-termin{grid-template-columns:70px minmax(0,1fr) auto;gap:2px 12px}
   .st-termin .tag{grid-row:1/3}.st-termin .ort{grid-column:2;grid-row:2;font-size:.94rem;color:#b4bcb9}.st-termin .zeit{grid-column:3;grid-row:1;text-align:right}.st-termin .stand{grid-column:3;grid-row:2}
 }
@@ -144,7 +153,7 @@
   .st-name{font-size:2.7rem}.st-name.lang{font-size:2.2rem}.st-name.sehr-lang{font-size:1.8rem}
   .st-reiter>*{padding:11px 14px}
   .st-dock{grid-template-columns:96px 1fr}.st-dock>*{padding:18px 16px}.st-strecke{padding:8px}.st-strecke img{width:78px;height:96px}
-  .st-uhr{gap:12px}.st-uhr b{font-size:1.9rem}
+  .st-uhr{gap:6px}.st-uhr b,.st-uhr[data-countdown] b{font-size:1.55rem}.st-felder>div{padding:10px 10px 12px}.st-frei strong{font-size:1.5rem}.st-startfeld{gap:2px}
   .st-gast p{flex-basis:100%}
   .st-suche{gap:10px;padding-left:12px}.st-suche p{display:none}.st-suche b{font-size:.92rem}.st-suche a{padding:12px 14px}
   .st-raster:has(>:nth-child(4):last-child){grid-template-columns:minmax(0,1fr)}
@@ -154,4 +163,4 @@
 .st-strecke{overflow:hidden}.st-strecke img{transform:scale(1.35)}
 .liga-start .liga-vorschau-link{justify-self:start}
 /* Sehr schmale Handys: Countdown und Ablauf passen sonst nicht neben die Streckenkarte. */
-@media (max-width:360px){.st-dock{grid-template-columns:70px 1fr}.st-dock>*{padding-inline:12px}.st-strecke{padding:4px}.st-strecke img{width:60px}.st-uhr b{font-size:1.6rem}.st-ablauf div{font-size:.72rem}}
+@media (max-width:360px){.st-dock{grid-template-columns:70px 1fr}.st-dock>*{padding-inline:12px}.st-strecke{padding:4px}.st-strecke img{width:60px}.st-uhr[data-countdown] b{font-size:1.3rem}.st-ablauf div{font-size:.72rem}}
