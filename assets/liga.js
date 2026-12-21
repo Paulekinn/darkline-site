@@ -1319,7 +1319,7 @@
     else titelbild(kopfbildVersion ? eigenesBild("uebersicht", kopfbildVersion) : window.LigaKarte.banner(null));
     // Kurz erklärt, worum es geht, nur für Besucher ohne Anmeldung
     const angemeldet = !!(fahrerStand && fahrerStand.angemeldet);
-    if (eintraege.length && !angemeldet) document.querySelector(".liga-kopf").insertAdjacentHTML("beforeend", '<div class="wrap"><div class="st-gast"><p>Ligen und Events für jedes Niveau, gewertet in Klassen nach iRating.</p><a class="st-knopf zweit" href="/discord" target="_blank" rel="noopener">Discord beitreten</a><a href="/fahrerbereich?vorschau">So sieht dein Fahrerbereich aus</a></div></div>');
+    if (eintraege.length && !angemeldet) document.querySelector(".liga-kopf").insertAdjacentHTML("beforeend", '<div class="wrap"><div class="st-gast"><p>Ligen und Events für jedes Niveau, gewertet in fairen Klassen.</p><a class="st-knopf zweit" href="/discord" target="_blank" rel="noopener">Discord beitreten</a><a href="/fahrerbereich?vorschau">So sieht dein Fahrerbereich aus</a></div></div>');
     document.body.classList.add("liga-start", "bereit");
 
     if (termine.length > 1) kalender(termine);
