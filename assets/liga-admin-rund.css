@@ -400,3 +400,24 @@ details.a-einstellung:not([open]){gap:0}
 .a-leer,.a-rennen{border-radius:var(--r-klein)}
 /* Handy: Das Menü der Ergebnisse geht links unter den Knöpfen auf, sonst ragt es rechts aus dem Bild */
 @media (max-width:760px){.a-erg-aktionen{position:relative}.a-erg-aktionen .a-menue{position:static}.a-erg-aktionen .a-menue-liste{max-width:100%}}
+/* Seitenleiste ohne Scrollbalken: nie quer, und in niedrigen Fenstern rücken die Punkte zusammen, damit alle sichtbar sind.
+   Reicht selbst das nicht, lässt sich die Liste weiter mit dem Mausrad scrollen. */
+@media (min-width:821px){
+  .a-seite .a-nav{overflow-x:hidden;scrollbar-width:none}
+  .a-seite .a-nav::-webkit-scrollbar{display:none}
+  .a-nav button{gap:9px;padding-inline:10px;font-size:.78rem}
+}
+@media (min-width:821px) and (max-height:980px){
+  .a-seite{padding-block:12px;gap:10px}
+  .a-seite .a-nav{gap:9px}
+  .a-nav-gruppe{gap:0}
+  .a-nav button{padding-block:6.5px}
+  .a-nav-gruppe.ohne{padding-top:6px}
+  .a-nutzer{gap:4px;padding-top:9px}
+}
+@media (min-width:821px) and (max-height:800px){
+  .a-seite .a-nav{gap:6px}
+  .a-nav button{padding-block:4px}
+  .a-nav-titel{padding-bottom:2px}
+  .a-nav-bild{width:16px;height:16px}
+}
