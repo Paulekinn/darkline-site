@@ -67,7 +67,7 @@ function eintragFuer(b, discordId, vor, nach) {
   const profil = {
     "profil": () => profilText(vor.profil, nach.profil, (nach.ergebnis || {}).wunsch),
     "uebersicht": () => profilText(vor.profil, nach.profil),
-    "g61-team": () => nach.ergebnis === true && "Beitritt zum Garage-61-Team angefragt",
+    "g61-team": () => nach.ergebnis === true && "Beitritt zum Garage-61-Team angefragt (vom Fahrer bestätigt)",
   };
   const fahrzeug = {
     "fahrzeug-wechseln": () => {

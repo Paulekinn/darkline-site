@@ -427,29 +427,25 @@ module.exports = async (req, res) => {
   // Für das Fahrer-Protokoll: Stand vor der Aktion und was sie zurückgibt
   const vorher = { profil: profilVorher, alle: alleVorher };
   let ergebnisAktion;
-  // Klick auf „Team beitreten“ in der Sichtung: Meldung an die Rennleitung, die Seite wird dafür nicht neu aufgebaut.
-  if (body.aktion === "sichtung-team") {
-    const serie = sichtungSerien(kat, alle, s.id).find((x) => x.id === body.serie);
-    if (!serie) return res.status(200).json({ ok: false });
-    const name = (profil && profil.iracingName) || s.name;
-    const imTeam = await Sichtung.teamMitglieder().then((m) => m.some((x) => Sichtung.namensKern(x.name) === Sichtung.namensKern(name)), () => false);
-    if (!imTeam && (await Sichtung.teamAnfrageMerken(serie, s.id, name))) await R.teamMelden(Sichtung.teamAnfrageKarte(serie, name), { schluessel: `g61:${s.id}`, extra: g61Extra(name) }).catch(() => {});
-    return res.status(200).json({ ok: true });
-  }
-  // Klick auf „Team beitreten“ im Profil: einmal je Fahrer eine Meldung an die Rennleitung, auch ohne Season.
+  // Beitritt zum Garage-61-Team: Der Fahrer hat bestätigt, dass er die Anfrage dort abgeschickt hat. Erst dann bekommt die Rennleitung eine Meldung.
+  // Ohne Bestätigung (ältere, noch offene Seiten melden schon den Klick) passiert nichts. Mit Season (aus der Sichtung) steht sie in der Meldung.
   if (body.aktion === "g61-team") {
-    if (!profil) return res.status(200).json({ ok: false });
-    if (!Sichtung.g61Gemeldet(profil) && (await Sichtung.imTeam(profil.iracingName)) !== true) {
+    if (!profil || body.bestaetigt !== true) return res.status(200).json({ ok: false });
+    const imTeam = (await Sichtung.imTeam(profil.iracingName)) === true;
+    if (!imTeam && !Sichtung.g61Gemeldet(profil)) {
       let neu = false;
       await D.jsonAendern(A.profilPfad(s.id), (aktuell) => {
+        neu = false;
         if (!aktuell || Sichtung.g61Gemeldet(aktuell)) return undefined;
         neu = true;
         return { ...aktuell, g61Anfrage: new Date().toISOString() };
       });
-      if (neu) await R.teamMelden(Sichtung.teamBeitrittKarte(profil.iracingName, profil.nummer), { schluessel: `g61:${s.id}`, extra: g61Extra(profil.iracingName) }).catch(() => {});
+      const serie = sichtungSerien(kat, alle, s.id).find((x) => x.id === body.serie);
+      const karte = serie ? Sichtung.teamAnfrageKarte(serie, profil.iracingName) : Sichtung.teamBeitrittKarte(profil.iracingName, profil.nummer);
+      if (neu) await R.teamMelden(karte, { schluessel: `g61:${s.id}`, extra: g61Extra(profil.iracingName) }).catch(() => {});
       if (neu) await Verlauf.merken(s, body, vorher, { profil, alle, kat, ergebnis: true });
     }
-    return res.status(200).json({ ok: true });
+    return res.status(200).json({ ok: true, imTeam });
   }
   if (body.aktion === "profil") {
     ergebnisAktion = {};

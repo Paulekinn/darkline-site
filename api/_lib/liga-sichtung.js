@@ -362,7 +362,7 @@ async function seasonFahrer(serie, alle) {
   ]);
   return ids.map((d, i) => {
     const p = profile[i];
-    return { discordId: d, name: (p && p.iracingName) || mitglieder.find((e) => e.discordId === d).name, fahrzeugklasse: mitglieder.find((e) => e.discordId === d).fahrzeugklasse || "", cust: p && p.custId ? String(p.custId) : "", irating: p ? p.irating : null, modell: (fahrzeuge.get(d) || {}).modell || "" };
+    return { discordId: d, name: (p && p.iracingName) || mitglieder.find((e) => e.discordId === d).name, fahrzeugklasse: mitglieder.find((e) => e.discordId === d).fahrzeugklasse || "", cust: p && p.custId ? String(p.custId) : "", irating: p ? p.irating : null, teamAnfrage: g61Gemeldet(p) ? p.g61Anfrage : "", modell: (fahrzeuge.get(d) || {}).modell || "" };
   });
 }
 
@@ -398,7 +398,7 @@ function standZusammen(serie, fahrer, abgaben, auswertung, mitglieder, privat = 
     const eigene = (abgaben.get(f.discordId) || {}).abgaben || {};
     const versuche = auswertung ? auswertung.versuche.get(f.discordId) || {} : {};
     return {
-      discordId: f.discordId, name: f.name, cust: f.cust, irating: f.irating, modell: f.modell, fahrzeugklasse: f.fahrzeugklasse || "", imTeam: mitglieder ? imTeam.has(f.discordId) : null, teamAnfrage: (abgaben.get(f.discordId) || {}).teamAnfrage || "",
+      discordId: f.discordId, name: f.name, cust: f.cust, irating: f.irating, modell: f.modell, fahrzeugklasse: f.fahrzeugklasse || "", imTeam: mitglieder ? imTeam.has(f.discordId) : null, teamAnfrage: f.teamAnfrage || "",
       strecken: (serie.sichtungStrecken || []).map((s, i) => (eigene[s.key] ? { status: "abgegeben", wert: eigene[s.key].wert, prozent: vf.zeiten[i] ? vf.zeiten[i].prozent : null, abgegeben: eigene[s.key].abgegeben, gefahren: versuche[s.key] ? versuche[s.key].wert : null, bedingungen: eigene[s.key].bedingungen || null } : versuche[s.key] ? { status: "gefahren", wert: versuche[s.key].wert, bedingungen: versuche[s.key].bedingungen || null } : { status: "fehlt", warum: auswertung && auswertung.hinweise && (auswertung.hinweise.get(f.discordId) || {})[s.key] ? hinweisTexte(auswertung.hinweise.get(f.discordId)[s.key], serie) : null })),
       prozent: vf.prozent, vollstaendig: vf.vollstaendig, vorschlag: vf.vorschlag, nachIrating: vf.nachIrating, fest: vf.fest,
     };
@@ -448,24 +448,15 @@ async function abgebenAusGarage(serie, alle, discordId, key) {
   return abgeben(serie, discordId, key, versuch, ich.name);
 }
 
-// Klick auf „Team beitreten“: Garage 61 meldet Beitrittsanfragen nicht über die API, deshalb meldet die Website den Klick an die Rennleitung.
-// Je Fahrer und Season nur einmal. Ist der Fahrer schon im Team, gibt es keine Meldung. Liefert true, wenn gemeldet werden soll.
-async function teamAnfrageMerken(serie, discordId, name, jetzt = Date.now()) {
-  let neu = false;
-  await D.jsonAendern(pfad(serie.id, discordId), (alt) => {
-    if (alt.teamAnfrage) return undefined;
-    neu = true;
-    return { ...alt, name: alt.name || String(name || "").slice(0, 80), teamAnfrage: new Date(jetzt).toISOString() };
-  }, () => ({ name: "", abgaben: {} }));
-  return neu;
-}
+// Garage 61 meldet Beitrittsanfragen nicht über die API. Deshalb bestätigt der Fahrer auf der Website, dass er sie abgeschickt hat,
+// erst dann geht die Meldung an die Rennleitung.
 function teamAnfrageKarte(serie, name) {
-  return { title: "Garage 61: Beitritt zum Liga-Team", url: teamLink(), color: 0xd3121b, description: `Bitte die Anfrage in Garage 61 freigeben, wenn der Name passt. Danach erscheint der Fahrer in der Sichtung mit „Team: ja“.`, fields: [{ name: "Fahrer", value: name || "Unbekannt", inline: true }, { name: "Season", value: serie.name, inline: true }, { name: "Name in Garage 61 sollte sein", value: name || "–" }] };
+  return { title: "Garage 61: Beitritt zum Liga-Team", url: teamLink(), color: 0xd3121b, description: `Der Fahrer hat bestätigt, dass er die Anfrage in Garage 61 abgeschickt hat. Bitte dort freigeben, wenn der Name passt. Danach erscheint der Fahrer in der Sichtung mit „Team: ja“.`, fields: [{ name: "Fahrer", value: name || "Unbekannt", inline: true }, { name: "Season", value: serie.name, inline: true }, { name: "Name in Garage 61 sollte sein", value: name || "–" }] };
 }
 
 // Beitritt aus dem Fahrerprofil, unabhängig von einer Season
 function teamBeitrittKarte(name, nummer) {
-  return { title: "Garage 61: Beitritt zum Liga-Team", url: teamLink(), color: 0xd3121b, description: "Ein registrierter Fahrer möchte ins Liga-Team. Bitte die Anfrage in Garage 61 freigeben, wenn der Name passt.", fields: [{ name: "Fahrer", value: name || "Unbekannt", inline: true }, { name: "Startnummer", value: nummer ? `#${nummer}` : "–", inline: true }, { name: "Name in Garage 61 sollte sein", value: name || "–" }] };
+  return { title: "Garage 61: Beitritt zum Liga-Team", url: teamLink(), color: 0xd3121b, description: "Der Fahrer hat bestätigt, dass er die Anfrage in Garage 61 abgeschickt hat. Bitte dort freigeben, wenn der Name passt.", fields: [{ name: "Fahrer", value: name || "Unbekannt", inline: true }, { name: "Startnummer", value: nummer ? `#${nummer}` : "–", inline: true }, { name: "Name in Garage 61 sollte sein", value: name || "–" }] };
 }
 
 // Ist der Fahrer schon im Garage-61-Team? null, wenn Garage 61 gerade nicht antwortet.
@@ -478,7 +469,7 @@ async function imTeam(name) {
   }
 }
 
-// Beitritt zum Garage-61-Team im Profil: g61Anfrage = Klick auf „Team beitreten“, g61Drin = zuletzt als Mitglied gesehen.
+// Beitritt zum Garage-61-Team im Profil: g61Anfrage = Fahrer hat bestätigt, dass er angefragt hat, g61Drin = zuletzt als Mitglied gesehen.
 // Eine Anfrage ist nur offen, solange der Fahrer danach noch nicht im Team war. Wer drin war und fehlt, ist ausgetreten.
 const g61Gemeldet = (p) => !!(p && p.g61Anfrage) && !(p.g61Drin && p.g61Drin >= p.g61Anfrage);
 function g61Status(p, drin) {
@@ -487,6 +478,24 @@ function g61Status(p, drin) {
   if (drin === null) return "unbekannt";
   return p && p.g61Drin ? "ausgetreten" : "";
 }
+// Anfrage zurücksetzen: Der Fahrer sieht den Beitreten-Knopf wieder. Wer im Team ist, behält seinen Stand.
+const g61Zuruecksetzen = (profilPfad) => D.jsonAendern(profilPfad, (p) => {
+  if (!p || !p.g61Anfrage) return undefined;
+  const { g61Anfrage, ...rest } = p;
+  return rest;
+});
+// Direktnachricht, wenn in Garage 61 keine Anfrage angekommen ist
+const g61FehltText = (name) => [
+  "Hallo! Du wolltest unserem Garage-61-Team beitreten, dort ist aber keine Anfrage von dir angekommen.",
+  "",
+  "**So klappt es:**",
+  `1. Öffne die Teamseite und melde dich in Garage 61 an: ${teamLink()}`,
+  "2. Schick dort die Beitrittsanfrage ab. Der Klick auf unserer Website allein reicht nicht.",
+  "3. Bestätige danach im Fahrerbereich, dass du sie abgeschickt hast: https://darklineperformance.de/fahrerbereich",
+  ...(name ? ["", `Dein Name in Garage 61 muss zu deinem Profil passen: **${name}**`] : []),
+  "",
+  "Das Team brauchst du nur für Seasons mit Sichtung, sonst ist es freiwillig.",
+].join("\n");
 // Ist der Fahrer im Team, merkt sich das Profil das einmal (und neu nach einer späteren Anfrage).
 const g61DrinNoetig = (p) => !!p && !(p.g61Drin && (!p.g61Anfrage || p.g61Drin >= p.g61Anfrage));
 const g61DrinMerken = (profilPfad, jetzt = new Date().toISOString()) =>
@@ -526,7 +535,7 @@ function einladungText(serie, modell) {
   return [
     `🏁 Du bist für **${serie.name}** angemeldet. Deine Klasse bestimmt die **Sichtung** ${z}.`,
     "",
-    `**So geht's:** Tritt dem Garage-61-Team der Liga bei (Beitritt mit Freigabe): ${teamLink()}`,
+    `**So geht's:** Tritt dem Garage-61-Team der Liga bei (Beitritt mit Freigabe): ${teamLink()} Schick dort die Anfrage ab und bestätige das danach im Fahrerbereich unter „Sichtung“.`,
     `Bau den Server aus dem Steckbrief als Offline-Testfahrt in iRacing nach und fahr ${serie.sichtungRunden || 7} saubere Runden am Stück${modell ? ` mit deinem **${modell}**` : ""}. Gewertet wird die ${WERTUNG[serie.sichtungWertung] || WERTUNG.beste}.`,
     (serie.sichtungStrecken || []).length ? `**Strecken:** ${serie.sichtungStrecken.map((s) => s.name).join(", ")}` : "",
     ...steckbriefZeilen(serie).map(([k, w]) => `**${k}:** ${w}`),
@@ -536,4 +545,4 @@ function einladungText(serie, modell) {
   ].filter((z, i, a) => z !== "" || (a[i - 1] !== "" && i > 0)).join("\n");
 }
 
-module.exports = { g61Gemeldet, g61Status, g61DrinNoetig, g61DrinMerken, hinweisTexte, rundenDiagnose, teamAnfrageMerken, teamAnfrageKarte, teamBeitrittKarte, imTeam,offeneStrecken, standZusammen, einladungText, steckbriefZeilen, seasonFahrer, adminStand, fahrerStand, abgebenAusGarage, fortschritt, WURZEL, teamSlug, teamLink, zeitraum, laeuft, vorbei, streckeVon, sauber, bedingungenOk, besterVersuch, namensKern, g61Name, zuordner, auswerten, vorschlag, lesenAlle, abgeben, zuruecksetzen, derSerieLoeschen, eventsLaden, teamMitglieder, g61Fehlertext };
+module.exports = { g61Zuruecksetzen, g61FehltText, g61Gemeldet, g61Status, g61DrinNoetig, g61DrinMerken, hinweisTexte, rundenDiagnose, teamAnfrageKarte, teamBeitrittKarte, imTeam,offeneStrecken, standZusammen, einladungText, steckbriefZeilen, seasonFahrer, adminStand, fahrerStand, abgebenAusGarage, fortschritt, WURZEL, teamSlug, teamLink, zeitraum, laeuft, vorbei, streckeVon, sauber, bedingungenOk, besterVersuch, namensKern, g61Name, zuordner, auswerten, vorschlag, lesenAlle, abgeben, zuruecksetzen, derSerieLoeschen, eventsLaden, teamMitglieder, g61Fehlertext };

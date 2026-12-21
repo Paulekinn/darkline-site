@@ -447,7 +447,7 @@
     const verknuepfungen = `<section class="fb-panel fb-pkarte"><div class="fb-pkarte-kopf"><h3>Verknüpfungen</h3></div>
       <ul class="fb-profil-status">
         <li><span>Discord</span><b>${esc(f.name)}</b></li>
-        ${stand.g61 ? `<li><span>Garage-61-Team${g61Fertig() || g61Noetig() ? "" : ' <em class="fb-frei-marke">Freiwillig</em>'}</span>${stand.g61.imTeam === true ? "<b>Mitglied</b>" : stand.g61.gemeldet ? '<span class="fb-wartet">Wartet auf Freigabe</span>' : g61Knopf("Beitreten")}</li>` : ""}
+        ${stand.g61 ? `<li><span>Garage-61-Team${g61Fertig() || g61Noetig() ? "" : ' <em class="fb-frei-marke">Freiwillig</em>'}</span>${stand.g61.imTeam === true ? "<b>Mitglied</b>" : stand.g61.gemeldet ? g61Wartet() : g61Knopf("Beitreten")}</li>` : ""}
       </ul></section>`;
     return `<div class="fb-raster">
       <div class="fb-haupt-spalte"><div class="fb-pkarten">${nummer}${iracing}${oeffentlich}${verknuepfungen}${abzeichenKarte(oeffentlichLink ? f.pid : "")}</div></div>
@@ -648,7 +648,7 @@
     return `<section class="fb-panel"><div class="fb-fall-kopf"><h3>${esc(x.name)}: Sichtung</h3>${status}</div>
       <p class="fb-klein">Deine Klasse in dieser Season bestimmt die Sichtung. So gehst du vor:</p>
       <ol class="fb-schritte">
-        <li><b>Garage-61-Team beitreten</b><span>Ohne Team sehen wir deine Runden nicht. Deine Zeiten erscheinen auch in Rangliste und Wochenbericht der Community. Die Rennleitung gibt den Beitritt frei. Dein Name in Garage 61 muss zu deinem Profil passen: ${esc(x.iracingName || "–")}.</span><a class="fb-knopf fb-team-knopf" href="${esc(x.teamLink)}" target="_blank" rel="noopener" data-team-beitritt="${esc(x.id)}">Team beitreten ↗</a></li>
+        <li><b>Garage-61-Team beitreten</b><span>Ohne Team sehen wir deine Runden nicht. Deine Zeiten erscheinen auch in Rangliste und Wochenbericht der Community. Die Rennleitung gibt den Beitritt frei. Dein Name in Garage 61 muss zu deinem Profil passen: ${esc(x.iracingName || "–")}.</span>${!stand.g61 ? "" : stand.g61.imTeam === true ? '<span class="fb-status starter">Du bist im Team</span>' : stand.g61.gemeldet ? `<div>${g61Wartet()}</div>` : g61Knopf("Team beitreten", false, x.id)}</li>
         <li><b>Testfahrt einstellen</b><span>In iRacing eine Offline-Testfahrt starten und genau so einstellen wie in den Vorgaben unten.</span></li>
         <li><b>${x.runden} saubere Runden am Stück</b><span>${x.mitAuto && x.modell ? `Mit deinem ${esc(x.modell)}. ` : ""}In- und Outlaps zählen nicht, ebenso Runden mit anderer Temperatur als vorgegeben oder Regen.${x.tankMin ? ` Starte jeden Stint mit mindestens ${x.tankMin} Litern im Tank.` : ""}</span></li>
         <li><b>Ergebnis abgeben</b><span>Hier erscheint je Strecke dein bester gültiger Versuch. Mit dem Knopf gibst du ihn ab, danach ist er eingefroren.</span></li>
@@ -780,7 +780,8 @@
     if (p && typeof p.uebersicht !== "boolean") liste.push([`Möchtest du in der <a href="/fahrer" target="_blank" rel="noopener">Fahrerübersicht</a> mit iRacing-Name${p.nummer ? ` und #${esc(p.nummer)}` : ""} erscheinen, auch bevor du ein Rennen gefahren bist?`, `${knopf('data-uebersicht="ja"', "Ja, zeig mich")}${knopf('data-uebersicht="nein"', "Nein, danke", true)}`, true]);
     const einspruch = stand.reports.meine.filter((r) => r.kannEinspruch).length;
     if (einspruch) liste.push([`${einspruch === 1 ? "Gegen ein Urteil kannst du" : `Gegen ${einspruch} Urteile kannst du`} noch Einspruch einlegen.`, knopf('data-ansicht="reports"', "Zu den Reports", true)]);
-    if (g61Noetig()) liste.push([`Für die Sichtung brauchen wir dich im <b>Garage-61-Team</b>, sonst sehen wir deine Runden nicht. Dein Name dort muss zu deinem Profil passen: ${esc((p || {}).iracingName || "")}.`, g61Knopf("Team beitreten")]);
+    if (g61Gefragt()) liste.push(["Hast du die Anfrage im <b>Garage-61-Team</b> abgeschickt? Erst nach deinem Ja geben wir dich dort frei.", `${knopf("data-g61-ja=\"1\"", "Ja, abgeschickt")}${g61Knopf("Garage 61 öffnen", true)}${knopf("data-g61-nein=\"1\"", "Nein", true)}`]);
+    else if (g61Noetig()) liste.push([`Für die Sichtung brauchen wir dich im <b>Garage-61-Team</b>, sonst sehen wir deine Runden nicht. Dein Name dort muss zu deinem Profil passen: ${esc((p || {}).iracingName || "")}.`, g61Knopf("Team beitreten")]);
     const sichtung = stand.sichtungOffen || 0;
     if (sichtung && (stand.sichtung || []).length) liste.push([`Für die Sichtung ${sichtung === 1 ? "fehlt noch eine Strecke" : `fehlen noch ${sichtung} Strecken`}.`, knopf('data-ansicht="sichtung"', "Zur Sichtung", true)]);
     const team = stand.team && stand.team.istChef ? (stand.team.anfragen || []).length : 0;
@@ -1210,7 +1211,56 @@
 
   /* ---------- Erste Schritte: Registrierung, Garage-61-Team, Season (freiwillig) ---------- */
   const g61Fertig = () => !!stand.g61 && (stand.g61.imTeam === true || stand.g61.gemeldet);
-  const g61Knopf = (text, zweit) => `<a class="fb-knopf fb-team-knopf${zweit ? " zweit" : ""}" href="${esc(stand.g61.link)}" target="_blank" rel="noopener" data-g61-beitritt="1">${esc(text)} ↗</a>`;
+  const g61Knopf = (text, zweit, serie) => `<a class="fb-knopf fb-team-knopf${zweit ? " zweit" : ""}" href="${esc(stand.g61.link)}" target="_blank" rel="noopener" data-g61-beitritt="${esc(serie || "")}">${esc(text)} ↗</a>`;
+  // Bestätigt, aber noch nicht im Team. Der Link hilft, wenn die Anfrage doch nicht angekommen ist.
+  const g61Wartet = () => `<span class="fb-wartet">Wartet auf Freigabe</span> <a class="fb-link" href="${esc(stand.g61.link)}" target="_blank" rel="noopener">Garage 61 öffnen ↗</a>`;
+  // Garage 61 geöffnet, aber noch nicht bestätigt: gemerkt, falls das Handy die Seite inzwischen neu lädt
+  const G61_GEKLICKT = "dsrs-g61-geklickt";
+  const g61Merken = (serie) => { try { if (serie === null) localStorage.removeItem(G61_GEKLICKT); else localStorage.setItem(G61_GEKLICKT, JSON.stringify({ zeit: Date.now(), serie })); } catch (e) { /* ohne Speicher bleibt das Fenster */ } };
+  const g61Geklickt = () => { try { const g = JSON.parse(localStorage.getItem(G61_GEKLICKT) || "null"); return g && Date.now() - g.zeit < 7 * 864e5 ? g : null; } catch (e) { return null; } };
+  const g61Gefragt = () => !VORSCHAU && !!stand.g61 && !g61Fertig() && !!g61Geklickt();
+
+  // Fenster nach dem Klick auf „Team beitreten“: Garage 61 sagt uns nicht, ob eine Anfrage da ist, deshalb bestätigt sie der Fahrer.
+  let g61Dialog = null;
+  let g61Danach = ""; // Text, der nach dem Schließen auf der Seite steht
+  function g61Fragen(serie) {
+    if (!g61Dialog) {
+      document.body.insertAdjacentHTML("beforeend", '<dialog class="fb-g61-dialog" aria-labelledby="fb-g61-titel"></dialog>');
+      g61Dialog = document.body.lastElementChild;
+      g61Dialog.addEventListener("click", (e) => {
+        if (e.target.closest("[data-g61-ja]")) return g61Bestaetigen();
+        if (e.target === g61Dialog || e.target.closest("[data-g61-spaeter]")) g61Dialog.close();
+      });
+      g61Dialog.addEventListener("close", () => { zeichne(); if (g61Danach) meldung(g61Danach, true); g61Danach = ""; });
+    }
+    g61Merken(serie);
+    const name = ((stand.fahrer || {}).profil || {}).iracingName || "";
+    g61Dialog.innerHTML = `<h3 id="fb-g61-titel">Anfrage in Garage 61 abgeschickt?</h3>
+      <ol><li>Melde dich im neuen Tab in Garage 61 an.</li><li>Schick auf der Teamseite die Beitrittsanfrage ab.</li><li>Komm hierher zurück und bestätige.</li></ol>
+      <p class="fb-klein">Erst nach deiner Bestätigung bekommt die Rennleitung Bescheid.${name ? ` Dein Name in Garage 61 muss zu deinem Profil passen: <b>${esc(name)}</b>` : ""}</p>
+      <p class="fb-meldung" role="alert" hidden></p>
+      <div class="fb-g61-knoepfe"><button type="button" class="fb-knopf" data-g61-ja="1">Ja, abgeschickt</button><a class="fb-knopf zweit" href="${esc(stand.g61.link)}" target="_blank" rel="noopener">Garage 61 nochmal öffnen ↗</a><button type="button" class="fb-link" data-g61-spaeter="1">Später</button></div>`;
+    if (!g61Dialog.open) g61Dialog.showModal();
+  }
+  async function g61Bestaetigen() {
+    if (beschaeftigt) return;
+    beschaeftigt = true;
+    const imFenster = g61Dialog && g61Dialog.open;
+    const g = g61Geklickt() || {};
+    const a = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: "g61-team", bestaetigt: true, serie: g.serie || "" }) }).then((r) => r.json().catch(() => null)).catch(() => null);
+    beschaeftigt = false;
+    if (!a || !a.ok) {
+      const text = (a && a.error) || "Das hat nicht geklappt. Bitte versuche es noch einmal.";
+      if (!imFenster) return meldung(text);
+      const p = g61Dialog.querySelector(".fb-meldung");
+      p.textContent = text; p.hidden = false;
+      return;
+    }
+    g61Merken(null);
+    if (a.imTeam) stand.g61.imTeam = true; else stand.g61.gemeldet = true;
+    const text = a.imTeam ? "Du bist schon im Garage-61-Team." : "Danke! Die Rennleitung weiß Bescheid und gibt dich in Garage 61 frei.";
+    if (imFenster) { g61Danach = text; g61Dialog.close(); } else { zeichne(); meldung(text, true); }
+  }
 
   // Garage 61 braucht nur, wer in einer Season mit Sichtung noch Strecken abgeben muss. Sonst ist der Beitritt freiwillig.
   const g61Noetig = () => !!stand.g61 && !g61Fertig() && (stand.sichtung || []).length > 0 && (stand.sichtungOffen || 0) > 0;
@@ -1274,17 +1324,10 @@
     return !fehler;
   }
 
-  // Klick auf „Team beitreten“: Die Rennleitung bekommt eine Meldung im Discord und kann die Anfrage in Garage 61 freigeben.
+  // Klick auf „Team beitreten“: Garage 61 öffnet sich im neuen Tab, hier fragt ein Fenster, ob die Anfrage abgeschickt ist.
   main.addEventListener("click", (e) => {
-    const a = e.target.closest("a[data-team-beitritt]");
-    if (VORSCHAU) return;
-    if (a) fetch(API, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: "sichtung-team", serie: a.dataset.teamBeitritt }) }).catch(() => {});
-    // Dasselbe aus dem Profil, ohne Season. Der Link öffnet sich im neuen Tab, hier gilt der Beitritt danach als gemeldet.
     const g = e.target.closest("a[data-g61-beitritt]");
-    if (g && stand.g61) {
-      fetch(API, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: "g61-team" }) }).catch(() => {});
-      if (stand.g61.imTeam !== true) { stand.g61.gemeldet = true; setTimeout(zeichne, 0); }
-    }
+    if (g && !VORSCHAU && stand.g61) g61Fragen(g.dataset.g61Beitritt || (g61Geklickt() || {}).serie || "");
   });
 
   main.addEventListener("click", (e) => {
@@ -1369,6 +1412,8 @@
       if (!window.confirm(`Ergebnis für ${b.dataset.name} abgeben (${b.dataset.zeit})? Danach ist der Wert eingefroren, spätere Runden zählen dafür nicht mehr. Ändern kann es nur die Rennleitung.`)) return;
       return sende({ aktion: "sichtung-abgeben", serie: b.dataset.serie, strecke: b.dataset.sichtAbgeben }).then((ok) => { if (ok) { sichtungLaden().then(() => meldung(`Dein Ergebnis für ${b.dataset.name} ist abgegeben.`, true)); } });
     }
+    if (b.dataset.g61Ja) return g61Bestaetigen();
+    if (b.dataset.g61Nein) { g61Merken(null); return zeichne(); }
     if (b.dataset.starterOeffnen) {
       const liste = main.querySelector(".fb-starter-box");
       if (liste) { liste.open = true; liste.scrollIntoView({ block: "start" }); }
@@ -1681,7 +1726,7 @@
       const a = e.target.closest("a[href]");
       if (!a) return;
       const h = a.getAttribute("href");
-      if (/^\/(liga|fahrer|teams|fahrerbereich)\b.*[?&](serie|id|rennen|team)=/.test(h) || a.matches("[data-g61-beitritt],[data-team-beitritt]")) { e.preventDefault(); e.stopPropagation(); vorschauHinweis(); }
+      if (/^\/(liga|fahrer|teams|fahrerbereich)\b.*[?&](serie|id|rennen|team)=/.test(h) || a.matches("[data-g61-beitritt]")) { e.preventDefault(); e.stopPropagation(); vorschauHinweis(); }
     }, true);
   }
 

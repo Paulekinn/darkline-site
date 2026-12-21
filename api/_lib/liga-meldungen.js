@@ -4,7 +4,7 @@
 //
 // Zwei Bereiche mit eigenem Kanal:
 // - anfragen: LIGA_DISCORD_KANAL_ANFRAGEN, Archiv LIGA_DISCORD_KANAL_ARCHIV, ohne Bot Webhook LIGA_DISCORD_WEBHOOK_ANFRAGEN (sonst _TEAM)
-//   Knöpfe „Ich kümmere mich“ und „Erledigt“. Drücken darf die Rolle aus LIGA_ADMIN_ROLE_IDS.
+//   Knöpfe „Ich kümmere mich“ und „Erledigt“, bei Garage 61 dazu „Keine Anfrage da“ (setzt den Fahrer zurück und schreibt ihm). Drücken darf die Rolle aus LIGA_ADMIN_ROLE_IDS.
 // - reports: LIGA_DISCORD_KANAL_REPORTS, Archiv LIGA_DISCORD_KANAL_REPORT_ARCHIV, ohne Bot Webhook LIGA_DISCORD_WEBHOOK_TEAM
 //   Knopf „Ich übernehme“ setzt den Bearbeiter im Cockpit. Entschieden wird nur im Cockpit. Drücken dürfen auch die Stewards.
 // Die Klicks schickt Discord an /api/liga?r=discord (Interactions Endpoint URL der Anwendung, geprüft mit LIGA_BOT_PUBLIC_KEY).
@@ -42,6 +42,8 @@ const ERGEBNIS = {
   endgueltig: ["✅", "Briefing ist endgültig", 0x1fa64a],
   archiv: ["📦", "Archiviert"],   // Farbe bleibt, damit man später sieht, ob jemand gefehlt hat
   ohneTeam: ["⚪", "Erledigt, Fahrer ist nicht im Garage-61-Team", 0x6b7280],
+  keineAnfrage: ["↩️", "Keine Anfrage in Garage 61, Fahrer ist informiert", 0x6b7280],
+  keineAnfrageStumm: ["↩️", "Keine Anfrage in Garage 61, Fahrer war per Direktnachricht nicht erreichbar", 0x6b7280],
 };
 const FARBE_BEARBEITUNG = 0xf5c518;
 
@@ -81,7 +83,8 @@ function knoepfe(e) {
   const fertig = e.typ === "report" || e.typ === "einspruch" ? [] : [{ type: 2, style: 3, label: "Erledigt", custom_id: `m:f:${e.nr}` }];
   // Versehentlich übernommen: Nur wer den Report gerade hat, kann ihn wieder freigeben (geprüft beim Klick).
   const abgeben = e.typ === "report" && e.status === "bearbeitung" ? [{ type: 2, style: 4, label: "Abgeben", custom_id: `m:a:${e.nr}` }] : [];
-  return [{ type: 1, components: [nehmen, ...abgeben, ...fertig, link] }];
+  const fehlt = String(e.schluessel).startsWith("g61:") ? [{ type: 2, style: 2, label: "Keine Anfrage da", custom_id: `m:k:${e.nr}` }] : [];
+  return [{ type: 1, components: [nehmen, ...abgeben, ...fertig, ...fehlt, link] }];
 }
 
 function nachricht(e, { mitKnoepfen = e.art === "bot" } = {}) {
@@ -477,7 +480,7 @@ async function briefingArchivieren(e, wer) {
 
 // Verarbeitet einen Knopfdruck und liefert die Antwort an Discord.
 async function knopf(i) {
-  const [, was, nr] = /^m:([nfar]):([0-9a-f]+)$/.exec((i.data && i.data.custom_id) || "") || [];
+  const [, was, nr] = /^m:([nfark]):([0-9a-f]+)$/.exec((i.data && i.data.custom_id) || "") || [];
   if (!was) return kurz("Diesen Knopf kenne ich nicht.");
   const e = Object.values((await lesen()).eintraege).find((x) => x.nr === nr);
   if (!e) return darf(i.member, "report") ? kurz("Diese Meldung ist nicht mehr gespeichert.") : kurz("Das kann nur die Rennleitung.");
@@ -500,12 +503,23 @@ async function knopf(i) {
     return { type: 7, data: nachricht(neu) };
   }
   if (e.typ !== "anfrage") return kurz("Entschieden wird im Cockpit.");
+  if (was === "k" && !e.schluessel.startsWith("g61:")) return kurz("Diesen Knopf kenne ich nicht.");
   // Erledigt: bei Garage 61 steht dabei, ob der Fahrer wirklich im Team ist
   let ergebnis = "erledigt";
   if (e.schluessel.startsWith("g61:") && e.name) {
     const drin = await g61Frisch(e.name);
     if (drin === true) ergebnis = "team";
     if (drin === false) ergebnis = "ohneTeam";
+    // Nicht im Team: Der Fahrer kann es wieder versuchen. Bei „Keine Anfrage da“ bekommt er dazu eine Anleitung.
+    if (drin !== true && (was === "k" || drin === false)) {
+      const discordId = e.schluessel.slice("g61:".length);
+      const Sichtung = require("./liga-sichtung");
+      const [erreicht] = await Promise.all([
+        was === "k" ? require("./liga-discord").nachricht(discordId, Sichtung.g61FehltText(e.name)).catch(() => false) : false,
+        Sichtung.g61Zuruecksetzen(require("./liga-anmeldung").profilPfad(discordId)).catch((err) => console.warn("Garage 61 zurücksetzen:", err.message)),
+      ]);
+      if (was === "k") ergebnis = erreicht ? "keineAnfrage" : "keineAnfrageStumm";
+    }
   }
   const fertig = await setzen(e.schluessel, { status: "erledigt", ergebnis, wer, erledigt: new Date().toISOString() }, (x) => x.status !== "erledigt");
   if (!fertig) return kurz("Die Anfrage war schon erledigt.");

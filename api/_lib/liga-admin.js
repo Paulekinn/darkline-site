@@ -1270,11 +1270,7 @@ const aktionen = {
   // Offene Garage-61-Anfrage von Hand schließen, etwa wenn ein früheres Mitglied wieder ausgetreten ist
   async "g61-anfrage-erledigt"(b) {
     const discordId = D.brauchtId(String(b.discordId || ""));
-    await D.jsonAendern(A.profilPfad(discordId), (p) => {
-      if (!p || !p.g61Anfrage) return undefined;
-      const { g61Anfrage, ...rest } = p;
-      return rest;
-    });
+    await Sichtung.g61Zuruecksetzen(A.profilPfad(discordId));
     return {};
   },
   async "fahrer-sperren"(b, kat, s) {

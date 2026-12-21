@@ -798,12 +798,6 @@ const tests = {
       // Vorschlag nur aus Abgaben
       const v = S.vorschlag({ ...serie, klassen: [{ id: "pro", name: "Pro", min: 2500, max: null }, { id: "am", name: "Am", min: 0, max: 2499 }], sichtungGrenzen: [102] }, [{ discordId: "11", cust: "501", name: "Anna", irating: 1000 }, { discordId: "12", cust: "502", name: "Ben", irating: 3000 }], await S.lesenAlle("gt3"));
       assert.deepStrictEqual(v.fahrer.map((f) => [f.cust, f.vorschlag, f.nachIrating]), [["501", "pro", "am"], ["502", "", "pro"]]);
-      // Klick auf „Team beitreten“ wird nur einmal gemeldet und lässt die Abgaben stehen
-      assert.strictEqual(await S.teamAnfrageMerken(serie, "11", "Anna", mitte), true);
-      assert.strictEqual(await S.teamAnfrageMerken(serie, "11", "Anna", mitte + 1000), false);
-      assert.strictEqual(await S.teamAnfrageMerken(serie, "13", "Cem", mitte), true, "Auch ohne bisherige Datei");
-      const nachher = await S.lesenAlle("gt3");
-      assert.deepStrictEqual([nachher.get("11").teamAnfrage, nachher.get("11").abgaben.spa.wert], [new Date(mitte).toISOString(), 130]);
       assert.deepStrictEqual(S.teamAnfrageKarte(serie, "Anna").fields.map((f) => f.value), ["Anna", "GT3", "Anna"]);
       await S.derSerieLoeschen("gt3");
       assert.strictEqual((await S.lesenAlle("gt3")).size, 0);
@@ -1979,7 +1973,7 @@ const tests = {
     const fahrer = quelle("liga-fahrer.js");
     const aktionen = new Set([...fahrer.matchAll(/body\.aktion === "([a-z0-9-]+)"/g)].map((m) => m[1]));
     for (const name of ["COMMUNITY_AKTIONEN", "TEAM_AKTIONEN"]) [...new RegExp(`const ${name} = new Set\\(\\[(.*?)\\]`).exec(fahrer)[1].matchAll(/"([^"]+)"/g)].forEach((m) => aktionen.add(m[1]));
-    const ohne = new Set(["logout", "nummer-gelesen", "sichtung-team"]); // ändert nichts oder ist nur ein Klick auf einen Link
+    const ohne = new Set(["logout", "nummer-gelesen"]); // ändert nichts
     const verlauf = quelle("liga-verlauf.js");
     const fehlt = [...aktionen].filter((a) => !ohne.has(a) && !verlauf.includes(`"${a}": `));
     assert.deepStrictEqual(fehlt, []);
@@ -2636,13 +2630,13 @@ const tests = {
       discord.push([o.method, String(url).replace("https://discord.com/api/v10", ""), o.body ? JSON.parse(o.body) : null]);
       return { ok: true, status: o.method === "DELETE" ? 204 : 200, json: async () => ({ id: `n${++nr}` }) };
     };
-    Object.assign(process.env, { LIGA_BOT_TOKEN: "bot", LIGA_DISCORD_KANAL_ANFRAGEN: "100", LIGA_DISCORD_KANAL_ARCHIV: "200", LIGA_ADMIN_ROLE_IDS: "10" });
+    Object.assign(process.env, { LIGA_BOT_TOKEN: "bot", LIGA_DISCORD_KANAL_ANFRAGEN: "100", LIGA_DISCORD_KANAL_ARCHIV: "200", LIGA_ADMIN_ROLE_IDS: "10", DISCORD_BOT_TOKEN: "bot", DISCORD_GUILD_ID: "1", LIGA_ROLLE_INTERESSENT: "11", LIGA_ROLLE_FAHRER: "12" });
     try {
       const Meld = require("../api/_lib/liga-meldungen");
       await R.teamMelden({ title: "Garage 61: Beitritt" }, { schluessel: "g61:7", extra: { name: "Lena Beispiel", link: "https://garage61.net/x", linkText: "In Garage 61 öffnen" } });
       assert.strictEqual(discord[0][1], "/channels/100/messages");
       const knoepfe = discord[0][2].components[0].components;
-      assert.deepStrictEqual(knoepfe.map((k) => k.label), ["Ich kümmere mich", "Erledigt", "In Garage 61 öffnen"]);
+      assert.deepStrictEqual(knoepfe.map((k) => k.label), ["Ich kümmere mich", "Erledigt", "Keine Anfrage da", "In Garage 61 öffnen"]);
       const id = knoepfe[0].custom_id.split(":")[2];
       const klick = (was, member) => Meld.knopf({ type: 3, data: { custom_id: `m:${was}:${id}` }, member });
       const paul = { roles: ["10"], nick: "Paul" };
@@ -2659,6 +2653,23 @@ const tests = {
       assert.deepStrictEqual(archiv[2].components[0].components.map((k) => k.label), ["In Garage 61 öffnen"]);
       assert.ok(discord.some(([m, u]) => m === "DELETE" && u === "/channels/100/messages/n1"));
       assert.strictEqual((await klick("f", paul)).type, 7, "Schon erledigt: nur der aktuelle Stand");
+      // „Keine Anfrage da“: Status zurück, Direktnachricht mit Anleitung, danach kann neu gemeldet werden
+      const pfad = A.profilPfad("70001");
+      const lies = async () => JSON.parse(await require("../api/_lib/blob").blobGet(pfad));
+      for (const [was, text, dm] of [["k", /^↩️ Keine Anfrage in Garage 61, Fahrer ist informiert · Paul · /, 1], ["f", /^✅ Erledigt · Paul · /, 0]]) {
+        await D.jsonAendern(pfad, () => ({ iracingName: "Nils Test", g61Anfrage: "2026-12-21T10:00:00.000Z" }));
+        assert.strictEqual(await R.teamMelden({ title: "Garage 61: Beitritt" }, { schluessel: "g61:70001", extra: { name: "Nils Test" } }).then(() => true), true);
+        const kennung = discord[discord.length - 1][2].components[0].components[0].custom_id.split(":")[2];
+        const vorher = discord.length;
+        assert.strictEqual((await Meld.knopf({ type: 3, data: { custom_id: `m:${was}:${kennung}` }, member: { roles: ["99"] } })).data.flags, 64, "Nur die Rennleitung");
+        assert.strictEqual((await Meld.knopf({ type: 3, data: { custom_id: `m:${was}:${kennung}` }, member: paul })).type, 6);
+        const neu = discord.slice(vorher);
+        const dms = neu.filter(([, , b]) => b && /keine Anfrage von dir angekommen/.test(b.content || ""));
+        assert.strictEqual(dms.length, dm);
+        assert.match(neu.find(([m, u]) => m === "POST" && u === "/channels/200/messages")[2].embeds[0].author.name, text);
+        // Ohne Antwort von Garage 61 setzt „Erledigt“ nichts zurück, „Keine Anfrage da“ schon
+        assert.strictEqual("g61Anfrage" in (await lies()), was === "f");
+      }
       // Andere Anfrage: Erledigt per Knopf, Archiv → Discord bekommt nur die Bestätigung
       await R.teamMelden({ title: "Startnummer" }, { schluessel: "nummer:8" });
       const id2 = discord[discord.length - 1][2].components[0].components[0].custom_id.split(":")[2];
