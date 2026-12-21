@@ -19,7 +19,7 @@
     ungueltig: "Die Anmeldung ist abgelaufen. Bitte versuche es noch einmal.",
     konfiguration: "Die Anmeldung ist noch nicht eingerichtet. Bitte sag der Rennleitung Bescheid.",
     discord: "Discord hat nicht geantwortet. Bitte versuche es noch einmal.",
-    "kein-mitglied": "Du bist noch nicht auf unserem Discord-Server. Tritt zuerst bei und melde dich dann an.",
+    "kein-mitglied": "Fast geschafft: Du bist noch nicht auf unserem Discord-Server. Tritt zuerst bei, dann klappt die Anmeldung.",
     technik: "Technischer Fehler. Bitte versuche es gleich noch einmal.",
   };
 
@@ -559,24 +559,28 @@
   function zeigeLogin() {
     const fehlerCode = new URLSearchParams(location.search).get("fehler");
     const fehler = FEHLER[fehlerCode];
+    // Ohne Servermitgliedschaft scheitert die Anmeldung immer wieder. Dann ist der Beitritt der rote Knopf, nicht die Anmeldung.
+    const fehltDiscord = fehlerCode === "kein-mitglied";
     main.innerHTML = `<section class="fb-held fb-held-login s-rot">
       <div class="fb-held-bild" ${motiv(banner(null))} aria-hidden="true"></div>
       <div class="wrap">
         <div class="fb-held-text">
           <img class="fb-login-logo" src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="660" height="165">
           <h1>Dein <em>Cockpit</em></h1>
-          ${fehler ? `<p class="fb-meldung" role="alert">${esc(fehler)}${fehlerCode === "kein-mitglied" ? ' <a href="/discord" target="_blank" rel="noopener">Jetzt Discord beitreten ↗</a>' : ""}</p>` : ""}
+          ${fehler ? `<p class="fb-meldung" role="alert">${esc(fehler)}</p>` : ""}
           ${einladungsCode ? '<p class="fb-meldung gut">Du wurdest in ein Team eingeladen. Melde dich an, dann kannst du beitreten.</p>' : ""}
-          <ul class="fb-vorteile">
+          ${fehltDiscord ? "" : `<ul class="fb-vorteile">
             <li><b>Registrieren</b><span>Startnummer sichern, auch ohne Season</span></li>
             <li><b>Übersicht</b><span>Nächster Start und offene Aufgaben auf einen Blick</span></li>
             <li><b>Anmeldung</b><span>Für Serien und einzelne Rennen mit einem Klick</span></li>
             <li><b>Profil</b><span>Nummer, iRacing-Daten und Fahrerkarte an einem Ort</span></li>
-          </ul>
-          <div class="fb-held-fuss"><a class="fb-knopf zweit" href="/discord" target="_blank" rel="noopener">1 · Discord beitreten ↗</a><a class="fb-knopf" href="/api/discord-login?ziel=liga">2 · Mit Discord anmelden</a><span>Schon auf unserem Discord-Server? Dann direkt anmelden.</span></div>
+          </ul>`}
+          <div class="fb-held-fuss"><a class="fb-knopf${fehltDiscord ? "" : " zweit"}" id="fb-beitreten" href="/discord" target="_blank" rel="noopener">1 · Discord beitreten ↗</a><a class="fb-knopf${fehltDiscord ? " zweit" : ""}" id="fb-anmelden" href="/api/discord-login?ziel=liga">2 · Mit Discord anmelden</a><span>${fehltDiscord ? "Discord öffnet sich in einem neuen Tab. Komm nach dem Beitritt hierher zurück und klick auf Schritt 2." : "Schon auf unserem Discord-Server? Dann direkt anmelden."}</span></div>
         </div>
       </div>
     </section>`;
+    // Nach dem Klick auf „beitreten“ ist die Anmeldung der nächste Schritt und wird rot.
+    if (fehltDiscord) $("fb-beitreten").addEventListener("click", () => { $("fb-beitreten").classList.add("zweit"); $("fb-anmelden").classList.remove("zweit"); });
   }
 
   /* ---------- Reports ---------- */
