@@ -26,6 +26,25 @@
     ["Regeln", "gelb", [["reglement", "Reglement"], ["katalog", "Strafenkatalog"], ["flaggen", "Flaggen"]]],
     ["", "", [["protokoll", "Protokoll"]]],
   ];
+  // Strichsymbole im Menü, 24er-Raster, Farbe kommt von der Schrift
+  const NAV_BILD = {
+    cockpit: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/>',
+    reports: '<path d="M12 4 3 20h18z"/><path d="M12 10v5M12 17.5v.1"/>',
+    briefing: '<path d="M6 4h12v16H6z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
+    ergebnisse: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4a4 4 0 0 0 4 4M16 6h4a4 4 0 0 1-4 4M12 13v4M8 20h8"/>',
+    serien: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+    rennen: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',
+    strecken: '<path d="M7 19a3 3 0 0 1-3-3V9a4 4 0 0 1 8 0v5a4 4 0 0 0 8 0V6"/>',
+    sichtung: '<circle cx="12" cy="13" r="7"/><path d="M12 13V9M10 3h4"/>',
+    partner: '<path d="m12 4 2.4 5 5.6.8-4 3.9.9 5.5L12 16.6l-4.9 2.6.9-5.5-4-3.9 5.6-.8z"/>',
+    fahrer: '<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>',
+    teams: '<circle cx="9" cy="9" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 6a3.5 3.5 0 0 1 0 6.6M18 15a6 6 0 0 1 3 5"/>',
+    reglement: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>',
+    katalog: '<path d="M12 4v16M6 20h12M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/>',
+    flaggen: '<path d="M5 21V4M5 5h13l-3 4 3 4H5"/>',
+    protokoll: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  };
+  const navBild = (id) => `<svg class="a-nav-bild" viewBox="0 0 24 24" aria-hidden="true">${NAV_BILD[id] || ""}</svg>`;
   const STEWARD_TABS = new Set(["cockpit", "reports", "briefing", "ergebnisse", "fahrer", "reglement", "katalog", "flaggen"]);
   const istSteward = () => !!d && d.rolle === "steward";
   const tabErlaubt = (id) => !istSteward() || STEWARD_TABS.has(id);
@@ -654,7 +673,7 @@
   const EIGENER_ANTRAG = '<small>Dein eigener Antrag, darüber entscheidet jemand anderes.</small>';
   const nummernZeile = (w) => {
     const daten = `data-discord="${esc(w.discordId)}" data-name="${esc(w.name)}" data-nummer="${esc(w.nach)}"`;
-    return `<div class="a-abschluss s-rot"><span>${art("Startnummer", "lila")}${mitAkte(w.name, "", w.discordId)}<span class="a-wechsel">Von <strong>#${esc(w.von)}</strong> auf <strong>#${esc(w.nach)}</strong></span><small>Beantragt am ${esc(zeit(w.seit).replace(", ", " um "))} Uhr</small>${w.grund ? `<small class="a-grund">Begründung: „${esc(w.grund)}“</small>` : ""}${w.gesperrt ? `<small class="a-warn-text">Achtung: #${esc(w.nach)} steht inzwischen auf der Sperrliste.</small>` : ""}</span>${w.eigen ? EIGENER_ANTRAG : `<div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div>`}</div>`;
+    return `<div class="a-abschluss s-lila"><span>${art("Startnummer", "lila")}${mitAkte(w.name, "", w.discordId)}<span class="a-wechsel">Von <strong>#${esc(w.von)}</strong> auf <strong>#${esc(w.nach)}</strong></span><small>Beantragt am ${esc(zeit(w.seit).replace(", ", " um "))} Uhr</small>${w.grund ? `<small class="a-grund">Begründung: „${esc(w.grund)}“</small>` : ""}${w.gesperrt ? `<small class="a-warn-text">Achtung: #${esc(w.nach)} steht inzwischen auf der Sperrliste.</small>` : ""}</span>${w.eigen ? EIGENER_ANTRAG : `<div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div>`}</div>`;
   };
   const fahrzeugZeile = (a) => {
     const daten = `data-serie="${esc(a.serie)}" data-discord="${esc(a.discordId)}"`;
@@ -710,7 +729,7 @@
       const parallel = (a.kollisionen || []).length ? `<small class="a-bild-fehler">Überschneidung mit: ${esc(a.kollisionen.join(", "))}</small>` : "";
       const kurz = [`${terminLang(a.start)} Uhr`, a.strecke, a.fahrzeugklasse, `${a.plaetze} Plätze`].filter(Boolean).join(" · ");
       const offen = communityOffen === a.id;
-      neu("community", `<div class="a-abschluss s-rot${offen ? " offen" : ""}" data-community="${esc(a.id)}"><span>${art("Community-Rennen", "gold")}<b>${esc(a.titel)}</b><small>von ${a.discordId ? akteName(a.name, "", a.discordId, esc(a.name)) : esc(a.name)}${a.nummer ? ` (#${esc(a.nummer)})` : ""} · ${esc(kurz)}</small>${parallel}
+      neu("community", `<div class="a-abschluss s-gelb${offen ? " offen" : ""}" data-community="${esc(a.id)}"><span>${art("Community-Rennen", "gold")}<b>${esc(a.titel)}</b><small>von ${a.discordId ? akteName(a.name, "", a.discordId, esc(a.name)) : esc(a.name)}${a.nummer ? ` (#${esc(a.nummer)})` : ""} · ${esc(kurz)}</small>${parallel}
         <details class="a-mehr"><summary>Details</summary>${a.banner ? `<img class="a-banner-klein" src="${esc(communityBild(a))}" alt="Banner ${esc(a.titel)}" loading="lazy">` : ""}<small>${esc(infos)}</small><small>„${esc(a.beschreibung)}“</small><small>Beantragt ${esc(zeit(a.erstellt))}</small></details>
         ${offen ? `<span class="a-community-wahl"><label class="a-check">Stewarding <select data-community-stewarding aria-label="Stewarding für ${esc(a.titel)}"><option value="">Bitte wählen</option><option value="darkline">Durch Darkline</option><option value="eigene">Auf eigene Verantwortung</option></select></label>
         <label class="a-check"><input type="checkbox" data-community-sponsored> Darkline Sponsored</label></span>` : ""}</span>
@@ -720,7 +739,7 @@
       const daten = `data-id="${esc(a.id)}" data-titel="${esc(a.titel)}" data-name="${esc(a.name)}"`;
       const stand = (x) => `${terminLang(x.start)} Uhr · ${x.strecke} · ${x.fahrzeugklasse} · ${x.dauer} min`;
       const parallel = (a.kollisionen || []).length ? `<small class="a-bild-fehler">Überschneidung mit: ${esc(a.kollisionen.join(", "))}</small>` : "";
-      neu("community", `<div class="a-abschluss s-rot"><span>${art("Änderung", "gold")}<b>${esc(a.titel)}</b><small>von ${esc(a.name)}</small><small>Bisher: ${esc(stand(a.alt))}</small><small>Neu: ${esc(stand(a.neu))}</small>${parallel}</span>${knoepfe("data-community-aenderung", daten)}</div>`, a.seit || "", String(a.alt.start).slice(0, 10));
+      neu("community", `<div class="a-abschluss s-gelb"><span>${art("Änderung", "gold")}<b>${esc(a.titel)}</b><small>von ${esc(a.name)}</small><small>Bisher: ${esc(stand(a.alt))}</small><small>Neu: ${esc(stand(a.neu))}</small>${parallel}</span>${knoepfe("data-community-aenderung", daten)}</div>`, a.seit || "", String(a.alt.start).slice(0, 10));
     });
     eingang.sort((a, b) => a.prio - b.prio || a.seit.localeCompare(b.seit));
     const GRUPPEN = [["alle", "Alle"], ["reports", "Reports"], ["anfragen", "Anfragen"], ["community", "Community"]];
@@ -739,7 +758,7 @@
     (d.strafkonten || []).filter((k) => !gesperrtIds.has(String(k.cust))).forEach((k) => zeileF("Strafpunkte", "rot", serienFarbe(k.serie), k.name, `<small>${esc(k.serieName)} · ${k.punkte} Strafpunkte, Grenze ${k.grenze}. Rennsperre prüfen.</small>`, `<div class="a-leiste">${akteKnopf(k.name, k.cust, "")}<button type="button" class="a-knopf gefahr klein" data-akte="1" data-massnahme="sperre" data-name="${esc(k.name)}" data-cust="${esc(k.cust)}" data-discord="">Sperren …</button></div>`, { cust: k.cust, discord: "" }));
     // 9. Fehlender Link zur iRacing-Liga ist eine offene Aufgabe, nicht nur eine Einstellung
     // Erst nötig, wenn eine Season über die iRacing-Liga läuft (mehr als zwei Rennen). Kurze Serien nutzen Server und Passwort.
-    if (!d.iracingLigaLink && d.iracingLigaNoetig) zeileF("Einstellung", "blau", "s-rot", "Link zur iRacing-Liga fehlt", '<small>Er steht in der Direktnachricht an freigegebene Gäste. Ohne Link heißt es dort nur, dass ihr sie in die iRacing-Liga aufnehmt.</small>', `<form class="a-leiste" data-gast-link-form><input type="url" name="link" placeholder="https://members-ng.iracing.com/…" aria-label="Link zur iRacing-Liga" style="flex:1 1 220px"><button type="submit" class="a-knopf klein">Speichern</button></form>`);
+    if (!d.iracingLigaLink && d.iracingLigaNoetig) zeileF("Einstellung", "blau", "s-blau", "Link zur iRacing-Liga fehlt", '<small>Er steht in der Direktnachricht an freigegebene Gäste. Ohne Link heißt es dort nur, dass ihr sie in die iRacing-Liga aufnehmt.</small>', `<form class="a-leiste" data-gast-link-form><input type="url" name="link" placeholder="https://members-ng.iracing.com/…" aria-label="Link zur iRacing-Liga" style="flex:1 1 220px"><button type="submit" class="a-knopf klein">Speichern</button></form>`);
     (d.fehlendeErgebnisse || []).slice(0, 6).forEach((r) => zeileF("Ergebnis fehlt", "gelb", serienFarbe(r.serie), r.titel, `<small>${esc([(serieVon(r.serie) || {}).name, datumKurz(r.datum)].filter(Boolean).join(" · "))}</small>`, `<button type="button" class="a-knopf zweit klein" data-ergebnis-import="${esc(r.serie)}">Importieren</button>`));
     // Automatische Prüfung nach dem Rennen: wer gemeldet war und fehlte, wer auffällig viele Incidents hatte, wer ein anderes Auto fuhr
     (d.pruefungen || []).forEach((p) => {
@@ -775,7 +794,7 @@
     const communityKommendHtml = cKommend.length ? `<section class="a-karte"><div class="a-kartenkopf"><h2>Kommende Community-Rennen</h2><span class="a-chip">${cKommend.length}</span></div><div class="a-liste">${cKommend.map((a) => {
       const daten = `data-titel="${esc(a.titel)}" data-name="${esc(a.name)}"`;
       const infos = [`${terminLang(a.start)} Uhr`, a.strecke, `${a.gemeldet} von ${a.plaetze} gemeldet`, a.stewarding === "darkline" ? "Stewarding durch Darkline" : "auf eigene Verantwortung", a.sponsored ? "Darkline Sponsored" : ""].filter(Boolean).join(" · ");
-      return `<div class="a-abschluss s-rot"><span><b>${esc(a.titel)}</b><small>von ${esc(a.name)}</small><small>${esc(infos)}</small></span><div class="a-leiste">${a.banner ? `<button type="button" class="a-knopf weg klein" data-community-banner-weg="${esc(a.id)}" ${daten}>Banner entfernen</button>` : ""}<button type="button" class="a-knopf gefahr klein" data-community-absagen="${esc(a.id)}" data-gemeldet="${esc(a.gemeldet)}" ${daten}>Absagen …</button></div></div>`;
+      return `<div class="a-abschluss s-gelb"><span><b>${esc(a.titel)}</b><small>von ${esc(a.name)}</small><small>${esc(infos)}</small></span><div class="a-leiste">${a.banner ? `<button type="button" class="a-knopf weg klein" data-community-banner-weg="${esc(a.id)}" ${daten}>Banner entfernen</button>` : ""}<button type="button" class="a-knopf gefahr klein" data-community-absagen="${esc(a.id)}" data-gemeldet="${esc(a.gemeldet)}" ${daten}>Absagen …</button></div></div>`;
     }).join("")}</div><p class="a-hinweis">Veranstalter können ihren Banner bis zum Start ändern. Bei einer Absage bekommen Veranstalter und alle Gemeldeten eine Direktnachricht.</p></section>` : "";
     // Link zur iRacing-Liga für die Direktnachricht an freigegebene Gäste
     const ligaLinkForm = `<form class="a-leiste" data-gast-link-form><input type="url" name="link" value="${esc(d.iracingLigaLink || "")}" placeholder="https://members-ng.iracing.com/…" aria-label="Link zur iRacing-Liga" style="flex:1 1 260px"><button type="submit" class="a-knopf zweit klein">Speichern</button></form>`;
@@ -816,7 +835,7 @@
     if (!liste.length) return "";
     return `<section class="a-karte"><div class="a-kartenkopf"><h2>Community-Ergebnisse</h2><span class="a-chip">${liste.length}</span></div><p class="a-hinweis">Der Veranstalter lädt das Ergebnis hoch. Ein falsches Ergebnis entfernt ihr hier, danach kann er ein neues hochladen.</p><div class="a-liste">${liste.map((a) => {
       const stand = !a.hochgeladen ? "Ergebnis fehlt" : `${a.stand === "vorlaeufig" ? "Vorläufig" : "Endgültig"} · ${a.podium.map((n, i) => `P${i + 1} ${n}`).join(", ")}`;
-      return `<div class="a-abschluss s-rot"><span><b>${esc(a.titel)}</b><small>von ${esc(a.name)} · ${esc(terminLang(a.start))} Uhr${a.team ? " · Teamrennen" : ""}${a.stewarding === "darkline" ? " · Stewarding durch Darkline" : ""}</small><small${a.hochgeladen ? "" : ' class="a-bild-fehler"'}>${esc(stand)}</small></span>${a.hochgeladen ? `<button type="button" class="a-knopf weg klein" data-community-ergebnis-weg="${esc(a.id)}" data-titel="${esc(a.titel)}">Ergebnis entfernen</button>` : ""}</div>`;
+      return `<div class="a-abschluss s-gelb"><span><b>${esc(a.titel)}</b><small>von ${esc(a.name)} · ${esc(terminLang(a.start))} Uhr${a.team ? " · Teamrennen" : ""}${a.stewarding === "darkline" ? " · Stewarding durch Darkline" : ""}</small><small${a.hochgeladen ? "" : ' class="a-bild-fehler"'}>${esc(stand)}</small></span>${a.hochgeladen ? `<button type="button" class="a-knopf weg klein" data-community-ergebnis-weg="${esc(a.id)}" data-titel="${esc(a.titel)}">Ergebnis entfernen</button>` : ""}</div>`;
     }).join("")}</div></section>`;
   }
 
@@ -1407,7 +1426,10 @@
       <div class="a-datum${m ? "" : " offen"}"><b>${m ? m[3] : "?"}</b><small>${m ? MONATE[+m[2] - 1] : "Termin folgt"}</small></div>
       <div class="a-termin-karte">${r.streckenBild ? `<img src="${esc(kartenUrl(r.streckenBild))}" alt="" loading="lazy">` : ""}</div>
       <div class="a-termin-text"><b>${esc(r.titel)}</b><small>${esc([s ? s.name : "", r.startzeit ? `${r.startzeit} Uhr` : "", r.strecke, r.plaetze ? `${r.plaetze} Plätze` : ""].filter(Boolean).join(" · "))}</small><span class="a-leiste">${r.sichtung ? '<span class="a-chip hell">Sichtung</span>' : ""}${r.ohneGaeste ? '<span class="a-chip rot" title="Gastanfragen sind für dieses Rennen gesperrt">Ohne Gäste</span>' : ""}${r.status === "abgesagt" ? statusChip("abgesagt") : ""}${warnungen.map((w) => `<span class="a-chip gelb">${esc(w)}</span>`).join("")}</span></div>
-      <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-rennen-bearbeiten="${esc(r.id)}">Bearbeiten</button>${r.datum ? `<button type="button" class="a-knopf zweit klein" data-rennen-schieben="${esc(r.id)}" data-titel="${esc(r.titel)}">Verschieben</button>` : ""}<button type="button" class="a-knopf zweit klein" data-rennen-kopie="${esc(r.id)}">Duplizieren</button><button type="button" class="a-knopf gefahr klein" data-rennen-weg="${esc(r.id)}" data-titel="${esc(r.titel)}">Löschen</button></div>
+      <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-rennen-bearbeiten="${esc(r.id)}">Bearbeiten</button><details class="a-menue"><summary class="a-knopf zweit klein" aria-label="Weitere Aktionen für ${esc(r.titel)}">…</summary><div class="a-menue-liste">
+        ${r.datum ? `<button type="button" data-rennen-schieben="${esc(r.id)}" data-titel="${esc(r.titel)}">Verschieben</button>` : ""}
+        <button type="button" data-rennen-kopie="${esc(r.id)}">Duplizieren</button>
+        <button type="button" class="gefahr" data-rennen-weg="${esc(r.id)}" data-titel="${esc(r.titel)}">Löschen</button></div></details></div>
     </article>`;
   }
 
@@ -1984,19 +2006,19 @@
 
   function alleFahrerZeile(f) {
     const bild = f.bild && f.pid ? `<img class="a-avatar" src="${esc(window.LigaKarte.avatarVon(f.pid, f.bild))}" alt="" width="34" height="34" loading="lazy">` : `<span class="a-avatar leer" aria-hidden="true">${esc(String(f.name).trim().charAt(0).toUpperCase())}</span>`;
-    const serien = aktiveSerien(f).map((s) => `<span class="a-chip ${s.typ === "event" ? "" : "hell"}">${esc(s.name)}</span>`).join(" ") || '<span class="a-chip">Keine</span>';
+    const serien = aktiveSerien(f).map((s) => `<span class="a-chip a-chip-season ${serienFarbe(s.id)}">${esc(s.name)}</span>`).join(" ") || '<span class="a-chip">Keine</span>';
     const uebersicht = f.uebersicht === true ? '<span class="a-chip gruen">Sichtbar</span>' : f.uebersicht === false ? '<span class="a-chip">Nein</span>' : '<span class="a-chip gelb">Nicht gefragt</span>';
     // Eine offene Anfrage lässt sich von Hand schließen, etwa nach einer Ablehnung oder wenn jemand nie beigetreten ist
     const erledigtKnopf = f.g61 === "gemeldet" && !istSteward() ? ` <button type="button" class="a-knopf zweit klein" data-g61-erledigt="${esc(f.discordId)}" data-name="${esc(f.name)}" title="Anfrage schließen, Status zurücksetzen">Erledigt</button>` : "";
-    const g61 = ({ team: '<span class="a-chip gruen">Im Team</span>', gemeldet: `<span class="a-chip gelb"${f.g61Anfrage ? ` title="Angefragt am ${esc(datumKurz(f.g61Anfrage))}"` : ""}>Wartet auf Freigabe</span>`, ausgetreten: '<span class="a-chip" title="War im Team, ist jetzt nicht mehr drin">Ausgetreten</span>', unbekannt: '<span class="a-chip">?</span>' }[f.g61] || '<span class="a-chip">–</span>') + erledigtKnopf;
+    const g61 = ({ team: '<span class="a-chip gruen">Im Team</span>', gemeldet: `<span class="a-chip gelb"${f.g61Anfrage ? ` title="Angefragt am ${esc(datumKurz(f.g61Anfrage))}"` : ""}>Wartet</span>`, ausgetreten: '<span class="a-chip" title="War im Team, ist jetzt nicht mehr drin">Ausgetreten</span>', unbekannt: '<span class="a-chip">?</span>' }[f.g61] || '<span class="a-chip">–</span>') + erledigtKnopf;
     const discord = f.discord.rolle ? `<span class="a-chip gruen" title="${esc(f.discord.name ? `Servername: ${f.discord.name}` : "Servername noch nicht gesetzt")}">${f.discord.fahrerRolle ? "Fahrer" : "Interessent"}${f.discord.name ? " · Name" : ""}</span>` : '<span class="a-chip gelb">Offen</span>';
     return `<tr data-suche="${esc(`${f.name} ${f.custId} ${teamSuche(f)} ${f.nummer || ""} ${f.serien.map((s) => s.name).join(" ")}`.toLowerCase())}">
       <td><div class="a-fahrer">${bild}<div>${akteName(f.name, f.custId, f.discordId, `<b>${f.nummer ? `<span class="a-nr">#${esc(f.nummer)}</span> ` : ""}${window.LigaKarte.flagge(f.land)}${esc(f.name)}</b>`)}${teamZeile(f)}${f.nummerWunsch ? `<small>Nummernwunsch #${esc(f.nummerWunsch)}</small>` : ""}${f.gesperrt ? ' <span class="a-chip rot">Gesperrt</span>' : ""}</div></div></td>
       <td>${esc(f.custId) || "–"}</td>
       <td class="rechts">${zahl(f.irating)}</td>
-      <td>${serien}</td>
+      <td class="a-zelle-seasons">${serien}</td>
       <td>${uebersicht}</td>
-      <td>${g61}</td>
+      <td class="a-zelle-g61">${g61}</td>
       <td>${discord}</td>
       <td>${f.gespeichert ? esc(datumKurz(f.gespeichert)) : "–"}</td>
     </tr>`;
@@ -2820,7 +2842,7 @@
     const offene = d.reports.filter(braucht).length;
     // Zahlen an den Punkten, wo etwas wartet
     const zahlen = { reports: offene, fahrer: steward ? 0 : (d.nummernWuensche || []).length, briefing: steward ? 0 : briefingFehlend() };
-    const punkt = ([id, t]) => `<button type="button" data-tab="${id}"${tab === id ? ' aria-current="page"' : ""}>${t}${regelnOffen[id] ? '<i class="a-ungespeichert" title="Ungespeicherte Änderungen"></i>' : ""}${id === "reports" ? `<em id="a-zaehler"${offene ? "" : " hidden"}>${offene}</em>` : zahlen[id] ? `<em>${zahlen[id]}</em>` : ""}</button>`;
+    const punkt = ([id, t]) => `<button type="button" data-tab="${id}"${tab === id ? ' aria-current="page"' : ""}>${navBild(id)}<span>${t}</span>${regelnOffen[id] ? '<i class="a-ungespeichert" title="Ungespeicherte Änderungen"></i>' : ""}${id === "reports" ? `<em id="a-zaehler"${offene ? "" : " hidden"}>${offene}</em>` : zahlen[id] ? `<em>${zahlen[id]}</em>` : ""}</button>`;
     const nav = NAV.map(([titel, farbe, punkte]) => {
       const sichtbar = punkte.filter(([id]) => tabErlaubt(id));
       if (!sichtbar.length) return "";

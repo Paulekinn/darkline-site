@@ -2,7 +2,7 @@
 :root{
   --a-grund:#090b0d; --a-seite:#0d1013; --a-flaeche:#13171b; --a-flaeche2:#1b2025; --a-linie:#2a3138; --a-text:#e8ecea; --a-leise:#97a3ad;
   --a-rot:#d3121b; --a-rot-hell:#ff4a54; --a-gelb:#ffb020; --a-gold:#ffd966; --a-ok:#3fd277;
-  --a-breit:"Archivo","Arial Black",system-ui,sans-serif; --a-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --a-breit:"Archivo","Arial Black",system-ui,sans-serif; --a-mono:var(--a-breit);
   color-scheme:dark;
 }
 .s-rot{--s:#ff4a54} .s-blau{--s:#62bdff} .s-lila{--s:#c58bff} .s-gruen{--s:#3fd277} .s-gelb{--s:#ffb020} .s-tuerkis{--s:#2fd6c3}
