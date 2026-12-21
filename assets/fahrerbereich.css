@@ -554,6 +554,7 @@ a.fb-link{text-decoration:none}
 .fb-pflicht-kurz{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .fb-pflicht-kurz p{flex:1 1 280px;font-size:.92rem;line-height:1.45}
 .fb-briefing-ok{display:inline-block;margin-left:10px;font:600 .72rem/1.2 var(--f-mono);text-transform:none;color:var(--liga-gruen)}
+.fb-briefing-ok.vorlaeufig{color:var(--liga-gelb)}
 .fb-briefing-neu{margin:10px 0 0;color:var(--liga-gelb);font-size:.88rem}
 .fb-renntag-fertig{font-size:.9rem;color:var(--liga-gruen)}
 @media (max-width:600px){.fb-pflicht-fuss .fb-knopf,.fb-pflicht-kurz .fb-knopf{width:100%}}

@@ -200,6 +200,15 @@ function leseProtokoll(blob) {
 const glatt = (t) => String(t || "").replace(/\r\n/g, "\n").trim();
 // Zeitpunkt der letzten Änderung am Briefing: Bestätigungen von davor zählen nur noch, wenn die Änderung in den letzten 24 Stunden vor dem Start kam.
 const briefingStand = (bisher, text) => (bisher && glatt(bisher.briefing) === glatt(text) ? bisher.briefingGeaendert : text ? new Date().toISOString() : "");
+// Alle Angaben zum Briefing, die mit dem Rennen gespeichert werden. vorlaeufig: true, false oder undefined (bleibt, wie es war).
+// Wird aus vorläufig endgültig, müssen alle bestätigen, auch wer früher schon einmal bestätigt hatte.
+function briefingFelder(bisher, text, vorlaeufig) {
+  const war = !!(bisher && bisher.briefingVorlaeufig);
+  const ist = !!text && (vorlaeufig === undefined ? war : vorlaeufig === true);
+  const jetzt = war && !ist && text ? new Date().toISOString() : "";
+  const geaendert = jetzt || briefingStand(bisher, text), endgueltig = jetzt || (bisher && bisher.briefingEndgueltig);
+  return { ...(geaendert ? { briefingGeaendert: geaendert } : {}), ...(ist ? { briefingVorlaeufig: true } : {}), ...(endgueltig ? { briefingEndgueltig: endgueltig } : {}) };
+}
 
 async function protokollText(b, kat) {
   const serie = (id) => (kat.serien.find((s) => s.id === id) || {}).name || id;
@@ -222,7 +231,7 @@ async function protokollText(b, kat) {
     "ergebnis-endgueltig": () => `Ergebnis endgültig freigegeben in ${serie(b.serie)}`,
     "katalog-speichern": () => "Strafenkatalog geändert",
     "reglement-speichern": () => `Reglement geändert, Version ${(b.reglement || {}).version}`,
-    "briefing-speichern": () => `Briefing geändert: ${rennen(b.rennen)}`,
+    "briefing-speichern": () => `Briefing ${b.vorlaeufig === true ? "geändert (vorläufig)" : b.vorlaeufig === false && b.warVorlaeufig ? "endgültig gemacht" : "geändert"}: ${rennen(b.rennen)}`,
     "briefing-erinnern": () => `Briefing: Fehlende von Hand erinnert (${rennen(b.rennen)})`,
     "briefing-test": () => `Briefing: Testnachricht an die Rennleitung (${rennen(b.rennen)})`,
     "flaggen-speichern": () => "Anlage C (Flaggensignale) geändert",
@@ -909,8 +918,8 @@ const aktionen = {
       D.nichtUeberschreiben({ hinweise: String(b.hinweise.vorher || "").trim() }, { hinweise: String(rest.hinweise || "").trim() }, [], "Die Streckenhinweise");
       await D.streckeSpeichern(streckeId, { ...rest, hinweise: D.pruefeStrecke({ ...rest, hinweise: b.hinweise.text }).hinweise });
     }
-    const briefingGeaendert = briefingStand(kat.rennen.find((r) => r.id === id), daten.briefing);
-    if (briefingGeaendert) daten.briefingGeaendert = briefingGeaendert;
+    // Ob das Briefing vorläufig ist, steht nur im Menüpunkt „Briefing“ und bleibt hier unverändert.
+    Object.assign(daten, briefingFelder(kat.rennen.find((r) => r.id === id), daten.briefing));
     await D.rennenSpeichern(id, daten);
     // Wird ein Rennen zur Sichtung, wieder zum Wertungsrennen oder einer anderen Serie zugeordnet, ändert sich die Tabelle.
     const vorher = kat.rennen.find((r) => r.id === id);
@@ -992,16 +1001,16 @@ const aktionen = {
     await Regeln.katalogSpeichern(Regeln.pruefeKatalog(b.katalog));
     return {};
   },
-  // Nur den Text ändern, direkt im Menüpunkt „Briefing“. Alle anderen Angaben des Rennens bleiben.
+  // Nur den Text und „vorläufig“ ändern, direkt im Menüpunkt „Briefing“. Alle anderen Angaben des Rennens bleiben.
   async "briefing-speichern"(b, kat) {
     const bisher = rennenFinden(kat, b.rennen);
     D.nichtUeberschreiben({ briefing: glatt(b.vorher) }, { briefing: glatt(bisher.briefing) }, [], "Dieses Briefing");
+    if (b.warVorlaeufig !== undefined) D.nichtUeberschreiben({ v: !!b.warVorlaeufig }, { v: !!bisher.briefingVorlaeufig }, [], "Dieses Briefing");
     if (glatt(b.briefing).length > 10000) throw new Hinweis("Das Briefing ist zu lang, möglich sind 10.000 Zeichen.");
     const { id, ...daten } = rennenDaten(bisher);
     const briefing = glatt(b.briefing);
-    const { briefingGeaendert: _, ...rest } = daten;
-    const stand = briefingStand(bisher, briefing);
-    await D.rennenSpeichern(id, { ...rest, briefing, ...(stand ? { briefingGeaendert: stand } : {}) });
+    const { briefingGeaendert, briefingVorlaeufig, briefingEndgueltig, ...rest } = daten;
+    await D.rennenSpeichern(id, { ...rest, briefing, ...briefingFelder(bisher, briefing, b.vorlaeufig) });
     return { id };
   },
   // Alle Starter ohne bestätigtes Briefing per Direktnachricht erinnern

@@ -2803,9 +2803,12 @@ const tests = {
     assert.strictEqual(Br.gueltig(iso(vor(50)), "", start), true);
     assert.strictEqual(Br.gueltig(iso(vor(50)), iso(vor(30)), start), false, "Änderung vor der ersten Erinnerung: neu bestätigen");
     assert.strictEqual(Br.gueltig(iso(vor(50)), iso(vor(3)), start), true, "Späte Änderung macht niemanden ungültig");
+    assert.strictEqual(Br.gueltig(iso(vor(50)), iso(vor(3)), start, iso(vor(3))), false, "Erst kurz vorher endgültig: Alte Bestätigungen zählen trotzdem nicht");
+    assert.strictEqual(Br.gueltig(iso(vor(2)), iso(vor(3)), start, iso(vor(3))), true);
     const r = { id: "r", briefing: "Text", status: "geplant", serieTyp: "liga", start, ich: { status: "starter" } };
+    assert.strictEqual(Br.fuerFahrer({ ...r, briefingVorlaeufig: true }, iso(vor(50))).briefingPflicht, false, "Vorläufig: nichts zu bestätigen");
     assert.strictEqual(Br.pflicht(r), true);
-    for (const x of [{ briefing: " " }, { status: "abgesagt" }, { serieTyp: "community" }]) assert.strictEqual(Br.pflicht({ ...r, ...x }), false);
+    for (const x of [{ briefing: " " }, { status: "abgesagt" }, { serieTyp: "community" }, { briefingVorlaeufig: true }]) assert.strictEqual(Br.pflicht({ ...r, ...x }), false);
     assert.strictEqual(Br.fuerFahrer({ ...r, ich: null }, "").briefingPflicht, false);
     assert.strictEqual(Br.fuerFahrer({ ...r, briefingGeaendert: iso(vor(3)) }, iso(vor(50))).briefingNeu, true);
     assert.match(Br.erinnerungText(r, "2", vor(2)), /bis \*\*19:00 Uhr\*\*.*ausgeschlossen/s);
@@ -2878,6 +2881,19 @@ const tests = {
       await Br.vonHand(katNeu, "r1", vor(26));
       assert.match(dms.find(([id]) => id === "2")[1], /Briefing geändert, bitte neu bestätigen/);
       sb.zeilen.delete(Br.jaPfad("r1", "2"));
+      // Vorläufig: keine Erinnerung, keine Liste, kein Bestätigen, auch nicht kurz vor dem Start
+      const { id: _, ...daten1 } = kat0.rennen[0];
+      dms.length = 0;
+      await D.rennenSpeichern("r1", { ...daten1, briefingVorlaeufig: true });
+      for (const h of [24, 2, 1]) assert.deepStrictEqual(await Br.lauf(vor(h)), { erinnert: 0, gemeldet: 0 });
+      const rv = await rennenFuer("2");
+      await assert.rejects(Br.bestaetigen("2", rv, "", vor(28)), /noch vorläufig/);
+      await assert.rejects(Br.vonHand(await D.katalog(true), "r1", vor(28)), /noch vorläufig/);
+      const cv = (await Br.fuerCockpit(await D.katalog(true), vor(28))).briefings[0];
+      assert.deepStrictEqual([cv.vorlaeufig, cv.fehlt, cv.bestaetigt], [true, false, 0]);
+      assert.deepStrictEqual([dms.length, kanal.length], [0, 0]);
+      assert.strictEqual("briefingVorlaeufig" in D.oeffentlichesRennen({ briefingVorlaeufig: true }), false);
+      await D.rennenSpeichern("r1", daten1);
       dms.length = 0;
       ausfall = true;
       await Br.lauf(vor(24));

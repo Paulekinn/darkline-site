@@ -178,7 +178,7 @@ function baueRennen(kalender, eintraege, { jetzt, schlussMinuten, discordId, ser
         strecke: r.strecke || "", streckenBild: r.streckenBild || null, fahrzeuge: fahrzeugeVon(r, serie), fahrzeugklassen: serie.fahrzeugklassen || [], plaetze: r.plaetze || 0,
         // Übertragung: eigener Link am Rennen geht vor, sonst gilt der Link der Season
         uebertragung: r.ohneUebertragung ? "" : r.uebertragung || serie.uebertragung || "", broadcaster: r.ohneUebertragung ? "" : r.broadcaster || "",
-        training: r.training || "", qualifying: r.qualifying || "", renndauer: r.renndauer || "", wetter: r.wetter || "", server: r.server || "", briefing: r.briefing || "", briefingGeaendert: r.briefingGeaendert || "", streckenHinweise: r.streckenHinweise || null,
+        training: r.training || "", qualifying: r.qualifying || "", renndauer: r.renndauer || "", wetter: r.wetter || "", server: r.server || "", briefing: r.briefing || "", briefingGeaendert: r.briefingGeaendert || "", briefingVorlaeufig: !!r.briefingVorlaeufig, briefingEndgueltig: r.briefingEndgueltig || "", streckenHinweise: r.streckenHinweise || null,
         starter: starter.map(oeffentlich), warteliste: warteliste.map(oeffentlich),
         ich: eigen ? { status: iS >= 0 ? "starter" : "warteliste", platz: iS >= 0 ? iS + 1 : wartePlatz(warteliste, eigen, kpVon(serie)), fahrzeugklasse: eigen.fahrzeugklasse, quelle: eigen.typ, ...(mitIds ? { discordId } : {}) } : null,
         passwort: iS >= 0 && r.passwort && jetzt >= r.startMs - PASSWORT_VORLAUF ? r.passwort : "",

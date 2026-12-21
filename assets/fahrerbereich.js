@@ -188,6 +188,8 @@
   const briefingFehlt = (r) => !!r.briefingPflicht && !r.briefingBestaetigt && new Date(r.start) > new Date();
   // Nach der eigenen Bestätigung geändert: Der Fahrer muss neu bestätigen, oder (in den letzten 24 Stunden) nur noch einmal hineinschauen
   const briefingGeaendert = (r) => !!r.briefingPflicht && !!r.briefingNeu && new Date(r.start) > new Date();
+  // Noch vorläufig: lesen ja, bestätigen erst mit der endgültigen Fassung
+  const briefingVorlaeufig = (r) => !!r.briefingVorlaeufig && !!r.briefing && !r.community;
   const briefingFristText = (r) => (new Date(r.briefingFrist) > new Date() ? `bis ${wann(r.briefingFrist)}` : "jetzt sofort");
   // Das Briefing steht immer an derselben Stelle, direkt unter der Ablaufleiste. Unbestätigt ist es offen und hervorgehoben, der Knopf steht unter dem Text.
   function briefingBlock(r) {
@@ -200,6 +202,8 @@
       ${text}
       <div class="fb-pflicht-fuss">${bestaetigen("Gelesen und bestätigt")}<p>Damit bestätigst du, dass du das Briefing gelesen hast und dich daran hältst.</p></div>
     </section>`;
+    if (briefingVorlaeufig(r)) return `<details class="fb-briefing-box" id="fb-briefing"${briefingOffen ? " open" : ""}><summary>Briefing und Renninfos<span class="fb-briefing-ok vorlaeufig">Vorläufig</span></summary>
+      <p class="fb-briefing-neu">Dieses Briefing ist noch vorläufig und kann sich ändern.${r.ich ? " Bestätigen musst du erst die endgültige Fassung." : ""}${r.briefingGeaendert ? ` Letzte Änderung: ${esc(wann(r.briefingGeaendert))}.` : ""}</p>${text}</details>`;
     const ok = r.briefingPflicht && r.briefingBestaetigt;
     const neu = ok && briefingGeaendert(r);
     return `<details class="fb-briefing-box" id="fb-briefing"${briefingOffen || neu ? " open" : ""}><summary>${r.community ? "Beschreibung des Veranstalters" : "Briefing und Renninfos"}${ok ? `<span class="fb-briefing-ok">✓ Bestätigt am ${esc(zeitFormat({ day: "2-digit", month: "2-digit" }).format(new Date(r.briefingBestaetigt)))}, ${esc(uhr(r.briefingBestaetigt))}</span>` : ""}</summary>
@@ -211,7 +215,7 @@
     const schritte = [
       ["Profil", stand.fahrer.profil ? "on" : ""],
       ["Gemeldet", r.ich ? (r.ich.status === "starter" ? "on" : "warte") : ""],
-      r.briefingPflicht ? ["Briefing", r.briefingBestaetigt ? "on" : "warte", r.briefingBestaetigt ? "" : "noch bestätigen"] : ["Briefing", r.briefing || r.streckenHinweise ? "on" : ""],
+      r.briefingPflicht ? ["Briefing", r.briefingBestaetigt ? "on" : "warte", r.briefingBestaetigt ? "" : "noch bestätigen"] : briefingVorlaeufig(r) ? ["Briefing", "", "noch vorläufig"] : ["Briefing", r.briefing || r.streckenHinweise ? "on" : ""],
       ...(zeigeZugang(r) ? [["Zugangsdaten", r.passwort ? "on" : ""]] : []),
     ];
     const text = { on: "erledigt", warte: "Warteliste", "": "noch offen" };

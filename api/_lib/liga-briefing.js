@@ -39,12 +39,15 @@ const wann = (t, jetzt) => `${tag(t) === tag(jetzt) ? "heute" : tag(t) === tag(j
 
 /* ---------- Regeln (ohne Speicher) ---------- */
 
-const pflicht = (r) => !!String(r.briefing || "").trim() && r.status !== "abgesagt" && r.serieTyp !== "community";
+// Vorläufig: Die Fahrer sehen den Text schon, bestätigen und erinnert werden erst mit der endgültigen Fassung.
+const vorlaeufig = (r) => !!r.briefingVorlaeufig && !!String(r.briefing || "").trim();
+const pflicht = (r) => !!String(r.briefing || "").trim() && !r.briefingVorlaeufig && r.status !== "abgesagt" && r.serieTyp !== "community";
 
 // Wird das Briefing mehr als 24 Stunden vor dem Start geändert, zählt eine ältere Bestätigung nicht mehr: Die Erinnerungen kommen ja noch.
 // Spätere Änderungen machen niemanden ungültig, sonst flöge wegen eines Tippfehlers kurz vor dem Start das halbe Feld raus.
-function gueltig(zeit, geaendert, start) {
-  if (!zeit) return false;
+// endgueltig: Seitdem ist das Briefing nicht mehr vorläufig. Was davor bestätigt wurde, zählt nie, auch nicht kurz vor dem Start.
+function gueltig(zeit, geaendert, start, endgueltig) {
+  if (!zeit || (endgueltig && new Date(zeit) < new Date(endgueltig))) return false;
   const z = new Date(zeit).getTime(), g = geaendert ? new Date(geaendert).getTime() : 0;
   return z >= g || g >= new Date(start).getTime() - 24 * STUNDE;
 }
@@ -58,7 +61,7 @@ function stufe(start, jetzt) {
 // Angaben für den Fahrerbereich, nur für eigene Rennen
 function fuerFahrer(r, zeit) {
   if (!r.ich || !pflicht(r)) return { briefingPflicht: false };
-  const ok = gueltig(zeit, r.briefingGeaendert, r.start);
+  const ok = gueltig(zeit, r.briefingGeaendert, r.start, r.briefingEndgueltig);
   return {
     briefingPflicht: true, briefingBestaetigt: ok ? zeit : "", briefingFrist: new Date(new Date(r.start).getTime() - STUNDE).toISOString(),
     // Seit der Bestätigung geändert: sagt dem Fahrer, dass er noch einmal hineinschauen soll
@@ -76,6 +79,7 @@ async function eigene(discordId) {
 // r: Rennen aus baueRennen. fassung: Stand des Briefings, den der Fahrer vor sich hatte.
 async function bestaetigen(discordId, r, fassung, jetzt = Date.now()) {
   if (!r || !r.ich) throw new Hinweis("Du bist für dieses Rennen nicht gemeldet.");
+  if (vorlaeufig(r)) throw new Hinweis("Das Briefing ist noch vorläufig. Bestätigen kannst du es, sobald die endgültige Fassung da ist.");
   if (!pflicht(r)) throw new Hinweis("Für dieses Rennen gibt es noch kein Briefing zum Bestätigen.");
   if (jetzt >= new Date(r.start).getTime()) throw new Hinweis("Das Rennen hat schon begonnen, das Briefing lässt sich nicht mehr bestätigen.");
   if (String(fassung || "") !== String(r.briefingGeaendert || "")) throw new Hinweis("Das Briefing wurde gerade geändert. Bitte lade die Seite neu und lies die neue Fassung.");
@@ -106,8 +110,8 @@ async function standJe(r) {
   const zeiten = new Map(ja.map(([p, t]) => [p.split("/").pop(), (json(t) || {}).zeit]));
   const gesendet = new Map(post.map(([p, t]) => [p.slice(`${POST}${termin(r)}/`.length), json(t) || {}]));
   return r.starter.map((f) => {
-    const zeit = zeiten.get(f.discordId) || "";
-    return { name: f.name, discordId: f.discordId, klasse: f.fahrzeugklasse || "", zeit: gueltig(zeit, r.briefingGeaendert, r.start) ? zeit : "", veraltet: !!zeit && !gueltig(zeit, r.briefingGeaendert, r.start), post: { 24: gesendet.get(`24/${f.discordId}`) || null, 2: gesendet.get(`2/${f.discordId}`) || null, hand: gesendet.get(`hand/${f.discordId}`) || null } };
+    const zeit = zeiten.get(f.discordId) || "", ok = gueltig(zeit, r.briefingGeaendert, r.start, r.briefingEndgueltig);
+    return { name: f.name, discordId: f.discordId, klasse: f.fahrzeugklasse || "", zeit: ok ? zeit : "", veraltet: !!zeit && !ok, post: { 24: gesendet.get(`24/${f.discordId}`) || null, 2: gesendet.get(`2/${f.discordId}`) || null, hand: gesendet.get(`hand/${f.discordId}`) || null } };
   });
 }
 
@@ -216,6 +220,7 @@ async function listeAktualisieren(rennenId, jetzt = Date.now()) {
 async function rennenFuerVersand(kat, id, jetzt) {
   const r = (await rennenImFenster({ ...kat, serien: kat.serien.filter((s) => !s.entwurf) }, jetzt, 30 * 24)).find((x) => x.id === String(id));
   if (!r || new Date(r.start).getTime() <= jetzt) throw new Hinweis("Für dieses Rennen lässt sich nichts verschicken. Es hat schon begonnen, ist weiter als 30 Tage weg oder die Season läuft noch nicht.");
+  if (vorlaeufig(r)) throw new Hinweis("Das Briefing ist noch vorläufig. Erinnern könnt ihr erst, wenn es endgültig ist.");
   if (!pflicht(r)) throw new Hinweis("Für dieses Rennen steht noch kein Briefing.");
   if (!require("./liga-discord").aktiv()) throw new Hinweis("Der Discord-Bot ist nicht eingerichtet, es wurde nichts verschickt.");
   return r;
@@ -284,7 +289,7 @@ async function fuerCockpit(kat, jetzt = Date.now()) {
   const briefings = await Promise.all(rennen.map(async (r) => {
     const stand = pflicht(r) ? await standJe(r) : [];
     return {
-      rennen: r.id, titel: r.titel, serie: r.serie, serieName: r.serieName, start: r.start, fehlt: !pflicht(r), gesamt: r.starter.length, bestaetigt: stand.filter((f) => f.zeit).length,
+      rennen: r.id, titel: r.titel, serie: r.serie, serieName: r.serieName, start: r.start, fehlt: !pflicht(r) && !vorlaeufig(r), vorlaeufig: vorlaeufig(r), gesamt: r.starter.length, bestaetigt: stand.filter((f) => f.zeit).length,
       offen: stand.filter((f) => !f.zeit).map((f) => ({ name: f.name, discordId: f.discordId, klasse: f.klasse, post: letztePost(f) || stufe(r.start, jetzt) || new Date(r.start).getTime() <= jetzt ? postText(f) : "", postStand: (letztePost(f) || [, {}])[1].stand || "" })),
       ja: stand.filter((f) => f.zeit).map((f) => ({ name: f.name, discordId: f.discordId, klasse: f.klasse, zeit: f.zeit })),
       spaet: stand.filter((f) => spaet(f, r)).map((f) => ({ name: f.name, discordId: f.discordId, zeit: f.zeit })),
