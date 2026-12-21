@@ -177,7 +177,7 @@
   // Was es zu gewinnen gibt. Ein Testlauf wie der Pre-Test zählt nur zum Üben.
   function gewinn() {
     const beendet = (d.serien.find((x) => x.id === d.serie.id) || {}).beendet, k = d.koenig || [];
-    const [titel, text] = d.serie.testlauf ? ["Hier wird geübt", "Das ist ein Testlauf, deshalb gibt es noch keinen Titel. Die Punkte zählen nicht für die nächste Season."]
+    const [titel, text] = d.serie.testlauf ? ["Hier wird geübt", "Das ist ein Testlauf, die Punkte zählen noch nicht. In der richtigen Season wird der beste Tipper Tippkönig: mit eigener Discord-Rolle und einem Platz in unserer Hall of Fame."]
       : beendet ? [k.length ? `${k.length > 1 ? "Tippkönige" : "Tippkönig"}: ${k.map((x) => esc(x.name)).join(", ")}` : "", k.length ? `Mit ${k[0].punkte} Punkten. <a href="/hall-of-fame">Zur Hall of Fame</a>` : ""]
         : ["Das gibt es zu gewinnen", "Wer nach dem letzten Rennen vorne liegt, wird Tippkönig: mit eigener Discord-Rolle und einem Platz in unserer Hall of Fame. Mitmachen ist kostenlos."];
     return titel ? `<section class="tp-gewinn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg><div><h2>${titel}</h2><p>${text}</p></div></section>` : "";
