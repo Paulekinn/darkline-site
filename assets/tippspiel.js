@@ -177,9 +177,9 @@
   // Was es zu gewinnen gibt. Ein Testlauf wie der Pre-Test zählt nur zum Üben.
   function gewinn() {
     const beendet = (d.serien.find((x) => x.id === d.serie.id) || {}).beendet, k = d.koenig || [];
-    const [titel, text] = d.serie.testlauf ? ["Hier wird geübt", "Das ist ein Testlauf, die Punkte zählen noch nicht. In der richtigen Season wird der beste Tipper Tippkönig: mit eigener Discord-Rolle und einem Platz in unserer Hall of Fame."]
+    const [titel, text] = d.serie.testlauf ? ["Hier wird geübt", "Das ist ein Testlauf, die Punkte zählen noch nicht. In der richtigen Season wird der beste Tipper Tippkönig: mit eigener Discord-Rolle, einem Platz in unserer Hall of Fame und einem Abzeichen im Fahrerprofil."]
       : beendet ? [k.length ? `${k.length > 1 ? "Tippkönige" : "Tippkönig"}: ${k.map((x) => esc(x.name)).join(", ")}` : "", k.length ? `Mit ${k[0].punkte} Punkten. <a href="/hall-of-fame">Zur Hall of Fame</a>` : ""]
-        : ["Das gibt es zu gewinnen", "Wer nach dem letzten Rennen vorne liegt, wird Tippkönig: mit eigener Discord-Rolle und einem Platz in unserer Hall of Fame. Mitmachen ist kostenlos."];
+        : ["Das gibt es zu gewinnen", "Wer nach dem letzten Rennen vorne liegt, wird Tippkönig: mit eigener Discord-Rolle, einem Platz in unserer Hall of Fame und einem Abzeichen im Fahrerprofil. Mitmachen ist kostenlos."];
     return titel ? `<section class="tp-gewinn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg><div><h2>${titel}</h2><p>${text}</p></div></section>` : "";
   }
 
@@ -206,12 +206,15 @@
       ${r.status === "laeuft" || r.status === "wartet" ? '<p class="tp-klein tp-hinweis">Ausgewertet wird, sobald die Rennleitung das Ergebnis veröffentlicht. Ändert ein Urteil später das Ergebnis, ändern sich auch die Punkte.</p>' : ""}`;
   }
 
+  // Zielscheibe vor dem Namen: war schon einmal Tippkönig
+  const krone = (t) => (t && t.length ? `<svg class="tp-titel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" role="img" aria-label="Tippkönig: ${esc(t.join(", "))}"><title>Tippkönig: ${esc(t.join(", "))}</title><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4"/></svg>` : "");
+
   function rechteSeite() {
     const P = d.punkteRegeln, t = d.tabelle || [];
     const kurz = alleTipper || t.length <= 12 ? t : t.filter((x, i) => i < 10 || x.ich);
-    const reihe = (x) => { const diff = x.vorher ? x.vorher - x.platz : 0; return `<li class="${x.ich ? "ich" : ""}"><span class="p p${x.platz}">${x.platz}</span><span class="n">${esc(x.name)} <small>+${x.letzte}</small></span><span class="d ${diff > 0 ? "auf" : diff < 0 ? "ab" : ""}">${diff > 0 ? `▲ ${diff}` : diff < 0 ? `▼ ${-diff}` : ""}</span><span class="s">${x.punkte}</span></li>`; };
+    const reihe = (x) => { const diff = x.vorher ? x.vorher - x.platz : 0; return `<li class="${x.ich ? "ich" : ""}"><span class="p p${x.platz}">${x.platz}</span><span class="n">${krone(x.titel)}${esc(x.name)} <small>+${x.letzte}</small></span><span class="d ${diff > 0 ? "auf" : diff < 0 ? "ab" : ""}">${diff > 0 ? `▲ ${diff}` : diff < 0 ? `▼ ${-diff}` : ""}</span><span class="s">${x.punkte}</span></li>`; };
     const tabelle = !d.angemeldet ? `<p class="tp-klein">Die Tabelle sehen angemeldete Mitspieler. <a href="${LOGIN}">Mit Discord anmelden</a></p>`
-      : t.length ? `<ol class="tp-tipper">${kurz.map(reihe).join("")}</ol>${kurz.length < t.length ? `<p class="tp-klein" style="margin-top:10px"><button type="button" data-alle>Alle ${t.length} Tipper zeigen</button></p>` : ""}`
+      : t.length ? `<ol class="tp-tipper">${kurz.map(reihe).join("")}</ol>${kurz.length < t.length ? `<p class="tp-klein" style="margin-top:10px"><button type="button" data-alle>Alle ${t.length} Tipper zeigen</button></p>` : ""}${kurz.some((x) => (x.titel || []).length) ? `<p class="tp-klein" style="margin-top:10px">${krone(["frühere Season"])}Tippkönig einer früheren Season</p>` : ""}`
         : `<p class="tp-klein">Die Tabelle startet mit dem ersten ausgewerteten Rennen.${d.rennen.tipper ? ` Bisher ${d.rennen.tipper === 1 ? "hat einer" : `haben ${d.rennen.tipper}`} für dieses Rennen getippt.` : ""}</p>`;
     const x = g(), tr = d.trend && x ? d.trend[gruppe] || [] : null;
     const trend = !x || d.rennen.status === "spaeter" ? "" : `<section class="tp-karte tp-trend"><h2 class="tp-ueber">So tippt die Community</h2>${!d.angemeldet || !tr ? '<p class="tp-klein" style="margin-top:8px">Siehst du, sobald dein eigener Tipp gespeichert ist. So schaut niemand ab.</p>' : tr.length ? `<p class="tp-klein">Wer gewinnt in der ${esc(x.name)}?</p><ul>${tr.map((y) => { const f = wer(y.pid); return `<li><div><span>${nr(f)} ${esc(f.name)}</span><span>${y.prozent} %</span></div><i style="--w:${y.prozent}%"></i></li>`; }).join("")}</ul>` : '<p class="tp-klein" style="margin-top:8px">Hier hat noch niemand einen Sieger getippt.</p>'}</section>`;

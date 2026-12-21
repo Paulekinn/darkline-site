@@ -24,6 +24,7 @@ const KATALOG = [
   { id: "fairplay", gruppe: "saison", titel: "Fairplay-Preis", text: "Die wenigsten Incidents pro Runde einer Season.", erklaerung: "Die wenigsten Incidents pro gefahrener Runde einer Season, über alle Klassen. Du musst mindestens die Hälfte der Rennen gefahren sein, und es müssen mindestens drei Fahrer infrage kommen." },
   { id: "teamplayer", gruppe: "gemeinschaft", titel: "Teamplayer", text: "Mit dem eigenen Liga-Team ein Teamrennen gefahren.", erklaerung: "Mit deinem Liga-Team ein Community-Rennen in der Teamwertung gefahren." },
   { id: "veranstalter", gruppe: "gemeinschaft", titel: "Veranstalter", text: "Ein eigenes Community-Rennen ausgerichtet.", erklaerung: "Ein eigenes Community-Rennen ausgerichtet, das freigegeben wurde und ein Ergebnis hat." },
+  { id: "tippkoenig", gruppe: "gemeinschaft", titel: "Tippkönig", text: "Das Tippspiel einer Season gewonnen.", erklaerung: "Nach dem letzten Rennen einer Season die meisten Punkte im Tippspiel. Kommt, sobald die Season beendet ist. Dafür musst du nicht selbst mitfahren." },
   { id: "gruendungsmitglied", gruppe: "gemeinschaft", titel: "Gründungsmitglied", text: "In der ersten Season der Liga dabei.", erklaerung: "In der ersten Season der Liga mindestens ein Rennen gefahren. Dieses Abzeichen kann später niemand mehr bekommen." },
 ];
 const GRUPPEN = [["meilenstein", "Meilensteine"], ["fahrkoennen", "Fahrkönnen"], ["saison", "Saison und Titel"], ["gemeinschaft", "Gemeinschaft"]];
@@ -101,8 +102,8 @@ function seasonPreise(serien, tabellen) {
   return preise;
 }
 
-// ctx: { serien, tabellen, pid, community: Liste der Community-Rennen, wertung: Funktion für deren Ergebnis, veranstalterPid: (antrag) => pid }
-function berechne({ serien: alleSerien, tabellen, pid, community = [], wertung = () => [], veranstalterPid = () => null }) {
+// ctx: { serien, tabellen, pid, community: Liste der Community-Rennen, wertung: Funktion für deren Ergebnis, veranstalterPid: (antrag) => pid, tippTitel: Set der Seasons, in denen der Fahrer Tippkönig wurde }
+function berechne({ serien: alleSerien, tabellen, pid, community = [], wertung = () => [], veranstalterPid = () => null, tippTitel = new Set() }) {
   // Testläufe (Pre-Test) zählen nicht: weder ihre Rennen noch als erste Season der Liga.
   const serien = alleSerien.filter((s) => !s.testlauf);
   const rennen = rennenVon(serien, tabellen, pid);
@@ -165,6 +166,7 @@ function berechne({ serien: alleSerien, tabellen, pid, community = [], wertung =
       if (f.pos === 2) gib("vizemeister", ende, wo);
       if (rookies.some((r) => r.fahrer === f)) gib("rookie", ende, wo);
     }
+    if (tippTitel.has(s.id) && !s.ohneTippspiel) gib("tippkoenig", ende, s.name);
     if (!eigene.length) continue;
     if (eigene.length >= t.rennen.length) gib("volle-season", ende, s.name);
     if (eigene.length >= 3 && eigene.every((r) => !r.strafe && !r.zeitstrafe && r.status !== "DSQ")) gib("weisse-weste", ende, s.name);

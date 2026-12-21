@@ -29,12 +29,13 @@
     fairplay: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
     teamplayer: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0m1-5a5 5 0 0 1 5 5"/>',
     veranstalter: '<path d="M3 10v4h4l8 5V5l-8 5z"/><path d="M18.5 9a4 4 0 0 1 0 6M7 14l1 6h3l-1-5"/>',
+    tippkoenig: '<circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="3.5"/><path d="M11 13 21 3M16.5 3H21v4.5"/>',
     gruendungsmitglied: '<path d="M3 21h18M4 18h16M12 3l9 5H3zM6 10v8M10 10v8M14 10v8M18 10v8"/>',
   };
   const FARBE = {
     "erster-start": "#4cc3ff", "erste-punkte": "#2fd6c3", "erstes-podium": "#c58bff", "erster-sieg": "#ffd966", "volle-season": "#7aa2ff",
     "saubere-weste": "#8ef0ff", "weisse-weste": "#eef3f1", "schnellste-runde": "#b388ff", aufholjagd: "#3fd277", "start-ziel-sieg": "#ffb020", hattrick: "#ff4a54", ankommer: "#2fd6c3",
-    rookie: "#7ee081", fairplay: "#ff7ab6", teamplayer: "#62bdff", veranstalter: "#ff8a3d", gruendungsmitglied: "#e0b25e",
+    rookie: "#7ee081", fairplay: "#ff7ab6", teamplayer: "#62bdff", veranstalter: "#ff8a3d", tippkoenig: "#3fd277", gruendungsmitglied: "#e0b25e",
   };
   const METALL = { gold: ["#fff1b8", "#e2b23c"], silber: ["#ffffff", "#9aa6ad"], bronze: ["#ffd2a8", "#b4693a"] };
   const STUFE = { champion: "gold", vizemeister: "silber" };

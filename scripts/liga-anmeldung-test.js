@@ -3156,6 +3156,26 @@ const tests = {
       assert.deepStrictEqual(log.splice(0), ["neu Tippkönig GT3 Cup", `PUT ${mitglied("81")}`]);
       await Tp.lauf(START + 60 * h);
       assert.deepStrictEqual(log, [], "Die Rolle kommt nur einmal");
+      assert.deepStrictEqual([...await Tp.titel()], [["81", ["gt3"]]]);
+      // Abzeichen im Profil und Symbol in der Tabelle der nächsten Season
+      legen("liga/fahrer/81.json", { custId: "1081", iracingName: "Tina Tipp", nummer: 81 });
+      const kat = await D.katalog(true);
+      const Abz = require("../api/_lib/liga-abzeichen");
+      const tabellen = new Map([["gt3", { rennen: [{ start: iso(START) }], klassen: [] }]]);
+      const abz = (tippTitel, serien = kat.serien) => Abz.berechne({ serien, tabellen, pid: pid(81), tippTitel }).erhalten.map((e) => [e.id, e.anzahl, e.details]);
+      assert.deepStrictEqual(abz(new Set(["gt3"])), [["tippkoenig", 1, ["GT3 Cup"]]], "Auch ohne eigenes Rennen");
+      assert.deepStrictEqual(abz(new Set()), []);
+      assert.deepStrictEqual(abz(new Set(["gt3"]), kat.serien.map((x) => ({ ...x, ohneTippspiel: true }))), []);
+      await D.serieSpeichern("s2", { name: "S2", typ: "liga", status: "laeuft", ohneKlassen: true, fahrzeugklassen: ["GT3"] });
+      await D.rennenSpeichern("s2r1", { titel: "Imola", serie: "s2", status: "geplant", datum: "2026-12-10", startzeit: "20:00", plaetze: 30 });
+      sb.zeilen.set("liga/daten/tabellen/s2.json", { ...sb.zeilen.get("liga/daten/tabellen/gt3.json"), pfad: "liga/daten/tabellen/s2.json" });
+      for (let i = 1; i <= 7; i++) legen(A.mitgliedPfad("s2", String(i), "GT3", `F${i}`), 1);
+      for (const id of ["81", "82"]) legen(Tp.tippPfad("s2", "s2r1", id), { name: `T${id}`, p: { "gt3.offen": [pid(1)] }, r: {} });
+      const zweite = await Tp.lesen({ query: { serie: "s2" } }, { id: "82", name: "T82" }, START + 48 * h);
+      assert.deepStrictEqual(zweite.tabelle.map((e) => [e.name, e.titel]), [["T81", ["GT3 Cup"]], ["T82", []]]);
+      const erste = await Tp.lesen({ query: { serie: "gt3" } }, { id: "82", name: "T82" }, START + 48 * h);
+      assert.ok(erste.tabelle.every((e) => !e.titel.length), "Der Titel der gezeigten Season steht nicht doppelt da");
+      await Tp.rennenLoeschen("s2r1");
       // Ein Urteil dreht das Ergebnis: Die Rolle wandert mit
       tabelle([2, 1, 3, 4, 5, 6, 7]);
       await Tp.lauf(START + 70 * h);

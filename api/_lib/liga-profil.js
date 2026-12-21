@@ -249,9 +249,10 @@ async function liste(req, res) {
 
 // Abzeichen eines Fahrers. Den Veranstalter eines Community-Rennens findet die Besitzerkennung seines Profils.
 async function abzeichenVon(serien, pid, community, wertung) {
-  const [tabellen, profile] = await Promise.all([alleTabellen(serien), alleProfile(false).catch(() => [])]);
+  const [tabellen, profile, titel] = await Promise.all([alleTabellen(serien), alleProfile(false).catch(() => []), require("./liga-tippspiel").titel().catch(() => new Map())]);
   const besitzer = new Map(profile.map((p) => [p.o, p.pid]));
-  return require("./liga-abzeichen").berechne({ serien, tabellen, pid, community, wertung, veranstalterPid: (a) => besitzer.get(besitzerVon({ id: a.discordId })) || null });
+  const tippTitel = new Set([...titel].filter(([id]) => besitzer.get(besitzerVon({ id })) === pid).flatMap(([, seasons]) => seasons));
+  return require("./liga-abzeichen").berechne({ serien, tabellen, pid, community, wertung, tippTitel, veranstalterPid: (a) => besitzer.get(besitzerVon({ id: a.discordId })) || null });
 }
 
 // ?r=profil&id=<kennung>

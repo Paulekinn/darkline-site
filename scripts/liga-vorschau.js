@@ -288,7 +288,7 @@ async function fuellen() {
   const herbst = [2, 3, 4, 6].map((s, i) => ergebnis(RENNEN[`herbst-r${i + 1}`], 41 + i, 24, STRECKEN[s][2], gt3Feld.slice(0, 14)));
   for (const e of herbst) await D.ergebnisSpeichern("herbst-cup", e);
   await D.tabelleNeu("herbst-cup", SERIEN["herbst-cup"], herbst, rennenListe);
-  await json(Tippspiel.koenigPfad("herbst-cup"), { zeit: vorTagen(80), rolle: "", hat: [], liste: tipper.slice(0, 3).map((t, i) => ({ id: t.id, name: t.name, platz: i + 1, punkte: [114, 98, 97][i], genau: [15, 12, 11][i] })) });
+  await json(Tippspiel.koenigPfad("herbst-cup"), { zeit: vorTagen(80), rolle: "", hat: [], liste: [tipper[7], tipper[0], tipper[1]].map((t, i) => ({ id: t.id, name: t.name, platz: i + 1, punkte: [114, 98, 97][i], genau: [15, 12, 11][i] })) });
 
   // Reports: einer von Anna (offen), einer mit Stimmen, zwei entschieden
   const rb = (i) => ({ rennen: `gt3-r${i + 1}`, rennenTitel: RENNEN[`gt3-r${i + 1}`].titel, serie: "gt3-sprint", serieName: SERIEN["gt3-sprint"].name, serieFarbe: "rot", start: gt3Ergebnisse[i].start, notizen: "", clip: "", einsprueche: [], stimmen: [], urteil: null, endgueltig: false });

@@ -271,7 +271,10 @@ async function lesen(req, s, jetzt = Date.now()) {
   }
   // Namen der Tipper und was die Community tippt, gibt es nur angemeldet. Tipps der anderen erst nach dem eigenen.
   if (s) {
-    antwort.tabelle = sicht.liste.map(({ id, ...e }) => ({ ...e, ich: id === s.id }));
+    // Titel aus anderen, beendeten Seasons zeigt die Tabelle als Symbol neben dem Namen.
+    const frueher = await titel().catch(() => new Map());
+    const titelVon = (id) => (frueher.get(id) || []).filter((x) => x !== serie.id).map((x) => kat.serien.find((y) => y.id === x && y.status === "beendet" && !y.ohneTippspiel)).filter(Boolean).map((x) => x.name);
+    antwort.tabelle = sicht.liste.map(({ id, ...e }) => ({ ...e, ich: id === s.id, titel: titelVon(id) }));
     antwort.tabelleNach = sicht.letztes ? sicht.letztes.titel : "";
     if (mein || jetzt >= r.startMs) antwort.trend = trend(hier, f);
   }
@@ -408,6 +411,15 @@ async function koenige() {
   return new Map((await blobInhalte(KOENIG)).map(([pfad, t]) => [pfad.slice(KOENIG.length).replace(/\.json$/, ""), ((json(t) || {}).liste || []).map(({ name, platz, punkte, genau }) => ({ name, platz, punkte, genau }))]));
 }
 
+// Wer schon Tippkönig war: Map Discord-ID → [Serie]. Nur für den Server, die IDs gehen nie nach außen.
+async function titel() {
+  const je = new Map();
+  for (const [pfad, t] of await blobInhalte(KOENIG)) for (const e of (json(t) || {}).liste || []) {
+    if (e.platz === 1) je.set(e.id, [...(je.get(e.id) || []), pfad.slice(KOENIG.length).replace(/\.json$/, "")]);
+  }
+  return je;
+}
+
 /* ---------- Aufräumen ---------- */
 
 async function loeschenWenn(bedingung) {
@@ -425,4 +437,4 @@ const serieLoeschen = (id) => blobDelete([koenigPfad(id)]);
 const rennenLoeschen = (id) => loeschenWenn((z) => (z.pathname.startsWith(TIPP) && z.pathname.split("/")[3] === id) || z.pathname.startsWith(`${FELD}${id}@`) || z.pathname.startsWith(`${POST}${id}@`));
 
 module.exports = handler;
-Object.assign(module.exports, { aktiv, staende, feldBauen, auswertung, punkteFuer, rangliste, fehlende, pruefeTipp, abmeldungText, lesen, tippen, lauf, aufraeumen, fahrerLoeschen, rennenLoeschen, serieLoeschen, koenige, koenigPfad, tippPfad });
+Object.assign(module.exports, { aktiv, staende, feldBauen, auswertung, punkteFuer, rangliste, fehlende, pruefeTipp, abmeldungText, lesen, tippen, lauf, aufraeumen, fahrerLoeschen, rennenLoeschen, serieLoeschen, titel, koenige, koenigPfad, tippPfad });

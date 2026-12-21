@@ -102,6 +102,7 @@
 .tp-tipper li+li{border-top:1px solid #1d2224}
 .tp-tipper .p{font-weight:800;color:var(--leise)}.tp-tipper .p1{color:var(--liga-gold)}.tp-tipper .p2{color:var(--liga-silber)}.tp-tipper .p3{color:var(--liga-bronze)}
 .tp-tipper .n{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tp-tipper .n small{font-size:.84rem;font-weight:500;color:var(--leise)}
+.tp-titel{width:15px;height:15px;margin-right:6px;vertical-align:-2px;color:var(--liga-gruen)}
 .tp-tipper .d{font-size:.84rem;color:var(--leise)}.tp-tipper .d.auf{color:var(--liga-gruen)}.tp-tipper .d.ab{color:#ff7a82}
 .tp-tipper .s{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .tp-tipper .ich{background:color-mix(in srgb,var(--liga-gruen) 13%,transparent)}.tp-tipper .ich .n{color:var(--liga-gruen)}
