@@ -150,7 +150,9 @@ tr[hidden]{display:none}
 .a-abschluss{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 14px;padding:10px 12px;background:var(--a-flaeche2);border-left:4px solid var(--s)}
 .a-abschluss span{display:grid;gap:3px;min-width:0}
 .a-abschluss b{font-size:.96rem;font-weight:800;overflow-wrap:anywhere}
-.a-abschluss small{font:.74rem/1.3 var(--a-mono);color:var(--a-leise)}
+.a-abschluss small{font-family:inherit;font-size:.82rem;line-height:1.4;color:var(--a-leise)}
+.a-abschluss .a-wechsel{display:block;font-size:.92rem;line-height:1.4;color:#c4cbc8}
+.a-wechsel strong{font-weight:700;color:#fff}
 
 /* Reports */
 .a-fall{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:5px;padding:11px 13px;background:var(--a-flaeche2);border-left:4px solid var(--s,var(--a-linie));min-width:0}
@@ -158,10 +160,10 @@ tr[hidden]{display:none}
 .a-fall:focus-visible{outline:2px solid var(--a-text);outline-offset:-2px}
 .a-fall.einspruch{border-left-color:var(--a-rot-hell);background:color-mix(in srgb,var(--a-rot) 14%,var(--a-flaeche2))}
 .a-fall-kopf{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.a-fall-kopf time{margin-left:auto;font:.68rem var(--a-mono);color:var(--a-leise)}
+.a-fall-kopf time{margin-left:auto;font-size:.76rem;color:var(--a-leise)}
 .a-fall b{font-size:.98rem;font-weight:800;overflow-wrap:anywhere}
 .a-fall b span{font-weight:400;color:var(--a-leise)}
-.a-fall small{font:.72rem/1.3 var(--a-mono);color:var(--a-leise);overflow-wrap:anywhere}
+.a-fall small{font-family:inherit;font-size:.82rem;line-height:1.4;color:var(--a-leise);overflow-wrap:anywhere}
 .a-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem}
 .a-einspruch{padding:9px 11px;background:var(--a-flaeche2);border-left:3px solid var(--a-rot-hell)}
 .a-einspruch b{font:700 .68rem/1.3 var(--a-mono);color:var(--a-rot-hell)}
@@ -552,7 +554,7 @@ details.a-karte>summary{margin-top:0}
 .a-tk-text b{font-size:.92rem}
 .a-tk-text small{color:var(--a-leise);font-size:.78rem;overflow-wrap:anywhere}
 details.a-mehr{display:block;justify-content:initial;margin:4px 0 0}
-details.a-mehr summary{cursor:pointer;width:max-content;font:700 .72rem/1.2 var(--a-mono);color:var(--a-leise)}
+details.a-mehr summary{cursor:pointer;width:max-content;font-family:inherit;font-size:.8rem;font-weight:700;line-height:1.2;color:var(--a-leise)}
 details.a-mehr summary:hover{color:var(--a-text)}
 details.a-mehr[open]{display:grid;gap:4px}
 .a-community-wahl{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px;padding:9px 10px;background:var(--a-flaeche)}

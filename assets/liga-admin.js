@@ -688,11 +688,11 @@
     });
     (d.nummernWuensche || []).forEach((w) => {
       const daten = `data-discord="${esc(w.discordId)}" data-name="${esc(w.name)}" data-nummer="${esc(w.nach)}"`;
-      neu("anfragen", `<div class="a-abschluss s-rot"><span>${art("Startnummer", "lila")}${mitAkte(w.name, "", w.discordId)}<small>Von #${esc(w.von)} auf #${esc(w.nach)}, beantragt ${esc(zeit(w.seit))}</small>${w.gesperrt ? `<small class="a-warn-text">Achtung: #${esc(w.nach)} steht inzwischen auf der Sperrliste.</small>` : ""}</span><div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div></div>`, w.seit);
+      neu("anfragen", `<div class="a-abschluss s-rot"><span>${art("Startnummer", "lila")}${mitAkte(w.name, "", w.discordId)}<span class="a-wechsel">Von <strong>#${esc(w.von)}</strong> auf <strong>#${esc(w.nach)}</strong></span><small>Beantragt am ${esc(zeit(w.seit).replace(", ", " um "))} Uhr</small>${w.gesperrt ? `<small class="a-warn-text">Achtung: #${esc(w.nach)} steht inzwischen auf der Sperrliste.</small>` : ""}</span><div class="a-leiste"><button type="button" class="a-knopf ja klein" data-nummer-aktion="nummer-bestaetigen" ${daten}>Bestätigen</button><button type="button" class="a-knopf weg klein" data-nummer-aktion="nummer-ablehnen" ${daten}>Ablehnen</button></div></div>`, w.seit);
     });
     (d.fahrzeugAntraege || []).forEach((a) => {
       const daten = `data-serie="${esc(a.serie)}" data-discord="${esc(a.discordId)}"`;
-      neu("anfragen", `<div class="a-abschluss ${serienFarbe(a.serie)}"><span>${art("Fahrzeug", "tuerkis")}${mitAkte(a.name, "", a.discordId)}<small>${esc(a.serieName)}: ${esc(a.modell)} → ${esc(a.antrag.nach)}, beantragt ${esc(zeit(a.antrag.seit))}${(a.wechsel || []).length ? ` · bisher ${a.wechsel.length} Wechsel` : ""}</small></span>${knoepfe("data-fahrzeug-entscheid", daten, "Bestätigen")}</div>`, a.antrag.seit);
+      neu("anfragen", `<div class="a-abschluss ${serienFarbe(a.serie)}"><span>${art("Fahrzeug", "tuerkis")}${mitAkte(a.name, "", a.discordId)}<span class="a-wechsel">Von <strong>${esc(a.modell)}</strong> auf <strong>${esc(a.antrag.nach)}</strong></span><small>${esc(a.serieName)} · beantragt am ${esc(zeit(a.antrag.seit).replace(", ", " um "))} Uhr${(a.wechsel || []).length ? ` · schon ${a.wechsel.length}-mal gewechselt` : ""}</small></span>${knoepfe("data-fahrzeug-entscheid", daten, "Bestätigen")}</div>`, a.antrag.seit);
     });
     // Community-Rennen: Bei der Freigabe legt die Rennleitung Stewarding und „Darkline Sponsored“ fest.
     (d.communityAntraege || []).forEach((a) => {
