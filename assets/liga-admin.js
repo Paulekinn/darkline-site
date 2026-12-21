@@ -502,7 +502,20 @@
   let briefingAntwort = null;      // Ergebnis von „Erinnern“ oder „Test“, steht direkt beim Rennen
   let briefingSendet = "";
   let briefingFrage = "";          // Rennen, bei dem gerade „Wirklich erinnern?“ steht
-  const briefingText = (text) => esc(text).replace(/^#{1,6}\s*(.+)$/gm, "<b>$1</b>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^[-*]\s+/gm, "• ");
+  // Formatiert wie im Fahrerbereich
+  const briefingText = (text) => (window.marked && window.DOMPurify ? window.DOMPurify.sanitize(window.marked.parse(String(text))) : `<p>${esc(text)}</p>`);
+  // Text direkt in der Karte ändern. Der Entwurf bleibt beim Neuzeichnen und beim Wechsel des Menüpunkts erhalten.
+  let briefingEdit = null; // { id, text, vorher }
+  const briefingOffen = () => !!briefingEdit && briefingEdit.text.trim() !== briefingEdit.vorher.trim();
+  const briefingVorschau = (text) => (text.trim() ? briefingText(text) : "<p>Noch kein Text.</p>");
+  function briefingFormular(id) {
+    const b = (d.briefings || []).find((x) => x.rennen === id);
+    const rest = b ? new Date(b.start) - Date.now() : Infinity;
+    const folge = !b || !b.bestaetigt ? "Die Fahrer sehen den Text sofort im Fahrerbereich." : rest > 24 * STUNDE ? `Achtung: ${b.bestaetigt === 1 ? "1 Fahrer hat" : `${b.bestaetigt} Fahrer haben`} schon bestätigt und ${b.bestaetigt === 1 ? "muss" : "müssen"} nach einer Änderung neu bestätigen.` : "Weniger als 24 Stunden bis zum Start: Bestätigungen gelten weiter, die Fahrer sehen nur einen Hinweis auf die Änderung.";
+    return `<form class="a-br-form" data-briefing-form="${esc(id)}"><label for="a-br-text">Briefing-Text</label><textarea id="a-br-text" name="text" maxlength="10000" rows="14" placeholder="Ablauf, Besonderheiten, Regeln für dieses Rennen">${esc(briefingEdit.text)}</textarea><p class="a-hinweis">**fett**, ## Überschrift, - Aufzählung. ${folge}</p>
+      <div class="a-br-knoepfe"><button type="submit" class="a-knopf klein">Speichern</button><button type="button" class="a-knopf zweit klein" data-briefing-zu>Abbrechen</button></div>
+      <h3>So sehen es die Fahrer</h3><div class="a-briefing-text" data-briefing-vorschau>${briefingVorschau(briefingEdit.text)}</div></form>`;
+  }
   function bisStart(start) {
     const rest = new Date(start) - Date.now(), tage = Math.round((new Date(new Date(start).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })) - new Date(heute())) / (24 * STUNDE));
     if (rest <= 0) return tage === 0 ? "heute gestartet" : tage === -1 ? "gestern" : `vor ${-tage} Tagen`;
@@ -515,11 +528,14 @@
   };
   const briefingLesen = (text) => (text ? `<details class="a-mehr"><summary>Briefing lesen</summary><div class="a-briefing-text">${briefingText(text)}</div></details>` : "");
 
+  const briefingAntwortHtml = (id) => (briefingAntwort && briefingAntwort.rennen === id ? `<p class="a-meldung${briefingAntwort.fehler ? " fehler" : ""}" role="status">${esc(briefingAntwort.text)}</p>` : "");
+
   // offen: ohne Zutun aufgeklappt
   function briefingZeile(b, offen) {
     const rest = new Date(b.start) - Date.now(), kommt = rest > 0, farbe = serienFarbe(b.serie);
     const zeilen = [b.serieName, `${uhrzeit(b.start)} Uhr`, bisStart(b.start)];
-    if (b.fehlt) return `<div class="a-br ${farbe}${kommt ? " fehlt" : ""}"><div class="a-br-kopf">${briefingKopf(b.start, b.titel, zeilen, `<em class="a-chip ${kommt ? "gelb" : ""}">Kein Briefing</em>`)}</div>${kommt ? `<div class="a-br-fuss"><small>Ohne Text werden die Fahrer nicht erinnert.</small>${briefingKnopf(b.rennen, "Briefing eintragen")}</div>` : ""}</div>`;
+    const bearbeitet = briefingEdit && briefingEdit.id === b.rennen && !istSteward();
+    if (b.fehlt) return `<div class="a-br ${farbe}${kommt ? " fehlt" : ""}"><div class="a-br-kopf">${briefingKopf(b.start, b.titel, zeilen, `<em class="a-chip ${kommt ? "gelb" : ""}">Kein Briefing</em>`)}</div>${bearbeitet ? `<div class="a-br-inhalt">${briefingAntwortHtml(b.rennen)}${briefingFormular(b.rennen)}</div>` : kommt ? `<div class="a-br-fuss"><small>Ohne Text werden die Fahrer nicht erinnert.</small>${briefingKnopf(b.rennen, "Briefing eintragen")}</div>` : ""}</div>`;
     const knapp = kommt && rest <= 24 * STUNDE, fertig = b.gesamt && !b.offen.length;
     const ton = !b.gesamt ? "" : fertig ? "gruen" : rest <= STUNDE ? "rot" : "gelb";
     const stand = b.gesamt ? `<span class="a-br-zahl ${ton}"><b>${b.bestaetigt}</b> von ${b.gesamt} bestätigt</span><i class="a-br-balken ${ton}" aria-hidden="true"><i style="width:${Math.round((b.bestaetigt / b.gesamt) * 100)}%"></i></i>` : '<em class="a-chip">Noch keine Starter</em>';
@@ -529,14 +545,14 @@
     const warte = briefingSendet ? " disabled" : "";
     const n = b.offen.length;
     const knoepfe = istSteward() || !kommt ? "" : briefingFrage === b.rennen && n && !briefingSendet ? `<div class="a-br-frage" role="alertdialog" aria-label="Fehlende erinnern"><b>Wirklich ${n} Fahrer anschreiben?</b><p>${n === 1 ? "Der Fahrer" : "Alle"} unter „Fehlt noch“ ${n === 1 ? "bekommt" : "bekommen"} sofort eine Direktnachricht vom Bot. Das lässt sich nicht zurückholen.</p><div class="a-br-knoepfe"><button type="button" class="a-knopf zweit klein" data-briefing-doch-nicht>Abbrechen</button><button type="button" class="a-knopf klein" data-briefing-ja="${esc(b.rennen)}">Ja, ${n} Fahrer anschreiben</button></div></div>` : `<div class="a-br-knoepfe">${b.offen.length ? `<button type="button" class="a-knopf klein" data-briefing-erinnern="${esc(b.rennen)}"${warte}>${briefingSendet === `erinnern:${b.rennen}` ? "Wird gesendet …" : `${b.offen.length} Fehlende erinnern`}</button>` : ""}${briefingKnopf(b.rennen, "Text bearbeiten")}<button type="button" class="a-knopf zweit klein" data-briefing-test="${esc(b.rennen)}"${warte} title="Geht nur an dich und in den Briefing-Kanal, nicht an Fahrer">${briefingSendet === `test:${b.rennen}` ? "Test läuft …" : "Test an Rennleitung"}</button></div>`;
-    const antwort = briefingAntwort && briefingAntwort.rennen === b.rennen ? `<p class="a-meldung${briefingAntwort.fehler ? " fehler" : ""}" role="status">${esc(briefingAntwort.text)}</p>` : "";
+    const antwort = briefingAntwortHtml(b.rennen);
     const auf = briefingAuf.has(b.rennen) ? briefingAuf.get(b.rennen) : offen || (knapp && !fertig);
     return `<details class="a-br ${farbe}" data-briefing-karte="${esc(b.rennen)}"${auf ? " open" : ""}><summary class="a-br-kopf">${briefingKopf(b.start, b.titel, zeilen, stand)}</summary><div class="a-br-inhalt">
         ${antwort}
-        ${knoepfe}
+        ${bearbeitet ? briefingFormular(b.rennen) : knoepfe}
         ${b.offen.length ? gruppe(kommt ? `Fehlt noch (${b.offen.length})` : `Ohne Bestätigung (${b.offen.length})`, b.offen.map((f) => person(f, f.postStand === "zu" || f.postStand === "fehler" ? "problem" : "fehlt", f.post)).join("")) : ""}
         ${(b.ja || []).length ? gruppe(`Bestätigt (${b.ja.length})`, b.ja.map((f) => person(f, "ja", spaet.has(f.discordId) ? `erst um ${uhrzeit(f.zeit)} Uhr` : "")).join("")) : ""}
-        ${briefingLesen((d.rennen.find((r) => r.id === b.rennen) || {}).briefing)}</div></details>`;
+        ${bearbeitet ? "" : briefingLesen((d.rennen.find((r) => r.id === b.rennen) || {}).briefing)}</div></details>`;
   }
 
   async function briefingSenden(art, id) {
@@ -560,6 +576,21 @@
     zeichne();
   }
 
+  async function briefingSpeichern(id) {
+    if (!briefingOffen()) { briefingEdit = null; briefingAntwort = null; return zeichne(); }
+    if (!briefingEdit.text.trim() && !window.confirm("Das Briefing ist leer. Dann gibt es für dieses Rennen nichts zu bestätigen und keine Erinnerungen. Trotzdem speichern?")) return;
+    const a = await sende({ aktion: "briefing-speichern", rennen: id, briefing: briefingEdit.text, vorher: briefingEdit.vorher });
+    const text = (meldung || {}).text;
+    if (a) briefingEdit = null;
+    setzeMeldung("");
+    const konfliktHier = !a && konflikt;
+    await lade().catch(() => {});
+    // Jemand anderes war schneller: Der eigene Text bleibt, das nächste Speichern gilt bewusst gegen den neuen Stand
+    if (konfliktHier && briefingEdit) briefingEdit.vorher = (d.rennen.find((r) => r.id === id) || {}).briefing || "";
+    briefingAntwort = a ? { rennen: id, text: "Briefing gespeichert." } : { rennen: id, text: text || "Das hat nicht geklappt.", fehler: true };
+    zeichne();
+  }
+
   // Im Cockpit nur, was in den nächsten 7 Tagen ansteht oder gerade läuft
   function briefingKarte() {
     const jetzt = Date.now();
@@ -577,7 +608,7 @@
     // Alles, was der Server nicht mitliefert: weiter weg als 30 Tage oder Season noch nicht gestartet
     const bekannt = new Set(alle.map((b) => b.rennen));
     const spaeter = d.rennen.filter((r) => !bekannt.has(r.id) && r.status !== "abgesagt" && !r.terminOffen && String(r.datum) >= heute() && (serieVon(r.serie) || {}).status !== "beendet").sort((a, b) => `${a.datum} ${a.startzeit}`.localeCompare(`${b.datum} ${b.startzeit}`));
-    const spaeterZeile = (r) => `<div class="a-br ${serienFarbe(r.serie)}"><div class="a-br-kopf">${briefingKopf(`${r.datum}T12:00:00Z`, r.titel, [(serieVon(r.serie) || {}).name, r.startzeit && `${r.startzeit} Uhr`], `<em class="a-chip ${r.briefing ? "gruen" : ""}">${r.briefing ? "Text steht" : "Kein Briefing"}</em>${briefingKnopf(r.id, r.briefing ? "Bearbeiten" : "Eintragen")}`)}</div></div>`;
+    const spaeterZeile = (r) => `<div class="a-br ${serienFarbe(r.serie)}"><div class="a-br-kopf">${briefingKopf(`${r.datum}T12:00:00Z`, r.titel, [(serieVon(r.serie) || {}).name, r.startzeit && `${r.startzeit} Uhr`], `<em class="a-chip ${r.briefing ? "gruen" : ""}">${r.briefing ? "Text steht" : "Kein Briefing"}</em>${briefingEdit && briefingEdit.id === r.id ? "" : briefingKnopf(r.id, r.briefing ? "Bearbeiten" : "Eintragen")}`)}</div>${briefingEdit && briefingEdit.id === r.id && !istSteward() ? `<div class="a-br-inhalt">${briefingAntwortHtml(r.id)}${briefingFormular(r.id)}</div>` : briefingAntwort && briefingAntwort.rennen === r.id ? `<div class="a-br-inhalt">${briefingAntwortHtml(r.id)}</div>` : ""}</div>`;
     const erstes = kommend.find((b) => !b.fehlt);
     const schritte = [["24 Std. vorher", "Erste Erinnerung an alle, die fehlen"], ["2 Std. vorher", "Letzte Erinnerung mit Hinweis auf den Ausschluss"], ["1 Std. vorher", "Liste an die Rennleitung im Discord"]];
     return `<section class="a-karte"><div class="a-kartenkopf"><h2>Briefing</h2><span class="a-chip ${briefingSteht() ? "rot" : "gruen"}">${briefingSteht() ? "Erinnerungen stehen" : `Erinnerungen laufen · zuletzt ${esc(uhrzeit(d.briefingLauf))} Uhr`}</span></div>
@@ -2908,7 +2939,7 @@
     t.setSelectionRange(von, bis);
     t.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  window.addEventListener("beforeunload", (e) => { if (regelnOffen.reglement || regelnOffen.katalog || regelnOffen.flaggen) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", (e) => { if (regelnOffen.reglement || regelnOffen.katalog || regelnOffen.flaggen || briefingOffen()) { e.preventDefault(); e.returnValue = ""; } });
   app.addEventListener("toggle", (e) => {
     const x = e.target;
     if (!form || !x.matches || !x.matches("#f-serie details[data-teil]")) return;
@@ -2943,6 +2974,11 @@
     document.getElementById("r-keine").hidden = treffer > 0;
   }
   app.addEventListener("input", (e) => { if (e.target.id === "r-suche") reportFilter(); });
+  app.addEventListener("input", (e) => {
+    if (e.target.id !== "a-br-text" || !briefingEdit) return;
+    briefingEdit.text = e.target.value;
+    e.target.form.querySelector("[data-briefing-vorschau]").innerHTML = briefingVorschau(briefingEdit.text);
+  });
   // Fahrzeugwahl im Season-Formular: Liste laden, sobald der Abschnitt offen ist; Suche, Plätze und Haken
   app.addEventListener("toggle", (e) => { if (e.target.open && e.target.dataset && e.target.dataset.teil === "fahrzeuge") fzLaden(); }, true);
   app.addEventListener("input", (e) => {
@@ -3254,10 +3290,16 @@
     if (b.dataset.briefingBearbeiten) {
       const re = d.rennen.find((r) => r.id === b.dataset.briefingBearbeiten);
       if (!re) return;
-      form = { art: "rennen", id: re.id, werte: re, vorher: kopie(re) }; planer = null; tab = "rennen"; zeigeFormular();
-      const f = document.querySelector('textarea[name="briefing"]');
+      if (briefingOffen() && briefingEdit.id !== re.id && !window.confirm("Ein anderes Briefing hat ungespeicherte Änderungen. Verwerfen?")) return;
+      if (!briefingEdit || briefingEdit.id !== re.id) briefingEdit = { id: re.id, text: re.briefing || "", vorher: re.briefing || "" };
+      briefingAntwort = null; briefingFrage = ""; briefingAuf.set(re.id, true); zeichne();
+      const f = document.getElementById("a-br-text");
       if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: "center" }); }
       return;
+    }
+    if ("briefingZu" in b.dataset) {
+      if (briefingOffen() && !window.confirm("Änderungen am Briefing verwerfen?")) return;
+      briefingEdit = null; briefingAntwort = null; return zeichne();
     }
     if (b.dataset.rennenBearbeiten) { const re = d.rennen.find((r) => r.id === b.dataset.rennenBearbeiten); form = { art: "rennen", id: b.dataset.rennenBearbeiten, werte: re, vorher: kopie(re) }; planer = null; tab = "rennen"; return zeigeFormular(); }
     if (b.dataset.rennenWeg && window.confirm(`„${b.dataset.titel}“ wirklich löschen? Anmeldungen zu diesem Rennen werden mit gelöscht, eingelesene Ergebnisse bleiben erhalten.`)) return aktion({ aktion: "rennen-loeschen", id: b.dataset.rennenWeg }, "Rennen gelöscht.");
@@ -3395,6 +3437,7 @@
   app.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target;
+    if (f.dataset.briefingForm) return briefingSpeichern(f.dataset.briefingForm);
     if (f.hasAttribute("data-gast-link-form")) return aktion({ aktion: "gast-liga-link", link: f.elements.link.value }, f.elements.link.value.trim() ? "Link zur iRacing-Liga gespeichert." : "Link zur iRacing-Liga entfernt.");
     const w = werte(f);
     if (f.id === "a-team-form") {
