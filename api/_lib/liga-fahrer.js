@@ -95,7 +95,7 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
   // Fahrzeug je Season mit Fahrzeugwahl, in der der Fahrer gemeldet ist
   const mitWahl = kat.serien.filter((x) => (x.modelle || []).length && x.status !== "beendet" && alle.some((e) => e.typ === "serie" && e.serieId === x.id && e.discordId === s.id));
   // Die Abfragen hängen nicht voneinander ab und laufen deshalb gleichzeitig.
-  const [oeffentlich, wunsch, tabellen, reports, fahrzeuge, sichtungOffen, anfragen, imTeam, teams, community, gastAnfragen, sperre, briefings] = await Promise.all([
+  const [oeffentlich, wunsch, tabellen, reports, fahrzeuge, sichtungOffen, anfragen, imTeam, teams, community, gastAnfragen, sperre, briefings, profile] = await Promise.all([
     pid ? P.angabenVon(pid).catch(() => null) : null,
     P.wunschLesen(s.id).catch(() => null),
     profil ? laufendeTabellen(kat) : null,
@@ -112,6 +112,8 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     Sperren.lesen(s.id).catch(() => null),
     // Ohne Antwort (null) blendet der Fahrerbereich die Pflicht aus, statt jemanden fälschlich zu mahnen.
     Briefing.eigene(s.id).catch((e) => { console.warn("Briefing:", e.message); return null; }),
+    // Öffentliche Angaben für die Starterliste. Ohne Antwort stehen dort nur die Namen.
+    P.alleProfile(false).catch(() => []),
   ]);
   const meinTeam = Teams.teamVon(teams, s.id);
   // Eigene Abzeichen mit Fortschritt. Ein Fehler blendet nur die Karte aus.
@@ -125,11 +127,13 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
   const katMit = mitCommunity(kat, community);
   const nachAntrag = new Map(community.map((a) => [Community.rennenId(a), a]));
   const ohneId = ({ discordId, quelle, ...f }) => f;
+  const profilVon = new Map(profile.map((p) => [p.o, p]));
+  const angaben = (discordId) => P.starterAngaben(profilVon.get(P.besitzerVon({ id: discordId })));
   const rennen = A.baueRennen(katMit.rennen, alle, { ...optionen(s, katMit), mitIds: true, gastAnfragen })
     .filter((r) => (serienMap(kat.serien)[r.serie] || {}).status !== "beendet")
     .map((r) => {
       const a = nachAntrag.get(r.id);
-      const mitTeam = (f) => { const t = a && a.art === "team" ? Teams.teamVon(teams, f.discordId) : null; return { ...ohneId(f), ...(t ? { team: t.kuerzel } : {}) }; };
+      const mitTeam = (f) => { const t = a && a.art === "team" ? Teams.teamVon(teams, f.discordId) : null; return { ...ohneId(f), ...angaben(f.discordId), ...(t ? { team: t.kuerzel } : {}) }; };
       return { ...r, ...(briefings ? Briefing.fuerFahrer(r, briefings.get(r.id)) : {}), starter: r.starter.map(mitTeam), warteliste: r.warteliste.map(mitTeam), ich: r.ich ? { ...r.ich, discordId: undefined } : null, ...(a ? { community: Community.info(a, s.id) } : {}) };
     });
   return res.status(200).json({

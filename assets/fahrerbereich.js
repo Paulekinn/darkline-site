@@ -175,7 +175,8 @@
   }
 
   const fakt = (titel, wert, klasse) => (wert ? `<div class="${klasse || ""}"><dt>${esc(titel)}</dt><dd>${esc(wert)}</dd></div>` : "");
-  const namenListe = (liste, ichName) => liste.map((f, i) => `<li class="${f.name === ichName ? "ich" : ""}" data-fz="${esc(f.fahrzeugklasse || "")}"><em>${i + 1}</em><span>${esc(f.name)}</span>${f.team ? `<small>${esc(f.team)}</small>` : ""}${f.gast ? '<small class="gast">Gast</small>' : ""}${f.fahrzeugklasse ? `<small class="fz" style="--fz:${window.LigaKarte.fahrzeugFarbe(f.fahrzeugklasse)}">${esc(f.fahrzeugklasse)}</small>` : ""}</li>`).join("");
+  // Vorne steht die Startnummer, auf der Warteliste der Platz. Mit Profil (nur nach Zustimmung) ist die ganze Zeile anklickbar.
+  const namenListe = (liste, ichName, warten) => liste.map((f, i) => `<li class="${f.name === ichName ? "ich" : ""}${f.pid ? " mit-profil" : ""}" data-fz="${esc(f.fahrzeugklasse || "")}"><em>${warten ? `${i + 1}.` : f.nummer ? `#${esc(f.nummer)}` : ""}</em>${f.land ? window.LigaKarte.flagge(f.land) : ""}<span>${f.pid ? `<a href="/fahrer?id=${encodeURIComponent(f.pid)}" target="_blank" rel="noopener" title="Profil von ${esc(f.name)} öffnen">${esc(f.name)}</a>` : esc(f.name)}</span>${f.team ? `<small>${esc(f.team)}</small>` : ""}${f.gast ? '<small class="gast">Gast</small>' : ""}${f.fahrzeugklasse ? `<small class="fz" style="--fz:${window.LigaKarte.fahrzeugFarbe(f.fahrzeugklasse)}">${esc(f.fahrzeugklasse)}</small>` : ""}</li>`).join("");
 
   // Trägt die Rennleitung bei einer Liga doch Zugangsdaten ein, werden sie auch angezeigt.
   const zeigeZugang = (r) => r.zugangNoetig || !!r.server || !!r.passwort || !!r.passwortAb;
@@ -262,7 +263,7 @@
     return `<details class="fb-starter-box"${starterOffen ? " open" : ""}><summary>Starterliste <span class="fb-starter-zahl">${esc(anzahl)}</span></summary>
       ${filter || suche ? `<div class="fb-starter-leiste">${filter}${suche}</div>` : ""}
       ${r.starter.length ? `<ol class="fb-namen fb-namen-spalten">${namenListe(r.starter, ichName)}</ol>` : '<p class="fb-klein">Noch niemand gemeldet.</p>'}
-      ${r.warteliste.length ? `<h4>Warteliste (${r.warteliste.length})</h4><ol class="fb-namen fb-namen-spalten">${namenListe(r.warteliste, ichName)}</ol>` : ""}
+      ${r.warteliste.length ? `<h4>Warteliste (${r.warteliste.length})</h4><ol class="fb-namen fb-namen-spalten">${namenListe(r.warteliste, ichName, true)}</ol>` : ""}
       <p class="fb-klein fb-starter-leer" role="status" hidden>Kein Fahrer gefunden.</p>
     </details>`;
   }

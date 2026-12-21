@@ -26,6 +26,12 @@ function leseProfil(blob) {
 // Was öffentlich sichtbar ist. Der Name steht nur bei Fahrern drin, die der Fahrerübersicht zugestimmt haben ("v").
 const oeffentlich = (p) => (p ? { nummer: p.n || null, land: p.l || "", team: p.t || "", kanal: p.k || "", bild: p.b || "", ...(p.v === 1 && p.m ? { uebersicht: true, name: p.m } : {}) } : null);
 
+// Zusatz für die Starterliste: Startnummer, Land und Profil-Link nur bei Fahrern, die der Fahrerübersicht zugestimmt haben
+const starterAngaben = (p) => {
+  const o = oeffentlich(p);
+  return o && o.uebersicht ? { pid: p.pid, ...(o.nummer ? { nummer: o.nummer } : {}), ...(o.land ? { land: o.land } : {}) } : {};
+};
+
 const avatarUrl = (id, hash) => (/^\d{5,25}$/.test(String(id)) && /^(a_)?[0-9a-f]{32}$/.test(String(hash)) ? `https://cdn.discordapp.com/avatars/${id}/${hash}.webp?size=256` : null);
 
 let cache = { bis: 0, wert: null };
@@ -279,4 +285,4 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
-Object.assign(module.exports, { besitzerVon, alleProfile, profilLoeschen, liste, fahrerListe, alleTabellen, bilanzJePid, bildNachziehen, bildVeraltet, oeffentlicheProfile, speichern, angabenVon, abzeichenVon, fahrerAkte, leseProfil, profilPfad, oeffentlich, avatarUrl, pruefeKonflikte, wunschLesen, wuenscheLesen, wunschLoeschen, wunschSetzen, istBeantragt, nummerEntscheid });
+Object.assign(module.exports, { besitzerVon, alleProfile, profilLoeschen, liste, fahrerListe, alleTabellen, bilanzJePid, bildNachziehen, bildVeraltet, oeffentlicheProfile, speichern, angabenVon, abzeichenVon, fahrerAkte, leseProfil, profilPfad, oeffentlich, starterAngaben, avatarUrl, pruefeKonflikte, wunschLesen, wuenscheLesen, wunschLoeschen, wunschSetzen, istBeantragt, nummerEntscheid });
