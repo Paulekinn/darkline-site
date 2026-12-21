@@ -125,41 +125,9 @@
 .liga-leer p{margin:0;max-width:56ch;color:#c4cbc8}
 
 /* Feste Navigation der Liga, zweite Zeile im Seitenkopf */
-/* Die Selektoren sind bewusst genauer als ".bar nav" aus site.css, das Menüs am Handy einklappt. */
-.bar nav.liga-nav{display:block;position:static;width:auto;height:auto;margin:0;padding:0;overflow:visible;background:#15191c;border-top:1px solid var(--scan);border-bottom:1px solid var(--scan);box-shadow:none;transform:none}
-.bar nav.liga-nav .wrap{display:flex;flex-wrap:wrap;min-height:0;gap:2px 4px;align-items:center}
-.bar nav.liga-nav a{flex:none;display:flex;align-items:center;gap:8px;min-height:0;padding:13px 14px 10px;border:0;border-bottom:3px solid transparent;text-decoration:none;font:800 .8rem/1 var(--f-wide);font-variation-settings:"wdth" 108;text-transform:uppercase;color:#dfe4e2;white-space:nowrap}
-.bar nav.liga-nav a:hover{background:none;color:var(--ink)}
-.bar nav.liga-nav a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--red)}
-.bar nav.liga-nav a:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
-.bar nav.liga-nav .liga-nav-serie::before{content:"";width:7px;height:7px;background:var(--s);transform:skewX(-12deg)}
-.bar nav.liga-nav .liga-nav-serie[aria-current="page"]{border-bottom-color:var(--s)}
-@media (max-width:760px){
-  /* Das umgebrochene Menü ist am Handy zu hoch, um beim Scrollen stehen zu bleiben. */
-  .bar:has(nav.liga-nav){position:static}
-  .bar nav.liga-nav a{padding:12px 10px 9px;font-size:.76rem}
-}
 
 /* Konto-Bereich oben im Seitenkopf, in derselben Form wie „Zur Startseite“ */
-.liga-konto{display:flex;align-items:stretch;margin-left:auto}
-.bar .liga-konto+.back{margin-left:0}
-.liga-konto a,.liga-konto button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;padding:0 16px;border-left:1px solid var(--scan);font:700 .78rem/1 var(--f-wide);font-variation-settings:"wdth" 110;text-transform:uppercase;white-space:nowrap}
-.liga-konto a:hover,.liga-konto button:hover{background:var(--scan)}
-.liga-konto a:focus-visible,.liga-konto button:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
-.liga-konto a.haupt{gap:8px;color:#fff}
-.liga-konto a.haupt::before{content:"";width:7px;height:7px;background:var(--red);transform:skewX(-12deg)}
-.liga-konto a.haupt[aria-current="page"]{box-shadow:inset 0 -3px 0 var(--red)}
-.liga-konto a.leitung{color:var(--liga-gold)}
-.liga-konto button{font-size:.68rem;color:var(--liga-rot)}
-@media (max-width:760px){
-  .bar>.wrap{flex-wrap:wrap}
-  .liga-konto{order:3;flex:1 1 100%;min-width:0;margin-left:0;border-top:1px solid var(--scan)}
-  .liga-konto a,.liga-konto button{flex:1 1 auto;justify-content:center;min-height:42px;padding:0 6px;border-left:0;font-size:.66rem}
-  .liga-konto a+a,.liga-konto a+button{border-left:1px solid var(--scan)}
-  .bar .liga-konto+.back{margin-left:auto}
-}
 
-.bar nav.liga-nav a.liga-nav-regeln{margin-right:8px;border-right:1px solid var(--scan)}
 
 /* Serienfarben */
 .s-rot{--s:var(--liga-rot)} .s-blau{--s:var(--liga-blau)} .s-lila{--s:var(--liga-lila)} .s-gruen{--s:var(--liga-gruen)} .s-gelb{--s:var(--liga-gelb)} .s-tuerkis{--s:#45d0c8}
@@ -180,38 +148,7 @@
 .liga-termin.ist-event .liga-termin-datum{background:var(--liga-gold);color:#17120a}
 .liga-termin-text .liga-art{justify-self:start;margin-bottom:2px}
 .liga-kicker .liga-art{letter-spacing:.03em}
-.bar nav.liga-nav .liga-nav-event::before{content:"★";width:auto;height:auto;background:none;color:var(--liga-gold);font-size:.8rem;transform:none}
-.bar nav.liga-nav .liga-nav-event[aria-current="page"]{border-bottom-color:var(--liga-gold)}
 
-/* Aufklappmenüs „Seasons“ und „Events“ in der Liga-Leiste */
-.liga-nav-menue{position:relative}
-.liga-nav-menue summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:13px 14px 10px;border-bottom:3px solid transparent;font:800 .8rem/1 var(--f-wide);font-variation-settings:"wdth" 108;text-transform:uppercase;color:#dfe4e2;white-space:nowrap}
-.liga-nav-menue summary::-webkit-details-marker{display:none}
-.liga-nav-menue summary::after{content:"";width:6px;height:6px;margin-left:2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
-.liga-nav-menue[open] summary::after{transform:translateY(1px) rotate(-135deg)}
-.liga-nav-menue summary:hover,.liga-nav-menue[open] summary{color:var(--ink);background:rgba(255,255,255,.04)}
-.liga-nav-menue summary:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
-.liga-nav-menue.aktiv summary{color:var(--ink);border-bottom-color:var(--red)}
-.liga-nav-menue.event.aktiv summary{border-bottom-color:var(--liga-gold)}
-.liga-nav-menue summary em{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;background:var(--scan);color:#dfe4e2;font:700 .66rem/1 var(--f-mono,monospace);font-style:normal}
-/* Zähler farbig: Ligen im Darkline-Rot, Events im Event-Gold */
-.liga-nav-menue:not(.event) summary em{background:color-mix(in srgb,var(--red) 26%,#0b0d0e);color:#ff7a7f;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--red) 55%,transparent)}
-.liga-nav-menue.event summary em{background:color-mix(in srgb,var(--liga-gold) 20%,#0b0d0e);color:var(--liga-gold);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--liga-gold) 50%,transparent)}
-.liga-nav-menue summary b{max-width:220px;overflow:hidden;text-overflow:ellipsis;font:inherit;color:var(--ink);text-transform:none;font-variation-settings:"wdth" 100;font-weight:700}
-.liga-nav-menue summary b::before{content:"·";margin-right:6px;color:var(--muted,#8a9497)}
-.liga-nav-liste{position:absolute;z-index:80;top:100%;left:0;display:grid;min-width:280px;max-width:min(420px,calc(100vw - 32px));max-height:min(60vh,420px);overflow:auto;padding:6px;background:#15191c;border:1px solid var(--scan);border-top:3px solid var(--red);box-shadow:0 14px 30px rgba(0,0,0,.55)}
-.liga-nav-menue.event .liga-nav-liste{border-top-color:var(--liga-gold)}
-.bar nav.liga-nav .liga-nav-liste a{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:3px;align-items:center;padding:10px 12px;border:0;border-left:3px solid transparent;white-space:normal}
-.bar nav.liga-nav .liga-nav-liste a span{display:block;min-width:0;font:800 .84rem/1.2 var(--f-wide);font-variation-settings:"wdth" 104;letter-spacing:0;text-transform:uppercase;color:#fff}
-.bar nav.liga-nav .liga-nav-liste a small{display:block;grid-column:2;font:500 .62rem/1.2 var(--f-mono,monospace);letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#8a9497)}
-.bar nav.liga-nav .liga-nav-liste a:hover{background:rgba(255,255,255,.05)}
-.bar nav.liga-nav .liga-nav-liste a[aria-current="page"]{border-left-color:var(--s);background:rgba(255,255,255,.06)}
-.bar nav.liga-nav .liga-nav-liste a.liga-nav-event[aria-current="page"]{border-left-color:var(--liga-gold)}
-@media (max-width:760px){
-  .liga-nav-menue summary{padding:12px 10px 9px;font-size:.76rem}
-  .liga-nav-menue summary b{max-width:120px}
-  .liga-nav-liste{position:fixed;left:16px;right:16px;top:auto;min-width:0;max-width:none}
-}
 
 /* Übersicht: Kopfbereich mit großem Bild und dem nächsten Rennen */
 .liga-kopf.gross .photo{inset:0;clip-path:none}
@@ -620,12 +557,8 @@ a.liga-stream:hover em{color:#ff5a61}
 .liga-stream.suche a.liga-suche-knopf:focus-visible{outline:2px solid #c9a8ff;outline-offset:2px}
 @media (max-width:640px){.liga-stream em,.liga-stream.suche a{margin-left:0}}
 @media (prefers-reduced-motion:reduce){.liga-stream.live i{animation:none}}
-/* Handy: Liga-Navigation in einer wischbaren Zeile statt drei umgebrochenen, der Broadcaster-Aufruf ohne Begleitsatz.
-   Die Aufklappmenüs bleiben bedienbar, weil ihre Liste am Handy fest positioniert ist und nicht abgeschnitten wird. */
+/* Handy: der Broadcaster-Aufruf ohne Begleitsatz */
 @media (max-width:640px){
-  .bar nav.liga-nav .wrap{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  .bar nav.liga-nav .wrap::-webkit-scrollbar{display:none}
-  .bar nav.liga-nav a.liga-nav-regeln{margin-right:0}
   .liga-stream.suche .wrap{padding-block:7px;gap:6px 10px}
   .liga-stream.suche .wrap>span:not(.liga-suche-tag){display:none}
   .liga-stream.suche a.liga-suche-knopf{padding:5px 10px;font-size:.66rem}
@@ -873,49 +806,6 @@ a.liga-sp-logo:hover{opacity:.8}
 .liga-sp-fuss .liga-sp-logo{opacity:.85}.liga-sp-fuss .liga-sp-logo img{height:48px}
 .liga-sp-fuss .liga-sp-logo:hover{opacity:1}
 
-/* Handy-Menü der Liga: schmale Kopfzeile mit Menüknopf, alle Punkte im Aufklappmenü.
-   Am Computer gibt es Knopf und Menü nicht, dort bleiben Kontoleiste und Navigation. */
-.liga-menue-knopf,.liga-menue{display:none}
-@media (max-width:760px){
-  .bar:has(nav.liga-nav){position:sticky}
-  .bar .wrap{min-height:56px}
-  .bar nav.liga-nav,.liga-konto,.bar .liga-konto+.back{display:none}
-  .bar>.wrap{flex-wrap:nowrap;align-items:center}
-  .bar .liga-logo{border-right:0;padding-right:8px;margin-right:0;min-width:0}
-  .liga-menue-knopf{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;margin:8px 0 8px auto;padding:0 10px 0 12px;min-height:42px;cursor:pointer;background:#15191c;border:1px solid var(--scan);border-left:3px solid var(--red);font:800 .72rem/1 var(--f-wide);font-variation-settings:"wdth" 108;text-transform:uppercase;color:var(--ink)}
-  .liga-menue-knopf:focus-visible{outline:2px solid var(--red);outline-offset:2px}
-  .liga-menue-ort{max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .liga-menue-wort{padding-left:10px;border-left:1px solid var(--scan);color:var(--muted,#8a9497)}
-  .liga-menue-knopf i{width:16px;height:12px;background:linear-gradient(currentColor 0 0) top/100% 2px no-repeat,linear-gradient(currentColor 0 0) center/100% 2px no-repeat,linear-gradient(currentColor 0 0) bottom/100% 2px no-repeat}
-  .liga-menue-knopf[aria-expanded="true"] i{background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
-  .liga-menue:not([hidden]){display:block;max-height:calc(100dvh - 56px);overflow-y:auto;overscroll-behavior:contain;background:#101315;border-top:1px solid var(--scan);border-bottom:3px solid var(--red)}
-  .liga-menue .wrap{display:grid;gap:16px;min-height:0;padding-block:14px 18px}
-  .liga-menue-raster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-  .liga-menue a,.liga-menue button{text-decoration:none;color:#dfe4e2}
-  .liga-menue-kachel{display:flex;align-items:center;min-height:48px;padding:0 14px;background:#15191c;border-left:3px solid var(--scan);font:800 .78rem/1.1 var(--f-wide);font-variation-settings:"wdth" 108;text-transform:uppercase}
-  .liga-menue-kachel[aria-current="page"]{border-left-color:var(--red);color:var(--ink);background:linear-gradient(90deg,color-mix(in srgb,var(--red) 22%,#15191c),#15191c)}
-  .liga-menue-gruppe{display:grid;gap:4px}
-  .liga-menue-titel{display:flex;align-items:center;gap:8px;margin-bottom:2px;font:600 .62rem/1 var(--f-mono,monospace);letter-spacing:.1em;text-transform:uppercase;color:var(--muted,#8a9497)}
-  .liga-menue-titel::before{content:"";width:14px;height:3px;background:var(--red)}
-  .liga-menue-gruppe.event .liga-menue-titel::before{background:var(--liga-gold)}
-  .liga-menue-serie{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:3px;align-items:center;padding:10px 12px;background:#15191c;border-left:3px solid transparent}
-  .liga-menue-serie::before{content:"";grid-row:span 2;width:8px;height:8px;background:var(--s);transform:skewX(-12deg)}
-  .liga-menue-gruppe.event .liga-menue-serie::before{content:"★";width:auto;height:auto;background:none;color:var(--liga-gold);font-size:.8rem;transform:none}
-  .liga-menue-serie span{font:800 .8rem/1.2 var(--f-wide);font-variation-settings:"wdth" 104;text-transform:uppercase;color:#fff}
-  .liga-menue-serie small{font:500 .62rem/1.2 var(--f-mono,monospace);letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#8a9497)}
-  .liga-menue-serie small.st-anmeldung{color:var(--liga-gruen,#3fd277)}
-  .liga-menue-serie[aria-current="page"]{border-left-color:var(--s)}
-  .liga-menue-konto{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-top:14px;border-top:1px solid var(--scan)}
-  .liga-menue-haupt{flex:1 1 100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;background:var(--red);color:#fff!important;font:800 .82rem/1 var(--f-wide);font-variation-settings:"wdth" 108;text-transform:uppercase}
-  .liga-menue-leitung{font:700 .74rem/1 var(--f-wide);text-transform:uppercase;color:var(--liga-gold)!important}
-  .liga-menue button{all:unset;cursor:pointer;font:700 .7rem/1 var(--f-wide);text-transform:uppercase;color:var(--liga-rot,#ff4a54)!important}
-  .liga-menue a:focus-visible,.liga-menue button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
-  body.liga-menue-sperre{overflow:hidden}
-}
-@media (max-width:480px){
-  .liga-menue-ort{display:none}
-  .liga-menue-wort{padding-left:0;border-left:0;color:var(--ink)}
-}
 
 /* Eckdaten der Season als Kacheln */
 .liga-eck-kacheln{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

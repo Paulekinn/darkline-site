@@ -75,10 +75,6 @@
 .liga-status-chip.klein{gap:6px;padding:3px 9px;border-radius:var(--r-chip);font-size:.74rem;background:color-mix(in srgb,var(--st) 18%,#07090a)}
 .liga-status-chip.klein::before{width:6px;height:6px}
 /* Liga-Menü: Status in derselben Farbe */
-.bar nav.liga-nav .liga-nav-liste a small.st-anmeldung{color:var(--liga-gruen)}
-.bar nav.liga-nav .liga-nav-liste a small.st-laeuft{color:var(--liga-rot)}
-.bar nav.liga-nav .liga-nav-liste a small.st-zu{color:var(--liga-gelb)}
-.bar nav.liga-nav .liga-nav-liste a small.st-geplant{color:var(--liga-blau)}
 .liga-status-chip.s-laeuft::before{animation:liga-status-puls 2s ease-in-out infinite}
 @keyframes liga-status-puls{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--st) 55%,transparent)}50%{box-shadow:0 0 0 5px transparent}}
 @media (prefers-reduced-motion:reduce){.liga-status-chip::before{animation:none!important}}
@@ -116,8 +112,6 @@
 .liga-pill-klasse>i:last-of-type{margin-right:2px}
 .liga-pill-trenner{opacity:.45}
 .liga-schritte p a{color:var(--ink);text-decoration:underline}
-/* Handy-Menü der Liga: runde Ecken wie die übrigen Knöpfe */
-.liga-menue-knopf,.liga-menue-kachel,.liga-menue-serie,.liga-menue-haupt{border-radius:var(--r-knopf)}
 /* Gaststart-Hinweis auf der Season-Seite */
 .liga-gast-hinweis{margin:10px 0 0;font:500 .84rem/1.4 var(--f-wide);color:#aeb6b3}
 .liga-melden.liga-gast-knopf{background:color-mix(in srgb,#62bdff 20%,transparent);box-shadow:inset 0 0 0 1.5px #62bdff}

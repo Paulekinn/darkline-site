@@ -7,102 +7,86 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const FARBEN = ["rot", "blau", "lila", "gruen", "gelb", "tuerkis"];
   const pfad = location.pathname.replace(/\/$/, "");
-  // Die Hall of Fame ist ein Reiter der Fahrerseite
-  const fahrerAktiv = pfad === "/fahrer" || pfad === "/hall-of-fame";
   const aktuelleSerie = new URLSearchParams(location.search).get("serie");
   const lade = (u) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-
-  const eintrag = (href, text, aktiv, klasse) => `<a href="${esc(href)}" class="${klasse || ""}"${aktiv ? ' aria-current="page"' : ""}>${esc(text)}</a>`;
+  const bar = konto.closest("header");
+  const LOGIN = "/api/discord-login?ziel=liga";
+  const hier = (aktiv) => (aktiv ? ' aria-current="page"' : "");
+  // Reihenfolge der Punkte am Computer und im Menü am Handy. „Ligen“ steht dazwischen und klappt auf.
+  const PUNKTE = [["/liga", "Übersicht"], ["ligen"], ["/fahrer", "Fahrer"], ["/teams", "Teams"], ["/hall-of-fame", "Hall of Fame"], ["/regelwerk", "Regelwerk"], ["/liga#partner", "Partner"]];
+  const punkt = ([href, text]) => `<a href="${href}"${hier(pfad === href && !aktuelleSerie)}>${text}</a>`;
 
   const STATUS = { anmeldung: "Anmeldung offen", laeuft: "Läuft", geplant: "Geplant", beendet: "Beendet" };
-  // Ligen (Seasons) und Events stehen je in einem Aufklappmenü, damit die Leiste auch mit vielen Serien übersichtlich bleibt.
-  function menue(titel, liste, event) {
-    if (!liste.length) return "";
-    const aktiv = liste.find((s) => s.id === aktuelleSerie);
-    const punkte = liste.map((s) => `<a href="/liga?serie=${encodeURIComponent(s.id)}" class="liga-nav-serie s-${FARBEN.includes(s.farbe) ? s.farbe : "rot"}${event ? " liga-nav-event" : ""}"${s.id === aktuelleSerie ? ' aria-current="page"' : ""}><span>${esc(s.name)}</span><small class="st-${s.status === "anmeldung" && s.anmeldungOffen === false ? "zu" : esc(s.status)}">${esc(s.status === "anmeldung" && s.anmeldungOffen === false ? "Anmeldung geschlossen" : STATUS[s.status] || "")}</small></a>`).join("");
-    return `<details class="liga-nav-menue${aktiv ? " aktiv" : ""}${event ? " event" : ""}"><summary>${esc(titel)}${aktiv ? `<b>${esc(aktiv.name)}</b>` : `<em>${liste.length}</em>`}</summary><div class="liga-nav-liste">${punkte}</div></details>`;
-  }
+  const serienPunkt = (s) => {
+    const zu = s.status === "anmeldung" && s.anmeldungOffen === false;
+    return `<a href="/liga?serie=${encodeURIComponent(s.id)}" class="lk-serie s-${FARBEN.includes(s.farbe) ? s.farbe : "rot"}"${hier(s.id === aktuelleSerie)}><span>${esc(s.name)}</span><small class="st-${zu ? "zu" : esc(s.status)}">${esc(zu ? "Anmeldung geschlossen" : STATUS[s.status] || "")}</small></a>`;
+  };
+  // Ligen und Events in einer Liste, mit Zwischentiteln nur, wenn es beides gibt
+  const serienListe = (serien) => {
+    const ligen = serien.filter((s) => s.typ !== "event"), events = serien.filter((s) => s.typ === "event");
+    const gruppe = (titel, l) => (l.length ? `${ligen.length && events.length ? `<b class="lk-gruppe">${titel}</b>` : ""}${l.map(serienPunkt).join("")}` : "");
+    return gruppe("Ligen", ligen) + gruppe("Events", events);
+  };
 
-  /* Handy: Kopfzeile mit Menüknopf, darunter ein aufklappbares Menü mit allen Punkten. Am Computer bleibt die Leiste. */
-  const bar = konto.parentElement;
-  const knopf = document.createElement("button");
-  knopf.type = "button";
-  knopf.className = "liga-menue-knopf";
-  knopf.setAttribute("aria-expanded", "false");
-  knopf.setAttribute("aria-controls", "liga-menue");
-  bar.appendChild(knopf);
-  const panel = document.createElement("div");
-  panel.className = "liga-menue";
+  /* Aufklappen: Kontomenü am Computer, ganzes Menü auf schmalen Bildschirmen */
+  const panel = document.createElement("nav");
+  panel.className = "lk-menue";
   panel.id = "liga-menue";
+  panel.setAttribute("aria-label", "Menü");
   panel.hidden = true;
-  nav.insertAdjacentElement("afterend", panel);
-  const SEITEN = { "/liga": "Übersicht", "/fahrer": "Fahrer", "/hall-of-fame": "Hall of Fame", "/teams": "Teams", "/regelwerk": "Regelwerk", "/fahrerbereich": "Fahrerbereich", "/abzeichen": "Abzeichen" };
-  function menueSetzen(auf) {
-    panel.hidden = !auf;
+  bar.appendChild(panel);
+  function klappe(id, auf) {
+    const ziel = document.getElementById(id), knopf = bar.querySelector(`[aria-controls="${id}"]`);
+    if (!ziel || !knopf) return false;
+    const war = !ziel.hidden;
+    ziel.hidden = !auf;
     knopf.setAttribute("aria-expanded", String(auf));
-    document.body.classList.toggle("liga-menue-sperre", auf);
+    if (id === "liga-menue") { document.body.classList.toggle("lk-sperre", auf); bar.classList.toggle("offen", auf); }
+    return war;
   }
-  knopf.addEventListener("click", () => menueSetzen(panel.hidden));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { menueSetzen(false); knopf.focus(); } });
-  // Ein Sprung auf derselben Seite (Partner) schließt das Menü
-  panel.addEventListener("click", (e) => { if (e.target.closest("a")) menueSetzen(false); });
-  // Breiter als das Handy-Layout: Menü zu, damit die Seite nicht gesperrt bleibt
-  window.matchMedia("(min-width:761px)").addEventListener("change", (e) => { if (e.matches) menueSetzen(false); });
+  const schmal = window.matchMedia("(max-width:1259px)");
+  schmal.addEventListener("change", () => klappe("liga-menue", false));
 
-  function menueZeichnen(serien, rennleitung, angemeldet, cockpitDrin) {
-    const serie = serien.find((s) => s.id === aktuelleSerie);
-    knopf.innerHTML = `<span class="liga-menue-ort">${esc(serie ? serie.name : SEITEN[pfad] || "Liga")}</span><span class="liga-menue-wort">Menü</span><i aria-hidden="true"></i>`;
-    const kachel = (href, text, aktiv) => `<a class="liga-menue-kachel" href="${esc(href)}"${aktiv ? ' aria-current="page"' : ""}>${esc(text)}</a>`;
-    const gruppe = (titel, liste, event) => (liste.length ? `<div class="liga-menue-gruppe${event ? " event" : ""}"><span class="liga-menue-titel">${esc(titel)}</span>${liste.map((s) => `<a class="liga-menue-serie s-${FARBEN.includes(s.farbe) ? s.farbe : "rot"}" href="/liga?serie=${encodeURIComponent(s.id)}"${s.id === aktuelleSerie ? ' aria-current="page"' : ""}><span>${esc(s.name)}</span><small class="st-${s.status === "anmeldung" && s.anmeldungOffen === false ? "zu" : esc(s.status)}">${esc(s.status === "anmeldung" && s.anmeldungOffen === false ? "Anmeldung geschlossen" : STATUS[s.status] || "")}</small></a>`).join("")}</div>` : "");
-    panel.innerHTML = `<div class="wrap">
-      <div class="liga-menue-raster">
-        ${kachel("/liga", "Übersicht", pfad === "/liga" && !aktuelleSerie)}
-        ${kachel("/fahrer", "Fahrer", fahrerAktiv)}
-        ${kachel("/teams", "Teams", pfad === "/teams")}
-        ${kachel("/regelwerk", "Regelwerk", pfad === "/regelwerk")}
-        ${kachel("/liga#partner", "Partner", false)}
-      </div>
-      ${gruppe("Ligen", serien.filter((s) => s.typ !== "event"), false)}
-      ${gruppe("Events", serien.filter((s) => s.typ === "event"), true)}
-      <div class="liga-menue-konto">
-        <a class="liga-menue-haupt" href="/fahrerbereich"${pfad === "/fahrerbereich" ? ' aria-current="page"' : ""}>Fahrerbereich</a>
-        ${rennleitung ? `<a class="liga-menue-leitung" href="${cockpitDrin ? "/liga-admin" : "/api/discord-login?ziel=liga-admin"}">Rennleitung</a>` : ""}
-        ${angemeldet ? '<button type="button" data-liga-logout>Ausloggen</button>' : ""}
-      </div>
-    </div>`;
-  }
-
-  function zeichne(serien, rennleitung, angemeldet, cockpitDrin) {
-    // Laufende Serien immer, eine beendete nur, solange man sie gerade ansieht
-    const sichtbar = serien.filter((s) => s.status !== "beendet" || s.id === aktuelleSerie);
-    nav.innerHTML = `<div class="wrap">
-      ${eintrag("/liga", "Übersicht", pfad === "/liga" && !aktuelleSerie)}
-      ${eintrag("/fahrer", "Fahrer", fahrerAktiv)}
-      ${eintrag("/teams", "Teams", pfad === "/teams")}
-      ${eintrag("/regelwerk", "Regelwerk", pfad === "/regelwerk", "liga-nav-regeln")}
-      ${menue("Ligen",sichtbar.filter((s) => s.typ !== "event"), false)}
-      ${menue("Events", sichtbar.filter((s) => s.typ === "event"), true)}
-      ${eintrag("/liga#partner", "Partner", false, "liga-nav-partner")}
-    </div>`;
-    menueZeichnen(sichtbar, rennleitung, angemeldet, cockpitDrin);
-    konto.innerHTML = `${eintrag("/fahrerbereich", "Fahrerbereich", pfad === "/fahrerbereich", "haupt")}
-      ${rennleitung ? eintrag(cockpitDrin ? "/liga-admin" : "/api/discord-login?ziel=liga-admin", "Rennleitung", false, "leitung") : ""}
-      ${angemeldet ? '<button type="button" id="liga-logout">Ausloggen</button>' : ""}`;
-  }
-
-  // Nur ein Menü offen, schließen per Klick daneben oder Escape
-  nav.addEventListener("toggle", (e) => {
-    if (e.target.open) nav.querySelectorAll("details[open]").forEach((d) => { if (d !== e.target) d.open = false; });
-  }, true);
-  document.addEventListener("click", (e) => { if (!e.target.closest(".liga-nav-menue")) nav.querySelectorAll("details[open]").forEach((d) => { d.open = false; }); });
+  document.addEventListener("click", (e) => {
+    const knopf = e.target.closest(".lk [aria-controls]");
+    if (knopf) klappe(knopf.getAttribute("aria-controls"), document.getElementById(knopf.getAttribute("aria-controls")).hidden);
+    for (const id of ["lk-konto-menue", "liga-menue"]) {
+      const eigen = knopf && knopf.getAttribute("aria-controls") === id;
+      // Ein Klick daneben oder auf einen Link schließt, auch bei Sprüngen auf derselben Seite (Partner)
+      if (!eigen && (!e.target.closest("#" + id) || e.target.closest("a"))) klappe(id, false);
+    }
+    nav.querySelectorAll("details[open]").forEach((d) => { if (!d.contains(e.target) || e.target.closest("a")) d.open = false; });
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     const offen = nav.querySelector("details[open]");
     if (offen) { offen.open = false; offen.querySelector("summary").focus(); }
+    for (const id of ["lk-konto-menue", "liga-menue"]) if (klappe(id, false)) bar.querySelector(`[aria-controls="${id}"]`).focus();
   });
 
+  // stand: null, solange noch geladen wird. Dann steht der Fahrerbereich ohne Aufklappmenü da, „Anmelden“ erst mit Gewissheit.
+  function zeichne(serien, stand) {
+    const { angemeldet, rennleitung, cockpitDrin } = stand || {};
+    // Laufende Serien immer, eine beendete nur, solange man sie gerade ansieht
+    const sichtbar = serien.filter((s) => s.status !== "beendet" || s.id === aktuelleSerie);
+    const alle = '<a class="lk-alle" href="/liga#ligen">Alle Ligen und Events</a>';
+    const ligen = sichtbar.length
+      ? `<details class="lk-ligen${aktuelleSerie ? " aktiv" : ""}"><summary>Ligen<em>${sichtbar.length}</em></summary><div class="lk-liste">${serienListe(sichtbar)}${alle}</div></details>`
+      : '<a href="/liga#ligen">Ligen</a>';
+    nav.innerHTML = PUNKTE.map((p) => (p[0] === "ligen" ? ligen : punkt(p))).join("");
+    const cockpit = cockpitDrin ? "/liga-admin" : "/api/discord-login?ziel=liga-admin";
+    panel.innerHTML = PUNKTE.map((p) => (p[0] === "ligen" ? `<a href="/liga#ligen">Ligen und Events</a>${sichtbar.length ? `<div class="lk-unter">${serienListe(sichtbar)}</div>` : ""}` : punkt(p))).join("")
+      + (stand && !angemeldet ? `<a class="lk-login" href="${LOGIN}">Mit Discord anmelden</a>` : `<a href="/fahrerbereich"${hier(pfad === "/fahrerbereich")}>Fahrerbereich</a>`)
+      + (rennleitung ? `<a class="lk-leitung" href="${cockpit}">Rennleitung</a>` : "")
+      + (angemeldet ? '<button type="button" data-liga-logout>Ausloggen</button>' : "");
+    const fahrer = `<a class="lk-fahrer" href="/fahrerbereich"${hier(pfad === "/fahrerbereich")}><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 15a8 8 0 0 1 16-1v4a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2z"/><path d="M20 12h-7a2 2 0 0 0 0 4h7"/></svg></i><span>Fahrerbereich</span></a>`;
+    konto.innerHTML = `${rennleitung ? `<a class="lk-leitung" href="${cockpit}">Rennleitung</a>` : ""}
+      ${stand && !angemeldet ? `<a class="lk-login" href="${LOGIN}">Mit Discord anmelden</a>` : `<div class="lk-pille">${fahrer}${angemeldet ? '<button type="button" class="lk-pfeil" aria-expanded="false" aria-controls="lk-konto-menue" aria-label="Konto-Menü"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button><div class="lk-konto-menue" id="lk-konto-menue" hidden><button type="button" data-liga-logout>Ausloggen</button></div>' : ""}</div>`}
+      <button type="button" class="lk-knopf" aria-expanded="${!panel.hidden}" aria-controls="liga-menue">Menü</button>`;
+  }
+
   document.addEventListener("click", async (e) => {
-    if (!e.target.closest("#liga-logout, [data-liga-logout]")) return;
+    if (!e.target.closest("[data-liga-logout]")) return;
     e.target.disabled = true;
     // Beide Logins beenden: Fahrerbereich und Cockpit haben je ein eigenes Cookie
     const raus = (r) => fetch(`api/liga?r=${r}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aktion: "logout" }) }).catch(() => null);
@@ -139,7 +123,11 @@
     else if (spaeter) html = `<a class="liga-stream heute" href="${esc(spaeter.link)}" target="_blank" rel="noopener"><div class="wrap"><b>📺 Heute</b><span>ab ${esc(spaeter.r.startzeit)} Uhr live: ${esc(titel(spaeter))}</span><em>Zum Kanal →</em></div></a>`;
     // Aufruf nur, solange eine laufende Serie weder einen eigenen Kanal noch Streams an kommenden Rennen hat
     else if (serien.some((s) => !s.uebertragung && !(daten.rennen || []).some((r) => r.serie === s.id && r.uebertragung && !r.ohneUebertragung))) html = `<div class="liga-stream suche"><div class="wrap"><span class="liga-suche-tag">${TWITCH}Gesucht</span><b>Broadcaster &amp; Kommentatoren</b><span>Kommentiere oder übertrage unsere Rennen.</span><a class="liga-suche-knopf" href="/discord" target="_blank" rel="noopener">Discord · #bewerbung →</a></div></div>`;
-    if (html) main.insertAdjacentHTML("afterbegin", html);
+    // Auf der Übersicht liegt der Kopf über dem Titelbild, dort steht der Aufruf groß darunter. Laufende und heutige Übertragungen zeigt der Titelbereich selbst.
+    const start = document.body.classList.contains("liga-start") && main.querySelector(".liga-kopf");
+    if (start && html.includes("liga-stream suche")) html = `<div class="wrap"><div class="st-suche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><div><b>Broadcaster und Kommentatoren gesucht</b><p>Kommentiere oder übertrage unsere Rennen.</p></div><a href="/discord" target="_blank" rel="noopener">Auf Discord bewerben</a></div></div>`;
+    else if (start) return;
+    if (html) (start || main).insertAdjacentHTML(start ? "afterend" : "afterbegin", html);
   }
 
   /* Leiste „Partner der Liga“ über der Fußzeile, auf jeder Liga-Seite (die Navigation läuft überall mit) */
@@ -154,12 +142,17 @@
     fuss.insertAdjacentHTML("beforebegin", `<div class="liga-sp-fuss"><div class="wrap"><span class="lbl">Partner der Liga</span>${liste.map(logo).join("")}</div></div>`);
   }
 
-  zeichne([], false, false);
+  // Auf der Startseite liegt der Kopf durchsichtig über dem Titelbild und wird beim Scrollen deckend
+  const fest = () => bar.classList.toggle("fest", scrollY > 30);
+  window.addEventListener("scroll", fest, { passive: true });
+  fest();
+
+  zeichne([], null);
   Promise.all([lade("api/liga?r=oeffentlich"), lade("api/liga?r=admin&nur=status"), lade("api/liga?r=fahrer&nur=status")]).then(([daten, admin, fahrer]) => {
     // Rennleitung zeigen, wenn dort schon angemeldet oder die Discord-Rolle beim Fahrer-Login erkannt wurde.
     // Ohne Cockpit-Login führt der Link direkt zur Discord-Anmeldung der Rennleitung, die Rolle wird dort frisch geprüft.
     const cockpitDrin = !!(admin && admin.angemeldet);
-    zeichne((daten && daten.serien) || [], cockpitDrin || !!(fahrer && fahrer.leitung), !!(fahrer && fahrer.angemeldet) || cockpitDrin, cockpitDrin);
+    zeichne((daten && daten.serien) || [], { angemeldet: !!(fahrer && fahrer.angemeldet) || cockpitDrin, rennleitung: cockpitDrin || !!(fahrer && fahrer.leitung), cockpitDrin });
     streamStreifen(daten);
     partnerFuss(daten);
   });

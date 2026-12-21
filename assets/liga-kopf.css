@@ -1,0 +1,80 @@
+/* Kopf und Fuß aller Liga-Seiten: eine Zeile mit Logo, Menü und Konto. Unter 1260 px klappt alles in ein Menü.
+   Die Selektoren sind bewusst genauer als „.bar nav“ aus site.css, das Menüs am Handy einklappt. */
+.bar.lk{--lk-hoch:88px;background:#08090a;border-bottom:1px solid #1d2224;transition:background .2s,border-color .2s}
+.bar.lk>.wrap{height:var(--lk-hoch);min-height:0;align-items:center;gap:24px;flex-wrap:nowrap}
+.bar.lk .liga-logo{padding:0;margin:0;border:0;min-width:0}
+.bar.lk .liga-logo img{height:60px;width:auto}
+.bar.lk :focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:4px}
+.bar.lk a{text-decoration:none}
+
+.bar.lk nav.lk-nav{display:flex;align-items:center;gap:24px;margin:0 auto 0 6px;overflow:visible}
+.bar.lk nav.lk-nav>a,.lk-ligen>summary{display:flex;align-items:center;gap:7px;padding:9px 0 7px;border:0;border-bottom:2px solid transparent;background:none;font:600 .95rem/1.3 var(--f-wide);font-variation-settings:"wdth" 96;letter-spacing:0;text-transform:none;white-space:nowrap;color:var(--ink);cursor:pointer}
+.bar.lk nav.lk-nav>a:hover,.bar.lk nav.lk-nav>a[aria-current],.lk-ligen>summary:hover,.lk-ligen[open]>summary,.lk-ligen.aktiv>summary{background:none;border-color:var(--red)}
+.lk-ligen{position:relative}
+.lk-ligen>summary{list-style:none}.lk-ligen>summary::-webkit-details-marker{display:none}
+.lk-ligen em{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font:700 .74rem/1 var(--f-wide);font-style:normal}
+.lk-ligen>summary::after{content:"";width:6px;height:6px;margin:-3px 2px 0 1px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.lk-ligen[open]>summary::after{margin-top:3px;transform:rotate(-135deg)}
+.lk-liste,.lk-konto-menue{position:absolute;z-index:80;top:calc(100% + 10px);padding:6px;background:#14181a;border:1px solid #3a4245;border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.65)}
+.lk-liste{left:-14px;width:320px;max-height:min(70vh,520px);overflow:auto}
+.bar.lk .lk-serie{display:grid;gap:1px;position:relative;padding:9px 12px 9px 34px;border:0;border-radius:8px;font:600 .95rem/1.3 var(--f-wide);font-variation-settings:"wdth" 96;letter-spacing:0;text-transform:none;white-space:normal;color:var(--ink)}
+.bar.lk .lk-serie::before{content:"";position:absolute;left:11px;top:15px;width:14px;height:8px;background:var(--s);transform:skewX(-18deg)}
+.bar.lk .lk-serie span{font:inherit;color:inherit;display:block}
+.bar.lk .lk-serie:hover,.bar.lk .lk-serie[aria-current],.lk-alle:hover{background:rgba(255,255,255,.07)}
+.lk-serie small{font-size:.82rem;font-weight:500;color:#aeb6b3}
+.lk-serie small.st-anmeldung{color:var(--liga-gruen)}.lk-serie small.st-laeuft{color:var(--liga-rot)}.lk-serie small.st-zu{color:var(--liga-gelb)}.lk-serie small.st-geplant{color:var(--liga-blau)}
+.lk-gruppe{display:block;padding:9px 12px 4px;font-size:.82rem;font-weight:600;color:#aeb6b3}
+.bar.lk .lk-alle{display:block;margin-top:4px;padding:11px 12px;border-top:1px solid #2a3032;font-size:.9rem;font-weight:600;color:#c4cbc8}
+
+.lk-konto{display:flex;align-items:center;gap:20px;margin-left:auto}
+.lk-konto .lk-leitung{padding:9px 0 7px;border-bottom:2px solid transparent;font-weight:700;font-size:.95rem;white-space:nowrap}
+.bar.lk .lk-leitung{color:#ffcf5c}.lk-konto .lk-leitung:hover{border-color:#ffcf5c}
+.lk-konto .lk-login{padding:11px 19px;border-radius:99px;background:var(--red);color:#fff;font-weight:700;font-size:.95rem;white-space:nowrap}
+.lk-konto .lk-login:hover{background:#ec1f29}
+.lk-pille{position:relative;display:flex;border:1px solid rgba(255,255,255,.23);border-radius:99px;background:rgba(0,0,0,.6);font-weight:650;font-size:.95rem;white-space:nowrap}
+.lk-fahrer{display:flex;align-items:center;gap:10px;padding:5px 16px 5px 5px;border-radius:99px;color:var(--ink)}
+.lk-fahrer:has(+.lk-pfeil){padding-right:4px}
+.lk-fahrer:hover span,.lk-fahrer[aria-current] span{text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:6px}
+.lk-fahrer i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--red)}
+.lk-fahrer svg,.lk-pfeil svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lk-pfeil{border:0;background:none;padding:0 14px 0 8px;cursor:pointer;color:inherit}.lk-pfeil svg{width:12px;height:12px;display:block}
+.lk-pfeil[aria-expanded="true"] svg{transform:rotate(180deg)}
+.lk-konto-menue{right:0;min-width:170px}
+.lk [data-liga-logout]{width:100%;padding:11px 14px;border:0;border-radius:8px;background:none;text-align:left;font:650 .95rem/1.3 var(--f-wide);color:#ff6a70;cursor:pointer}
+.lk-konto-menue [data-liga-logout]:hover{background:rgba(255,255,255,.07)}
+.lk-knopf{display:none;padding:11px 14px;border:1px solid rgba(255,255,255,.23);border-radius:10px;background:rgba(0,0,0,.6);color:var(--ink);font:700 .95rem/1.2 var(--f-wide);cursor:pointer}
+.bar.lk nav.lk-menue{display:none}
+.lk [hidden]{display:none!important}
+
+@media (max-width:1259px){
+  .bar.lk nav.lk-nav,.lk-konto>.lk-leitung{display:none}
+  .lk-knopf{display:block}
+  .lk-konto{gap:12px}
+  .bar.lk.offen{background:#0d1011}
+  .bar.lk nav.lk-menue{position:absolute;left:0;right:0;top:100%;display:grid;margin:0;max-height:calc(100dvh - var(--lk-hoch));overflow-y:auto;overscroll-behavior:contain;padding:4px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:#0d1011;border-block:1px solid #2a3032;box-shadow:0 24px 40px rgba(0,0,0,.6)}
+  .bar.lk nav.lk-menue>a,.bar.lk nav.lk-menue>button{display:block;padding:13px 4px;border:0;border-bottom:1px solid #2a3032;border-radius:0;font:600 1.05rem/1.4 var(--f-wide);font-variation-settings:"wdth" 96;letter-spacing:0;text-transform:none;color:var(--ink)}
+  .bar.lk nav.lk-menue>:last-child{border-bottom:0}
+  .bar.lk nav.lk-menue>a[aria-current],.bar.lk nav.lk-menue>button{color:#ff6a70}
+  .bar.lk nav.lk-menue>.lk-leitung{color:#ffcf5c}
+  .bar.lk nav.lk-menue>a:hover{background:none}
+  .lk-unter{padding:4px 0 8px;border-bottom:1px solid #2a3032}
+  .bar.lk nav.lk-menue>a:has(+.lk-unter){border-bottom:0}
+  body.lk-sperre{overflow:hidden}
+}
+@media (max-width:560px){
+  .bar.lk{--lk-hoch:70px}
+  .bar.lk>.wrap{gap:10px}
+  .bar.lk .liga-logo img{height:48px}
+  .lk-konto{gap:10px}.lk-fahrer span,.lk-pfeil,.lk-konto>.lk-login{display:none}
+  .bar.lk .lk-fahrer{padding:5px}
+}
+@media (max-width:375px){.bar.lk .liga-logo img{height:38px}}
+
+/* Fuß: Logo der Firma, darunter Kanäle und Rechtliches */
+.lk-fuss{background:#050606}
+.lk-fuss .wrap{padding-block:36px}
+.lk-fuss img{height:62px}
+.lk-fuss nav{font:500 .92rem/1.4 var(--f-wide);letter-spacing:0;text-transform:none;gap:4px 22px}
+@media (max-width:640px){.lk-fuss img{height:52px}}
+.lk-fuss img{max-width:none}
+@media (max-width:1020px){.lk-fuss .wrap{grid-template-columns:minmax(0,1fr)}}

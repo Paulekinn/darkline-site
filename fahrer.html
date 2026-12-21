@@ -15,23 +15,23 @@
 <link rel="stylesheet" href="assets/liga-rund.css">
 <link rel="stylesheet" href="assets/fahrer.css">
 <link rel="stylesheet" href="assets/fahrer-rund.css">
+<link rel="stylesheet" href="assets/liga-kopf.css">
 </head>
 <body>
 
-<header class="bar">
+<header class="bar lk">
   <div class="wrap">
     <a class="logo liga-logo" href="/liga" aria-label="Darkline Simracing Series – zur Liga-Übersicht"><img src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="660" height="165"></a>
-    <div class="liga-konto" id="liga-konto"></div>
-    <a class="back" href="/liga">Liga-Startseite</a>
+    <nav class="lk-nav" id="liga-nav" aria-label="Liga"></nav>
+    <div class="lk-konto" id="liga-konto"></div>
   </div>
-  <nav class="liga-nav" id="liga-nav" aria-label="Liga"></nav>
 </header>
 
 <main id="fa-main">
   <section class="sheet"><div class="wrap"><p class="liga-hinweis">Profil wird geladen …</p></div></section>
 </main>
 
-<footer>
+<footer class="lk-fuss">
   <div class="chequer" aria-hidden="true"></div>
   <div class="wrap">
     <div style="display:grid;gap:18px">
@@ -45,7 +45,7 @@
       <a href="/impressum">Impressum</a>
       <a href="/datenschutz">Datenschutz</a>
       <a href="/liga-admin">Rennleitung</a>
-      <span>© <span id="year">2026</span> Darkline Performance</span>
+      <span>© <span id="year">2026</span> Darkline Performance Motorsport</span>
     </nav>
   </div>
 </footer>
