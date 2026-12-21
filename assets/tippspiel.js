@@ -167,10 +167,20 @@
     const n = anzahl(), von = gesamt(), steht = !!gespeichert && alsText() === gespeichert;
     const kopf = steht ? "Dein Tipp ist gespeichert" : n === von ? "Alles getippt" : `${n} von ${von} getippt`;
     const klein = steht ? `${n < von ? `${n} von ${von} getippt. ` : ""}Bis zum Serverstart kannst du ihn ändern.` : gespeichert ? "Deine Änderung ist noch nicht gespeichert." : !d.angemeldet ? "Zum Speichern meldest du dich mit Discord an." : n === von ? "Jetzt noch speichern." : "Du musst nicht jede Wertung tippen.";
+    const oeffentlich = d.serie.testlauf ? "" : " Die ersten drei nennen wir nach der Season öffentlich in der Hall of Fame.";
     const joker = d.jokerBei ? "" : `<button type="button" class="tp-joker" data-joker aria-pressed="${tipp.joker}">${tipp.joker ? "Joker gesetzt, zählt doppelt" : "Joker setzen"}</button>`;
-    const knopf = !d.angemeldet ? `<a class="tp-knopf" href="${LOGIN}">Anmelden und speichern</a>` : `<button type="button" class="tp-knopf" data-speichern${steht || beschaeftigt || (!n && !gespeichert) ? " disabled" : ""}>${beschaeftigt ? "Speichert …" : steht ? "Gespeichert" : !n ? "Tipp entfernen" : "Tipp speichern"}</button>`;
+    const knopf = !d.angemeldet ? `<a class="tp-knopf" href="${LOGIN}">Anmelden und speichern</a>` : `<button type="button" class="tp-knopf" data-speichern${steht || beschaeftigt || (!n && !gespeichert) ? " disabled" : ""}>${beschaeftigt ? "Speichert …" : steht ? "Gespeichert" : !n && gespeichert ? "Tipp entfernen" : "Tipp speichern"}</button>`;
     return `<section class="tp-abgabe"><p role="status">${kopf}<small>${klein}</small></p>${joker}${knopf}${fehler ? `<p class="tp-fehler" role="alert">${esc(fehler)}</p>` : ""}</section>
-      <p class="tp-klein tp-hinweis">${d.angemeldet ? `In der Tipper-Tabelle stehst du als „${esc(d.name)}“. Sie ist nur für angemeldete Mitspieler sichtbar.` : "In der Tipper-Tabelle steht dein Name aus unserem Discord. Sie ist nur für angemeldete Mitspieler sichtbar."}${d.jokerBei ? ` Deinen Joker hast du bei „${esc(d.jokerBei)}“ gesetzt.` : ""}</p>`;
+      <p class="tp-klein tp-hinweis">${d.angemeldet ? `In der Tipper-Tabelle stehst du als „${esc(d.name)}“. Sie ist nur für angemeldete Mitspieler sichtbar.${oeffentlich}` : "In der Tipper-Tabelle steht dein Name aus unserem Discord. Sie ist nur für angemeldete Mitspieler sichtbar." + oeffentlich}${d.jokerBei ? ` Deinen Joker hast du bei „${esc(d.jokerBei)}“ gesetzt.` : ""}</p>`;
+  }
+
+  // Was es zu gewinnen gibt. Ein Testlauf wie der Pre-Test zählt nur zum Üben.
+  function gewinn() {
+    const beendet = (d.serien.find((x) => x.id === d.serie.id) || {}).beendet, k = d.koenig || [];
+    const [titel, text] = d.serie.testlauf ? ["Hier wird geübt", "Das ist ein Testlauf, deshalb gibt es noch keinen Titel. Die Punkte zählen nicht für die nächste Season."]
+      : beendet ? [k.length ? `${k.length > 1 ? "Tippkönige" : "Tippkönig"}: ${k.map((x) => esc(x.name)).join(", ")}` : "", k.length ? `Mit ${k[0].punkte} Punkten. <a href="/hall-of-fame">Zur Hall of Fame</a>` : ""]
+        : ["Das gibt es zu gewinnen", "Wer nach dem letzten Rennen vorne liegt, wird Tippkönig: mit eigener Discord-Rolle und einem Platz in unserer Hall of Fame. Mitmachen ist kostenlos."];
+    return titel ? `<section class="tp-gewinn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg><div><h2>${titel}</h2><p>${text}</p></div></section>` : "";
   }
 
   function bilanz() {
@@ -227,7 +237,7 @@
     main.style.setProperty("--k", farbe(gruppe));
     const oben2 = [...main.querySelectorAll(".tp-wahl")].map((e) => e.scrollLeft);
     main.innerHTML = `<div class="tp-held"${bild ? ` style="--bild:url('${esc(bild)}')"` : ""}><div class="wrap"><div class="tp-held-text"><p class="tp-art">Tippspiel · ${esc(d.serie.name)}</p><h1>${esc(r.titel)}</h1><p class="tp-wo">${[r.strecke && !r.titel.includes(r.strecke) ? esc(r.strecke) : "", `${datum(r.start, true)} um ${zeit(r.start)}&nbsp;Uhr`].filter(Boolean).join(" · ")}</p></div><div class="tp-uhr" id="tp-uhr"></div></div></div>
-      <div class="wrap">${oben}${auswahl()}<div class="tp-raster"><div>${linkeSeite()}</div><aside class="tp-seite">${rechteSeite()}</aside></div></div>`;
+      <div class="wrap">${oben}${auswahl()}${gewinn()}<div class="tp-raster"><div>${linkeSeite()}</div><aside class="tp-seite">${rechteSeite()}</aside></div></div>`;
     main.querySelectorAll(".tp-wahl").forEach((e, i) => { if (oben2[i] !== undefined) e.scrollLeft = oben2[i]; else { const a = e.querySelector("[aria-pressed=true]"); if (a) e.scrollLeft = a.offsetLeft - e.offsetLeft - 40; } });
     neu = null;
     uhr();
@@ -244,7 +254,7 @@
     if (x.rennen) return wechsle(d.serie.id, x.rennen);
     if ("speichern" in x) return speichern();
     if ("loeschen" in x) {
-      if (!window.confirm("Alle deine Tipps und Punkte in jeder Season endgültig löschen? Das lässt sich nicht rückgängig machen.")) return;
+      if (!window.confirm("Alle deine Tipps und Punkte in jeder Season endgültig löschen? Du verschwindest damit auch aus der Hall of Fame des Tippspiels. Das lässt sich nicht rückgängig machen.")) return;
       if (await sende({ aktion: "loeschen" })) await laden();
       return;
     }

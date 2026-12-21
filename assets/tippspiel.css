@@ -36,6 +36,12 @@
 .tp-wahl button:disabled{cursor:default;opacity:.62}
 .tp-wahl.seasons{padding-bottom:0}.tp-wahl.seasons button{min-height:40px;align-content:center}
 
+/* Was es zu gewinnen gibt */
+.tp-gewinn{display:flex;align-items:center;gap:16px;margin-top:12px;padding:14px 18px;border:1px solid #2d6b46;border-radius:14px;background:linear-gradient(100deg,#12301f,var(--karte) 70%)}
+.tp-gewinn svg{flex:none;width:38px;height:38px;color:var(--liga-gruen)}
+.tp .tp-gewinn h2{margin-bottom:3px;font:800 1.02rem/1.25 var(--f-wide)}
+.tp-gewinn p{font-size:.94rem;line-height:1.45;color:#c4cfc9}.tp-gewinn a{color:var(--ink);font-weight:700}
+
 .tp-raster{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:22px;padding-top:16px;padding-bottom:64px}
 .tp-seite{display:grid;gap:18px;align-content:start}
 .tp-karte{border:1px solid var(--linie);border-radius:16px;background:var(--karte);padding:18px}

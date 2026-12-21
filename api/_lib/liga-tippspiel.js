@@ -2,6 +2,7 @@
 //   liga-tipps/tipp/<serie>/<rennen>/<discordId>      { name, p: { <Wertung>: [pid, pid, pid] }, r: { <Fahrzeugklasse>: pid }, joker, namen, zeit }
 //   liga-tipps/feld/<rennen>@<start>                  Starter je Wertung beim Serverstart, danach ändert eine Abmeldung nichts mehr
 //   liga-tipps/post/<rennen>@<start>/<discordId>      { fehlt: [pid], versuche }   Direktnachricht über abgemeldete Fahrer ist raus
+//   liga-tipps/koenig/<serie>.json                    { zeit, rolle, hat: [discordId], liste: [{ id, name, platz, punkte, genau }] }   die ersten drei der beendeten Season
 // Punkte werden nie gespeichert, sondern immer aus Tipps und Tabelle gerechnet: Urteile der Rennleitung wirken dadurch von selbst.
 // pid ist dieselbe anonyme Fahrerkennung wie in der Tabelle.
 const { blobGet, blobGetMitStand, blobPut, blobPutWenn, blobDelete, blobList, blobInhalte } = require("./blob");
@@ -14,6 +15,7 @@ const WURZEL = "liga-tipps/";
 const TIPP = `${WURZEL}tipp/`;
 const FELD = `${WURZEL}feld/`;
 const POST = `${WURZEL}post/`;
+const KOENIG = `${WURZEL}koenig/`;
 const LINK = "https://darklineperformance.de";
 const TAG = 24 * 3600e3;
 // Das erste Rennen öffnet eine Woche vorher, jedes weitere mit dem Ergebnis des vorherigen, spätestens drei Tage vor dem Start.
@@ -22,11 +24,15 @@ const VORLAUF_WEITERE = 3 * TAG;
 const PODIUM_AB = 6; // darunter wird nur der Sieger getippt
 const PUNKTE = { genau: 5, podium: 2, komplett: 5, runde: 3 };
 const TAGE_AUFHEBEN = 395;
+// Nach dem Ende der Season rechnet der Lauf die ersten drei noch so lange nach, falls ein spätes Urteil das Ergebnis ändert.
+const NACHRECHNEN = 60 * TAG, NACHRECHNEN_ALLE = 6 * 3600e3;
+const FARBE_KOENIG = 0x3fd277;
 const VERSUCHE = 3;
 const BUDGET = 25e3;
 
 const json = (t) => { try { return JSON.parse(t); } catch (e) { return null; } };
 const tippPfad = (serie, rennen, id) => `${TIPP}${serie}/${rennen}/${id}`;
+const koenigPfad = (serie) => `${KOENIG}${serie}.json`;
 const termin = (r) => `${r.id}@${r.startMs}`;
 
 /* ---------- Regeln (ohne Speicher) ---------- */
@@ -257,6 +263,7 @@ async function lesen(req, s, jetzt = Date.now()) {
     // Abgemeldete Fahrer fallen aus dem Tipp, solange man noch neu tippen kann
     mein: mein ? { p: mein.p, r: mein.r, joker: !!mein.joker, zeit: mein.zeit, namen: mein.namen || {}, fehlt: st.status === "offen" ? fehlende(mein, f) : [] } : null,
   });
+  if (serie.status === "beendet") antwort.koenig = ((json(await blobGet(koenigPfad(serie.id))) || {}).liste || []).filter((e) => e.platz === 1).map(({ name, punkte }) => ({ name, punkte }));
   if (st.status === "ausgewertet") {
     const erg = auswertung(st.ergebnis, f);
     antwort.ergebnis = erg;
@@ -340,6 +347,9 @@ async function lauf(jetzt = Date.now()) {
   if (!getippt.size) return ergebnis;
   const kat = await D.katalog(true);
   const Dc = require("./liga-discord");
+  for (const serie of kat.serien.filter((x) => aktiv(x) && x.status === "beendet" && !x.testlauf && [...getippt].some((g) => g.startsWith(`${x.id}/`)))) {
+    await kroenen(kat, serie, jetzt).catch((e) => console.error("Tippkönig:", e.message));
+  }
   for (const serie of kat.serien.filter((x) => aktiv(x) && x.status !== "beendet")) {
     const rennen = rennenDer(kat, serie.id).filter((r) => r.status !== "abgesagt" && getippt.has(`${serie.id}/${r.id}`) && r.startMs > jetzt - TAG);
     if (!rennen.length) continue;
@@ -366,6 +376,38 @@ async function lauf(jetzt = Date.now()) {
   return ergebnis;
 }
 
+/* ---------- Tippkönig einer beendeten Season ---------- */
+
+// Hält die ersten drei fest, damit sie in der Hall of Fame bleiben, wenn die Tipps nach gut einem Jahr gelöscht werden, und vergibt die Discord-Rolle.
+async function kroenen(kat, serie, jetzt) {
+  const pfad = koenigPfad(serie.id);
+  const alt = json(await blobGet(pfad));
+  const rennen = rennenDer(kat, serie.id);
+  const letztes = Math.max(0, ...rennen.map((r) => r.startMs));
+  if (alt && (jetzt - new Date(alt.zeit).getTime() < NACHRECHNEN_ALLE || jetzt - letztes > NACHRECHNEN)) return;
+  const [tabelle, tipps] = await Promise.all([D.tabelleLesen(serie.id), tippsDer(serie.id)]);
+  const stand = staende(rennen, serie, tabelle, jetzt);
+  const feld = await felder(kat, serie, rennen.filter((r) => stand.get(r.id).status === "ausgewertet" && tipps.has(r.id)), tabelle, jetzt);
+  const liste = saison(rennen, stand, tipps, feld, null).liste.filter((e) => e.platz <= 3 && e.punkte > 0).map(({ id, name, platz, punkte, genau }) => ({ id, name, platz, punkte, genau }));
+  if (!liste.length && !alt) return;
+  const Dc = require("./liga-discord");
+  let { rolle = "", hat = [] } = alt || {};
+  const koenige = liste.filter((e) => e.platz === 1).map((e) => e.id);
+  if (Dc.aktiv() && (koenige.some((id) => !hat.includes(id)) || hat.some((id) => !koenige.includes(id)))) {
+    if (!rolle) rolle = (await Dc.ehrenrolle(`Tippkönig ${serie.name}`, FARBE_KOENIG)) || "";
+    if (rolle) {
+      for (const id of koenige.filter((x) => !hat.includes(x))) if (await Dc.rolleSetzen(id, rolle, false)) hat = [...hat, id];
+      for (const id of hat.filter((x) => !koenige.includes(x))) if (await Dc.rolleSetzen(id, rolle, true)) hat = hat.filter((x) => x !== id);
+    }
+  }
+  await blobPut(pfad, JSON.stringify({ zeit: new Date(jetzt).toISOString(), rolle, hat, liste }), "application/json");
+}
+
+// Für die Hall of Fame: Map Serie → [{ name, platz, punkte, genau }], ohne Discord-IDs
+async function koenige() {
+  return new Map((await blobInhalte(KOENIG)).map(([pfad, t]) => [pfad.slice(KOENIG.length).replace(/\.json$/, ""), ((json(t) || {}).liste || []).map(({ name, platz, punkte, genau }) => ({ name, platz, punkte, genau }))]));
+}
+
 /* ---------- Aufräumen ---------- */
 
 async function loeschenWenn(bedingung) {
@@ -373,9 +415,14 @@ async function loeschenWenn(bedingung) {
   if (weg.length) await blobDelete(weg);
   return weg.length;
 }
-const aufraeumen = (jetzt = Date.now()) => loeschenWenn((z) => new Date(z.uploadedAt).getTime() < jetzt - TAGE_AUFHEBEN * TAG);
-const fahrerLoeschen = (id) => loeschenWenn((z) => z.pathname.endsWith(`/${id}`));
+const aufraeumen = (jetzt = Date.now()) => loeschenWenn((z) => !z.pathname.startsWith(KOENIG) && new Date(z.uploadedAt).getTime() < jetzt - TAGE_AUFHEBEN * TAG);
+// Wer seine Tipps löscht, verschwindet auch aus der Hall of Fame.
+async function fahrerLoeschen(id) {
+  for (const [pfad, t] of await blobInhalte(KOENIG)) if (((json(t) || {}).liste || []).some((e) => e.id === id)) await D.jsonAendern(pfad, (k) => (k ? { ...k, liste: k.liste.filter((e) => e.id !== id) } : undefined));
+  return loeschenWenn((z) => z.pathname.endsWith(`/${id}`));
+}
+const serieLoeschen = (id) => blobDelete([koenigPfad(id)]);
 const rennenLoeschen = (id) => loeschenWenn((z) => (z.pathname.startsWith(TIPP) && z.pathname.split("/")[3] === id) || z.pathname.startsWith(`${FELD}${id}@`) || z.pathname.startsWith(`${POST}${id}@`));
 
 module.exports = handler;
-Object.assign(module.exports, { aktiv, staende, feldBauen, auswertung, punkteFuer, rangliste, fehlende, pruefeTipp, abmeldungText, lesen, tippen, lauf, aufraeumen, fahrerLoeschen, rennenLoeschen, tippPfad });
+Object.assign(module.exports, { aktiv, staende, feldBauen, auswertung, punkteFuer, rangliste, fehlende, pruefeTipp, abmeldungText, lesen, tippen, lauf, aufraeumen, fahrerLoeschen, rennenLoeschen, serieLoeschen, koenige, koenigPfad, tippPfad });

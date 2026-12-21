@@ -25,6 +25,15 @@
       ${rest.length ? `<ol class="hf-plaetze">${rest.map((f) => `<li>${platz(f.platz)}${name(f)}<span class="wert">${punkte(f)}</span></li>`).join("")}</ol>` : ""}</article>`;
   }
 
+  // Tippkönig der Season aus /tippspiel, grün statt gold, damit ihn niemand für einen Champion hält
+  function tippBlock(liste) {
+    const erste = liste.filter((f) => f.platz === 1), rest = liste.filter((f) => f.platz > 1);
+    if (!erste.length) return "";
+    return `<section class="hf-tipp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>
+      <div><h3>${erste.length > 1 ? "Tippkönige" : "Tippkönig"}</h3><strong>${erste.map((f) => esc(f.name)).join(", ")}</strong><small>${esc(erste[0].punkte)} Punkte im Tippspiel, ${erste[0].genau === 1 ? "ein Platz" : `${esc(erste[0].genau)} Plätze`} genau richtig</small></div>
+      ${rest.length ? `<ol class="hf-plaetze">${rest.map((f) => `<li>${platz(f.platz)}<span class="hf-name">${esc(f.name)}</span><span class="wert">${punkte(f)}</span></li>`).join("")}</ol>` : ""}</section>`;
+  }
+
   function seasonBlock(s) {
     const preise = [
       s.rookies.length ? ["Rookie of the Season", s.rookies.map((f) => `${name(f)}${f.klasse ? ` (${esc(f.klasse)})` : ""}`).join(", ")] : null,
@@ -33,6 +42,7 @@
     const meta = [s.saison && s.saison !== s.name ? esc(s.saison) : "", esc(monat(s.ende)), `${s.rennen} Rennen`, `<a class="hf-mehr" href="/liga?serie=${encodeURIComponent(s.serie)}">Tabelle ansehen</a>`].filter(Boolean).join(" · ");
     return `<div class="hf-season">${kopf(esc(s.name), meta)}
       <div class="hf-raster">${s.klassen.map((k) => klasseKarte(s.klassen.length > 1 ? k : { ...k, name: "" }, "Champion")).join("")}</div>
+      ${tippBlock(s.tipper || [])}
       ${preise.length ? `<dl class="hf-preise">${preise.map(([t, w]) => `<div><dt>${t}</dt><dd>${w}</dd></div>`).join("")}</dl>` : ""}
     </div>`;
   }

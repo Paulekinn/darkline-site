@@ -239,6 +239,24 @@ async function rolleAnlegen(eingabe) {
   return String((await r.json()).id);
 }
 
+// Ehrenrolle, zum Beispiel für den Tippkönig: nimmt die gleichnamige harmlose Rolle oder legt sie an. Gibt die ID zurück oder null.
+async function ehrenrolle(name, farbe) {
+  const titel = String(name).slice(0, 90);
+  const stand = await saisonRollen();
+  if (stand.fehler) return null;
+  const da = stand.rollen.find((r) => r.name === titel);
+  if (da) return da.id;
+  if (stand.alle.some((r) => r.name === titel)) { console.warn(`Liga: Die Rolle „${titel}“ hat Rechte und wird nicht vergeben.`); return null; }
+  const z = zugang();
+  const r = await fetch(`${API}/guilds/${z.server}/roles`, {
+    method: "POST", headers: { Authorization: `Bot ${z.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: titel, permissions: "0", color: farbe, hoist: false, mentionable: false }), signal: AbortSignal.timeout(6000),
+  }).catch(() => null);
+  if (!r || !r.ok) { console.warn(`Liga: Discord legt die Ehrenrolle nicht an (Code ${r ? r.status : "-"}).`); return null; }
+  return String((await r.json()).id);
+}
+const rolleSetzen = async (discordId, rolle, weg) => { const z = zugang(); return z ? ausfuehren(z, discordId, { art: "saison", rolle, weg }).catch(() => false) : false; };
+
 /* ---------- Wer hat Zugriff auf die Rennleitung? ---------- */
 
 // Ordnet Mitglieder den Rollen der Rennleitung und der Stewards zu. Wer beide hat, gilt als Rennleitung (wie beim Login).
@@ -288,4 +306,4 @@ async function zugangLesen() {
   }
 }
 
-module.exports = { harmloseRollen, saisonRollen, rollePruefen, rolleAnlegen, nachSchritt, zugangLesen, zugangZuordnen, aktiv, abgleichen, alleAbgleichen, nachricht, nachrichtCode, soll, schritte, servername, nachPruefung };
+module.exports = { ehrenrolle, rolleSetzen, harmloseRollen, saisonRollen, rollePruefen, rolleAnlegen, nachSchritt, zugangLesen, zugangZuordnen, aktiv, abgleichen, alleAbgleichen, nachricht, nachrichtCode, soll, schritte, servername, nachPruefung };

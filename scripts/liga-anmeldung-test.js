@@ -3119,6 +3119,64 @@ const tests = {
       for (const k of Object.keys(env)) { if (alt[k] === undefined) delete process.env[k]; else process.env[k] = alt[k]; }
     }
   },
+  "Tippkönig: nach dem Ende der Season festhalten, Rolle vergeben, nachziehen und löschen": async () => {
+    const sb = supabaseAttrappe();
+    const Tp = require("../api/_lib/liga-tippspiel");
+    const env = { DISCORD_BOT_TOKEN: "t", DISCORD_GUILD_ID: "100", LIGA_ROLLE_INTERESSENT: "1", LIGA_ROLLE_FAHRER: "2" };
+    const alt = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, env);
+    const speicher = global.fetch, rollen = [{ id: "100", name: "@everyone", permissions: "0", position: 0 }, { id: "50", name: "Bot", permissions: "8", position: 9, managed: true }], log = [];
+    global.fetch = async (url, o = {}) => {
+      const u = new URL(url);
+      if (u.hostname !== "discord.com") return speicher(url, o);
+      const p = u.pathname.replace("/api/v10", ""), m = o.method || "GET", ok = (x) => ({ ok: true, status: 200, json: async () => x });
+      if (m === "GET") return ok(p === "/users/@me" ? { id: "77" } : p.endsWith("/roles") ? rollen : p.endsWith("/channels") ? [] : { roles: ["50"] });
+      if (m === "POST" && p === "/guilds/100/roles") { const r = { id: "900", position: 1, ...JSON.parse(o.body) }; rollen.push(r); log.push(`neu ${r.name}`); return ok(r); }
+      log.push(`${m} ${p}`);
+      return ok({});
+    };
+    const pid = (i) => S.fahrerKennung(String(1000 + i));
+    const legen = (pfad, inhalt, wann = START - 400 * 3600e3) => sb.zeilen.set(pfad, { pfad, inhalt: JSON.stringify(inhalt), geaendert: iso(wann) });
+    const tabelle = (reihe) => legen("liga/daten/tabellen/gt3.json", { rennen: [{ start: iso(START), ergebnisse: [{ fahrzeugId: 1, zeilen: reihe.map((i, n) => ({ pid: pid(i), name: `F${i}`, klasse: "offen", besteRunde: 100 + n, wertung: { platz: n + 1, status: "OK" } })) }] }], klassen: [] });
+    const serie = (zusatz) => D.serieSpeichern("gt3", { name: "GT3 Cup", typ: "liga", status: "beendet", ohneKlassen: true, fahrzeugklassen: ["GT3"], ...zusatz });
+    const h = 3600e3;
+    try {
+      D.katalogVerwerfen();
+      await D.rennenSpeichern("r1", { titel: "Spa", serie: "gt3", status: "geplant", datum: "2026-12-10", startzeit: "20:00", plaetze: 30 });
+      for (let i = 1; i <= 7; i++) { legen(A.mitgliedPfad("gt3", String(i), "GT3", `F${i}`), 1); legen(`liga/fahrer/${i}.json`, { custId: String(1000 + i), iracingName: `F${i}`, nummer: i }); }
+      const tipp = (id, reihe) => legen(Tp.tippPfad("gt3", "r1", id), { name: `T${id}`, p: { "gt3.offen": reihe.map(pid) }, r: {}, joker: false });
+      tipp("81", [1, 2, 3]); tipp("82", [2, 1, 3]); tipp("83", [5, 6, 7]);
+      tabelle([1, 2, 3, 4, 5, 6, 7]);
+      for (const zusatz of [{ status: "laeuft" }, { testlauf: true }, { ohneTippspiel: true }]) { await serie(zusatz); await Tp.lauf(START + 48 * h); }
+      assert.deepStrictEqual([log, (await Tp.koenige()).size], [[], 0], "Laufend, Testlauf oder abgeschaltet: kein Tippkönig");
+      await serie();
+      await Tp.lauf(START + 48 * h);
+      assert.deepStrictEqual((await Tp.koenige()).get("gt3"), [{ name: "T81", platz: 1, punkte: 20, genau: 3 }, { name: "T82", platz: 2, punkte: 9, genau: 1 }], "Ohne Punkte kein Platz, keine Discord-IDs");
+      const mitglied = (id) => `/guilds/100/members/${id}/roles/900`;
+      assert.deepStrictEqual(log.splice(0), ["neu Tippkönig GT3 Cup", `PUT ${mitglied("81")}`]);
+      await Tp.lauf(START + 60 * h);
+      assert.deepStrictEqual(log, [], "Die Rolle kommt nur einmal");
+      // Ein Urteil dreht das Ergebnis: Die Rolle wandert mit
+      tabelle([2, 1, 3, 4, 5, 6, 7]);
+      await Tp.lauf(START + 70 * h);
+      assert.deepStrictEqual(log.splice(0), [`PUT ${mitglied("82")}`, `DELETE ${mitglied("81")}`]);
+      assert.strictEqual((await Tp.koenige()).get("gt3")[0].name, "T82");
+      // Alte Tipps verfallen, die Hall of Fame bleibt
+      await Tp.aufraeumen(START + 500 * 24 * h);
+      assert.strictEqual([...sb.zeilen.keys()].filter((p) => p.startsWith("liga-tipps/tipp/")).length, 0);
+      await Tp.lauf(START + 500 * 24 * h);
+      assert.strictEqual((await Tp.koenige()).get("gt3").length, 2);
+      await Tp.fahrerLoeschen("82");
+      assert.deepStrictEqual((await Tp.koenige()).get("gt3").map((e) => e.name), ["T81"]);
+      await Tp.serieLoeschen("gt3");
+      assert.strictEqual((await Tp.koenige()).size, 0);
+    } finally {
+      global.fetch = speicher;
+      sb.ende();
+      D.katalogVerwerfen();
+      for (const k of Object.keys(env)) { if (alt[k] === undefined) delete process.env[k]; else process.env[k] = alt[k]; }
+    }
+  },
   "Manipuliertes Cookie wird abgelehnt": () => {
     const r = res();
     S.createLigaSession(r, { id: "1", name: "A" });

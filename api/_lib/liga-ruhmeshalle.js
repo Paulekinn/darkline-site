@@ -16,7 +16,7 @@ function bestenliste(fahrer, feld) {
 }
 
 // profilVon: (pid) => öffentliche Angaben (nummer, land, bild) oder null
-function berechne({ serien: alleSerien, tabellen, profilVon = () => null }) {
+function berechne({ serien: alleSerien, tabellen, profilVon = () => null, tipper = new Map() }) {
   const serien = alleSerien.filter((s) => !s.testlauf && hatRennen(tabellen.get(s.id)));
   const person = (f) => {
     const p = (f.pid && profilVon(f.pid)) || {};
@@ -37,6 +37,7 @@ function berechne({ serien: alleSerien, tabellen, profilVon = () => null }) {
       ...kopf(s, t.rennen[t.rennen.length - 1].start), rennen: t.rennen.length, klassen,
       rookies: p.rookies.map((r) => ({ ...person(r.fahrer), klasse: klassen.length > 1 ? r.klasse : "" })),
       fairplay: p.fairplay.map(person),
+      tipper: (!s.ohneTippspiel && tipper.get(s.id)) || [],
     };
   }).filter((s) => s.klassen.length).sort(neuesteZuerst);
 
@@ -71,9 +72,11 @@ async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });
   const P = require("./liga-profil");
   const { serien } = await require("./liga-daten").katalog(false);
-  const [tabellen, profile] = await Promise.all([P.alleTabellen(serien), P.oeffentlicheProfile()]);
+  // Ein Fehler im Tippspiel blendet nur den Tippkönig aus.
+  const tipps = require("./liga-tippspiel").koenige().catch((e) => { console.warn("Hall of Fame, Tippkönig:", e.message); return new Map(); });
+  const [tabellen, profile, tipper] = await Promise.all([P.alleTabellen(serien), P.oeffentlicheProfile(), tipps]);
   res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120");
-  return res.status(200).json(berechne({ serien, tabellen, profilVon: (pid) => profile[pid] || null }));
+  return res.status(200).json(berechne({ serien, tabellen, profilVon: (pid) => profile[pid] || null, tipper }));
 }
 
 module.exports = handler;

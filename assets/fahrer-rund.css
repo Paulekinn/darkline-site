@@ -212,6 +212,14 @@ a.hf-name:hover{text-decoration:underline;text-underline-offset:3px}
 .hf-platz.p1{background:var(--liga-gold);color:#17120a}
 .hf-platz.p2{background:var(--liga-silber);color:#111416}
 .hf-platz.p3{background:var(--liga-bronze);color:#1a1009}
+.hf-tipp{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,300px);align-items:center;gap:12px 18px;margin-top:12px;padding:14px 18px;border:1px solid #2d6b46;border-radius:var(--r-karte);background:linear-gradient(100deg,#12301f,var(--paper) 65%)}
+.hf-tipp>svg{width:46px;height:46px;color:var(--liga-gruen)}
+.hf-tipp>div{display:grid;gap:3px;min-width:0}
+.hf-tipp h3{margin:0;color:var(--liga-gruen);font:800 .86rem/1.2 var(--f-wide)}
+.hf-tipp strong{font:900 1.2rem/1.15 var(--f-wide);overflow-wrap:anywhere}
+.hf-tipp small{color:#c4cbc8;font:.86rem/1.35 var(--f-wide)}
+.hf-tipp .hf-plaetze{margin:0;min-width:0}.hf-tipp .hf-plaetze li{padding:7px 0}.hf-tipp .hf-plaetze li:first-child{border-top:0}.hf-tipp .hf-plaetze .hf-name{min-width:0;overflow-wrap:anywhere}
+@media (max-width:640px){.hf-tipp{grid-template-columns:auto minmax(0,1fr)}.hf-tipp .hf-plaetze{grid-column:1/-1}.hf-tipp .hf-plaetze li:first-child{border-top:1px solid rgba(255,255,255,.07)}}
 .hf-preise{display:flex;flex-wrap:wrap;gap:8px 28px;margin:14px 0 0}
 .hf-preise div{display:flex;flex-wrap:wrap;gap:3px 9px;font:.9rem/1.35 var(--f-wide)}
 .hf-preise dt{color:var(--muted)}

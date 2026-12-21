@@ -459,6 +459,7 @@ const aktionen = {
     if (meldungen.length) await blobDelete(meldungen.map((e) => e.pfad));
     await Promise.all(rennen.map((r) => D.rennenLoeschen(r.id)));
     for (const r of rennen) await Tippspiel.rennenLoeschen(r.id).catch(() => {});
+    await Tippspiel.serieLoeschen(b.id).catch(() => {});
     await R.derSerieLoeschen(b.id);
     await D.serieDatenLoeschen(b.id);
     await Sichtung.derSerieLoeschen(b.id).catch(() => {});
