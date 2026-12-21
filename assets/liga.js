@@ -958,7 +958,7 @@
     const ch = live ? '<span class="liga-status-chip klein s-laeuft">Live</span>' : statusPill(s);
     return stKachel({
       id: `serie-${s.id}`, farbe: farbeSerie(s), bild: kartenBild(s), titel: s.name, link: serienLink(s), text: s.beschreibung,
-      chips: `${artBadge(s.typ)}${katBadge(s.kategorie)}${fahrzeugChip(s)}${klassen}${privatPill(s)}${ch}${eigen && eigen.ich ? `<span class="liga-status-chip klein s-${eigen.warteliste ? "zu" : "offen"} ruhig">${eigen.warteliste ? "Warteliste" : "Du fährst mit"}</span>` : ""}${streamBadge(s)}`,
+      chips: `${artBadge(s.typ)}${katBadge(s.kategorie)}${fahrzeugChip(s)}${klassen}${privatPill(s)}${ch}${streamBadge(s)}`,
       partner: partnerZeile("presented by", partnerVon(s.partnerTitel)),
       daten: [["Umfang", s.typ === "event" ? "Einzelrennen" : s.rennenGesamt ? `${s.rennenGesamt} Rennen` : ""], ["Angemeldet", angemeldetText(s.id, true)], [live ? "Läuft gerade" : "Nächstes Rennen", n ? [live ? "" : [tagText(n), n.startzeit].filter(Boolean).join(" "), kurzStrecke(n)].filter(Boolean).join(", ") : "Termine folgen", true]],
       plaetze: sitze(s, n),

@@ -106,9 +106,13 @@
 .st-karte dt{font-size:.84rem;color:#9aa39f}.st-karte dd{margin:0;font-size:.96rem;font-weight:700}
 .st-karte .liga-serie-aktion{margin-top:auto;padding-top:8px;gap:8px}
 .st-karte .liga-auswahl{min-height:44px;padding:8px 12px;border-radius:9px;font:600 .95rem var(--f-wide)}
-.st-karte .liga-melden,.st-karte .liga-dabei,.st-karte .liga-zu{padding:13px 18px;font:800 1rem/1.3 var(--f-wide);font-variation-settings:"wdth" 112;text-transform:none}
+.st-karte .liga-melden,.st-karte .liga-dabei,.st-karte .liga-zu{padding:11px 16px;font:800 .95rem/1.3 var(--f-wide);font-variation-settings:"wdth" 112;text-transform:none}
 .st-karte .liga-melden{flex:3 1 170px}
-.st-karte .liga-mini{flex:1 1 100px;padding:12px 18px;border:1px solid rgba(255,255,255,.25);background:none;box-shadow:none;font:700 .95rem/1.3 var(--f-wide);text-align:center;text-transform:none}
+.st-karte .liga-mini{flex:1 1 90px;padding:11px 16px;border:1px solid rgba(255,255,255,.25);background:none;box-shadow:none;font:700 .95rem/1.3 var(--f-wide);text-align:center;text-transform:none}
+/* Dabei: Status und Details in einer Zeile, Verlassen dahinter als schlichter Link. */
+.st-karte .liga-dabei{flex:3 1 150px;width:auto;margin:0}
+.st-karte .liga-abmelden{order:3;margin:0;padding:10px 4px;border:0;background:none;box-shadow:none;font-size:.9rem;font-weight:500;color:#aab3b0;text-decoration:underline;text-underline-offset:3px}.st-karte .liga-abmelden:hover{background:none;color:#fff}
+.eine .st-karte :is(.liga-melden,.liga-dabei,.liga-mini){flex:0 1 auto}.eine .st-karte .liga-melden{padding-inline:28px}.eine .st-karte .liga-mini{padding-inline:24px}
 .st-karte .liga-mini:hover{background:rgba(255,255,255,.08);color:var(--ink)}
 @media (min-width:900px){
   .eine .st-karte{position:relative;isolation:isolate;border-top:3px solid var(--s)}
