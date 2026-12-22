@@ -235,6 +235,8 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 .a-scroll tbody tr:nth-child(even) td{background:rgba(255,255,255,.022)}
 .a-scroll tbody tr:hover td{background:rgba(255,255,255,.05)}
 .a-scroll tbody tr:last-child td{border-bottom:0}
+.a-scroll .a-proam th{padding-top:16px;text-align:left;color:var(--a-leise)}
+.a-scroll .a-proam b{margin-right:6px;color:var(--a-text);font-size:.95rem}
 /* Bearbeitbarer Strafenkatalog bleibt eng, damit die Felder Platz haben */
 .a-katalog td{padding:4px 6px}
 /* Report-Umfeld: Markierung von Melder und Gemeldetem bleibt über den Zebra-Streifen */

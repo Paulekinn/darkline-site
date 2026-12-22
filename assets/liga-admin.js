@@ -1825,6 +1825,18 @@
   const fahrzeugChip = (name) => (name ? `<span class="a-fz" style="--fz:${window.LigaKarte.fahrzeugFarbe(name)}">${esc(name)}</span>` : "");
   const abweichung = (f) => f.iratingAngabe !== null && f.iratingErgebnis !== null && Math.abs(f.iratingAngabe - f.iratingErgebnis) > 150;
 
+  // PRO/AM nur als interne Übersicht nach iRating. Unabhängig von den Klassen einer Season, ändert keine Einstufung.
+  const PRO_AB = 2500;
+  const iratingVon = (f) => f.irating ?? f.iratingErgebnis ?? f.iratingAngabe ?? null;
+  const proAmVon = (f) => { const w = iratingVon(f); return w === null ? "ohneirating" : w >= PRO_AB ? "pro" : "am"; };
+  const PRO_AM = [["pro", "PRO", `ab ${zahl(PRO_AB)} iRating`], ["am", "AM", `bis ${zahl(PRO_AB - 1)} iRating`], ["ohneirating", "Ohne iRating", ""]];
+  const proAmGruppen = (liste) => Object.fromEntries(PRO_AM.map(([id]) => [id, liste.filter((f) => proAmVon(f) === id)]));
+  // Tabellenkörper je Gruppe mit Zwischenzeile, leere Gruppen entfallen
+  const proAmTabelle = (liste, spalten, zeile) => {
+    const g = proAmGruppen(liste);
+    return PRO_AM.filter(([id]) => g[id].length).map(([id, name, text]) => `<tbody data-proam="${id}"><tr class="a-proam"><th colspan="${spalten}" scope="rowgroup"><b>${name}</b> ${g[id].length} Fahrer${text ? ` · ${text}` : ""}</th></tr>${g[id].map(zeile).join("")}</tbody>`).join("");
+  };
+
   // Liga-Team mit Kürzel, ein abweichender Club dahinter. Ohne Liga-Team nur der Club.
   const teamZeile = (f) => {
     const t = f.ligaTeam;
@@ -2053,16 +2065,17 @@
       sichtbar: liste.filter((f) => f.uebersicht === true),
       g61team: liste.filter((f) => f.g61 === "team"),
       g61wartet: liste.filter((f) => f.g61 === "gemeldet"),
+      ...proAmGruppen(liste),
     };
     const gezeigt = gruppen[alleFilter] || liste;
     const chips = [["alle", `Alle ${liste.length}`], ["season", `In einer Season ${gruppen.season.length}`], ["ohne", `Ohne Season ${gruppen.ohne.length}`], ["offen", `Übersicht nicht gefragt ${gruppen.offen.length}`]].map(([id, t]) => `<button type="button" class="a-filter" data-alle-filter="${id}" aria-pressed="${alleFilter === id}">${esc(t)}</button>`).join("");
     // Jede Kachel filtert die Liste darunter, ein zweiter Klick zeigt wieder alle.
     const kachel = (filter, t, art) => { const w = gruppen[filter].length; return `<button type="button" class="a-kennzahl ${w && art ? art : ""}${w === 0 ? " null" : ""}" data-alle-filter="${filter}" aria-pressed="${alleFilter === filter}"><b>${w}</b><span>${esc(t)}</span></button>`; };
     return `${akteHtml()}${nummernKarte()}<section class="a-karte">${kopf}
-      <div class="a-kennzahlen">${kachel("alle", "Registriert")}${kachel("season", "In einer Season")}${kachel("ohne", "Ohne Season")}${kachel("sichtbar", "In der Fahrerübersicht")}${kachel("g61team", "Im Garage-61-Team")}${kachel("g61wartet", "Garage 61 wartet", "warnung")}</div>
+      <div class="a-kennzahlen">${kachel("alle", "Registriert")}${kachel("pro", `PRO ab ${zahl(PRO_AB)}`)}${kachel("am", `AM bis ${zahl(PRO_AB - 1)}`)}${kachel("season", "In einer Season")}${kachel("ohne", "Ohne Season")}${kachel("sichtbar", "In der Fahrerübersicht")}${kachel("g61team", "Im Garage-61-Team")}${kachel("g61wartet", "Garage 61 wartet", "warnung")}</div>
       ${liste.length ? `<div class="a-leiste">${chips}<input type="search" id="a-fahrer-suche" class="a-suche" placeholder="Fahrer, ID, Team oder Season suchen" aria-label="Fahrer suchen"></div>
-      ${gezeigt.length ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>iRacing-ID</th><th class="rechts">iRating</th><th>Seasons</th><th>Fahrerübersicht</th><th>Garage 61</th><th>Discord</th><th>Gespeichert</th></tr></thead><tbody>${gezeigt.map(alleFahrerZeile).join("")}</tbody></table></div>` : '<p class="a-leer">Keine Fahrer in dieser Ansicht.</p>'}
-      <p class="a-hinweis">Alle Fahrer mit Profil im Fahrerbereich, auch ohne Season. „Gespeichert“ ist die letzte Änderung am Profil. Garage 61 wird über den Namen erkannt. Die Fahrerübersicht entscheidet jeder Fahrer selbst.</p>` : '<p class="a-leer">Noch niemand registriert.</p>'}
+      ${gezeigt.length ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>iRacing-ID</th><th class="rechts">iRating</th><th>Seasons</th><th>Fahrerübersicht</th><th>Garage 61</th><th>Discord</th><th>Gespeichert</th></tr></thead>${proAmTabelle(gezeigt, 8, alleFahrerZeile)}</table></div>` : '<p class="a-leer">Keine Fahrer in dieser Ansicht.</p>'}
+      <p class="a-hinweis">Alle Fahrer mit Profil im Fahrerbereich, auch ohne Season. PRO und AM richten sich nach dem Sports-Car-iRating und sind nur hier im Cockpit zu sehen. „Gespeichert“ ist die letzte Änderung am Profil. Garage 61 wird über den Namen erkannt. Die Fahrerübersicht entscheidet jeder Fahrer selbst.</p>` : '<p class="a-leer">Noch niemand registriert.</p>'}
     </section>`;
   }
 
@@ -2130,7 +2143,7 @@
     const ohneProfil = det.fahrer.filter((f) => !f.custId);
     const abweichend = det.fahrer.filter(abweichung);
     const ohneAuto = (serie.modelle || []).length ? det.fahrer.filter((f) => !f.modell) : [];
-    const gruppen = { alle: det.fahrer, season: det.fahrer.filter((f) => f.mitglied), einzeln: det.fahrer.filter((f) => !f.mitglied), profil: ohneProfil, abweichung: abweichend, ohneauto: ohneAuto };
+    const gruppen = { alle: det.fahrer, season: det.fahrer.filter((f) => f.mitglied), einzeln: det.fahrer.filter((f) => !f.mitglied), profil: ohneProfil, abweichung: abweichend, ohneauto: ohneAuto, ...proAmGruppen(det.fahrer) };
     const filter = gruppen[fahrerFilter] || det.fahrer;
     const chips = [["alle", `Alle ${det.fahrer.length}`], ["profil", `Ohne Profil ${ohneProfil.length}`], ["abweichung", `iRating-Abweichung ${abweichend.length}`], ...((serie.modelle || []).length ? [["ohneauto", `Ohne Fahrzeug ${ohneAuto.length}`]] : [])].map(([id, t]) => `<button type="button" class="a-filter" data-fahrer-filter="${id}" aria-pressed="${fahrerFilter === id}">${esc(t)}</button>`).join("");
     // Jede Kachel filtert die Liste, ein zweiter Klick zeigt wieder alle.
@@ -2150,10 +2163,10 @@
     if (fahrerSeite === "fahrzeuge") return `${kopf}${det.fahrer.length ? fahrzeugeImFeld(serie, det.fahrer) : '<p class="a-leer">Noch keine Fahrer gemeldet.</p>'}</section>`;
     if (fahrerSeite === "starter") return `${kopf}${rennen || '<p class="a-leer">Keine kommenden Rennen.</p>'}</section>`;
     return `${kopf}
-      <div class="a-kennzahlen">${kachel(0, "Gemeldet", "", "alle")}${kachel(0, "In der Season", "", "season")}${kachel(0, "Einzelmeldungen", "", "einzeln")}${kachel(0, "Ohne Profil", "alarm", "profil")}${kachel(0, "iRating-Abweichung", "warnung", "abweichung")}</div>
+      <div class="a-kennzahlen">${kachel(0, "Gemeldet", "", "alle")}${kachel(0, `PRO ab ${zahl(PRO_AB)}`, "", "pro")}${kachel(0, `AM bis ${zahl(PRO_AB - 1)}`, "", "am")}${kachel(0, "In der Season", "", "season")}${kachel(0, "Einzelmeldungen", "", "einzeln")}${kachel(0, "Ohne Profil", "alarm", "profil")}${kachel(0, "iRating-Abweichung", "warnung", "abweichung")}</div>
       ${det.fahrer.length ? `<div class="a-leiste">${chips}<input type="search" id="a-fahrer-suche" class="a-suche" placeholder="Fahrer, ID oder Team suchen" aria-label="Fahrer suchen"></div>
-      ${filter.length ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Meldung</th><th>iRacing-ID</th><th class="rechts" title="Vom Fahrer im Profil angegeben">iRating Profil</th><th class="rechts" title="Aus dem zuletzt eingelesenen Rennergebnis">iRating letztes Rennen</th><th>Klasse</th>${(serie.modelle || []).length ? "<th>Fahrzeug</th>" : ""}<th></th></tr></thead><tbody>${filter.map((f) => fahrerZeile(f, serie)).join("")}</tbody></table></div>` : '<p class="a-leer">Keine Fahrer in dieser Ansicht.</p>'}
-      <p class="a-hinweis">„iRating Profil“ hat der Fahrer selbst angegeben. „iRating letztes Rennen“ stammt aus dem zuletzt eingelesenen Ergebnis und ist leer, solange kein Ergebnis dieses Fahrers vorliegt. Ein „!“ zeigt mehr als 150 Punkte Unterschied.</p>` : '<p class="a-leer">Noch keine Fahrer gemeldet.</p>'}
+      ${filter.length ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Meldung</th><th>iRacing-ID</th><th class="rechts" title="Vom Fahrer im Profil angegeben">iRating Profil</th><th class="rechts" title="Aus dem zuletzt eingelesenen Rennergebnis">iRating letztes Rennen</th><th>Klasse</th>${(serie.modelle || []).length ? "<th>Fahrzeug</th>" : ""}<th></th></tr></thead>${proAmTabelle(filter, mitAutos ? 8 : 7, (f) => fahrerZeile(f, serie))}</table></div>` : '<p class="a-leer">Keine Fahrer in dieser Ansicht.</p>'}
+      <p class="a-hinweis">„iRating Profil“ hat der Fahrer selbst angegeben. „iRating letztes Rennen“ stammt aus dem zuletzt eingelesenen Ergebnis und ist leer, solange kein Ergebnis dieses Fahrers vorliegt. Ein „!“ zeigt mehr als 150 Punkte Unterschied. PRO und AM richten sich hier nur nach dem iRating (letztes Rennen, sonst Profil) und sind nur im Cockpit zu sehen, gewertet wird nach der Spalte „Klasse“.</p>` : '<p class="a-leer">Noch keine Fahrer gemeldet.</p>'}
     </section>
     ${serie.einstufungArt === "sichtung" ? '<section class="a-karte a-karte-info"><div class="a-kartenkopf"><h2>Sichtung</h2><button type="button" class="a-knopf zweit klein" data-tab="sichtung">Zum Stand der Sichtung</button></div><p class="a-hinweis">Einrichtung, Stand je Strecke und Klassenvorschläge stehen im Menüpunkt „Sichtung“.</p></section>' : ""}`;
   }
@@ -3822,6 +3835,7 @@
     if (t.id === "a-fahrer-suche") {
       const q = t.value.trim().toLowerCase();
       app.querySelectorAll("tr[data-suche]").forEach((z) => { z.hidden = !!q && !z.dataset.suche.includes(q); });
+      app.querySelectorAll("tbody[data-proam]").forEach((g) => { g.hidden = !g.querySelector("tr[data-suche]:not([hidden])"); });
       return;
     }
     if (t.name === "streckenHinweise") {
