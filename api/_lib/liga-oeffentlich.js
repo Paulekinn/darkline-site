@@ -22,7 +22,13 @@ async function anmeldezahlen(serien, rennen) {
     const klassen = {};
     for (const k of fahrer.values()) if (k) klassen[k] = (klassen[k] || 0) + 1;
     const serie = serien.find((s) => s.id === id);
-    return [id, { gesamt: fahrer.size, klassen, belegung: A.klassenBelegung(serie, klassen), season: A.seasonBelegung(serie, fahrer.size) }];
+    // Gemeinsame Platzzahl: Fahrer je Klasse, die einen Platz haben, ohne die Warteliste
+    const season = A.seasonBelegung(serie, fahrer.size), feste = {};
+    if (season) {
+      const warte = A.serienWarteliste(serie, mitglieder);
+      for (const [wer, k] of fahrer) if (k && !warte.has(wer)) feste[k] = (feste[k] || 0) + 1;
+    }
+    return [id, { gesamt: fahrer.size, klassen, belegung: A.klassenBelegung(serie, klassen), season: season && { ...season, klassen: feste } }];
   }));
   // Verschiedene Fahrer über alle nicht beendeten Seasons und Events: Wer in zwei Serien fährt, zählt einmal.
   const offen = new Set(serien.filter((s) => s.status !== "beendet").map((s) => s.id));

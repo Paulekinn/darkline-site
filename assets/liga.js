@@ -525,6 +525,13 @@
   // Startplätze der ganzen Season über alle Klassen (im Cockpit eingetragen), null ohne gemeinsame Grenze
   const seasonPlaetze = (s) => (s.startplaetze > 0 ? { plaetze: s.startplaetze, belegt: 0, warteliste: 0, ...((anmeldeZahlen[s.id] || {}).season || {}) } : null);
   const seasonVoll = (s) => { const b = seasonPlaetze(s); return !!b && b.belegt >= b.plaetze; };
+  // Gemeinsame Platzzahl bei mehreren Klassen: wie viele Fahrer je Klasse einen Platz haben, [] bei nur einer Klasse
+  const klassenAnteile = (s, zahlen) => ((s.fahrzeugklassen || []).length > 1 ? s.fahrzeugklassen.map((k) => ({ name: k, zahl: (zahlen || {})[k] || 0, farbe: window.LigaKarte.fahrzeugFarbe(k) })) : []);
+  const anteileText = (teile) => teile.map((t) => `${t.name} ${t.zahl}`).join(", ");
+  const anteileHtml = (teile) => (teile.length ? `<span class="st-anteile">${teile.map((t) => `<span style="--k:${t.farbe}">${esc(t.name)} <strong>${t.zahl}</strong></span>`).join("")}</span>` : "");
+  // Farbe des n-ten belegten Platzes: erst alle der ersten Klasse, dann die nächste
+  const platzFarbe = (teile, i) => { for (const t of teile) { if (i < t.zahl) return ` style="--k:${t.farbe}"`; i -= t.zahl; } return ""; };
+  const anteileBalken = (teile, plaetze) => teile.map((t) => `<i style="--k:${t.farbe};width:${Math.min(100, (t.zahl / plaetze) * 100)}%"></i>`).join("");
   // Plätze je Fahrzeugklasse: „GT3 12/20 · GT4 voll, 2 warten“. Ohne Grenzen leer.
   const plaetzeHtml = (s, gross = false) => {
     const grenzen = ((s.fahrzeugklassen || []).length > 1 && s.klassenPlaetze) || {};
@@ -945,22 +952,25 @@
     const grenzen = (fz.length > 1 && s.klassenPlaetze) || {};
     let zeilen = fz.filter((k) => grenzen[k] > 0).map((k) => ({ name: k, farbe: window.LigaKarte.fahrzeugFarbe(k), plaetze: grenzen[k], belegt: 0, warteliste: 0, ...((z.belegung || {})[k] || {}) }));
     const season = seasonPlaetze(s);
-    if (season) zeilen = [{ name: fz.length === 1 ? fz[0] : "Alle Klassen", farbe: fz.length === 1 ? window.LigaKarte.fahrzeugFarbe(fz[0]) : "var(--s)", ...season }];
-    if (!zeilen.length && r && r.plaetze > 0) zeilen = [{ name: fz.length === 1 ? fz[0] : "Alle", farbe: fz.length === 1 ? window.LigaKarte.fahrzeugFarbe(fz[0]) : "var(--s)", plaetze: +r.plaetze, belegt: z.gesamt || 0, warteliste: 0 }];
+    if (season) zeilen = [{ name: fz.length === 1 ? fz[0] : "Alle Klassen", farbe: fz.length === 1 ? window.LigaKarte.fahrzeugFarbe(fz[0]) : "var(--s)", ...season, teile: klassenAnteile(s, season.klassen) }];
+    if (!zeilen.length && r && r.plaetze > 0) zeilen = [{ name: fz.length === 1 ? fz[0] : "Alle", farbe: fz.length === 1 ? window.LigaKarte.fahrzeugFarbe(fz[0]) : "var(--s)", plaetze: +r.plaetze, belegt: z.gesamt || 0, warteliste: 0, teile: klassenAnteile(s, z.klassen) }];
     if (!zeilen.length) return "";
+    // Vor der Anmeldung gibt es noch keine Besetzung zu zeigen.
+    zeilen.forEach((k) => { if (s.status === "geplant" || !k.teile) k.teile = []; });
+    const fuellung = (k, belegt) => (k.teile.length ? anteileBalken(k.teile, k.plaetze) : `<i style="width:${Math.min(100, (belegt / k.plaetze) * 100)}%"></i>`);
     if (gross && zeilen.length <= 3) return `<div class="st-felder n${zeilen.length}">${zeilen.map((k) => {
       const geplant = s.status === "geplant", belegt = geplant ? 0 : k.belegt, frei = Math.max(0, k.plaetze - belegt);
       const zahl = geplant ? k.plaetze : frei || "Voll";
       const wort = geplant ? "Plätze" : frei ? "frei" : k.warteliste ? `${k.warteliste} ${k.warteliste === 1 ? "wartet" : "warten"}` : "";
-      const spur = k.plaetze > 60 ? `<span class="st-spur voll"><i style="width:${Math.min(100, (belegt / k.plaetze) * 100)}%"></i></span>` : `<span class="st-startfeld" style="--sp:${Math.ceil(k.plaetze / Math.ceil(k.plaetze / [20, 15, 12][zeilen.length - 1]))}">${Array.from({ length: k.plaetze }, (_, i) => `<i${i < belegt ? ' class="an"' : ""}></i>`).join("")}</span>`;
-      return `<div style="--k:${k.farbe}" role="img" aria-label="${esc(k.name)}: ${belegt} von ${k.plaetze} Plätzen belegt${k.warteliste ? `, ${k.warteliste} auf der Warteliste` : ""}"><b>${esc(k.name)}</b><span class="st-frei"><strong>${zahl}</strong> ${wort}</span>${spur}</div>`;
+      const spur = k.plaetze > 60 ? `<span class="st-spur voll">${fuellung(k, belegt)}</span>` : `<span class="st-startfeld" style="--sp:${Math.ceil(k.plaetze / Math.ceil(k.plaetze / [20, 15, 12][zeilen.length - 1]))}">${Array.from({ length: k.plaetze }, (_, i) => `<i${i < belegt ? ` class="an"${platzFarbe(k.teile, i)}` : ""}></i>`).join("")}</span>`;
+      return `<div style="--k:${k.farbe}" role="img" aria-label="${esc(k.name)}: ${belegt} von ${k.plaetze} Plätzen belegt${k.warteliste ? `, ${k.warteliste} auf der Warteliste` : ""}${k.teile.length ? `, davon ${esc(anteileText(k.teile))}` : ""}"><b>${esc(k.name)}</b><span class="st-frei"><strong>${zahl}</strong> ${wort}${anteileHtml(k.teile)}</span>${spur}</div>`;
     }).join("")}</div>`;
     return `<div class="st-sitze">${zeilen.map((k) => {
       const frei = Math.max(0, k.plaetze - k.belegt);
       const text = s.status === "geplant" ? `${k.plaetze} Plätze` : frei ? `${frei} frei` : `voll${k.warteliste ? `, ${k.warteliste} ${k.warteliste === 1 ? "wartet" : "warten"}` : ""}`;
       // Sehr große Felder als durchgehender Balken, einzelne Plätze wären dort nicht mehr zu erkennen
-      const spur = k.plaetze > 45 ? `<span class="st-spur voll"><i style="width:${Math.min(100, (k.belegt / k.plaetze) * 100)}%"></i></span>` : `<span class="st-spur">${Array.from({ length: k.plaetze }, (_, i) => `<i${i < k.belegt ? ' class="an"' : ""}></i>`).join("")}</span>`;
-      return `<div style="--k:${k.farbe}" role="img" aria-label="${esc(k.name)}: ${k.belegt} von ${k.plaetze} Plätzen belegt${k.warteliste ? `, ${k.warteliste} auf der Warteliste` : ""}"><b>${esc(k.name)}</b>${spur}<em${frei ? "" : ' class="voll"'}>${text}</em></div>`;
+      const spur = k.plaetze > 45 ? `<span class="st-spur voll">${fuellung(k, k.belegt)}</span>` : `<span class="st-spur">${Array.from({ length: k.plaetze }, (_, i) => `<i${i < k.belegt ? ` class="an"${platzFarbe(k.teile, i)}` : ""}></i>`).join("")}</span>`;
+      return `<div style="--k:${k.farbe}" role="img" aria-label="${esc(k.name)}: ${k.belegt} von ${k.plaetze} Plätzen belegt${k.warteliste ? `, ${k.warteliste} auf der Warteliste` : ""}${k.teile.length ? `, davon ${esc(anteileText(k.teile))}` : ""}"><b>${esc(k.name)}</b>${spur}<em${frei ? "" : ' class="voll"'}>${text}</em>${anteileHtml(k.teile)}</div>`;
     }).join("")}</div>`;
   }
 
@@ -1005,7 +1015,10 @@
       ? (gesamt ? `<b>${gesamt}</b><span>Startplätze</span>` : "")
       : `<b>${belegt}</b><span>${gesamt ? `von ${gesamt} Plätzen belegt` : "Fahrer angemeldet"}${warten ? ` · ${warten} auf der Warteliste` : ""}</span>`;
     // Gesamtbalken in Klassenfarben, nur wenn jede Klasse eine Grenze hat (sonst fehlt die Summe)
-    const balken = !vorAnmeldung && alleBegrenzt && fz.length > 1
+    const teile = !vorAnmeldung && season ? klassenAnteile(s, season.klassen) : [];
+    const balken = teile.length
+      ? `<div class="liga-season-balken" aria-hidden="true">${anteileBalken(teile, gesamt)}</div>${anteileHtml(teile)}`
+      : !vorAnmeldung && alleBegrenzt && fz.length > 1
       ? `<div class="liga-season-balken" aria-hidden="true">${begrenzt.map((k) => `<i style="--k:${window.LigaKarte.fahrzeugFarbe(k)};width:${Math.min(100, ((belegung[k] || {}).belegt || 0) / gesamt * 100)}%"></i>`).join("")}</div>`
       : "";
     return `${zahl ? `<p class="liga-season-zahl">${zahl}</p>` : ""}${balken}${plaetzeHtml(s, true)}`;

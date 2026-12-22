@@ -708,6 +708,12 @@ a.liga-stream:hover em{color:#ff5a61}
 .liga-season-zahl b{font:700 2rem/1 var(--f-wide)}
 .liga-season-zahl span{font:500 .9rem/1.3 var(--f-wide);color:#aeb6b3}
 .liga-season-balken{height:10px;border-radius:5px;overflow:hidden}
+/* Gemeinsame Platzzahl: Besetzung je Fahrzeugklasse als Zahlen in Klassenfarbe */
+.st-anteile{display:flex;flex-wrap:wrap;gap:3px 14px;font:600 .92rem/1.3 var(--f-wide);color:#e3e8e6}
+.st-anteile>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.st-anteile>span::before{content:"";width:14px;height:9px;border-radius:2px;background:var(--k);transform:skewX(-14deg)}
+.st-anteile strong,.st-frei .st-anteile strong{font:800 1.05rem/1.2 var(--f-wide);color:#fff;font-variant-numeric:tabular-nums}
+.st-frei .st-anteile{margin-left:auto}@media(max-width:600px){.st-frei .st-anteile{flex-basis:100%;margin:4px 0 0}}.st-sitze .st-anteile{grid-column:1/-1;font-size:.88rem}.st-sitze .st-anteile strong{font-size:.92rem}
 .liga-season .liga-plaetze-zeile{font:600 .82rem/1 var(--f-wide);letter-spacing:0;text-transform:none}
 .liga-season .liga-plaetze-spur{height:7px;border-radius:4px}
 .liga-season .liga-plaetze-spur i{border-radius:4px}
