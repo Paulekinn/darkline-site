@@ -2908,8 +2908,10 @@
     const z = ZAHL_ZELLE.exec(text);
     return z ? { art: "zahl", text, platz: !!z[2], zahl: (z[1] && z[1] !== "+" ? -1 : 1) * Number(`${z[3].replace(/\./g, "")}.${z[4] || 0}`) } : { art: "text", text };
   }
+  // Die Fahrerliste hat je Gruppe (PRO, AM) einen eigenen Abschnitt mit Zwischenzeile, alle anderen Tabellen nur einen.
+  const sortZeilen = (tabelle) => [...tabelle.tBodies].flatMap((k) => [...k.rows]).filter((tr) => !tr.classList.contains("a-proam"));
   function spalteLesen(tabelle, spalte) {
-    const zeilen = [...tabelle.tBodies[0].rows].map((tr) => ({ tr, w: zellWert(tr.cells[spalte]) }));
+    const zeilen = sortZeilen(tabelle).map((tr) => ({ tr, w: zellWert(tr.cells[spalte]) }));
     const voll = zeilen.filter((z) => z.w);
     return { zeilen, art: voll.length && voll.every((z) => z.w.art === voll[0].w.art) ? voll[0].w.art : "text", platz: voll.some((z) => z.w.platz) };
   }
@@ -2918,14 +2920,15 @@
     const vergleich = (a, b) => (art === "zahl" ? a.zahl - b.zahl : a.text.localeCompare(b.text, "de", { numeric: true }));
     // Leere Felder stehen immer unten, egal in welche Richtung sortiert wird.
     zeilen.sort((a, b) => (a.w && b.w ? vergleich(a.w, b.w) * richtung : (a.w ? 0 : 1) - (b.w ? 0 : 1)));
-    tabelle.tBodies[0].append(...zeilen.map((z) => z.tr));
+    // Jede Zeile bleibt in ihrem Abschnitt: PRO und AM werden getrennt sortiert, die Zwischenzeile bleibt oben.
+    zeilen.forEach((z) => z.tr.parentNode.append(z.tr));
     [...tabelle.tHead.rows[0].cells].forEach((th, i) => { if (i === spalte) th.setAttribute("aria-sort", richtung === 1 ? "ascending" : "descending"); else th.removeAttribute("aria-sort"); });
   }
   function tabellenSortierbar() {
     if (["reglement", "katalog", "flaggen"].includes(tab)) return;
     const gezaehlt = new Map();
     app.querySelectorAll(".a-scroll > table").forEach((t) => {
-      if (!t.tHead || t.tBodies.length !== 1 || t.tBodies[0].rows.length < 2 || t.querySelector("tbody [colspan]")) return;
+      if (!t.tHead || (t.tBodies.length !== 1 && !t.querySelector("tbody[data-proam]")) || sortZeilen(t).length < 2 || t.querySelector("tbody tr:not(.a-proam) [colspan]")) return;
       const koepfe = [...t.tHead.rows[0].cells];
       const name = `${tab}|${koepfe.map((th) => th.textContent).join("|")}`;
       const nr = gezaehlt.get(name) || 0;
