@@ -983,14 +983,16 @@
   // n: nächstes Rennen der Serie, live: läuft gerade
   function serienKarte(s, n, live) {
     const eigen = eigenerStand(s);
+    // Stehen die Klassen schon bei den Startplätzen, reicht oben die Zahl der Fahrer.
+    const plaetze = sitze(s, n);
     const klassen = s.ohneKlassen ? "" : (s.klassen || []).map((k) => `<span class="liga-klassenchip ${farbe(k)}">${esc(k.name)}</span>`).join("");
     const ch = live ? '<span class="liga-status-chip klein s-laeuft">Live</span>' : statusPill(s);
     return stKachel({
       id: `serie-${s.id}`, farbe: farbeSerie(s), bild: kartenBild(s), titel: s.name, link: serienLink(s), text: s.beschreibung,
       chips: `${artBadge(s.typ)}${katBadge(s.kategorie)}${fahrzeugChip(s)}${klassen}${privatPill(s)}${ch}${streamBadge(s)}`,
       partner: serienPartner(s),
-      daten: [["Umfang", s.typ === "event" ? "Einzelrennen" : s.rennenGesamt ? `${s.rennenGesamt} Rennen` : ""], ["Angemeldet", angemeldetText(s.id, true)], [live ? "Läuft gerade" : "Nächstes Rennen", n ? [live ? "" : [tagText(n), n.startzeit].filter(Boolean).join(" "), kurzStrecke(n)].filter(Boolean).join(", ") : "Termine folgen", true]],
-      plaetze: sitze(s, n),
+      daten: [["Umfang", s.typ === "event" ? "Einzelrennen" : s.rennenGesamt ? `${s.rennenGesamt} Rennen` : ""], ["Angemeldet", angemeldetText(s.id, !plaetze.includes("st-anteile"))], [live ? "Läuft gerade" : "Nächstes Rennen", n ? [live ? "" : [tagText(n), n.startzeit].filter(Boolean).join(" "), kurzStrecke(n)].filter(Boolean).join(", ") : "Termine folgen", true]],
+      plaetze,
       aktion: `${serienAktion(s)}<a class="liga-mini zweit" href="${serienLink(s)}">${s.typ === "event" ? "Infos" : hatErgebnis(s) ? "Tabelle" : "Details"}</a>`,
     });
   }
