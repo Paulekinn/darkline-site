@@ -957,20 +957,22 @@
     if (!zeilen.length) return "";
     // Vor der Anmeldung gibt es noch keine Besetzung zu zeigen.
     zeilen.forEach((k) => { if (s.status === "geplant" || !k.teile) k.teile = []; });
+    // Eine Überschrift braucht nur eine einzelne Klasse, bei der gemeinsamen Zahl stehen die Klassen daneben.
+    const kopf = (k) => (fz.includes(k.name) ? `<b>${esc(k.name)}</b>` : "");
     const fuellung = (k, belegt) => (k.teile.length ? anteileBalken(k.teile, k.plaetze) : `<i style="width:${Math.min(100, (belegt / k.plaetze) * 100)}%"></i>`);
     if (gross && zeilen.length <= 3) return `<div class="st-felder n${zeilen.length}">${zeilen.map((k) => {
       const geplant = s.status === "geplant", belegt = geplant ? 0 : k.belegt, frei = Math.max(0, k.plaetze - belegt);
       const zahl = geplant ? k.plaetze : frei || "Voll";
       const wort = geplant ? "Plätze" : frei ? "frei" : k.warteliste ? `${k.warteliste} ${k.warteliste === 1 ? "wartet" : "warten"}` : "";
       const spur = k.plaetze > 60 ? `<span class="st-spur voll">${fuellung(k, belegt)}</span>` : `<span class="st-startfeld" style="--sp:${Math.ceil(k.plaetze / Math.ceil(k.plaetze / [20, 15, 12][zeilen.length - 1]))}">${Array.from({ length: k.plaetze }, (_, i) => `<i${i < belegt ? ` class="an"${platzFarbe(k.teile, i)}` : ""}></i>`).join("")}</span>`;
-      return `<div style="--k:${k.farbe}" role="img" aria-label="${esc(k.name)}: ${belegt} von ${k.plaetze} Plätzen belegt${k.warteliste ? `, ${k.warteliste} auf der Warteliste` : ""}${k.teile.length ? `, davon ${esc(anteileText(k.teile))}` : ""}"><b>${esc(k.name)}</b><span class="st-frei"><strong>${zahl}</strong> ${wort}${anteileHtml(k.teile)}</span>${spur}</div>`;
+      return `<div style="--k:${k.farbe}" role="img" aria-label="${esc(k.name)}: ${belegt} von ${k.plaetze} Plätzen belegt${k.warteliste ? `, ${k.warteliste} auf der Warteliste` : ""}${k.teile.length ? `, davon ${esc(anteileText(k.teile))}` : ""}">${kopf(k)}<span class="st-frei"><strong>${zahl}</strong> ${wort}${anteileHtml(k.teile)}</span>${spur}</div>`;
     }).join("")}</div>`;
     return `<div class="st-sitze">${zeilen.map((k) => {
       const frei = Math.max(0, k.plaetze - k.belegt);
       const text = s.status === "geplant" ? `${k.plaetze} Plätze` : frei ? `${frei} frei` : `voll${k.warteliste ? `, ${k.warteliste} ${k.warteliste === 1 ? "wartet" : "warten"}` : ""}`;
       // Sehr große Felder als durchgehender Balken, einzelne Plätze wären dort nicht mehr zu erkennen
       const spur = k.plaetze > 45 ? `<span class="st-spur voll">${fuellung(k, k.belegt)}</span>` : `<span class="st-spur">${Array.from({ length: k.plaetze }, (_, i) => `<i${i < k.belegt ? ` class="an"${platzFarbe(k.teile, i)}` : ""}></i>`).join("")}</span>`;
-      return `<div style="--k:${k.farbe}" role="img" aria-label="${esc(k.name)}: ${k.belegt} von ${k.plaetze} Plätzen belegt${k.warteliste ? `, ${k.warteliste} auf der Warteliste` : ""}${k.teile.length ? `, davon ${esc(anteileText(k.teile))}` : ""}"><b>${esc(k.name)}</b>${spur}<em${frei ? "" : ' class="voll"'}>${text}</em>${anteileHtml(k.teile)}</div>`;
+      return `<div${kopf(k) ? "" : ' class="ohne-name"'} style="--k:${k.farbe}" role="img" aria-label="${esc(k.name)}: ${k.belegt} von ${k.plaetze} Plätzen belegt${k.warteliste ? `, ${k.warteliste} auf der Warteliste` : ""}${k.teile.length ? `, davon ${esc(anteileText(k.teile))}` : ""}">${kopf(k)}${spur}<em${frei ? "" : ' class="voll"'}>${text}</em>${anteileHtml(k.teile)}</div>`;
     }).join("")}</div>`;
   }
 

@@ -61,7 +61,7 @@
 .st-ablauf b{display:block;font-weight:650;color:var(--ink)}
 .st-sitze{display:grid;align-content:start;gap:11px;width:100%}.st-dock .st-sitze{min-height:78px}
 .st-sitze>div{display:grid;grid-template-columns:minmax(44px,auto) 1fr auto;gap:12px;align-items:center;font-size:.92rem}
-.st-sitze b{color:var(--k)}.st-sitze em{font-style:normal;font-size:.88rem;color:#c5ccc9;font-variant-numeric:tabular-nums}.st-sitze em.voll{color:var(--liga-gelb)}
+.st-sitze>.ohne-name{grid-template-columns:1fr auto}.st-sitze b{color:var(--k)}.st-sitze em{font-style:normal;font-size:.88rem;color:#c5ccc9;font-variant-numeric:tabular-nums}.st-sitze em.voll{color:var(--liga-gelb)}
 .st-spur{display:flex;gap:2px;height:14px}.st-spur i{flex:1;min-width:0;border-radius:2px;background:#262c2e;transform:skewX(-14deg)}.st-spur i.an{background:var(--k)}
 .st-spur.voll{border-radius:3px;background:#262c2e;overflow:hidden}.st-spur.voll i{flex:none;transform:none;background:var(--k)}
 /* Startplätze im Titelbereich: je Klasse ein Farbfeld, darunter jeder Platz einzeln */
