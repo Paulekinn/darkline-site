@@ -126,7 +126,7 @@ function pruefeSerie(e) {
     modelleAusschluss: require("./liga-fahrzeuge").pruefeModelle(e.modelleAusschluss),
     modelleStand: text(e.modelleStand, 30),
     freieWechsel: ganzzahl(e.freieWechsel ?? 0, "Freie Fahrzeugwechsel", 0, 10),
-    // Sponsoren: Partner der Serie („presented by“) und je iRating-Klasse ein Klassenpartner (Kennungen aus partner.json)
+    // Sponsoren: Partner der Serie („Season supported by“) und je iRating-Klasse ein Klassenpartner (Kennungen aus partner.json)
     partnerTitel: istId(e.partnerTitel) ? e.partnerTitel : "",
     partnerKlassen: Object.fromEntries(Object.entries(e.partnerKlassen && typeof e.partnerKlassen === "object" ? e.partnerKlassen : {}).map(([k, v]) => [slug(k), v]).filter(([k, v]) => !ohneKlassen && klassen.some((x) => x.id === k) && istId(v))),
   };
@@ -256,7 +256,7 @@ function pruefeRennen(e, serienIds) {
     uebertragung: pruefeUebertragung(e.uebertragung),
     broadcaster: text(e.broadcaster, 80),
     ohneUebertragung: e.ohneUebertragung === true || e.ohneUebertragung === "true" || e.ohneUebertragung === "on",
-    // Sponsor dieses einen Rennens („presented by“)
+    // Sponsor dieses einen Rennens („Rennen supported by“)
     partnerRennen: istId(e.partnerRennen) ? e.partnerRennen : "",
   };
 }
@@ -292,7 +292,7 @@ function pruefePartner(e) {
     text: text(e.text, 240),
     rolle: PARTNER_ROLLEN.includes(e.rolle) ? e.rolle : "partner",
     // rolle „titel“ heißt auf der Seite „Hauptsponsor“ (große Karte mit Text)
-    // Startseite: Partner-Abschnitt und Leiste über der Fußzeile. Kopf: „Presented by“ ganz oben auf der Übersicht, unabhängig von der Rolle
+    // Startseite: Partner-Abschnitt und Leiste über der Fußzeile. Kopf: Partner der ganzen DSRS, „supported by“ ganz oben auf der Übersicht, unabhängig von der Rolle
     startseite: e.startseite === true || e.startseite === "true" || e.startseite === "on",
     kopf: e.kopf === true || e.kopf === "true" || e.kopf === "on",
     // Inaktive Partner bleiben gespeichert, erscheinen aber nirgends (z. B. nach Vertragsende)

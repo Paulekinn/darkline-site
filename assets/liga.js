@@ -455,6 +455,10 @@
     return p.link ? `<a class="liga-sp-logo" href="${esc(p.link)}" target="_blank" rel="noopener sponsored" title="${esc(p.name)}">${inhalt}</a>` : `<span class="liga-sp-logo" title="${esc(p.name)}">${inhalt}</span>`;
   };
   const partnerZeile = (text, p, klasse = "") => (p ? `<div class="liga-sp-by${klasse ? ` ${klasse}` : ""}"><span>${esc(text)}</span>${partnerLogo(p)}</div>` : "");
+  // Partner einer einzelnen Season oder eines Events. Der Zusatz grenzt ihn vom Partner der ganzen DSRS ab.
+  const serienPartner = (s, klasse) => partnerZeile(`${s.typ === "event" ? "Event" : "Season"} supported by`, partnerVon(s.partnerTitel), klasse);
+  // Partner der ganzen DSRS (Haken „kopf“ im Cockpit)
+  const dsrsPartner = () => partnerListe.find((p) => p.kopf) || null;
   const startseitenPartner = () => partnerListe.filter((p) => p.startseite);
   // Abschnitt auf der Übersicht: Hauptsponsor (rolle „titel“) groß (Logo links, Text rechts), dann alle anderen (Logo oben), dazu „Partner werden“
   function partnerAbschnitt() {
@@ -967,7 +971,7 @@
     return stKachel({
       id: `serie-${s.id}`, farbe: farbeSerie(s), bild: kartenBild(s), titel: s.name, link: serienLink(s), text: s.beschreibung,
       chips: `${artBadge(s.typ)}${katBadge(s.kategorie)}${fahrzeugChip(s)}${klassen}${privatPill(s)}${ch}${streamBadge(s)}`,
-      partner: partnerZeile("presented by", partnerVon(s.partnerTitel)),
+      partner: serienPartner(s),
       daten: [["Umfang", s.typ === "event" ? "Einzelrennen" : s.rennenGesamt ? `${s.rennenGesamt} Rennen` : ""], ["Angemeldet", angemeldetText(s.id, true)], [live ? "Läuft gerade" : "Nächstes Rennen", n ? [live ? "" : [tagText(n), n.startzeit].filter(Boolean).join(" "), kurzStrecke(n)].filter(Boolean).join(", ") : "Termine folgen", true]],
       plaetze: sitze(s, n),
       aktion: `${serienAktion(s)}<a class="liga-mini zweit" href="${serienLink(s)}">${s.typ === "event" ? "Infos" : hatErgebnis(s) ? "Tabelle" : "Details"}</a>`,
@@ -1143,7 +1147,9 @@
     const reiter = eintraege.slice(0, max), rest = eintraege.length - reiter.length;
     const oben = ({ s, r, live }) => (live ? "Live" : r ? [tagText(r), r.startzeit].filter(Boolean).join(" ") || "Termin folgt" : STATUS[s.status] || "");
     const unten = ({ s, r }) => { const e = eigenerStand(s); return e && e.ich ? (e.warteliste ? "Warteliste" : "Du fährst mit") : r ? kurzStrecke(r) : "Termine folgen"; };
-    kopfBereich.querySelector(".wrap").outerHTML = `<div class="wrap st-kopf"><h1 class="st-seite">Darkline Simracing Series: Ligen und Events</h1><div id="st-text" aria-live="polite"></div></div>
+    // Der Partner der ganzen DSRS steht über den Seasons, in einer eigenen Zeile, die beim Wechsel der Reiter stehen bleibt.
+    const dsrs = dsrsPartner();
+    kopfBereich.querySelector(".wrap").outerHTML = `${dsrs ? `<div class="wrap st-dsrs"><div><b>Darkline Simracing Series</b>${partnerZeile("supported by", dsrs)}</div></div>` : ""}<div class="wrap st-kopf"><h1 class="st-seite">Darkline Simracing Series: Ligen und Events</h1><div id="st-text" aria-live="polite"></div></div>
       <div class="wrap">${eintraege.length > 1 ? `<div class="st-reiter" role="tablist" aria-label="Laufende Ligen und Events">${reiter.map((e, i) => `<button type="button" role="tab" id="st-r${i}" aria-controls="st-dock" class="${farbeSerie(e.s)}" data-i="${i}"><span class="wann${e.live ? " live" : ""}">${esc(oben(e))}</span><b>${esc(e.s.name)}</b><span>${esc(unten(e))}</span></button>`).join("")}${rest > 0 ? `<a class="mehr" href="/liga#ligen" data-sprung="ligen"><b>${rest} weitere</b><span>Alle Ligen und Events</span></a>` : ""}</div>` : ""}
       <div class="st-dock" id="st-dock"${eintraege.length > 1 ? ' role="tabpanel"' : ""}></div></div>`;
     const tabs = [...kopfBereich.querySelectorAll("[role=tab]")];
@@ -1157,7 +1163,7 @@
       const wann = !r ? "Termine folgen" : live ? lauf ? `${lauf}, läuft gerade` : "Läuft gerade" : [lauf, tagText(r) ? `${tagText(r)}${r.startzeit ? ` um ${r.startzeit} Uhr` : ""}` : "Termin folgt"].filter(Boolean).join(", ");
       const st = r && !live && window.LigaKarte.stream(r, s);
       const lang = s.name.length > 34 ? " sehr-lang" : s.name.length > 20 ? " lang" : "";
-      $("st-text").innerHTML = `<div class="st-art">${live ? '<span class="st-live">Live</span>' : ""}<span>${s.typ === "event" ? "Event" : "Liga"}, ${esc(window.LigaKarte.KATEGORIEN[s.kategorie] || "Sports Car")}</span></div><h2 class="st-name${lang}"><a href="${serienLink(s)}">${esc(s.name)}</a></h2>${r ? `<p class="st-ort">${esc(kurzStrecke(r))}</p>` : ""}<p class="st-wann">${esc(wann)}${st ? `, live auf ${st.plattform === "youtube" ? "YouTube" : "Twitch"}` : ""}</p>${partnerZeile("Presented by", partnerListe.find((p) => p.kopf) || partnerVon(s.partnerTitel), "kopf")}`;
+      $("st-text").innerHTML = `<div class="st-art">${live ? '<span class="st-live">Live</span>' : ""}<span>${s.typ === "event" ? "Event" : "Liga"}, ${esc(window.LigaKarte.KATEGORIEN[s.kategorie] || "Sports Car")}</span></div><h2 class="st-name${lang}"><a href="${serienLink(s)}">${esc(s.name)}</a></h2>${r ? `<p class="st-ort">${esc(kurzStrecke(r))}</p>` : ""}<p class="st-wann">${esc(wann)}${st ? `, live auf ${st.plattform === "youtube" ? "YouTube" : "Twitch"}` : ""}</p>${serienPartner(s, "kopf")}`;
       const start = r ? startMs(r) : null;
       const z = anmeldeZahlen[s.id] || {};
       const plaetze = sitze(s, r, true);
@@ -1327,7 +1333,7 @@
     else {
       titelbild(kopfbildVersion ? eigenesBild("uebersicht", kopfbildVersion) : window.LigaKarte.banner(null));
       // Der Partner der ganzen Liga steht auch zwischen zwei Seasons oben
-      $("liga-cta").insertAdjacentHTML("afterend", partnerZeile("Presented by", partnerListe.find((p) => p.kopf), "kopf"));
+      $("liga-cta").insertAdjacentHTML("afterend", partnerZeile("Supported by", dsrsPartner(), "kopf"));
     }
     // Kurz erklärt, worum es geht, nur für Besucher ohne Anmeldung
     const angemeldet = !!(fahrerStand && fahrerStand.angemeldet);
@@ -1535,7 +1541,7 @@
     titelbild(s.bildVersion ? eigenesBild(`serie-${s.id}`, s.bildVersion) : artBanner(s) || (kopfbildVersion ? eigenesBild("uebersicht", kopfbildVersion) : window.LigaKarte.banner(null)));
     document.title = `${s.name} · Darkline Simracing Series`;
     $("liga-titel").innerHTML = esc(s.name);
-    $("liga-titel").insertAdjacentHTML("afterend", partnerZeile("presented by", partnerVon(s.partnerTitel), "serie"));
+    $("liga-titel").insertAdjacentHTML("afterend", serienPartner(s, "serie"));
     document.querySelector(".liga-kicker").innerHTML = `${artBadge(s.typ)}${katBadge(s.kategorie)}${privatPill(s)}${streamBadge(s)}`;
     $("liga-saison").textContent = [s.saison, s.beschreibung].filter(Boolean).join(" · ");
     $("liga-cta").innerHTML = `${serienAktion(s)}<a class="liga-mini zweit" href="/liga">Alle Serien</a>`;
@@ -1549,7 +1555,7 @@
       $("liga-cta").lastElementChild.insertAdjacentHTML("beforebegin", `<a class="liga-melden zweit liga-gast-knopf" href="/fahrerbereich?rennen=${encodeURIComponent(gastRennen.id)}">Als Gast anfragen</a>`);
       $("liga-cta").insertAdjacentHTML("afterend", `<p class="liga-gast-hinweis">Als Gast fährst du nur einzelne Rennen mit, ohne Punkte. Die Rennleitung gibt dich frei.${gesperrt.length ? ` Keine Gäste in: ${esc(gesperrt.join(", "))}.` : ""}</p>`);
     }
-    if (naechstes) $("liga-cta").insertAdjacentHTML("beforebegin", `<p class="liga-naechstes"><span class="lbl">Nächstes Rennen</span><b>${esc(naechstes.titel || naechstes.strecke)}</b><span>${esc(terminText(naechstes).replace(/^ · /, ""))}${naechstes.startzeit ? " Uhr" : ""}${naechstes.strecke && naechstes.titel && !naechstes.titel.includes(naechstes.strecke) ? ` · ${esc(naechstes.strecke)}` : ""}</span>${partnerZeile("presented by", partnerVon(naechstes.partnerRennen), "rennen")}</p>`);
+    if (naechstes) $("liga-cta").insertAdjacentHTML("beforebegin", `<p class="liga-naechstes"><span class="lbl">Nächstes Rennen</span><b>${esc(naechstes.titel || naechstes.strecke)}</b><span>${esc(terminText(naechstes).replace(/^ · /, ""))}${naechstes.startzeit ? " Uhr" : ""}${naechstes.strecke && naechstes.titel && !naechstes.titel.includes(naechstes.strecke) ? ` · ${esc(naechstes.strecke)}` : ""}</span>${partnerZeile("Rennen supported by", partnerVon(naechstes.partnerRennen), "rennen")}</p>`);
     const d = daten.tabelle;
     if (d && Array.isArray(d.rennen) && d.rennen.length && Array.isArray(d.klassen)) zeige(d, s, rennen.filter((r) => r.serie === s.id));
     else vorschau(s, rennen, daten.startfeld);

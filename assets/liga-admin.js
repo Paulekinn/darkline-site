@@ -1208,7 +1208,7 @@
         <div id="s-stream"${w.uebertragung ? "" : " hidden"}>${feld("Link zum Kanal", eingabe("uebertragung", w.uebertragung || "", 'maxlength="150" placeholder="https://www.twitch.tv/…" autocomplete="off"'), true)}</div>`, "Gilt für alle Rennen. Einen anderen Link, keinen Stream oder die Kommentatoren trägst du beim einzelnen Rennen ein.")}
       ${serieTeil(9, "extras", "Bild und Partner", `<h4 class="a-klapp-unter">Bild der Serie</h4>${form.id ? bildFeld(form.id) : '<p class="a-hinweis">Ein eigenes Bild kannst du hinzufügen, sobald die Serie gespeichert ist.</p>'}
         <h4 class="a-klapp-unter">Partner</h4><p class="a-hinweis">Erscheint auf der Serienkarte, im Kopf der Serienseite und an der Tabelle der jeweiligen Klasse. Neue Klassen bekommen ihren Partner nach dem Speichern.</p>${(d.partner || []).length ? `<div class="a-felder unten">
-        ${feld("Partner der Serie („presented by“)", partnerAuswahl("partnerTitel", w.partnerTitel))}
+        ${feld("Partner dieser Season („Season supported by“)", partnerAuswahl("partnerTitel", w.partnerTitel))}
         ${w.ohneKlassen ? "" : (w.klassen || []).filter((k) => k.name).map((k) => feld(`Klassenpartner ${k.name}`, partnerAuswahl(`pk__${k.name}`, (w.partnerKlassen || {})[k.id] || (w.partnerKlassen || {})[k.name] || ""))).join("")}
       </div>` : '<p class="a-leer">Noch keine Partner angelegt. Das geht unter „Partner“.</p>'}`)}
       </div>
@@ -1389,7 +1389,7 @@
           ${abschnittForm(5, "Streaming", `<div id="r-ueb">${wahlKarten("uebArt", uebArt, [["season", "Wie in der Season", season.uebertragung ? season.uebertragung.replace(/^https?:\/\/(www\.)?/, "") : "Dort ist kein Stream eingetragen"], ["eigen", "Eigener Link", "Dieses Rennen läuft woanders"], ["keine", "Kein Stream", "Dieses Rennen wird nicht übertragen"]])}</div>
             <div id="r-ueb-link"${uebArt === "eigen" ? "" : " hidden"}>${feld("Stream-Link (Twitch oder YouTube)", eingabe("uebertragung", w.uebertragung || "", 'maxlength="150" placeholder="https://www.twitch.tv/…"'), true)}</div>
             <div id="r-ueb-wer"${uebArt === "keine" ? " hidden" : ""}>${feld("Broadcaster oder Kommentatoren", eingabe("broadcaster", w.broadcaster || "", 'maxlength="80" placeholder="z. B. Max Muster & Lisa Beispiel"'), true)}</div>`)}
-          ${(d.partner || []).length ? abschnittForm(6, "Rennpartner", feld("Partner dieses Rennens („presented by“)", partnerAuswahl("partnerRennen", w.partnerRennen)), "Erscheint beim nächsten Rennen im Kopf der Serienseite und auf der Rennkarte.") : ""}
+          ${(d.partner || []).length ? abschnittForm(6, "Rennpartner", feld("Partner dieses Rennens („Rennen supported by“)", partnerAuswahl("partnerRennen", w.partnerRennen)), "Erscheint beim nächsten Rennen im Kopf der Serienseite und auf der Rennkarte.") : ""}
         </aside>
       </div>
       <section class="a-checkliste" aria-live="polite"><h3>Vor dem Speichern</h3><ul id="a-rennen-check"></ul></section>
@@ -1582,7 +1582,7 @@
         ${feld("Kurzer Text (nur beim Hauptsponsor sichtbar)", `<textarea name="text" maxlength="240" placeholder="Ein Satz zum Unternehmen">${esc(w.text || "")}</textarea>`, true)}
       </div>
       <label class="a-check"><input type="checkbox" name="startseite"${w.startseite ? " checked" : ""}> Auf der Liga-Startseite zeigen (Partner-Abschnitt und Leiste über der Fußzeile)</label>
-      <label class="a-check"><input type="checkbox" name="kopf"${w.kopf ? " checked" : ""}> Ganz oben im Kopf zeigen („Presented by“): Platz für einen Partner der ganzen Liga. Bei mehreren zählt der oberste in der Liste</label>
+      <label class="a-check"><input type="checkbox" name="kopf"${w.kopf ? " checked" : ""}> Ganz oben auf der Startseite zeigen („Darkline Simracing Series supported by“): Platz für einen Partner der ganzen DSRS, über allen Seasons. Bei mehreren zählt der oberste in der Liste. Den Partner einer einzelnen Season wählst du im Formular der Season</label>
       <label class="a-check"><input type="checkbox" name="aktiv"${w.aktiv !== false ? " checked" : ""}> Aktiv: Ohne Haken erscheint der Partner nirgends, bleibt aber gespeichert</label>`)}
       ${abschnittForm(2, "Logo", form.id ? bildFeld(`partner:${form.id}`) : '<p class="a-hinweis">Nach dem Speichern kannst du direkt das Logo hochladen.</p>')}
       ${formLeiste("Partner speichern", form.id ? '<button type="button" class="a-knopf gefahr" data-partner-loeschen="1">Löschen</button>' : "")}

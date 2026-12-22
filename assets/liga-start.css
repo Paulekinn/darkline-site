@@ -27,6 +27,13 @@
 .st-name a{color:inherit;text-decoration:none}
 .st-ort{margin:0;font-size:1.25rem;font-weight:650}.st-wann{margin:0;color:#c5ccc9;font-size:1.05rem}
 #st-text .liga-sp-by{margin-top:14px}
+/* Partner der ganzen DSRS: eigene Zeile zwischen Menü und Season, durch eine Linie getrennt */
+.liga-start .liga-kopf .st-dsrs{padding-top:104px}
+.st-dsrs>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.16)}
+.st-dsrs b{font:800 .82rem/1.2 var(--f-wide)}
+.st-dsrs .liga-sp-by,#st-text .liga-sp-by{font-size:.82rem;font-weight:500;font-family:inherit;letter-spacing:0;text-transform:none;color:#c4cbc8}
+.st-dsrs .liga-sp-logo img{height:40px;max-width:200px}
+.liga-start .liga-kopf .st-dsrs+.st-kopf{min-height:300px;padding-top:28px}
 
 .st-reiter{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-bottom:8px}
 .st-reiter>*{display:grid;gap:1px;min-width:0;padding:13px 16px 14px;border:1px solid var(--st-linie);border-radius:12px;background:rgba(13,16,17,.91);color:var(--ink);font:400 .84rem/1.5 var(--f-wide);font-variation-settings:"wdth" 96;text-align:left;text-decoration:none;cursor:pointer}
@@ -150,6 +157,7 @@
   .liga-start .liga-kopf .photo{inset:0 0 auto;height:440px}.liga-start .liga-kopf .photo img{object-position:88% 0}
   .liga-start .liga-kopf::after{inset:0 0 auto;height:440px;background:linear-gradient(transparent 90px,rgba(8,9,10,.6) 200px,rgba(8,9,10,.85) 330px)}
   .liga-start .liga-kopf .st-kopf{min-height:425px;padding-block:170px 20px}
+  .liga-start .liga-kopf .st-dsrs{padding-top:84px}.liga-start .liga-kopf .st-dsrs+.st-kopf{min-height:300px;padding-top:40px}
   .st-name{font-size:2.7rem}.st-name.lang{font-size:2.2rem}.st-name.sehr-lang{font-size:1.8rem}
   .st-reiter>*{padding:11px 14px}
   .st-dock{grid-template-columns:96px 1fr}.st-dock>*{padding:18px 16px}.st-strecke{padding:8px}.st-strecke img{width:78px;height:96px}
