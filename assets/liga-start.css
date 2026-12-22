@@ -32,7 +32,7 @@
 .st-dsrs .liga-sp-by{gap:6px 14px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.16)}
 .st-dsrs .liga-sp-by,#st-text .liga-sp-by{font-size:.82rem;font-weight:500;font-family:inherit;letter-spacing:0;text-transform:none;color:#c4cbc8}
 .st-dsrs .liga-sp-by{font-size:.9rem}
-.st-dsrs .liga-sp-logo img{height:88px;max-width:290px}
+.st-dsrs .liga-sp-logo img{height:68px;max-width:215px}
 .liga-start .liga-kopf .st-dsrs+.st-kopf{min-height:300px;padding-top:28px}
 
 .st-reiter{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-bottom:8px}
@@ -157,7 +157,7 @@
   .liga-start .liga-kopf .photo{inset:0 0 auto;height:440px}.liga-start .liga-kopf .photo img{object-position:88% 0}
   .liga-start .liga-kopf::after{inset:0 0 auto;height:440px;background:linear-gradient(transparent 90px,rgba(8,9,10,.6) 200px,rgba(8,9,10,.85) 330px)}
   .liga-start .liga-kopf .st-kopf{min-height:425px;padding-block:170px 20px}
-  .liga-start .liga-kopf .st-dsrs{padding-top:76px}.st-dsrs .liga-sp-logo img{height:72px;max-width:230px}.liga-start .liga-kopf .st-dsrs+.st-kopf{min-height:300px;padding-top:40px}
+  .liga-start .liga-kopf .st-dsrs{padding-top:76px}.st-dsrs .liga-sp-logo img{height:50px;max-width:150px}.liga-start .liga-kopf .st-dsrs+.st-kopf{min-height:300px;padding-top:40px}
   .st-name{font-size:2.7rem}.st-name.lang{font-size:2.2rem}.st-name.sehr-lang{font-size:1.8rem}
   .st-reiter>*{padding:11px 14px}
   .st-dock{grid-template-columns:96px 1fr}.st-dock>*{padding:18px 16px}.st-strecke{padding:8px}.st-strecke img{width:78px;height:96px}
