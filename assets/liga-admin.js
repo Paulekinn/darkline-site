@@ -1582,7 +1582,7 @@
         ${feld("Kurzer Text (nur beim Hauptsponsor sichtbar)", `<textarea name="text" maxlength="240" placeholder="Ein Satz zum Unternehmen">${esc(w.text || "")}</textarea>`, true)}
       </div>
       <label class="a-check"><input type="checkbox" name="startseite"${w.startseite ? " checked" : ""}> Auf der Liga-Startseite zeigen (Partner-Abschnitt und Leiste über der Fußzeile)</label>
-      <label class="a-check"><input type="checkbox" name="kopf"${w.kopf ? " checked" : ""}> Ganz oben auf der Startseite zeigen („Darkline Simracing Series supported by“): Platz für einen Partner der ganzen DSRS, über allen Seasons. Bei mehreren zählt der oberste in der Liste. Den Partner einer einzelnen Season wählst du im Formular der Season</label>
+      <label class="a-check"><input type="checkbox" name="kopf"${w.kopf ? " checked" : ""}> Ganz oben auf der Startseite zeigen („Supported by“, direkt unter dem DSRS-Logo): Platz für einen Partner der ganzen DSRS, über allen Seasons. Bei mehreren zählt der oberste in der Liste. Den Partner einer einzelnen Season wählst du im Formular der Season</label>
       <label class="a-check"><input type="checkbox" name="aktiv"${w.aktiv !== false ? " checked" : ""}> Aktiv: Ohne Haken erscheint der Partner nirgends, bleibt aber gespeichert</label>`)}
       ${abschnittForm(2, "Logo", form.id ? bildFeld(`partner:${form.id}`) : '<p class="a-hinweis">Nach dem Speichern kannst du direkt das Logo hochladen.</p>')}
       ${formLeiste("Partner speichern", form.id ? '<button type="button" class="a-knopf gefahr" data-partner-loeschen="1">Löschen</button>' : "")}

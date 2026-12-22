@@ -1149,7 +1149,7 @@
     const unten = ({ s, r }) => { const e = eigenerStand(s); return e && e.ich ? (e.warteliste ? "Warteliste" : "Du fährst mit") : r ? kurzStrecke(r) : "Termine folgen"; };
     // Der Partner der ganzen DSRS steht über den Seasons, in einer eigenen Zeile, die beim Wechsel der Reiter stehen bleibt.
     const dsrs = dsrsPartner();
-    kopfBereich.querySelector(".wrap").outerHTML = `${dsrs ? `<div class="wrap st-dsrs"><div><b>Darkline Simracing Series</b>${partnerZeile("supported by", dsrs)}</div></div>` : ""}<div class="wrap st-kopf"><h1 class="st-seite">Darkline Simracing Series: Ligen und Events</h1><div id="st-text" aria-live="polite"></div></div>
+    kopfBereich.querySelector(".wrap").outerHTML = `${dsrs ? `<div class="wrap st-dsrs">${partnerZeile("Supported by", dsrs)}</div>` : ""}<div class="wrap st-kopf"><h1 class="st-seite">Darkline Simracing Series: Ligen und Events</h1><div id="st-text" aria-live="polite"></div></div>
       <div class="wrap">${eintraege.length > 1 ? `<div class="st-reiter" role="tablist" aria-label="Laufende Ligen und Events">${reiter.map((e, i) => `<button type="button" role="tab" id="st-r${i}" aria-controls="st-dock" class="${farbeSerie(e.s)}" data-i="${i}"><span class="wann${e.live ? " live" : ""}">${esc(oben(e))}</span><b>${esc(e.s.name)}</b><span>${esc(unten(e))}</span></button>`).join("")}${rest > 0 ? `<a class="mehr" href="/liga#ligen" data-sprung="ligen"><b>${rest} weitere</b><span>Alle Ligen und Events</span></a>` : ""}</div>` : ""}
       <div class="st-dock" id="st-dock"${eintraege.length > 1 ? ' role="tabpanel"' : ""}></div></div>`;
     const tabs = [...kopfBereich.querySelectorAll("[role=tab]")];
