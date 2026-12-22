@@ -2254,6 +2254,30 @@ const tests = {
     assert.deepStrictEqual([...A.serienWarteliste(serie, alle.filter((e) => e.discordId !== "1"))], [["4", 1]]);
     assert.deepStrictEqual(A.klassenBelegung(serie, { GT3: 4, GT4: 1 }), { GT3: { plaetze: 2, belegt: 2, warteliste: 2 } });
   },
+  "Startplätze der Season über alle Klassen: Reihenfolge der Anmeldung, Warteliste und Nachrücken": () => {
+    const m = (id, ms, fz) => A.leseEintrag({ pathname: A.mitgliedPfad("s1", id, fz, `F${id}`), uploadedAt: iso(ms) });
+    const serie = { id: "s1", fahrzeugklassen: ["GT3", "GT4"], startplaetze: 3, klassenPlaetze: {} };
+    const alle = [m("1", 100, "GT3"), m("2", 200, "GT3"), m("3", 300, "GT3"), m("4", 400, "GT4"), m("5", 500, "GT3")];
+    assert.deepStrictEqual([...A.serienWarteliste(serie, alle)], [["4", 1], ["5", 2]], "Die Klasse spielt keine Rolle");
+    assert.deepStrictEqual([...A.serienWarteliste(serie, alle.filter((e) => e.discordId !== "1"))], [["5", 1]], "Der GT4-Fahrer rückt auf den GT3-Platz nach");
+    assert.strictEqual(A.serienWarteliste({ ...serie, startplaetze: 0 }, alle).size, 0);
+    assert.deepStrictEqual(A.seasonBelegung(serie, 5), { plaetze: 3, belegt: 3, warteliste: 2 });
+    assert.strictEqual(A.seasonBelegung({ id: "s1" }, 5), null);
+    // Je Rennen: Meldet sich ein Stammfahrer ab, startet der Erste der Warteliste
+    const rennen = { ...RENNEN, serie: "s1", plaetze: 3 }, opt = { ...OPT, serien: { s1: serie }, mitIds: true };
+    const vorher = A.baueRennen([rennen], alle, opt)[0];
+    assert.deepStrictEqual([vorher.starter.map((f) => f.discordId), vorher.warteliste.map((f) => f.discordId)], [["1", "2", "3"], ["4", "5"]]);
+    const gross = A.baueRennen([{ ...rennen, plaetze: 40 }], alle, opt)[0];
+    assert.deepStrictEqual([gross.plaetze, gross.starter.length], [3, 3], "Ein größeres Rennen hebt die Season-Grenze nicht auf");
+    const ab = A.leseEintrag({ pathname: A.abmeldungPfad(rennen.id, "2"), uploadedAt: iso(600) });
+    assert.deepStrictEqual(A.baueRennen([rennen], [...alle, ab], opt)[0].starter.map((f) => f.discordId), ["1", "3", "4"]);
+    const basis = { name: "GT", fahrzeugklassen: ["GT3", "GT4"], klassenPlaetze: { GT3: 30 }, rennenGesamt: 8, gewerteteRennen: 8, punkte: "25 18", punkteDanach: 0, bonusPole: 0, bonusSchnellsteRunde: 0, mindestRundenProzent: 75, anmeldeschlussMinuten: 60, klassen: [{ name: "PRO", min: 2500, max: "" }, { name: "AM", min: 0, max: 2499 }] };
+    const g = D.pruefeSerie({ ...basis, startplaetze: "60" });
+    assert.deepStrictEqual([g.startplaetze, g.klassenPlaetze], [60, {}], "Gemeinsame Zahl ersetzt die Plätze je Klasse");
+    const k = D.pruefeSerie(basis);
+    assert.deepStrictEqual([k.startplaetze, k.klassenPlaetze], [0, { GT3: 30 }], "Ohne Zahl bleibt alles wie bisher");
+    assert.throws(() => D.pruefeSerie({ ...basis, startplaetze: 500 }), /Startplätze der Season/);
+  },
   "Doppelte Anmeldung zählt nur einmal": () => {
     assert.strictEqual(A.ordne([eintrag("r1", "1", 100), eintrag("r1", "1", 500)], 5).starter.length, 1);
   },

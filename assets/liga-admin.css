@@ -724,3 +724,6 @@ summary.a-br-kopf:focus-visible{outline:2px solid var(--a-text);outline-offset:-
   .a-br-knoepfe [data-briefing-test]{margin-left:0}
   .a-br-knoepfe .a-knopf{flex:1 1 auto}
 }
+
+/* Season mit gemeinsamer Platzzahl: keine Plätze je Klasse */
+.a-gesamtplaetze .a-klassenplatz,form:not(.a-gesamtplaetze) .a-nur-gesamt{display:none!important}

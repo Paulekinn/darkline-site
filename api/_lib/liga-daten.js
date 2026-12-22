@@ -98,7 +98,9 @@ function pruefeSerie(e) {
     kategorie: KATEGORIEN.includes(e.kategorie) ? e.kategorie : "Sports_Car",
     fahrzeugklassen: (Array.isArray(e.fahrzeugklassen) ? e.fahrzeugklassen : String(e.fahrzeugklassen || "").split(",")).map((x) => text(x, 20)).filter(Boolean),
     // Plätze je Fahrzeugklasse, leer heißt unbegrenzt. Ist eine Klasse voll, kommen weitere Fahrer auf die Warteliste.
-    klassenPlaetze: klassenPlaetzePruefen(e.klassenPlaetze, e.fahrzeugklassen),
+    // Startplätze der ganzen Season über alle Fahrzeugklassen zusammen (0 = ohne Grenze). Damit entfallen die Plätze je Klasse. Events zählen je Rennen.
+    startplaetze: e.typ === "event" ? 0 : ganzzahl(e.startplaetze || 0, "Startplätze der Season", 0, 200),
+    klassenPlaetze: e.typ !== "event" && Number(e.startplaetze) > 0 ? {} : klassenPlaetzePruefen(e.klassenPlaetze, e.fahrzeugklassen),
     rennenGesamt: ganzzahl(e.rennenGesamt, "Rennen gesamt", 1, 100),
     gewerteteRennen: ganzzahl(e.gewerteteRennen, "Gewertete Rennen", 1, 100),
     anmeldeschlussMinuten: ganzzahl(e.anmeldeschlussMinuten, "Anmeldeschluss", 0, 10080),

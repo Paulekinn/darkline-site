@@ -21,7 +21,8 @@ async function anmeldezahlen(serien, rennen) {
   const zahlen = Object.fromEntries([...je].map(([id, fahrer]) => {
     const klassen = {};
     for (const k of fahrer.values()) if (k) klassen[k] = (klassen[k] || 0) + 1;
-    return [id, { gesamt: fahrer.size, klassen, belegung: A.klassenBelegung(serien.find((s) => s.id === id), klassen) }];
+    const serie = serien.find((s) => s.id === id);
+    return [id, { gesamt: fahrer.size, klassen, belegung: A.klassenBelegung(serie, klassen), season: A.seasonBelegung(serie, fahrer.size) }];
   }));
   // Verschiedene Fahrer über alle nicht beendeten Seasons und Events: Wer in zwei Serien fährt, zählt einmal.
   const offen = new Set(serien.filter((s) => s.status !== "beendet").map((s) => s.id));
@@ -31,7 +32,7 @@ async function anmeldezahlen(serien, rennen) {
 
 // Starterfeld einer Season während der Anmeldung: wer in welcher Fahrzeugklasse gemeldet ist und mit welchem Fahrzeug.
 // Öffentlich sind nur iRacing-Name, Startnummer, Land und das gewählte Modell. Ein Link aufs Profil nur bei Fahrern,
-// die der Fahrerübersicht zugestimmt haben. Wer über die Plätze seiner Klasse hinaus liegt, steht als Warteliste dabei.
+// die der Fahrerübersicht zugestimmt haben. Wer über die Plätze der Season oder seiner Klasse hinaus liegt, steht als Warteliste dabei.
 async function startfeld(serie) {
   const eintraege = (await blobList(`liga/serien/${serie.id}/`)).map(A.leseEintrag).filter((e) => e && e.typ === "serie" && e.serieId === serie.id);
   if (!eintraege.length) return { klassen: [] };

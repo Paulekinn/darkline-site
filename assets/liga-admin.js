@@ -956,10 +956,10 @@
       if (fz.frei && !mitPlaetzen) return "";
       const autos = fz.frei ? [] : fzAutos(fz, k), an = autos.filter((n) => fz.an.has(klein(n))).length;
       const kacheln = autos.map((n) => fzKachel(n, fz.an.has(klein(n)), veraltet(n) ? "Älteres Modell" : fz.neu.has(klein(n)) ? "Neu" : "")).join("");
-      return `<section class="a-autoklasse breit"><header><h4>${esc(k)}</h4>${fz.frei ? "" : `<span>${an} von ${autos.length} erlaubt</span>`}${mitPlaetzen ? `<label>Plätze <input type="number" min="1" max="200" step="1" data-fz-feld="plaetze" data-klasse="${esc(k)}" value="${esc(fz.plaetze[k] ?? "")}" placeholder="∞" aria-label="Plätze in der Klasse ${esc(k)}"></label>` : ""}${autos.length ? `<button type="button" class="a-knopf zweit klein" data-fz="alle" data-wert="${esc(k)}">Alle</button><button type="button" class="a-knopf zweit klein" data-fz="keine" data-wert="${esc(k)}">Keine</button>` : ""}</header>${kacheln ? `<div class="a-autos">${kacheln}</div>` : fz.frei || fzLaedt ? "" : `<p class="a-hinweis">${autoKlasse(k) ? "Für diese Klasse wurden keine Autos gefunden." : "Die Autos dieser Klasse lassen sich nicht automatisch erkennen. Füge sie unten über die Suche hinzu."}</p>`}</section>`;
+      return `<section class="a-autoklasse breit"><header><h4>${esc(k)}</h4>${fz.frei ? "" : `<span>${an} von ${autos.length} erlaubt</span>`}${mitPlaetzen ? `<label class="a-klassenplatz">Plätze <input type="number" min="1" max="200" step="1" data-fz-feld="plaetze" data-klasse="${esc(k)}" value="${esc(fz.plaetze[k] ?? "")}" placeholder="∞" aria-label="Plätze in der Klasse ${esc(k)}"></label>` : ""}${autos.length ? `<button type="button" class="a-knopf zweit klein" data-fz="alle" data-wert="${esc(k)}">Alle</button><button type="button" class="a-knopf zweit klein" data-fz="keine" data-wert="${esc(k)}">Keine</button>` : ""}</header>${kacheln ? `<div class="a-autos">${kacheln}</div>` : fz.frei || fzLaedt ? "" : `<p class="a-hinweis">${autoKlasse(k) ? "Für diese Klasse wurden keine Autos gefunden." : "Die Autos dieser Klasse lassen sich nicht automatisch erkennen. Füge sie unten über die Suche hinzu."}</p>`}</section>`;
     }).join("");
     const weitere = fz.frei ? [] : sortiert([...fz.an.values()].filter((n) => !fzKlasseVon(fz, n)));
-    return `${karten}${weitere.length ? `<section class="a-autoklasse breit"><header><h4>Weitere Autos</h4><span>${weitere.length} erlaubt</span></header><div class="a-autos">${weitere.map((n) => fzKachel(n, true)).join("")}</div></section>` : ""}${mitPlaetzen ? '<small class="a-hinweis breit">Plätze gelten je Rennen, leer heißt unbegrenzt. Ist eine Klasse voll, kommen weitere Fahrer auf ihre Warteliste und rücken nach. Haben alle Klassen eine Zahl, übernehmen neue Rennen deren Summe als Startplätze.</small>' : ""}`;
+    return `${karten}${weitere.length ? `<section class="a-autoklasse breit"><header><h4>Weitere Autos</h4><span>${weitere.length} erlaubt</span></header><div class="a-autos">${weitere.map((n) => fzKachel(n, true)).join("")}</div></section>` : ""}${mitPlaetzen ? '<small class="a-hinweis breit a-nur-gesamt">Die Season hat eine gemeinsame Platzzahl (Abschnitt „Rennen und Fristen“). Plätze je Klasse gibt es deshalb nicht.</small><small class="a-hinweis breit a-klassenplatz">Plätze gelten je Rennen, leer heißt unbegrenzt. Ist eine Klasse voll, kommen weitere Fahrer auf ihre Warteliste und rücken nach. Haben alle Klassen eine Zahl, übernehmen neue Rennen deren Summe als Startplätze.</small>' : ""}`;
   }
   function fzTrefferHtml(fz) {
     const teile = klein(fzSuche).normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).filter(Boolean);
@@ -1052,11 +1052,13 @@
     const teil = begrenzt.reduce((t, k) => t + kp[k], 0);
     return { begrenzt: begrenzt.length, alle: kl.length, teil, summe: begrenzt.length && begrenzt.length === kl.length ? teil : null };
   }
-  // Startplätze für ein neues Rennen: Summe der Klassen, sonst 40
-  const startplaetzeVorschlag = (s) => klassenGrenzen(s).summe || 40;
+  // Startplätze für ein neues Rennen: Platzzahl der Season, sonst die Summe der Klassen, sonst 40
+  const startplaetzeVorschlag = (s) => (s && s.startplaetze) || klassenGrenzen(s).summe || 40;
   // Passen Startplätze und Klassenplätze nicht zusammen? Liefert einen Hinweis oder ""
   function plaetzeAbweichung(s, plaetze) {
-    const g = klassenGrenzen(s);
+    const g = klassenGrenzen(s), season = (s && s.startplaetze) || 0;
+    if (season && plaetze && plaetze < season) return `Die Season hat ${season} Plätze, das Rennen nur ${plaetze}. Nicht jeder aus der Season bekommt einen Startplatz.`;
+    if (season && plaetze > season) return `Die Season hat ${season} Plätze, das Rennen ${plaetze}. Es starten trotzdem höchstens ${season}, der Rest bleibt auf der Warteliste.`;
     if (!plaetze || !g.begrenzt) return "";
     if (g.summe !== null && plaetze < g.summe) return `Die Klassen erlauben zusammen ${g.summe} Fahrer, das Rennen hat nur ${plaetze} Startplätze. Nicht jede Klasse kann voll werden.`;
     if (g.summe !== null && plaetze > g.summe) return `Die Klassen erlauben zusammen nur ${g.summe} Fahrer, ${plaetze - g.summe} der ${plaetze} Startplätze bleiben leer.`;
@@ -1113,6 +1115,8 @@
     const streicher = document.getElementById("s-streicher"), weg = Number(f.elements.rennenGesamt.value) - Number(f.elements.gewerteteRennen.value);
     if (streicher) streicher.textContent = weg > 0 ? `${weg === 1 ? "Das schlechteste Ergebnis" : `Die ${weg} schlechtesten Ergebnisse`} jedes Fahrers ${weg === 1 ? "wird" : "werden"} gestrichen.` : weg < 0 ? "Es können nicht mehr Rennen gewertet werden, als gefahren werden." : "Alle Rennen zählen, es gibt kein Streichergebnis.";
     const el = f.elements;
+    // Gemeinsame Platzzahl: die Felder „Plätze“ je Klasse verschwinden (liga-admin.css)
+    f.classList.toggle("a-gesamtplaetze", el.typ.value !== "event" && Number(el.startplaetze.value) > 0);
     const wert = (n) => (el[n] ? String(el[n].value || "").trim() : "");
     const an = (n) => !!(el[n] && el[n].checked);
     const event = wert("typ") === "event";
@@ -1125,7 +1129,7 @@
     const kurz = {
       grund: [wert("name") || "Noch ohne Namen", event ? `Event${wert("eventReihe") ? ` · ${wert("eventReihe")}` : ""}` : wert("saison"), text(el.kategorie)],
       anmeldung: [text(el.status), /^(anmeldung|laeuft)$/.test(wert("status")) && !an("anmeldungOffen") && "Anmeldung gestoppt", an("entwurf") && "Entwurf", an("testlauf") && "Testlauf", !event && wert("discordRolle") && (wert("discordRolle") === "neu" ? `Neue Rolle ${wert("discordRolleNeu") || "ohne Namen"}` : `Rolle ${text(el.discordRolle)}`), !event && an("aufAnfrage") && "Privat", Number(wert("anmeldeschlussMinuten")) ? `Schluss ${((m) => (m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? "Tag" : "Tage"}` : m % 60 === 0 ? `${m / 60} Std.` : `${m} Min.`))(Number(wert("anmeldeschlussMinuten")))} vor Start` : "Anmeldung bis zum Start"],
-      rennen: [!event && `${wert("gewerteteRennen")} von ${wert("rennenGesamt")} gewertet`, `Report-Frist ${wert("reportStunden")} h`, Number(wert("strafpunkteGrenze")) ? `Strafpunkte-Grenze ${wert("strafpunkteGrenze")}` : "Strafpunkte-Grenze aus"],
+      rennen: [!event && `${wert("gewerteteRennen")} von ${wert("rennenGesamt")} gewertet`, !event && Number(wert("startplaetze")) > 0 && `${wert("startplaetze")} Startplätze`, `Report-Frist ${wert("reportStunden")} h`, Number(wert("strafpunkteGrenze")) ? `Strafpunkte-Grenze ${wert("strafpunkteGrenze")}` : "Strafpunkte-Grenze aus"],
       streaming: [wert("streamArt") !== "ja" ? "Kein Stream" : wert("uebertragung") ? wert("uebertragung").replace(/^https?:\/\/(www\.)?/, "") : "Link fehlt noch"],
       fahrzeuge: [fz.klassen.length > 1 && fz.multi ? `Multiclass: ${fz.klassen.join(", ")}` : fz.klassen.join(", "), autos ? zahl(autos, "Auto erlaubt", "Autos erlaubt") : fz.frei ? "Freie Fahrzeugwahl" : "", Number(wert("freieWechsel")) ? zahl(Number(wert("freieWechsel")), "freier Wechsel", "freie Wechsel") : ""],
       klassen: wert("einstufungArt") === "keine" ? ["Keine Klassen, eine gemeinsame Wertung"] : [text(el.einstufungArt), klassen.length ? `${zahl(klassen.length, "Klasse", "Klassen")}: ${klassen.join(", ")}` : "Noch keine Klasse angelegt"],
@@ -1179,6 +1183,8 @@
         <div class="a-feld"><label>Rennen gesamt</label>${eingabe("rennenGesamt", w.rennenGesamt, 'type="number" min="1"')}</div>
         <div class="a-feld"><label>Gewertete Rennen</label>${eingabe("gewerteteRennen", w.gewerteteRennen, 'type="number" min="1"')}</div>
         <p class="a-hinweis breit" id="s-streicher"></p>
+        ${zahlWahl("startplaetze", w.startplaetze || 0, "Startplätze der Season, alle Klassen zusammen", [[0, "Ohne Grenze"], [40, "40"], [50, "50"], [60, "60"]], 'min="0" max="200"')}
+        <p class="a-hinweis breit">Mit einer Zahl entscheidet nur die Reihenfolge der Anmeldung, egal in welcher Klasse. Wer danach kommt, steht auf der Warteliste und rückt automatisch nach. Plätze je Klasse gibt es dann nicht.</p>
       </div>
       <div class="a-felder zwei">
         ${zahlWahl("reportStunden", w.reportStunden ?? 24, "Report-Frist in Stunden nach dem Rennen", [[24, "24 Std."], [48, "48 Std."], [72, "72 Std."]], 'min="1"')}
@@ -1349,7 +1355,7 @@
     const alle = d.rennen.filter((r) => r.serie === id && !r.sichtung), letztes = [...alle].filter((r) => r.status !== "abgesagt").sort(nachTermin).pop();
     const v = { titel: s.typ === "event" ? s.name : `Rennen ${alle.length + 1}`, briefing: s.briefingVorlage || "", plaetze: startplaetzeVorschlag(s), hinweis: "" };
     if (!letztes) return v;
-    return { ...v, plaetze: klassenGrenzen(s).summe || letztes.plaetze || v.plaetze, startzeit: letztes.startzeit || "20:00", training: letztes.training || "", qualifying: letztes.qualifying || "", renndauer: letztes.renndauer || "", hinweis: `Uhrzeit und Ablauf sind von „${letztes.titel}“ übernommen.` };
+    return { ...v, plaetze: s.startplaetze || klassenGrenzen(s).summe || letztes.plaetze || v.plaetze, startzeit: letztes.startzeit || "20:00", training: letztes.training || "", qualifying: letztes.qualifying || "", renndauer: letztes.renndauer || "", hinweis: `Uhrzeit und Ablauf sind von „${letztes.titel}“ übernommen.` };
   }
   function neuesRennen(serie) {
     const id = serie || serieId || (d.serien[0] || {}).id, { hinweis, ...v } = rennenVorgabe(id);
@@ -1853,7 +1859,7 @@
     const abw = abweichung(f);
     return `<tr data-suche="${esc(`${f.name} ${f.custId} ${teamSuche(f)} ${f.nummer || ""}`.toLowerCase())}">
       <td><div class="a-fahrer">${bild}<div>${akteName(f.name, f.custId, f.discordId, `<b>${f.nummer ? `<span class="a-nr">#${esc(f.nummer)}</span> ` : ""}${window.LigaKarte.flagge(f.land)}${esc(f.name)}</b>`)}${teamZeile(f)}</div>${fahrzeugChip(f.fahrzeugklasse)}</div></td>
-      <td>${f.mitglied ? '<span class="a-chip hell">Season</span>' : '<span class="a-chip">Einzeln</span>'}${f.warteliste ? ` <span class="a-chip gold">Warteliste ${esc(f.fahrzeugklasse)} · Platz ${f.warteliste}</span>` : ""}${f.custId ? "" : ' <span class="a-chip rot">Kein Profil</span>'}</td>
+      <td>${f.mitglied ? '<span class="a-chip hell">Season</span>' : '<span class="a-chip">Einzeln</span>'}${f.warteliste ? ` <span class="a-chip gold">Warteliste${(serie.klassenPlaetze || {})[f.fahrzeugklasse] > 0 ? ` ${esc(f.fahrzeugklasse)}` : ""} · Platz ${f.warteliste}</span>` : ""}${f.custId ? "" : ' <span class="a-chip rot">Kein Profil</span>'}</td>
       <td>${esc(f.custId) || "–"}</td>
       <td class="rechts">${zahl(f.iratingAngabe)}</td>
       <td class="rechts ${abw ? "a-abweichung" : ""}">${zahl(f.iratingErgebnis)}${abw ? " !" : ""}</td>

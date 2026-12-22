@@ -89,11 +89,12 @@ function wartePlatz(warteliste, e, klassenPlaetze = {}) {
   const liste = (klassenPlaetze || {})[k] > 0 ? warteliste.filter((x) => (x.fahrzeugklasse || "") === k) : warteliste;
   return liste.findIndex((x) => x.discordId === e.discordId) + 1;
 }
-// Warteliste einer Season nach den Plätzen je Klasse: Map Discord-ID → Platz in der Klasse
+// Warteliste einer Season nach den Startplätzen der Season oder den Plätzen je Klasse: Map Discord-ID → Platz (bei Klassengrenzen in der Klasse)
 function serienWarteliste(serie, eintraege) {
   const kp = kpVon(serie);
-  if (!Object.keys(kp).length) return new Map();
-  const { warteliste } = ordne(eintraege.filter((e) => e.typ === "serie" && e.serieId === serie.id), 0, kp);
+  const gesamt = (serie && serie.startplaetze) || 0;
+  if (!gesamt && !Object.keys(kp).length) return new Map();
+  const { warteliste } = ordne(eintraege.filter((e) => e.typ === "serie" && e.serieId === serie.id), gesamt, kp);
   return new Map(warteliste.map((e) => [e.discordId, wartePlatz(warteliste, e, kp)]));
 }
 // Wer durch einen Austritt von der Warteliste in die Season nachrückt, bekommt eine Discord-Nachricht.
@@ -107,6 +108,11 @@ async function nachrueckerMelden(serie, vorher, nachher) {
     return discord.nachricht(d, `🏁 Ein Platz ist frei geworden: Du bist von der Warteliste nachgerückt und jetzt fest in **${serie.name}**${e && e.fahrzeugklasse ? ` (${e.fahrzeugklasse})` : ""} dabei. Alle Infos findest du im Fahrerbereich: https://darklineperformance.de/fahrerbereich`).catch(() => false);
   }));
   return nachgerueckt;
+}
+// Belegung der ganzen Season { plaetze, belegt, warteliste }, null ohne gemeinsame Grenze
+function seasonBelegung(serie, anzahl) {
+  const n = (serie && serie.startplaetze) || 0;
+  return n > 0 ? { plaetze: n, belegt: Math.min(anzahl, n), warteliste: Math.max(0, anzahl - n) } : null;
 }
 // Belegung je Klasse: { Klasse: { plaetze, belegt, warteliste } }, nur für Klassen mit Grenze
 function klassenBelegung(serie, anzahlJeKlasse) {
@@ -148,7 +154,9 @@ function baueRennen(kalender, eintraege, { jetzt, schlussMinuten, discordId, ser
       // Wer erst nach dem Anmeldeschluss der Serie beitritt, zählt für dieses Rennen nicht mehr.
       const mitglieder = eintraege.filter((e) => e.typ === "serie" && r.serie && e.serieId === r.serie && e.zeit < schlussMs && !abgemeldet.has(e.discordId)).map((e) => ({ ...e, prio: 0 }));
       const direkt = eintraege.filter((e) => e.typ === "rennen" && e.rennenId === r.id).map((e) => ({ ...e, prio: 1 }));
-      const { starter, warteliste } = ordne([...mitglieder, ...direkt], r.plaetze, kpVon(serie));
+      // Die Startplätze der Season sind auch je Rennen die Obergrenze, sonst starteten Fahrer von der Season-Warteliste.
+      const plaetze = serie.startplaetze > 0 ? Math.min(r.plaetze || serie.startplaetze, serie.startplaetze) : r.plaetze;
+      const { starter, warteliste } = ordne([...mitglieder, ...direkt], plaetze, kpVon(serie));
       const abgesagt = r.status === "abgesagt";
       const iS = starter.findIndex((e) => e.discordId === discordId);
       const iW = warteliste.findIndex((e) => e.discordId === discordId);
@@ -175,7 +183,7 @@ function baueRennen(kalender, eintraege, { jetzt, schlussMinuten, discordId, ser
         ohneGaeste: !!r.ohneGaeste,
         // Ligen laufen über die iRacing-Liga. Eigene Zugangsdaten braucht es nur bei Einzelrennen und Serien mit ein oder zwei Rennen.
         zugangNoetig: einzelrennen || !(serie.rennenGesamt > 2),
-        strecke: r.strecke || "", streckenBild: r.streckenBild || null, fahrzeuge: fahrzeugeVon(r, serie), fahrzeugklassen: serie.fahrzeugklassen || [], plaetze: r.plaetze || 0,
+        strecke: r.strecke || "", streckenBild: r.streckenBild || null, fahrzeuge: fahrzeugeVon(r, serie), fahrzeugklassen: serie.fahrzeugklassen || [], plaetze: plaetze || 0,
         // Übertragung: eigener Link am Rennen geht vor, sonst gilt der Link der Season
         uebertragung: r.ohneUebertragung ? "" : r.uebertragung || serie.uebertragung || "", broadcaster: r.ohneUebertragung ? "" : r.broadcaster || "",
         training: r.training || "", qualifying: r.qualifying || "", renndauer: r.renndauer || "", wetter: r.wetter || "", server: r.server || "", briefing: r.briefing || "", briefingGeaendert: r.briefingGeaendert || "", briefingVorlaeufig: !!r.briefingVorlaeufig, briefingEndgueltig: r.briefingEndgueltig || "", streckenHinweise: r.streckenHinweise || null,
@@ -226,7 +234,7 @@ function baueSerien(serienListe, eintraege, { discordId, profil, klasseFuer, anf
     // Bei Sichtung steht die Klasse erst nach dem Sichtungsrennen fest, eine Vorhersage aus dem iRating wäre irreführend.
     const klasse = s.einstufungArt === "sichtung" && !s.ohneKlassen ? "Einstufung nach Sichtung" : rating !== null && !s.ohneKlassen ? (klasseFuer(rating, s.klassen || []) || {}).name || "" : "";
     const sportsCar = mitIrating;
-    return { id: s.id, name: s.name, typ: s.typ || "liga", saison: s.saison || "", status: s.status || "anmeldung", anmeldungOffen: s.anmeldungOffen !== false && s.status !== "beendet" && s.status !== "geplant", farbe: s.farbe || "rot", bildVersion: s.bildVersion || 0, fahrzeugklassen: s.fahrzeugklassen || [], fahrer: mitglieder.length, ich: !!eigen, warteliste: warten, belegung: s.typ === "event" ? {} : klassenBelegung(s, anzahl), fahrzeugklasse: eigen ? eigen.fahrzeugklasse : "", klasse, einstufungDurchRennleitung: !sportsCar && !s.ohneKlassen, kategorie: s.kategorie || "Sports_Car", formulaIratingFehlt: formulaIratingNoetig(s) && rating === null, modelle: s.modelle || [], modellKlassen: require("./fahrzeugklassen").zuordnen(s.fahrzeugklassen || [], s.modelle || []), freieWechsel: s.freieWechsel || 0, aufAnfrage: !!s.aufAnfrage, voraussetzungen: s.voraussetzungen || "", anfrage: !eigen && anfragen.has(s.id) };
+    return { id: s.id, name: s.name, typ: s.typ || "liga", saison: s.saison || "", status: s.status || "anmeldung", anmeldungOffen: s.anmeldungOffen !== false && s.status !== "beendet" && s.status !== "geplant", farbe: s.farbe || "rot", bildVersion: s.bildVersion || 0, fahrzeugklassen: s.fahrzeugklassen || [], fahrer: mitglieder.length, ich: !!eigen, warteliste: warten, belegung: s.typ === "event" ? {} : klassenBelegung(s, anzahl), season: s.typ === "event" ? null : seasonBelegung(s, mitglieder.length), fahrzeugklasse: eigen ? eigen.fahrzeugklasse : "", klasse, einstufungDurchRennleitung: !sportsCar && !s.ohneKlassen, kategorie: s.kategorie || "Sports_Car", formulaIratingFehlt: formulaIratingNoetig(s) && rating === null, modelle: s.modelle || [], modellKlassen: require("./fahrzeugklassen").zuordnen(s.fahrzeugklassen || [], s.modelle || []), freieWechsel: s.freieWechsel || 0, aufAnfrage: !!s.aufAnfrage, voraussetzungen: s.voraussetzungen || "", anfrage: !eigen && anfragen.has(s.id) };
   });
 }
 
@@ -283,4 +291,4 @@ function pruefeProfil(p) {
   return { iracingName: name, custId, irating: +irating, iratingFormula: formula ? +formula : null };
 }
 
-module.exports = { nachrueckerMelden, serienWarteliste, klassenBelegung, wartePlatz, PREFIX, anmeldungPfad, mitgliedPfad, abmeldungPfad, profilPfad, leseEintrag, berlinNachUtc, dauerMinuten, sessionMinuten, ordne, baueRennen, baueSerien, kollisionen, eigeneKarten, klassenFarbeAus, iratingFuer, fahrzeugeVon, fahrzeugeVonSerie, formulaIratingNoetig, pruefeProfil, pruefeExtras, nummerPflicht };
+module.exports = { nachrueckerMelden, serienWarteliste, klassenBelegung, seasonBelegung, wartePlatz, PREFIX, anmeldungPfad, mitgliedPfad, abmeldungPfad, profilPfad, leseEintrag, berlinNachUtc, dauerMinuten, sessionMinuten, ordne, baueRennen, baueSerien, kollisionen, eigeneKarten, klassenFarbeAus, iratingFuer, fahrzeugeVon, fahrzeugeVonSerie, formulaIratingNoetig, pruefeProfil, pruefeExtras, nummerPflicht };
