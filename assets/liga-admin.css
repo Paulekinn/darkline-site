@@ -513,8 +513,6 @@ details.a-karte>summary{margin-top:0}
 .a-autoklasse header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .a-autoklasse h4{margin:0;font-size:1rem}
 .a-autoklasse header>span{flex:1;min-width:90px;color:var(--a-leise);font-size:.8rem}
-.a-autoklasse header label{display:flex;align-items:center;gap:6px;margin:0;font-size:.8rem}
-.a-autoklasse header input{width:76px;padding:6px 8px}
 .a-autos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-top:10px}
 .a-autos:empty{display:none}
 .a-auto{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:9px;min-height:44px;padding:7px 11px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:var(--a-flaeche);color:var(--a-leise);font-size:.84rem;line-height:1.25}
@@ -724,6 +722,3 @@ summary.a-br-kopf:focus-visible{outline:2px solid var(--a-text);outline-offset:-
   .a-br-knoepfe [data-briefing-test]{margin-left:0}
   .a-br-knoepfe .a-knopf{flex:1 1 auto}
 }
-
-/* Season mit gemeinsamer Platzzahl: keine Plätze je Klasse */
-.a-gesamtplaetze .a-klassenplatz,form:not(.a-gesamtplaetze) .a-nur-gesamt{display:none!important}

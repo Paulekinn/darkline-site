@@ -886,7 +886,7 @@
     return {
       frei: ohneAlles && (!!form.id || fk.length > 0), auto: auto.length > 0 || !liste.size, multi: fk.length > 0 || ohneAlles,
       klassen: [...new Set([...fk, ...auto.map(kurz)])], autoVorher: auto, an: new Map([...liste, ...hand]), aus: namensKarte(w.modelleAusschluss),
-      neu: new Map([...namensKarte(w.modelleWartend)].filter(([, n]) => !veraltet(n))), hand, plaetze: { ...(w.klassenPlaetze || {}) },
+      neu: new Map([...namensKarte(w.modelleWartend)].filter(([, n]) => !veraltet(n))), hand, plaetze: { ...(w.klassenPlaetze || {}) }, gesamt: w.startplaetze || "", platzArt: w.startplaetze > 0 ? "gesamt" : Object.keys(w.klassenPlaetze || {}).length ? "klasse" : "ohne",
       merk: {}, fuellen: new Set(), beruehrt: false, hinweis: "",
     };
   }
@@ -951,15 +951,14 @@
       ${fz.frei ? "" : `<div class="a-auto-stand breit${zuViel > 0 ? " voll" : ""}"><p><b>${n} von ${MAX_JE_RENNEN} Autos</b><span>${zuViel > 0 ? `${zuViel} zu viel, iRacing lässt nicht mehr zu` : zuViel === 0 ? "Liste voll" : `noch ${-zuViel} frei`}</span></p><div aria-hidden="true">${Array.from({ length: MAX_JE_RENNEN }, (_, i) => `<i${i < n ? ' class="an"' : ""}></i>`).join("")}</div><small role="status"${fz.hinweis || fzFehler ? ' class="a-warn-text"' : ""}>${fzLaedt ? "Autos werden aus Garage 61 geladen …" : fzFehler ? `${esc(fzFehler)} Es fehlen vielleicht Autos. <button type="button" class="a-knopf zweit klein" data-fz="laden">Noch einmal laden</button>` : esc(fz.hinweis)}</small></div>`}`;
   }
   function fzKlassenHtml(fz) {
-    const mitPlaetzen = fz.multi && fz.klassen.length > 1;
+    if (fz.frei) return "";
     const karten = fz.klassen.map((k) => {
-      if (fz.frei && !mitPlaetzen) return "";
-      const autos = fz.frei ? [] : fzAutos(fz, k), an = autos.filter((n) => fz.an.has(klein(n))).length;
+      const autos = fzAutos(fz, k), an = autos.filter((n) => fz.an.has(klein(n))).length;
       const kacheln = autos.map((n) => fzKachel(n, fz.an.has(klein(n)), veraltet(n) ? "Älteres Modell" : fz.neu.has(klein(n)) ? "Neu" : "")).join("");
-      return `<section class="a-autoklasse breit"><header><h4>${esc(k)}</h4>${fz.frei ? "" : `<span>${an} von ${autos.length} erlaubt</span>`}${mitPlaetzen ? `<label class="a-klassenplatz">Plätze <input type="number" min="1" max="200" step="1" data-fz-feld="plaetze" data-klasse="${esc(k)}" value="${esc(fz.plaetze[k] ?? "")}" placeholder="∞" aria-label="Plätze in der Klasse ${esc(k)}"></label>` : ""}${autos.length ? `<button type="button" class="a-knopf zweit klein" data-fz="alle" data-wert="${esc(k)}">Alle</button><button type="button" class="a-knopf zweit klein" data-fz="keine" data-wert="${esc(k)}">Keine</button>` : ""}</header>${kacheln ? `<div class="a-autos">${kacheln}</div>` : fz.frei || fzLaedt ? "" : `<p class="a-hinweis">${autoKlasse(k) ? "Für diese Klasse wurden keine Autos gefunden." : "Die Autos dieser Klasse lassen sich nicht automatisch erkennen. Füge sie unten über die Suche hinzu."}</p>`}</section>`;
+      return `<section class="a-autoklasse breit"><header><h4>${esc(k)}</h4><span>${an} von ${autos.length} erlaubt</span>${autos.length ? `<button type="button" class="a-knopf zweit klein" data-fz="alle" data-wert="${esc(k)}">Alle</button><button type="button" class="a-knopf zweit klein" data-fz="keine" data-wert="${esc(k)}">Keine</button>` : ""}</header>${kacheln ? `<div class="a-autos">${kacheln}</div>` : fzLaedt ? "" : `<p class="a-hinweis">${autoKlasse(k) ? "Für diese Klasse wurden keine Autos gefunden." : "Die Autos dieser Klasse lassen sich nicht automatisch erkennen. Füge sie unten über die Suche hinzu."}</p>`}</section>`;
     }).join("");
-    const weitere = fz.frei ? [] : sortiert([...fz.an.values()].filter((n) => !fzKlasseVon(fz, n)));
-    return `${karten}${weitere.length ? `<section class="a-autoklasse breit"><header><h4>Weitere Autos</h4><span>${weitere.length} erlaubt</span></header><div class="a-autos">${weitere.map((n) => fzKachel(n, true)).join("")}</div></section>` : ""}${mitPlaetzen ? '<small class="a-hinweis breit a-nur-gesamt">Die Season hat eine gemeinsame Platzzahl (Abschnitt „Rennen und Fristen“). Plätze je Klasse gibt es deshalb nicht.</small><small class="a-hinweis breit a-klassenplatz">Plätze gelten je Rennen, leer heißt unbegrenzt. Ist eine Klasse voll, kommen weitere Fahrer auf ihre Warteliste und rücken nach. Haben alle Klassen eine Zahl, übernehmen neue Rennen deren Summe als Startplätze.</small>' : ""}`;
+    const weitere = sortiert([...fz.an.values()].filter((n) => !fzKlasseVon(fz, n)));
+    return `${karten}${weitere.length ? `<section class="a-autoklasse breit"><header><h4>Weitere Autos</h4><span>${weitere.length} erlaubt</span></header><div class="a-autos">${weitere.map((n) => fzKachel(n, true)).join("")}</div></section>` : ""}`;
   }
   function fzTrefferHtml(fz) {
     const teile = klein(fzSuche).normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).filter(Boolean);
@@ -969,6 +968,34 @@
     const genau = [...(fahrzeugListe || []), ...fz.an.values()].some((n) => glatt(n) === teile.join(" "));
     return `${alle.slice(0, 12).map((n) => fzKachel(n, false, veraltet(n) ? "Älteres Modell" : "")).join("")}${!genau && fzSuche.trim().length > 2 && !alle.length ? fzKachel(fzSuche.trim().replace(/\s+/g, " ").slice(0, 60), false, "Steht nicht in Garage 61, trotzdem hinzufügen") : ""}${alle.length > 12 ? `<p class="a-hinweis">${alle.length - 12} weitere Treffer, bitte genauer suchen.</p>` : ""}`;
   }
+  // Startplätze an einer Stelle: gemeinsam für die Season, je Klasse oder ohne Grenze. Der Stand liegt wie die Autos in form.fz.
+  const istEvent = () => ((document.querySelector('#f-serie [name="typ"]:checked') || {}).value || form.werte.typ) === "event";
+  // Was gerade wirklich gilt: Events haben keine gemeinsame Zahl, Plätze je Klasse gibt es nur bei Multiclass.
+  const platzArt = (fz) => (fz.platzArt === "gesamt" ? (istEvent() ? "ohne" : "gesamt") : fz.platzArt === "klasse" && fz.multi && fz.klassen.length > 1 ? "klasse" : "ohne");
+  const platzSumme = (fz) => fz.klassen.reduce((t, k) => t + (Number(fz.plaetze[k]) || 0), 0);
+  // Fehlt die gemeinsame Zahl, geht -1 raus: Der Server lehnt das ab, statt still ohne Grenze zu speichern.
+  const plaetzeWerte = (fz, fk) => {
+    const art = platzArt(fz);
+    return { startplaetze: art === "gesamt" ? Number(fz.gesamt) || -1 : 0, klassenPlaetze: art === "klasse" ? Object.fromEntries(fk.filter((k) => Number(fz.plaetze[k]) > 0).map((k) => [k, Number(fz.plaetze[k])])) : {} };
+  };
+  function plaetzeHtml(fz) {
+    const event = istEvent(), mehrere = fz.multi && fz.klassen.length > 1, art = platzArt(fz);
+    const karten = [
+      ...(event ? [] : [["gesamt", mehrere ? "Gemeinsam für alle Klassen" : "Feste Zahl", mehrere ? "Eine Zahl für die ganze Season, die Klasse ist egal" : "Eine Zahl für die ganze Season"]]),
+      ...(mehrere ? [["klasse", "Je Klasse", "Jede Klasse hat eigene Plätze und eine eigene Warteliste"]] : []),
+      ["ohne", "Ohne Grenze", "Nur die Startplätze der einzelnen Rennen zählen"],
+    ];
+    const felder = art === "gesamt"
+      ? `<div class="a-felder">${zahlWahl("startplaetze", fz.gesamt, "Plätze insgesamt", [[40, "40"], [50, "50"], [60, "60"]], 'min="1" max="200" data-platz="gesamt"')}</div><p class="a-hinweis">Es zählt nur die Reihenfolge der Anmeldung. Wer danach kommt, steht auf der Warteliste und rückt automatisch nach.</p>`
+      : art === "klasse"
+        ? `<div class="a-felder">${fz.klassen.map((k) => `<div class="a-feld"><label>${esc(k)}</label><input type="number" min="1" max="200" step="1" data-platz="klasse" data-klasse="${esc(k)}" value="${esc(fz.plaetze[k] ?? "")}" placeholder="Ohne Grenze" aria-label="Plätze in der Klasse ${esc(k)}"></div>`).join("")}</div><p class="a-hinweis">Ist eine Klasse voll, kommen weitere Fahrer auf ihre Warteliste und rücken nach. Ein leeres Feld heißt: keine Grenze für diese Klasse.</p>`
+        : `<p class="a-hinweis">${event ? "Wie viele starten, trägst du beim Rennen ein." : "Für die Season kann sich jeder anmelden. Wie viele je Rennen starten, trägst du beim Rennen ein."}</p>`;
+    return `${karten.length > 1 ? wahlKarten("platzArt", art, karten) : ""}${felder}`;
+  }
+  function plaetzeZeichnen() {
+    const ziel = document.getElementById("s-plaetze");
+    if (ziel && form && form.fz) ziel.innerHTML = plaetzeHtml(form.fz);
+  }
   function fzZeichnen() {
     const fz = form && form.fz, kopf = document.getElementById("fz-kopf");
     if (!fz || !kopf) return;
@@ -977,6 +1004,7 @@
     kopf.innerHTML = fzKopfHtml(fz);
     document.getElementById("fz-klassen").innerHTML = fzKlassenHtml(fz);
     document.getElementById("fz-mehr").hidden = fz.frei;
+    plaetzeZeichnen();
     document.getElementById("fz-treffer").innerHTML = fzTrefferHtml(fz);
     if (merke) { const z = [...document.querySelectorAll(`#${merke[2]} [data-fz="${merke[0]}"]`)].find((x) => x.dataset.wert === merke[1]); if (z) z.focus({ preventScroll: true }); }
   }
@@ -1029,8 +1057,8 @@
   // Werte fürs Speichern. Wurde nichts angefasst, gehen die gespeicherten Werte unverändert zurück.
   function fzWerte(fz, w) {
     const fk = fz.multi ? fz.klassen : [];
-    const basis = { fahrzeugklassen: fk, klassenPlaetze: Object.fromEntries(fk.filter((k) => Number(fz.plaetze[k]) > 0).map((k) => [k, Number(fz.plaetze[k])])), modelleKlassen: [], modelle: [], modelleZusatz: [], modelleAusschluss: [] };
-    if (!fz.beruehrt) return { fahrzeugklassen: w.fahrzeugklassen || [], klassenPlaetze: w.klassenPlaetze || {}, modelleKlassen: w.modelleKlassen || [], modelle: w.modelle || [], modelleZusatz: w.modelleZusatz || [], modelleAusschluss: w.modelleAusschluss || [] };
+    const basis = { fahrzeugklassen: fk, ...plaetzeWerte(fz, fk), modelleKlassen: [], modelle: [], modelleZusatz: [], modelleAusschluss: [] };
+    if (!fz.beruehrt) return { fahrzeugklassen: w.fahrzeugklassen || [], ...plaetzeWerte(fz, w.fahrzeugklassen || []), modelleKlassen: w.modelleKlassen || [], modelle: w.modelle || [], modelleZusatz: w.modelleZusatz || [], modelleAusschluss: w.modelleAusschluss || [] };
     if (fz.frei) return basis;
     const klassen = fz.auto ? fz.klassen.map(autoKlasse).filter(Boolean) : [];
     const an = [...fz.an.values()];
@@ -1088,6 +1116,7 @@
       ...(wert("kategorie") === "Formula" && !ohneKlassen && wert("einstufungArt") !== "sichtung" ? [["Formula-iRating", "info", "Fahrer brauchen für die Anmeldung ihr Formula-iRating im Profil"]] : []),
       ["Fahrzeugklassen", "ok", fk > 1 ? `${fk} Klassen, Multiclass` : fk === 1 ? "Eine Klasse" : "Keine Multiclass"],
       ["Fahrzeuge", modelle === null ? "info" : modelle > MAX_JE_RENNEN || leer.length ? "fehlt" : modelle ? "ok" : "frei", modelle === null ? "Ganze Klassen, die Zahl steht nach dem Speichern fest" : modelle > MAX_JE_RENNEN ? `${modelle} erlaubt, iRacing lässt nur ${MAX_JE_RENNEN} je Rennen zu` : leer.length ? `Noch kein Auto erlaubt in: ${leer.join(", ")}` : modelle ? `${modelle} erlaubte Fahrzeuge` : "Keine Fahrzeugliste, jeder fährt, was erlaubt ist"],
+      ...(platzArt(fz) === "gesamt" ? [["Startplätze", Number(fz.gesamt) > 0 ? "ok" : "fehlt", Number(fz.gesamt) > 0 ? `${fz.gesamt} Plätze für die ganze Season, danach Warteliste` : "Bitte die Zahl der Plätze eintragen"]] : []),
       ...(event ? [] : [["Punkte", punkte ? "ok" : "fehlt", punkte ? `${punkte} Plätze mit Punkten` : "Bitte eine Punktetabelle eintragen oder eine Vorlage wählen"]]),
       ["Briefing-Vorlage", wert("briefingVorlage") ? "ok" : "frei", wert("briefingVorlage") ? "Wird in jedes neue Rennen übernommen" : "Leer, Briefings schreibt ihr je Rennen"],
       ["Streaming", wert("streamArt") !== "ja" ? "frei" : wert("uebertragung") ? "ok" : "fehlt", wert("streamArt") !== "ja" ? "Kein Stream" : wert("uebertragung") || "Bitte den Link zum Kanal eintragen"],
@@ -1095,7 +1124,7 @@
     ];
     const zeichen = { ok: "✓", fehlt: "!", frei: "○", info: "i" };
     // Jeder Punkt führt zu seinem Abschnitt; fehlt dort etwas, bekommt die Kopfzeile des Abschnitts eine Markierung.
-    const teilVon = { Name: "grund", Kategorie: "grund", Rennen: "rennen", Klassen: "klassen", "Formula-iRating": "klassen", Fahrzeugklassen: "fahrzeuge", Fahrzeuge: "fahrzeuge", Punkte: "punkte", "Briefing-Vorlage": "briefing", Streaming: "streaming", Status: "anmeldung" };
+    const teilVon = { Name: "grund", Kategorie: "grund", Rennen: "rennen", Klassen: "klassen", "Formula-iRating": "klassen", Fahrzeugklassen: "fahrzeuge", Fahrzeuge: "fahrzeuge", Startplätze: "plaetze", Punkte: "punkte", "Briefing-Vorlage": "briefing", Streaming: "streaming", Status: "anmeldung" };
     ziel.innerHTML = pruefungen.map(([t, art, text]) => `<li class="${art}"><button type="button" data-teil-zeigen="${teilVon[t] || "grund"}"><b aria-hidden="true">${zeichen[art]}</b><span><strong>${esc(t)}</strong> ${esc(text)}</span></button></li>`).join("");
     const fehlend = new Set(pruefungen.filter(([, art]) => art === "fehlt").map(([t]) => teilVon[t]));
     f.querySelectorAll("details[data-teil]").forEach((x) => x.classList.toggle("fehlt", fehlend.has(x.dataset.teil)));
@@ -1104,7 +1133,7 @@
 
   // Season-Formular in Klapp-Abschnitten: Kopfzeile mit Kurzfassung der Werte, aufgeklappt wird nur, was man gerade braucht.
   // Welche Abschnitte offen sind, merkt sich form.offen, damit ein Neuzeichnen (etwa nach einem Fehler) nichts zuklappt.
-  const SERIE_TEILE = ["grund", "anmeldung", "rennen", "fahrzeuge", "klassen", "punkte", "briefing", "streaming", "extras"];
+  const SERIE_TEILE = ["grund", "anmeldung", "rennen", "fahrzeuge", "plaetze", "klassen", "punkte", "briefing", "streaming", "extras"];
   function serieTeil(nr, id, titel, inhalt, hinweis) {
     const offen = (form.offen || []).includes(id);
     return `<details class="a-abschnitt a-klapp" data-teil="${id}"${offen ? " open" : ""}><summary><span>${nr}</span><b>${esc(titel)}</b><small data-zus="${id}"></small></summary><div class="a-klapp-inhalt">${hinweis ? `<p class="a-hinweis">${esc(hinweis)}</p>` : ""}${inhalt}</div></details>`;
@@ -1115,13 +1144,11 @@
     const streicher = document.getElementById("s-streicher"), weg = Number(f.elements.rennenGesamt.value) - Number(f.elements.gewerteteRennen.value);
     if (streicher) streicher.textContent = weg > 0 ? `${weg === 1 ? "Das schlechteste Ergebnis" : `Die ${weg} schlechtesten Ergebnisse`} jedes Fahrers ${weg === 1 ? "wird" : "werden"} gestrichen.` : weg < 0 ? "Es können nicht mehr Rennen gewertet werden, als gefahren werden." : "Alle Rennen zählen, es gibt kein Streichergebnis.";
     const el = f.elements;
-    // Gemeinsame Platzzahl: die Felder „Plätze“ je Klasse verschwinden (liga-admin.css)
-    f.classList.toggle("a-gesamtplaetze", el.typ.value !== "event" && Number(el.startplaetze.value) > 0);
     const wert = (n) => (el[n] ? String(el[n].value || "").trim() : "");
     const an = (n) => !!(el[n] && el[n].checked);
     const event = wert("typ") === "event";
     const text = (s) => (s.options ? (s.options[s.selectedIndex] || {}).text || "" : (([...s].find((x) => x.checked) || { closest: () => null }).closest("label") || document.createElement("i")).querySelector("b")?.textContent || "");
-    const fz = form.fz, autos = fzZahl(fz);
+    const fz = form.fz, autos = fzZahl(fz), art = platzArt(fz);
     const klassen = [...f.querySelectorAll('#a-klassen [name="k_name"]')].map((x) => x.value.trim()).filter(Boolean);
     const punkte = wert("punkte").split(/[\s,;]+/).filter(Boolean);
     const partner = [...f.querySelectorAll('select[name="partnerTitel"], select[name^="pk__"]')].filter((s) => s.value).length;
@@ -1129,9 +1156,10 @@
     const kurz = {
       grund: [wert("name") || "Noch ohne Namen", event ? `Event${wert("eventReihe") ? ` · ${wert("eventReihe")}` : ""}` : wert("saison"), text(el.kategorie)],
       anmeldung: [text(el.status), /^(anmeldung|laeuft)$/.test(wert("status")) && !an("anmeldungOffen") && "Anmeldung gestoppt", an("entwurf") && "Entwurf", an("testlauf") && "Testlauf", !event && wert("discordRolle") && (wert("discordRolle") === "neu" ? `Neue Rolle ${wert("discordRolleNeu") || "ohne Namen"}` : `Rolle ${text(el.discordRolle)}`), !event && an("aufAnfrage") && "Privat", Number(wert("anmeldeschlussMinuten")) ? `Schluss ${((m) => (m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? "Tag" : "Tage"}` : m % 60 === 0 ? `${m / 60} Std.` : `${m} Min.`))(Number(wert("anmeldeschlussMinuten")))} vor Start` : "Anmeldung bis zum Start"],
-      rennen: [!event && `${wert("gewerteteRennen")} von ${wert("rennenGesamt")} gewertet`, !event && Number(wert("startplaetze")) > 0 && `${wert("startplaetze")} Startplätze`, `Report-Frist ${wert("reportStunden")} h`, Number(wert("strafpunkteGrenze")) ? `Strafpunkte-Grenze ${wert("strafpunkteGrenze")}` : "Strafpunkte-Grenze aus"],
+      rennen: [!event && `${wert("gewerteteRennen")} von ${wert("rennenGesamt")} gewertet`, `Report-Frist ${wert("reportStunden")} h`, Number(wert("strafpunkteGrenze")) ? `Strafpunkte-Grenze ${wert("strafpunkteGrenze")}` : "Strafpunkte-Grenze aus"],
       streaming: [wert("streamArt") !== "ja" ? "Kein Stream" : wert("uebertragung") ? wert("uebertragung").replace(/^https?:\/\/(www\.)?/, "") : "Link fehlt noch"],
       fahrzeuge: [fz.klassen.length > 1 && fz.multi ? `Multiclass: ${fz.klassen.join(", ")}` : fz.klassen.join(", "), autos ? zahl(autos, "Auto erlaubt", "Autos erlaubt") : fz.frei ? "Freie Fahrzeugwahl" : "", Number(wert("freieWechsel")) ? zahl(Number(wert("freieWechsel")), "freier Wechsel", "freie Wechsel") : ""],
+      plaetze: art === "gesamt" ? [Number(fz.gesamt) > 0 ? `${fz.gesamt} Plätze${fz.multi && fz.klassen.length > 1 ? " für alle Klassen zusammen" : ""}` : "Zahl fehlt noch"] : art === "klasse" ? [fz.klassen.map((k) => `${k} ${Number(fz.plaetze[k]) > 0 ? fz.plaetze[k] : "ohne Grenze"}`).join(", "), fz.klassen.every((k) => Number(fz.plaetze[k]) > 0) && `zusammen ${platzSumme(fz)}`] : ["Ohne Grenze"],
       klassen: wert("einstufungArt") === "keine" ? ["Keine Klassen, eine gemeinsame Wertung"] : [text(el.einstufungArt), klassen.length ? `${zahl(klassen.length, "Klasse", "Klassen")}: ${klassen.join(", ")}` : "Noch keine Klasse angelegt"],
       punkte: [punkte.length ? `${punkte.slice(0, 3).join(", ")}${punkte.length > 3 ? " …" : ""} (${zahl(punkte.length, "Platz", "Plätze")})` : "Keine Punkte", Number(wert("bonusPole")) && `Pole +${wert("bonusPole")}`, Number(wert("bonusSchnellsteRunde")) && `Schnellste Runde +${wert("bonusSchnellsteRunde")}`],
       briefing: [wert("briefingVorlage") ? `${wert("briefingVorlage").split("\n").find((z) => z.trim()).replace(/[#*_>`]/g, "").trim().slice(0, 60)}${/\[[^\]]+\]/.test(wert("briefingVorlage")) ? " · enthält noch Platzhalter [ ]" : ""}` : "Leer"],
@@ -1183,8 +1211,6 @@
         <div class="a-feld"><label>Rennen gesamt</label>${eingabe("rennenGesamt", w.rennenGesamt, 'type="number" min="1"')}</div>
         <div class="a-feld"><label>Gewertete Rennen</label>${eingabe("gewerteteRennen", w.gewerteteRennen, 'type="number" min="1"')}</div>
         <p class="a-hinweis breit" id="s-streicher"></p>
-        ${zahlWahl("startplaetze", w.startplaetze || 0, "Startplätze der Season, alle Klassen zusammen", [[0, "Ohne Grenze"], [40, "40"], [50, "50"], [60, "60"]], 'min="0" max="200"')}
-        <p class="a-hinweis breit">Mit einer Zahl entscheidet nur die Reihenfolge der Anmeldung, egal in welcher Klasse. Wer danach kommt, steht auf der Warteliste und rückt automatisch nach. Plätze je Klasse gibt es dann nicht.</p>
       </div>
       <div class="a-felder zwei">
         ${zahlWahl("reportStunden", w.reportStunden ?? 24, "Report-Frist in Stunden nach dem Rennen", [[24, "24 Std."], [48, "48 Std."], [72, "72 Std."]], 'min="1"')}
@@ -1195,10 +1221,11 @@
       <div class="a-felder">
         ${zahlWahl("freieWechsel", w.freieWechsel ?? 0, "Freie Fahrzeugwechsel je Fahrer", [[0, "Keine"], [1, "1"], [2, "2"], [3, "3"]], 'min="0" max="10"')}
       </div><p class="a-hinweis">Mit ausgewählten Autos meldet jeder Fahrer bei der Anmeldung sein Modell. Weitere Wechsel als die freien nur mit eurer Zustimmung. Fährt jemand ein anderes Auto als gemeldet, erscheint das nach dem Einlesen im Cockpit.</p>`)}
-      ${serieTeil(5, "klassen", "Klasseneinteilung", `${wahlKarten("einstufungArt", w.ohneKlassen ? "keine" : w.einstufungArt || "irating", [["irating", "Nach iRating", "Das iRating aus dem Profil entscheidet"], ["sichtung", "Nach Sichtung", "Rundenzeiten aus Garage 61 entscheiden"], ["keine", "Keine Klassen", "Alle fahren in einer Wertung, bei Multiclass je Fahrzeugklasse"]])}
+      ${serieTeil(5, "plaetze", "Startplätze", `<div id="s-plaetze" class="a-spalte">${plaetzeHtml(form.fz)}</div>`)}
+      ${serieTeil(6, "klassen", "Klasseneinteilung", `${wahlKarten("einstufungArt", w.ohneKlassen ? "keine" : w.einstufungArt || "irating", [["irating", "Nach iRating", "Das iRating aus dem Profil entscheidet"], ["sichtung", "Nach Sichtung", "Rundenzeiten aus Garage 61 entscheiden"], ["keine", "Keine Klassen", "Alle fahren in einer Wertung, bei Multiclass je Fahrzeugklasse"]])}
         <div class="a-spalte" id="a-klassen-bereich"${w.ohneKlassen ? " hidden" : ""}><div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${KLASSEN_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-klassen-vorlage="${i}">${esc(t)}</button>`).join("")}</div><div class="a-klassen-kopf"><span>Name</span><span>Farbe</span><span>iRating von</span><span>iRating bis</span><span></span></div><div class="a-klassen" id="a-klassen">${w.klassen.map(klasseZeile).join("")}</div><div><button type="button" class="a-knopf zweit klein" data-klasse-neu="1">Klasse hinzufügen</button></div><div id="a-klassen-check"></div>
           <p class="a-hinweis" data-nur-sichtung${w.einstufungArt === "sichtung" ? "" : " hidden"}>Zeitraum, Strecken, Runden, Wertung, Pace-Grenzen und Steckbrief richtest du nach dem Speichern im Menüpunkt „Sichtung“ ein. Wer nicht alle Strecken abgibt, wird nach den iRating-Grenzen oben eingestuft.</p></div>`)}
-      <div data-nur-liga${nurLiga}>${serieTeil(6, "punkte", "Punkte", `<div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${PUNKTE_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-punkte-vorlage="${i}">${esc(t)}</button>`).join("")}</div><input type="hidden" name="punkte" value="${esc(w.punkte.join(", "))}"><div class="a-punkte" id="s-punkte">${punkteHtml(w.punkte)}</div>
+      <div data-nur-liga${nurLiga}>${serieTeil(7, "punkte", "Punkte", `<div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${PUNKTE_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-punkte-vorlage="${i}">${esc(t)}</button>`).join("")}</div><input type="hidden" name="punkte" value="${esc(w.punkte.join(", "))}"><div class="a-punkte" id="s-punkte">${punkteHtml(w.punkte)}</div>
       <h4 class="a-klapp-unter">Zusatzpunkte</h4><div class="a-felder unten">
         ${feld("Jeder Platz danach", eingabe("punkteDanach", w.punkteDanach, 'type="number" min="0"'))}
         ${feld("Pole-Position", eingabe("bonusPole", w.bonusPole, 'type="number" min="0"'))}
@@ -1209,10 +1236,10 @@
         ${feld("Mindestzahl an Startern", eingabe("mindestStarter", w.mindestStarter ?? 5, 'type="number" min="0"'))}
         ${feld("Bei verkürztem Rennen (% der Punkte)", eingabe("punkteVerkuerztProzent", w.punkteVerkuerztProzent ?? 50, 'type="number" min="0" max="100"'))}
       </div>`)}</div>
-      ${serieTeil(7, "briefing", "Briefing-Vorlage", `<textarea name="briefingVorlage" maxlength="10000" placeholder="Wird bei jedem neuen Rennen automatisch eingefügt">${esc(w.briefingVorlage || "")}</textarea>`, "Der Text steht automatisch in jedem neuen Rennen und lässt sich dort anpassen. Bereits angelegte Rennen bleiben unverändert. Markdown ist möglich.")}
-      ${serieTeil(8, "streaming", "Streaming", `${wahlKarten("streamArt", w.uebertragung ? "ja" : "nein", [["nein", "Kein Stream", "Die Rennen werden nicht übertragen"], ["ja", "Mit Stream", "Auf Twitch oder YouTube"]])}
+      ${serieTeil(8, "briefing", "Briefing-Vorlage", `<textarea name="briefingVorlage" maxlength="10000" placeholder="Wird bei jedem neuen Rennen automatisch eingefügt">${esc(w.briefingVorlage || "")}</textarea>`, "Der Text steht automatisch in jedem neuen Rennen und lässt sich dort anpassen. Bereits angelegte Rennen bleiben unverändert. Markdown ist möglich.")}
+      ${serieTeil(9, "streaming", "Streaming", `${wahlKarten("streamArt", w.uebertragung ? "ja" : "nein", [["nein", "Kein Stream", "Die Rennen werden nicht übertragen"], ["ja", "Mit Stream", "Auf Twitch oder YouTube"]])}
         <div id="s-stream"${w.uebertragung ? "" : " hidden"}>${feld("Link zum Kanal", eingabe("uebertragung", w.uebertragung || "", 'maxlength="150" placeholder="https://www.twitch.tv/…" autocomplete="off"'), true)}</div>`, "Gilt für alle Rennen. Einen anderen Link, keinen Stream oder die Kommentatoren trägst du beim einzelnen Rennen ein.")}
-      ${serieTeil(9, "extras", "Bild und Partner", `<h4 class="a-klapp-unter">Bild der Serie</h4>${form.id ? bildFeld(form.id) : '<p class="a-hinweis">Ein eigenes Bild kannst du hinzufügen, sobald die Serie gespeichert ist.</p>'}
+      ${serieTeil(10, "extras", "Bild und Partner", `<h4 class="a-klapp-unter">Bild der Serie</h4>${form.id ? bildFeld(form.id) : '<p class="a-hinweis">Ein eigenes Bild kannst du hinzufügen, sobald die Serie gespeichert ist.</p>'}
         <h4 class="a-klapp-unter">Partner</h4><p class="a-hinweis">Erscheint auf der Serienkarte, im Kopf der Serienseite und an der Tabelle der jeweiligen Klasse. Neue Klassen bekommen ihren Partner nach dem Speichern.</p>${(d.partner || []).length ? `<div class="a-felder unten">
         ${feld("Partner dieser Season („Season supported by“)", partnerAuswahl("partnerTitel", w.partnerTitel))}
         ${w.ohneKlassen ? "" : (w.klassen || []).filter((k) => k.name).map((k) => feld(`Klassenpartner ${k.name}`, partnerAuswahl(`pk__${k.name}`, (w.partnerKlassen || {})[k.id] || (w.partnerKlassen || {})[k.name] || ""))).join("")}
@@ -3088,12 +3115,25 @@
     if (t.id === "fz-suche") { fzSuche = t.value; document.getElementById("fz-treffer").innerHTML = fzTrefferHtml(fz); return; }
     if (!t.dataset.fzFeld) return;
     fz.beruehrt = true;
-    if (t.dataset.fzFeld === "plaetze") fz.plaetze[t.dataset.klasse] = t.value;
     if (t.dataset.fzFeld === "auto") fz.auto = t.checked;
     if (t.dataset.fzFeld === "multi") { fz.multi = t.checked; fzZeichnen(); const n = document.querySelector('#s-fz [data-fz-feld="multi"]'); if (n) n.focus(); }
   });
+  // Startplätze: Art wählen oder Zahl eintragen
+  app.addEventListener("input", (e) => {
+    const t = e.target, fz = form && form.fz;
+    if (!fz || !t.closest("#s-plaetze")) return;
+    if (t.dataset.platz === "gesamt") fz.gesamt = t.value;
+    if (t.dataset.platz === "klasse") fz.plaetze[t.dataset.klasse] = t.value;
+    if (t.name === "platzArt") {
+      fz.platzArt = t.value;
+      if (t.value === "gesamt" && !(Number(fz.gesamt) > 0)) fz.gesamt = platzSumme(fz) || 60;
+      plaetzeZeichnen();
+      const n = document.querySelector('#s-plaetze [name="platzArt"]:checked'); if (n) n.focus({ preventScroll: true });
+      serienCheck();
+    }
+  });
   // Eingabetaste in Suche oder Plätzen soll nicht die ganze Season speichern
-  app.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest("#s-fz")) { e.preventDefault(); if (e.target.id === "fz-suche") { const k = document.querySelector("#fz-treffer [data-fz]"); if (k) k.click(); } } });
+  app.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest("#s-fz,#s-plaetze")) { e.preventDefault(); if (e.target.id === "fz-suche") { const k = document.querySelector("#fz-treffer [data-fz]"); if (k) k.click(); } } });
   // Klick irgendwo in die Zeile eines entschiedenen Reports öffnet ihn wie der Knopf „Öffnen“
   app.addEventListener("click", (e) => { const z = e.target.closest("[data-r-oeffnen]"); if (z && !e.target.closest("button,a,input,select")) { const k = z.querySelector("[data-report]"); if (k) k.click(); } });
   app.addEventListener("change", (e) => {
@@ -3299,7 +3339,7 @@
     }
     if (b.dataset.planer) { planer = neuerPlaner(b.dataset.planer); tab = "rennen"; form = null; return zeigeFormular(); }
     if (b.dataset.rennenFilter) { rennenFilter = b.dataset.rennenFilter; return zeichne(); }
-    if (b.dataset.setze !== undefined) { b.closest(".a-zahlwahl").querySelector("input").value = b.dataset.setze; return; }
+    if (b.dataset.setze !== undefined) { const i = b.closest(".a-zahlwahl").querySelector("input"); i.value = b.dataset.setze; i.dispatchEvent(new Event("input", { bubbles: true })); return; }
     if (b.dataset.punkteVorlage || b.dataset.punktMehr || b.dataset.punktWeg) {
       const feldPunkte = app.querySelector('#f-serie [name="punkte"]'), jetzt = feldPunkte.value.split(/[\s,;]+/).filter(Boolean);
       const neu = b.dataset.punkteVorlage ? PUNKTE_VORLAGEN[Number(b.dataset.punkteVorlage)][1] : b.dataset.punktMehr ? [...jetzt, Math.max(0, (Number(jetzt[jetzt.length - 1]) || 0) - 1)] : jetzt.slice(0, -1);
@@ -3653,6 +3693,7 @@
       w.partnerKlassen = {};
       for (const k of Object.keys(w).filter((x) => x.startsWith("pk__"))) { if (w[k]) w.partnerKlassen[k.slice(4)] = w[k]; delete w[k]; }
       // Klassen, Plätze und erlaubte Autos kommen aus der Kachel-Auswahl
+      delete w.platzArt;
       Object.assign(w, fzWerte(form.fz, form.werte));
       // Eingaben merken, damit sie bei einem Fehler im Formular stehen bleiben
       form.werte = { ...w, punkte: String(w.punkte).split(/[\s,;]+/).filter(Boolean) };
@@ -3743,6 +3784,7 @@
       f.querySelectorAll("[data-nur-event]").forEach((el) => { el.hidden = t.value !== "event"; });
       // Ein Event ist ein einzelnes Rennen.
       if (t.value === "event") { f.elements.rennenGesamt.value = 1; f.elements.gewerteteRennen.value = 1; f.elements.saison.value = ""; }
+      plaetzeZeichnen(); serienCheck();
       return;
     }
     if (t.id === "p-start" || t.id === "p-abstand" || t.id === "p-anzahl") {
