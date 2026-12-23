@@ -82,7 +82,7 @@ module.exports = {
   // Öffentlich im Regelwerk unter der Tabelle, für Fahrer
   hinweise: [
     { titel: "Wann zählt der Pflichtboxenstopp?", text: "Die erste zutreffende Regel entscheidet. Für den Fast Repair gilt zusätzlich Nr. 13.3.", punkte: [
-      ["1 Gültiger Stopp · 5.8", "Entscheidend ist die Boxeneinfahrt nach der Simulationszeit. Bei 65 Minuten Renndauer öffnet das Fenster nach 25 und schließt nach 40 Minuten. Während der Safety-Car-Phase darf der Stopp früher erfolgen. Alle vier Räder müssen bei einem Stopp gewechselt werden."],
+      ["1 Gültiger Stopp · 5.8", "Entscheidend ist die Boxeneinfahrt nach der Simulationszeit. Bei 75 Minuten Renndauer öffnet das Fenster nach 25 und schließt nach 50 Minuten. Während der Safety-Car-Phase darf der Stopp früher erfolgen. Alle vier Räder müssen bei einem Stopp gewechselt werden."],
       ["2 Endgültiger Abbruch · 4.4", "Ist das Fenster am Wertungszeitpunkt noch offen oder noch nicht geöffnet, oder begann der Stopp rechtzeitig, gilt 4.4 statt 13.0–13.2. Vor Einfahrt fallen 100 % der Ausgleichszeit an, bis zur Ausfahrt nach vollständigem Wechsel 50 %, danach 0 %."],
       ["3 Kein gültiger Stopp", "Wer alle vier Räder nur außerhalb der zulässigen Zeit wechselt, fällt unter 13.1. Für einen rechtzeitigen Teilwechsel gilt sonst 13.0. In allen übrigen Fällen gilt 13.2, auch wenn der Teilnehmer nur tankt oder reparieren lässt."],
     ] },
