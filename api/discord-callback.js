@@ -1,6 +1,7 @@
 // Nimmt die Antwort von Discord entgegen, prüft Servermitgliedschaft und Rolle und meldet im Community-Bereich (/team) an.
 // Beginnt der Status mit "liga.", geht es um den Fahrerbereich: Dort reicht die Servermitgliedschaft, und es gibt nur das Liga-Cookie.
 // Beginnt er mit "liga-admin.", geht es um die Rennleitung: Dort ist eine Rolle aus LIGA_ADMIN_ROLE_IDS Pflicht.
+// "racewarden." ist dieselbe Anmeldung, führt aber zurück zur Verbindungsseite des PC-Programms.
 const { appendCookie, readCookie, createSession, createLigaSession, createLigaAdminSession } = require("./_lib/session");
 
 module.exports = async (req, res) => {
@@ -9,10 +10,11 @@ module.exports = async (req, res) => {
   // Das Tippspiel nutzt dasselbe Liga-Cookie und führt nur auf eine andere Seite zurück.
   const tippspiel = saved.startsWith("liga-tippspiel.");
   const liga = saved.startsWith("liga.") || tippspiel;
-  const ligaAdmin = saved.startsWith("liga-admin.");
-  const ziel = ligaAdmin ? "/liga-admin" : tippspiel ? "/tippspiel" : liga ? "/fahrerbereich" : "/team";
+  const racewarden = saved.startsWith("racewarden.");
+  const ligaAdmin = saved.startsWith("liga-admin.") || racewarden;
+  const ziel = racewarden ? "/api/liga?r=racewarden" : ligaAdmin ? "/liga-admin" : tippspiel ? "/tippspiel" : liga ? "/fahrerbereich" : "/team";
   // Fehler werden als kurzer Code an die Seite übergeben, die dazu den passenden Text zeigt.
-  const fail = (code) => res.redirect(302, `${ziel}?fehler=${code}`);
+  const fail = (code) => res.redirect(302, `${ziel}${ziel.includes("?") ? "&" : "?"}fehler=${code}`);
   try {
     const { code, state } = req.query || {};
     appendCookie(res, "discord_state=; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=0");

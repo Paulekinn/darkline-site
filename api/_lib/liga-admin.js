@@ -1461,4 +1461,4 @@ module.exports = async (req, res) => {
   if (TERMIN_AKTIONEN.has(body.aktion)) await DiscordEvents.abgleichen({ erzwingen: true }).catch((e) => console.warn("Discord-Events:", e.message));
   return res.status(200).json({ ok: true, ...antwort });
 };
-Object.assign(module.exports, { protokollPfad, leseProtokoll, protokollText, alleFahrer, istSteward, STEWARD_AKTIONEN });
+Object.assign(module.exports, { protokollPfad, leseProtokoll, protokollText, alleFahrer, serienDetails, istSteward, STEWARD_AKTIONEN });

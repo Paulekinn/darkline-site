@@ -112,6 +112,25 @@ function kalenderPruefen(schluessel) {
   return crypto.timingSafeEqual(soll, Buffer.from(m[2])) ? m[1] : null;
 }
 
+// Signierte Angaben mit Ablauf (exp in Sekunden) für einen festen Zweck. Was für einen Zweck signiert ist, gilt für keinen anderen.
+const signieren = (zweck, daten) => {
+  const payload = Buffer.from(JSON.stringify(daten)).toString("base64url");
+  return `${payload}.${sign(`${zweck}:${payload}`)}`;
+};
+function signiertLesen(zweck, text) {
+  const [payload, sig] = String(text || "").split(".");
+  if (!payload || !sig) return null;
+  const soll = Buffer.from(sign(`${zweck}:${payload}`));
+  const ist = Buffer.from(sig);
+  if (soll.length !== ist.length || !crypto.timingSafeEqual(soll, ist)) return null;
+  try {
+    const daten = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return daten.exp > Date.now() / 1000 ? daten : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 // Für die Daten-Funktionen: antwortet ohne gültige Anmeldung mit 401 und gibt null zurück.
 function requireSession(req, res) {
   const s = getSession(req);
@@ -119,4 +138,4 @@ function requireSession(req, res) {
   return s;
 }
 
-module.exports = { kalenderSchluessel, kalenderPruefen, fahrerKennung, appendCookie, readCookie, createSession, clearSession, getSession, requireSession, createLigaSession, clearLigaSession, getLigaSession, createLigaAdminSession, clearLigaAdminSession, getLigaAdminSession };
+module.exports = { signieren, signiertLesen, kalenderSchluessel, kalenderPruefen, fahrerKennung, appendCookie, readCookie, createSession, clearSession, getSession, requireSession, createLigaSession, clearLigaSession, getLigaSession, createLigaAdminSession, clearLigaAdminSession, getLigaAdminSession };

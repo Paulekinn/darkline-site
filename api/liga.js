@@ -33,10 +33,11 @@ const wachhalten = async (req, res) => {
   await require("./_lib/liga-meldungen").regelmaessig().catch((e) => console.error("Liga-Meldungen:", e.message));
   return res.status(200).json({ ok: true });
 };
+// racewarden: PC-Programm der Stewards, liest Rennen, Fahrer und Reports
 // discord: Knöpfe an den Anfragen im Discord (Interactions Endpoint URL der Discord-Anwendung)
 // stuendlich: Erinnerung an Reports ohne Bearbeiter, Garage-61-Abgleich (GitHub Actions, .github/workflows/liga-stuendlich.yml)
 // takt: alle 10 Minuten aus Supabase (scripts/supabase-zeitplan.sql), Erinnerungen ans Briefing und Liste für die Rennleitung
-const bereiche = { takt, tippspiel: Tippspiel, discord: require("./_lib/liga-meldungen").interaktion, stuendlich: require("./_lib/liga-meldungen").regelmaessig, wach: wachhalten, kalender: Renntag.kalender, regeln: require("./_lib/liga-regeln").regeln, bild: require("./_lib/liga-bild"), oeffentlich: require("./_lib/liga-oeffentlich"), teilen: require("./_lib/liga-teilen"), profil: require("./_lib/liga-profil"), fahrerliste: require("./_lib/liga-profil").liste, teams: require("./_lib/liga-teams"), abzeichen: require("./_lib/liga-abzeichen").katalog, ruhmeshalle: require("./_lib/liga-ruhmeshalle"), fahrer: require("./_lib/liga-fahrer"), admin: require("./_lib/liga-admin") };
+const bereiche = { takt, tippspiel: Tippspiel, discord: require("./_lib/liga-meldungen").interaktion, stuendlich: require("./_lib/liga-meldungen").regelmaessig, wach: wachhalten, kalender: Renntag.kalender, regeln: require("./_lib/liga-regeln").regeln, bild: require("./_lib/liga-bild"), oeffentlich: require("./_lib/liga-oeffentlich"), teilen: require("./_lib/liga-teilen"), profil: require("./_lib/liga-profil"), fahrerliste: require("./_lib/liga-profil").liste, teams: require("./_lib/liga-teams"), abzeichen: require("./_lib/liga-abzeichen").katalog, ruhmeshalle: require("./_lib/liga-ruhmeshalle"), fahrer: require("./_lib/liga-fahrer"), racewarden: require("./_lib/liga-racewarden"), admin: require("./_lib/liga-admin") };
 
 // Texte aus Eingabe- und Dateiprüfung sind für den Nutzer gedacht, technische Fehler nicht.
 const FUER_NUTZER = /^(Bitte|Die iRacing|Diese iRacing|Die Startnummer|Regeln:|Einstufung:|Das ist keine|In der Datei|Die Rennsession|Teamrennen|Unerwartete|Ein Rennen)/;

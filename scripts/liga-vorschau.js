@@ -45,6 +45,7 @@ global.fetch = async (url, o = {}) => {
   if (u.hostname === "discord.com" && u.pathname.endsWith("/guilds/1/channels")) return { ok: true, status: 200, json: async () => [] };
   if (u.hostname === "discord.com" && u.pathname.endsWith("/users/@me")) return { ok: true, status: 200, json: async () => ({ id: "555555555555555555" }) };
   if (u.hostname === "discord.com" && u.pathname.endsWith("/members/555555555555555555")) return { ok: true, status: 200, json: async () => ({ roles: ["13"], joined_at: "2026-01-01T00:00:00.000Z" }) };
+  if (u.hostname === "discord.com" && !o.method && /\/members\/[89]{18}$/.test(u.pathname)) return { ok: true, status: 200, json: async () => ({ roles: [u.pathname.endsWith("8") ? "11" : "10"] }) };
   if (u.hostname === "discord.com" && /\/members\/\d+\/roles\/\d+$/.test(u.pathname)) console.log(`[DISCORD] ${o.method} ${u.pathname.split("/guilds/1")[1]}`);
   if (u.hostname === "discord.com" && u.pathname.endsWith("/guilds/1/members")) {
     const m = (id, name, roles, bot) => ({ user: { id, username: name.toLowerCase().replace(/\s/g, ""), global_name: name, avatar: null, ...(bot ? { bot: true } : {}) }, nick: null, roles });
@@ -382,12 +383,13 @@ async function bearbeite(req, res) {
     const fake = { getHeader: () => undefined, setHeader: (k, v) => { cookies.push(...[].concat(v)); } };
     if (COCKPIT[als]) { S.createLigaAdminSession(fake, COCKPIT[als]); await require("../api/_lib/liga-aktivitaet").login(COCKPIT[als]).catch(() => {}); }
     else if (NUTZER[als]) S.createLigaSession(fake, { id: NUTZER[als].id, name: NUTZER[als].name });
-    res.writeHead(302, { "Set-Cookie": cookies, Location: COCKPIT[als] ? "/liga-admin" : u.searchParams.get("ziel") || "/fahrerbereich" });
+    res.writeHead(302, { "Set-Cookie": cookies, Location: COCKPIT[als] ? (u.searchParams.get("ziel") === "/api/liga?r=racewarden" ? "/api/liga?r=racewarden" : "/liga-admin") : u.searchParams.get("ziel") || "/fahrerbereich" });
     return res.end();
   }
   // Statt Discord: Auswahl der Testnutzer (der „Mit Discord anmelden“-Knopf der Seiten führt hierher)
   if (u.pathname === "/api/discord-login") {
-    const admin = u.searchParams.get("ziel") === "liga-admin";
+    const racewarden = u.searchParams.get("ziel") === "racewarden";
+    const admin = u.searchParams.get("ziel") === "liga-admin" || racewarden;
     const wahl = admin
       ? [["steward", "Steward Test", "Reports entscheiden, Strafen eintragen, Rest nur lesen"], ["leitung", "Rennleitung Test", "Alles im Cockpit"]]
       : [["anna", "Anna Racer #12", "Stammfahrerin GT3 Sprint Cup, Report offen, erste Schritte erledigt"], ["ben", "Ben Neu #7", "Ohne Season, Chef von Night Racers"], ["carla", "Carla Fast #21", "GT3 Sprint Cup, Night Racers"], ["neu", "Neuling", "Discord-Konto ohne Fahrerprofil"], ["steward", "Steward Test", "Cockpit"], ["leitung", "Rennleitung Test", "Cockpit"]];
@@ -396,7 +398,7 @@ async function bearbeite(req, res) {
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d0e;color:#e8ece9;font:16px/1.4 system-ui,sans-serif;padding:16px}main{width:100%;max-width:440px}
 h1{font-size:1.3rem;margin:0 0 4px}p{color:#9aa5a0;margin:0 0 18px}a{display:block;padding:14px 16px;margin-bottom:8px;background:#15181a;border-left:3px solid #d3121b;color:inherit;text-decoration:none}
 a:hover{background:#1d2124}b{display:block}small{color:#9aa5a0}</style>
-<main><h1>Demo-Anmeldung</h1><p>Statt Discord: Als wen möchtest du dich anmelden?</p>${wahl.map(([k, n, t]) => `<a href="/login?als=${k}${u.searchParams.get("ziel") === "liga-tippspiel" ? "&ziel=/tippspiel" : ""}"><b>${n}</b><small>${t}</small></a>`).join("")}</main>`);
+<main><h1>Demo-Anmeldung</h1><p>Statt Discord: Als wen möchtest du dich anmelden?</p>${wahl.map(([k, n, t]) => `<a href="/login?als=${k}${u.searchParams.get("ziel") === "liga-tippspiel" ? "&ziel=/tippspiel" : racewarden ? `&ziel=${encodeURIComponent("/api/liga?r=racewarden")}` : ""}"><b>${n}</b><small>${t}</small></a>`).join("")}</main>`);
   }
   // Startseite der Demo: alle Seiten und Testnutzer auf einen Blick
   if (u.pathname === "/" || u.pathname === "/demo") {
@@ -455,6 +457,7 @@ fetch("/api/liga?r=teams").then((r) => r.json()).then((d) => { const t = (d.team
     res.status = (c) => { res.statusCode = c; return res; };
     res.json = (d) => { if (!res.getHeader("Content-Type")) res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(d)); return res; };
     res.send = (d) => { res.end(d); return res; };
+    res.redirect = (c, ziel) => { res.statusCode = c; res.setHeader("Location", ziel); res.end(); return res; };
     try { return await liga(req, res); } catch (e) { console.error(e); if (!res.headersSent) { res.statusCode = 500; res.end("{}"); } return; }
   }
   // Live erzeugt build-content.js daraus discord.html und twitch.html, in der Demo genügt eine Weiterleitung.
