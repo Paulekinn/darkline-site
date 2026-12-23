@@ -1,4 +1,5 @@
-// Verbindung für RaceWarden, das PC-Programm der Stewards. Es liest hier nur: Rennen, Fahrer mit Wertung und Reports. Schreiben kann es nichts.
+// Verbindung für RaceWarden, das PC-Programm der Stewards. Es liest Rennen, Fahrer mit Wertung und Reports.
+// Schreiben kann es nur in die gemeinsame Liste der Stewards (liga-racewarden-team.js), nie in Reports oder Urteile.
 //
 // Anmeldung:
 //   1. RaceWarden öffnet im Browser ?r=racewarden&port=…&state=…&pruef=…   (pruef = SHA-256 eines Geheimnisses, das nur das Programm kennt)
@@ -55,7 +56,7 @@ function verbindenSeite(req, res) {
   const s = getLigaAdminSession(req);
   if (!s) return res.redirect(302, "/api/discord-login?ziel=racewarden");
   return seite(res, 200, "RaceWarden verbinden", `<h1>RaceWarden verbinden?</h1><p>Du bist angemeldet als <strong>${esc(s.name)}</strong> (${s.rolle === "steward" ? "Steward" : "Rennleitung"}).</p>
-<p>RaceWarden darf dann auf diesem PC lesen:</p><ul><li>Rennen und gemeldete Fahrer</li><li>Reports der Fahrer</li></ul>
+<p>RaceWarden darf dann auf diesem PC:</p><ul><li>Rennen, gemeldete Fahrer und Reports lesen</li><li>Vorfälle, Haken und Notizen mit den anderen Stewards teilen, mit deinem Namen</li></ul>
 <form method="post" action="/api/liga?r=racewarden&amp;was=verbinden"><button>Verbinden</button></form><p class="klein">Abgestimmt und entschieden wird weiter nur im Cockpit.</p>`);
 }
 
@@ -77,7 +78,7 @@ function tauschen(req, res) {
   const c = signiertLesen("racewarden-code", b.code);
   const pruef = crypto.createHash("sha256").update(String(b.geheimnis || "")).digest("base64url");
   if (!c || c.pruef !== pruef) return res.status(400).json({ error: "Die Anmeldung ist abgelaufen. Bitte melde dich noch einmal an." });
-  return res.status(200).json({ schluessel: signieren("racewarden", { id: c.id, name: c.name, rolle: c.rolle, exp: jetztS() + TAGE * 86400 }), name: c.name, rolle: c.rolle });
+  return res.status(200).json({ schluessel: signieren("racewarden", { id: c.id, name: c.name, rolle: c.rolle, team: true, exp: jetztS() + TAGE * 86400 }), name: c.name, rolle: c.rolle });
 }
 
 /* ---------- Zugang ---------- */
@@ -105,7 +106,7 @@ async function anmeldung(req) {
   const s = signiertLesen("racewarden", (/^Bearer (.+)$/.exec(req.headers.authorization || "") || [])[1]);
   if (!s) return null;
   const heute = await rolleHeute(s.id);
-  return heute === "" ? null : { id: s.id, name: s.name, rolle: heute || s.rolle };
+  return heute === "" ? null : { id: s.id, name: s.name, rolle: heute || s.rolle, team: s.team === true };
 }
 
 /* ---------- Daten ---------- */
@@ -140,12 +141,26 @@ async function fahrerZu(kat, serieId) {
   });
 }
 
+async function team(req, res) {
+  const s = await anmeldung(req);
+  if (!s) return res.status(401).json({ error: "Bitte melde dich neu an." });
+  // Wer sich verbunden hat, als RaceWarden nur lesen durfte, hat dem Teilen noch nicht zugestimmt
+  if (!s.team) return res.status(403).json({ error: "Melde dich unter „Reports“ einmal ab und wieder an, dann teilt RaceWarden Haken und Notizen mit den anderen Stewards." });
+  try {
+    return res.status(200).json(await require("./liga-racewarden-team")(req.body && typeof req.body === "object" ? req.body : {}, s));
+  } catch (e) {
+    if (e instanceof D.Hinweis) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+}
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   const q = req.query || {};
   if (req.method === "POST") {
     if (q.was === "verbinden") return verbinden(req, res);
     if (q.was === "tausch") return tauschen(req, res);
+    if (q.was === "team") return team(req, res);
     return res.status(405).json({ error: "Nicht erlaubt" });
   }
   if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });

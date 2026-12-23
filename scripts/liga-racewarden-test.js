@@ -59,6 +59,32 @@ const hash = (t) => crypto.createHash("sha256").update(t).digest("base64url");
   assert.strictEqual((await (await lesen("was=reports&rennen=gt3-r3&stand=alt", schluessel)).json()).reports[0].urteil, "3 Strafpunkte");
   assert.strictEqual((await lesen("was=rennen&rennen=gibtsnicht", schluessel)).status, 404);
 
+  // Gemeinsame Liste: Steward und Rennleitung sehen gegenseitig Haken und Notizen
+  const { signieren: sig } = require("../api/_lib/session.js");
+  const exp = Date.now() / 1000 + 60;
+  const lisa = sig("racewarden", { id: "999999999999999999", name: "Lisa", rolle: "leitung", team: true, exp }), geraet = { a: "a".repeat(16), b: "b".repeat(16) };
+  const team = async (schluessel, koerper) => { const a = await post("team", { rennen: "gt3-r5", aufzeichnung: "123-Ring", ...koerper }, { Authorization: `Bearer ${schluessel}` }); return { code: a.status, ...(await a.json()) }; };
+  const v = { session: 2, typ: "Race", t: 200, tEnde: 204, runde: 1, pct: 0.5, stufe: 3, autos: { "014": { gruende: { steht: 200, "<b>": 1 }, punkte: 4, runde: 1, kontakt: { auto: "15", m: 3.2 }, boese: "x" }, "<i>": {} }, nahe: ["7", "x"], status: ["erledigt", 9e12], haken: { "014": [true, 5] }, notizen: { "014": " zu spät " }, notiz: "x".repeat(2000), extra: 1 };
+  let x = await team(schluessel, { geraet: geraet.a, vorfaelle: [v, { t: 1 }, null], offen: { session: 2, t: 200, autos: ["014"] } });
+  assert.deepStrictEqual([x.code, x.andere, x.da], [200, [], []]);
+  x = await team(lisa, { geraet: geraet.b });
+  const [e] = x.andere, [w] = e.vorfaelle;
+  assert.deepStrictEqual([e.name, e.vorfaelle.length, Object.keys(w.autos), w.nahe, w.notizen, w.notiz.length, w.extra, w.autos["014"].boese, w.autos["014"].gruende], ["Steward Test", 1, ["014"], ["7"], { "014": "zu spät" }, 1000, undefined, undefined, { steht: 200 }]);
+  assert.ok(w.status[1] <= Date.now() / 1000 + 1, "Zeit in der Zukunft muss gekürzt werden");
+  assert.deepStrictEqual(x.da, [{ name: "Steward Test", offen: { session: 2, t: 200, autos: ["014"], manuell: false } }]);
+  assert.ok(!/\d{17,}/.test(JSON.stringify(x)), "Keine Discord-IDs");
+  assert.strictEqual((await team(lisa, { geraet: geraet.b, kennt: { [e.id]: e.stand } })).andere[0].vorfaelle, undefined);        // nichts Neues
+  assert.deepStrictEqual((await team(lisa, { geraet: geraet.b, aufzeichnung: "999-Anderes" })).andere[0].vorfaelle, []);         // anderes Replay
+  await team(lisa, { geraet: geraet.b, vorfaelle: [{ ...v, notiz: "von Lisa" }] });
+  assert.strictEqual((await team(schluessel, { geraet: geraet.a })).andere[0].vorfaelle[0].notiz, "von Lisa");
+  assert.strictEqual((await team(lisa, { geraet: geraet.b })).andere[0].vorfaelle[0].notiz.length, 1000, "Niemand überschreibt den anderen");
+  assert.strictEqual((await team(lisa, { geraet: geraet.b, rennen: "gt3-r3" })).andere.length, 0);
+  assert.strictEqual((await team(lisa, { geraet: "../x" })).code, 400);
+  assert.strictEqual((await team(lisa, { geraet: geraet.b, rennen: "gibtsnicht", vorfaelle: [] })).code, 400);
+  assert.strictEqual((await team("x", { geraet: geraet.b })).code, 401);
+  assert.strictEqual((await team(sig("racewarden", { id: "888888888888888888", name: "Alt", rolle: "steward", exp }), { geraet: geraet.a })).code, 403);
+  assert.strictEqual((await team(sig("racewarden", { id: "777777777777777777", name: "Ohne", rolle: "steward", team: true, exp }), { geraet: geraet.a })).code, 401);
+
   // Ohne Rolle in Discord endet der Zugang, auch mit gültigem Schlüssel
   const { signieren } = require("../api/_lib/session.js");
   const fremd = signieren("racewarden", { id: "777777777777777777", name: "Ohne Rolle", rolle: "steward", exp: Date.now() / 1000 + 60 });

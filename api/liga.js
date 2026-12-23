@@ -33,7 +33,7 @@ const wachhalten = async (req, res) => {
   await require("./_lib/liga-meldungen").regelmaessig().catch((e) => console.error("Liga-Meldungen:", e.message));
   return res.status(200).json({ ok: true });
 };
-// racewarden: PC-Programm der Stewards, liest Rennen, Fahrer und Reports
+// racewarden: PC-Programm der Stewards, liest Rennen, Fahrer und Reports, teilt Haken und Notizen der Stewards
 // discord: Knöpfe an den Anfragen im Discord (Interactions Endpoint URL der Discord-Anwendung)
 // stuendlich: Erinnerung an Reports ohne Bearbeiter, Garage-61-Abgleich (GitHub Actions, .github/workflows/liga-stuendlich.yml)
 // takt: alle 10 Minuten aus Supabase (scripts/supabase-zeitplan.sql), Erinnerungen ans Briefing und Liste für die Rennleitung
