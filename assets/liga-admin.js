@@ -20,7 +20,7 @@
   };
   // Navigation in Gruppen nach Aufgabe. Stewards sehen nur Reports und die Bereiche zum Nachlesen.
   const NAV = [
-    ["Rennleitung", "rot", [["cockpit", "Cockpit"], ["reports", "Reports"], ["briefing", "Briefing"], ["ergebnisse", "Ergebnisse"]]],
+    ["Rennleitung", "rot", [["cockpit", "Cockpit"], ["reports", "Reports"], ["briefing", "Briefing"], ["ergebnisse", "Ergebnisse"], ["strafkonto", "Strafpunkte"]]],
     ["Liga", "blau", [["serien", "Seasons &amp; Events"], ["rennen", "Rennen"], ["strecken", "Strecken"], ["sichtung", "Sichtung"], ["partner", "Partner"]]],
     ["Fahrer", "gruen", [["fahrer", "Fahrer"], ["teams", "Teams"]]],
     ["Regeln", "gelb", [["reglement", "Reglement"], ["katalog", "Strafenkatalog"], ["flaggen", "Flaggen"]]],
@@ -32,6 +32,7 @@
     reports: '<path d="M12 4 3 20h18z"/><path d="M12 10v5M12 17.5v.1"/>',
     briefing: '<path d="M6 4h12v16H6z"/><path d="M9 9h6M9 13h6M9 17h3"/>',
     ergebnisse: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H4a4 4 0 0 0 4 4M16 6h4a4 4 0 0 1-4 4M12 13v4M8 20h8"/>',
+    strafkonto: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
     serien: '<path d="M4 6h16M4 12h16M4 18h10"/>',
     rennen: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',
     strecken: '<path d="M7 19a3 3 0 0 1-3-3V9a4 4 0 0 1 8 0v5a4 4 0 0 0 8 0V6"/>',
@@ -45,7 +46,7 @@
     protokoll: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
   };
   const navBild = (id) => `<svg class="a-nav-bild" viewBox="0 0 24 24" aria-hidden="true">${NAV_BILD[id] || ""}</svg>`;
-  const STEWARD_TABS = new Set(["cockpit", "reports", "briefing", "ergebnisse", "fahrer", "reglement", "katalog", "flaggen"]);
+  const STEWARD_TABS = new Set(["cockpit", "reports", "briefing", "ergebnisse", "strafkonto", "fahrer", "reglement", "katalog", "flaggen"]);
   const istSteward = () => !!d && d.rolle === "steward";
   const tabErlaubt = (id) => !istSteward() || STEWARD_TABS.has(id);
   const URTEILE = [["kein-vergehen", "Kein Vergehen"], ["verwarnung", "Verwarnung"], ["strafpunkte", "Strafpunkte"], ["zeitstrafe", "Zeitstrafe"], ["dsq", "Disqualifikation"]];
@@ -53,7 +54,7 @@
     klassen: [{ name: "Pro", min: 2500, max: null }, { name: "Pro-Am", min: 1500, max: 2499 }, { name: "Am", min: 0, max: 1499 }],
     // Vorgaben nach Reglement 1.3.1, Kapitel 4: PRO und AM bis Platz 20, eigene Punkte in der Gesamtwertung, Wertung ab 60 % der Runden, Punkte ab 5 Meldungen
     nachReglement: true, punkte: [30, 27, 24, 22, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], punkteGesamt: Array.from({ length: 20 }, (_, i) => 20 - i),
-    punkteDanach: 0, bonusPole: 1, bonusSchnellsteRunde: 1, mindestRundenProzent: 60, mindestStarter: 5, punkteVerkuerztProzent: 50 };
+    punkteDanach: 0, bonusPole: 1, bonusSchnellsteRunde: 1, mindestRundenProzent: 60, mindestStarter: 5, punkteVerkuerztProzent: 50, strafpunkteGrenze: 12 };
   const NEUES_RENNEN = { titel: "", serie: "", status: "geplant", datum: "", startzeit: "20:00", strecke: "", fahrzeuge: "", plaetze: 40, training: "", qualifying: "", renndauer: "", wetter: "", server: "", passwort: "", briefing: "", uebertragung: "", broadcaster: "", ohneUebertragung: false };
 
   let d = null;
@@ -757,7 +758,7 @@
     // person: { cust, discord } macht den Namen zum Link auf die Fahrer-Akte
     const zeileF = (text, farbe, serie, titel, info, knopf, person) => faellig.push(`<div class="a-abschluss ${serie}"><span>${art(text, farbe)}${person ? mitAkte(titel, person.cust, person.discord) : `<b>${esc(titel)}</b>`}${info}</span>${knopf}</div>`);
     const gesperrtIds = new Set((d.gesperrt || []).map((x) => String(x.cust)));
-    (d.strafkonten || []).filter((k) => !gesperrtIds.has(String(k.cust))).forEach((k) => zeileF("Strafpunkte", "rot", serienFarbe(k.serie), k.name, `<small>${esc(k.serieName)} · ${k.punkte} Strafpunkte, Grenze ${k.grenze}. Rennsperre prüfen.</small>`, `<div class="a-leiste">${akteKnopf(k.name, k.cust, "")}<button type="button" class="a-knopf gefahr klein" data-akte="1" data-massnahme="sperre" data-name="${esc(k.name)}" data-cust="${esc(k.cust)}" data-discord="">Sperren …</button></div>`, { cust: k.cust, discord: "" }));
+    (d.strafkonten || []).filter((k) => k.faellig && !gesperrtIds.has(String(k.cust))).forEach((k) => zeileF("Strafpunkte", "rot", serienFarbe(k.serie), k.name, `<small>${esc(k.serieName)} · ${k.punkte} Strafpunkte, Grenze ${k.grenze}. Rennsperre prüfen.</small>`, `<div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-strafkonto="${esc(k.serie)}">Konto ansehen</button>${akteKnopf(k.name, k.cust, "")}<button type="button" class="a-knopf gefahr klein" data-akte="1" data-massnahme="sperre" data-name="${esc(k.name)}" data-cust="${esc(k.cust)}" data-discord="">Sperren …</button></div>`, { cust: k.cust, discord: "" }));
     // 9. Fehlender Link zur iRacing-Liga ist eine offene Aufgabe, nicht nur eine Einstellung
     // Erst nötig, wenn eine Season über die iRacing-Liga läuft (mehr als zwei Rennen). Kurze Serien nutzen Server und Passwort.
     if (!d.iracingLigaLink && d.iracingLigaNoetig) zeileF("Einstellung", "blau", "s-blau", "Link zur iRacing-Liga fehlt", '<small>Er steht in der Direktnachricht an freigegebene Gäste. Ohne Link heißt es dort nur, dass ihr sie in die iRacing-Liga aufnehmt.</small>', `<form class="a-leiste" data-gast-link-form><input type="url" name="link" placeholder="https://members-ng.iracing.com/…" aria-label="Link zur iRacing-Liga" style="flex:1 1 220px"><button type="submit" class="a-knopf klein">Speichern</button></form>`);
@@ -1853,7 +1854,8 @@
       ${akte.bearbeiten ? akteProfilForm() : ""}
       ${akte.daten.profil ? "" : '<p class="a-hinweis">Kein Fahrerprofil (nie registriert oder gelöscht). Reports und Strafen bleiben erhalten.</p>'}
       ${akteMassnahmen()}
-      <div class="a-kennzahlen">${zahl_(s.gemeldet, "Gemeldet worden", "warnung")}${zahl_(s.selbstGemeldet, "Selbst gemeldet")}${zahl_(s.verwarnungen, "Verwarnungen", "warnung")}${zahl_(s.strafpunkte, "Strafpunkte", "alarm")}${zahl_(s.zeitstrafen, "Zeitstrafen", "alarm")}${zahl_(s.disqualifikationen, "Disqualifikationen", "alarm")}</div>
+      <div class="a-kennzahlen">${zahl_(s.gemeldet, "Gemeldet worden", "warnung")}${zahl_(s.selbstGemeldet, "Selbst gemeldet")}${zahl_(s.verwarnungen, "Verwarnungen", "warnung")}${zahl_(s.strafpunkte, "Strafpunkte eingetragen", "alarm")}${zahl_(s.zeitstrafen, "Zeitstrafen", "alarm")}${zahl_(s.disqualifikationen, "Disqualifikationen", "alarm")}</div>
+      ${(akte.daten.konten || []).length ? `<p class="a-hinweis">Strafpunktekonto: ${akte.daten.konten.map((k) => `<b>${esc(k.serieName)}:</b> ${standText(k)}${k.faellig ? ", Rennsperre fällig" : ""}`).join(" · ")}</p>` : ""}
       ${faelle.length ? `<h3>Fälle</h3><div class="a-liste">${faelle.map(fall).join("")}</div>` : '<p class="a-leer">Keine Reports zu diesem Fahrer.</p>'}
       ${strafen.length ? `<h3>Strafen</h3><div class="a-scroll"><table><thead><tr><th>Serie</th><th class="rechts">Strafe</th><th>Grund</th><th></th></tr></thead><tbody>${strafen.map(strafeZeile).join("")}</tbody></table></div>` : ""}
     </section>`;
@@ -2306,7 +2308,7 @@
       return `<tr><td>${esc(s.name)}</td><td class="umbruch">${e ? esc(titelVon(e)) : '<span class="a-chip hell" title="Das Ergebnis dieses Rennens wurde gelöscht. Die Strafe zählt erst wieder, wenn es neu eingelesen ist.">Ergebnis gelöscht</span>'}</td><td class="rechts">${esc(wert)}</td><td class="umbruch">${esc(s.grund || "")}</td><td class="rechts">${aktion}</td></tr>`;
     }).join("");
     const juengstes = det.ergebnisse[det.ergebnisse.length - 1];
-    const artOptionen = [...(istEvent ? [] : [["punkte", "Strafpunkte"]]), ["zeit", "Zeitstrafe"], ["dsq", "Disqualifikation"], ["verwarnung", "Verwarnung"], ...((serieVon(serieId) || {}).nachReglement ? [["sperre", "Nicht startberechtigt (Rennsperre, Pflichtgespräch)"]] : [])];
+    const artOptionen = [...(istEvent ? [] : [["punkte", "Strafpunkte"]]), ["zeit", "Zeitstrafe"], ["dsq", "Disqualifikation"], ["verwarnung", "Verwarnung"], ...((serieVon(serieId) || {}).nachReglement ? [["sperre", "Rennsperre verbüßt"], ["gespraech", "Pflichtgespräch offen, durfte nicht starten"]] : [])];
     const strafKatalog = strafKatalogFeld();
     const strafForm = det.ergebnisse.length ? `${istEvent ? '<p class="a-hinweis">Bei Events zählt nur die Platzierung, deshalb gibt es hier keine Strafpunkte. Zeitstrafen und Disqualifikationen verändern das Ergebnis.</p>' : ""}<form class="a-felder" id="f-strafe" novalidate>
         ${feld("Rennen", `<select name="rennen" id="s-rennen">${[...det.ergebnisse].reverse().map((e) => `<option value="${esc(e.id)}">${esc(titelVon(e))} · ${esc(datumKurz(e.start))}</option>`).join("")}</select>`)}
@@ -2330,6 +2332,37 @@
     <section class="a-karte"><h2>Strafen</h2>${strafForm}${strafen ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>Rennen</th><th class="rechts">Strafe</th><th>Grund</th><th></th></tr></thead><tbody>${strafen}</tbody></table></div>` : ""}</section>
     ${communityErgebnisseKarte()}`;
   }
+  /* ---------- Strafpunktekonto (Reglement 8.5) ---------- */
+  const standText = (k) => (k.grenze ? `${k.punkte} von ${k.grenze}` : String(k.punkte));
+  const KONTO_TYP = (x) => (x.typ === "punkte" ? "Strafpunkte" : x.typ === "zeit" ? `Zeitstrafe ${x.sekunden} s` : x.typ === "dsq" ? "Disqualifikation" : x.typ === "sperre" ? "Rennsperre verbüßt" : `Verwarnung${x.frei ? ", die erste ist frei" : ""}`);
+  const strafKonto = { offen: "" };
+
+  function strafkontoTab() {
+    if (!d.serien.length) return '<section class="a-karte"><p class="a-leer">Leg zuerst eine Serie an.</p></section>';
+    const serie = serieVon(serieId) || {}, det = d.details, liste = det.strafkonten || [];
+    const grenze = Number(serie.strafpunkteGrenze) || 0;
+    const kopf = `<div class="a-kartenkopf"><h2>Strafpunktekonto</h2>${serienAuswahl()}</div>`;
+    if (serie.typ === "event") return `<section class="a-karte">${kopf}<p class="a-leer">Bei Events gibt es keine Strafpunkte.</p></section>`;
+    const hinweise = [
+      !serie.nachReglement && "In dieser Season zählen nur von Hand eingetragene Strafpunkte. Verwarnungen und Zeitstrafen rechnet das Konto erst mit, wenn beim Bearbeiten der Season unter „Punkte“ die Wertung nach Reglement eingeschaltet ist.",
+      !grenze && "Die Strafpunkte-Grenze ist aus, deshalb gibt es keinen Hinweis auf eine Rennsperre. Laut Reglement liegt sie bei 12. Du stellst sie beim Bearbeiten der Season unter „Rennen und Fristen“ ein.",
+    ].filter(Boolean).map((t) => `<p class="a-hinweis">${t}</p>`).join("");
+    const konto = (k) => {
+      const anteil = grenze ? Math.min(100, Math.round((k.punkte / grenze) * 100)) : 0;
+      const farbe = k.faellig ? "rot" : anteil >= 50 ? "gelb" : "gruen";
+      const gefehlt = det.ergebnisse.filter((e) => !e.sichtung && new Date(e.start) > new Date(k.seit) && !e.fahrer.some((f) => String(f.cust) === k.cust) && !det.strafen.some((s) => s.typ === "sperre" && s.rennen === e.id && String(s.cust) === k.cust));
+      const sperre = !k.faellig || !serie.nachReglement ? "" : gefehlt.length && !istSteward()
+        ? `<form class="a-leiste a-konto-sperre" data-sperre-verbuesst="${esc(k.cust)}"><label for="ks-${esc(k.cust)}">Ausgesetzt hat der Fahrer bei</label><select name="rennen" id="ks-${esc(k.cust)}">${[...gefehlt].reverse().map((e) => `<option value="${esc(e.id)}">${esc(e.titel || e.strecke)} · ${esc(datumKurz(e.start))}</option>`).join("")}</select><button type="submit" class="a-knopf klein">Rennsperre verbüßt</button></form>`
+        : '<p class="a-hinweis">Der Fahrer setzt das nächste Rennen aus. Ist dessen Ergebnis eingelesen, trägt ein Liga-Admin die Sperre hier als verbüßt ein.</p>';
+      const verlauf = [...k.verlauf].reverse().map((x) => `<tr${x.verfallen ? ' class="a-konto-weg"' : ""}><td>${x.zeit ? esc(datumKurz(x.zeit)) : "–"}</td><td class="umbruch">${esc(KONTO_TYP(x))}${x.verfallen ? ' <span class="a-chip">verfallen</span>' : ""}<small>${esc([x.strecke, x.grund].filter(Boolean).join(" · "))}</small></td><td class="rechts">${x.typ === "sperre" ? "" : x.punkte ? `+${x.punkte}` : "0"}</td></tr>`).join("");
+      return `<details class="a-konto"${strafKonto.offen === k.cust || k.faellig ? " open" : ""}><summary><b>${esc(k.name)}</b><span class="a-konto-balken" aria-hidden="true"><i class="${farbe}" style="width:${anteil}%"></i></span><strong>${standText(k)}</strong>${k.faellig ? '<span class="a-chip rot">Rennsperre fällig</span>' : k.verwarnungen ? `<span class="a-chip">${k.verwarnungen} ${k.verwarnungen === 1 ? "Verwarnung" : "Verwarnungen"}</span>` : ""}</summary>
+        <div class="a-konto-inhalt">${sperre}<div class="a-scroll"><table><thead><tr><th>Datum</th><th>Eintrag</th><th class="rechts">Punkte</th></tr></thead><tbody>${verlauf}</tbody></table></div>${akteKnopf(k.name, k.cust, "")}</div></details>`;
+    };
+    return `<section class="a-karte">${kopf}${hinweise}
+      ${liste.length ? `<div class="a-liste">${liste.map(konto).join("")}</div>` : '<p class="a-leer">In dieser Season hat noch niemand eine Strafe oder Verwarnung.</p>'}
+      ${serie.nachReglement ? '<p class="a-hinweis">Die erste Verwarnung der Season ist frei, jede weitere bringt 1 Punkt. Zeitstrafen und Disqualifikationen bringen die Punkte aus dem Strafenkatalog, trag sie nicht zusätzlich als Strafpunkte ein. Nach einer verbüßten Rennsperre verfallen die Punkte, die dazu geführt haben.</p>' : ""}</section>`;
+  }
+
   const fahrerOptionen = (e, gewaehlt) => e.fahrer.map((f) => `<option value="${esc(f.cust)}"${f.cust === gewaehlt ? " selected" : ""}>${esc(f.name)}</option>`).join("");
 
   /* ---------- Reports ---------- */
@@ -2338,7 +2371,7 @@
   const DISTANZEN = [["voll", "Volle Punkte (ab 75 % der Renndauer)"], ["halb", "Verkürzt werten (25 bis unter 75 %)"], ["keine", "Keine Punkte (unter 25 %)"]];
   // Ein Einspruch ist laut Reglement 8.6 ausgeschlossen: Ein gespeichertes Urteil gilt sofort.
   const braucht = (r) => r.status !== "entschieden";
-  const strafeKurz = (s) => (s.typ === "zeit" ? `+${s.sekunden} s` : s.typ === "dsq" ? "DSQ" : s.typ === "verwarnung" ? "Verwarnung" : s.typ === "sperre" ? "Nicht startberechtigt" : `${s.punkte} Strafpunkt${s.punkte === 1 ? "" : "e"}`);
+  const strafeKurz = (s) => (s.typ === "zeit" ? `+${s.sekunden} s` : s.typ === "dsq" ? "DSQ" : s.typ === "verwarnung" ? "Verwarnung" : s.typ === "sperre" ? (s.anlass === "gespraech" ? "Pflichtgespräch offen" : "Rennsperre verbüßt") : `${s.punkte} Strafpunkt${s.punkte === 1 ? "" : "e"}`);
   const urteilKurz = (u) => (u.art === "strafpunkte" ? `${u.punkte} Strafpunkt${u.punkte === 1 ? "" : "e"}` : u.art === "zeitstrafe" ? `+${u.sekunden} s` : (URTEILE.find(([a]) => a === u.art) || [])[1] || "");
   function reportChip(r) {
     if (r.urteil) return `<span class="a-chip">${esc(urteilKurz(r.urteil))}</span>`;
@@ -2748,7 +2781,7 @@
     const punkte = urteile.reduce((n, u) => n + (u.art === "strafpunkte" ? Number(u.punkte) || 0 : 0), 0);
     const teile = [zahl("verwarnung") && `${zahl("verwarnung")} Verwarnung${zahl("verwarnung") > 1 ? "en" : ""}`, punkte && `${punkte} Strafpunkte`, zahl("zeitstrafe") && `${zahl("zeitstrafe")} Zeitstrafe${zahl("zeitstrafe") > 1 ? "n" : ""}`, zahl("dsq") && `${zahl("dsq")} DSQ`].filter(Boolean);
     const konto = (d.strafkonten || []).find((k) => String(k.cust) === String(p.cust) && k.serie === r.serie);
-    return `<li><b>${esc(p.name)}</b><span>${teile.length ? esc(teile.join(", ")) : "bisher ohne Urteil"}${konto ? ` · <em>Strafkonto ${konto.punkte}/${konto.grenze}</em>` : ""}</span></li>`;
+    return `<li><b>${esc(p.name)}</b><span>${teile.length ? esc(teile.join(", ")) : "bisher ohne Urteil"}${konto ? ` · <em>Strafpunktekonto: ${standText(konto)}</em>` : ""}</span></li>`;
   }
 
   // YouTube- und Twitch-Links lassen sich direkt abspielen. Geladen wird erst auf Klick.
@@ -2888,7 +2921,7 @@
   function zeichne() {
     if (!d || !d.angemeldet) return zeigeLogin();
     setTimeout(verlaufMerken);
-    const inhalte = { reglement: reglementTab, katalog: katalogTab, flaggen: flaggenTab, protokoll: protokollTab, cockpit: cockpitTab, briefing: briefingTab, serien: serienTab, rennen: rennenTab, strecken: streckenTab, partner: partnerTab, fahrer: fahrerTab, teams: teamsTab, sichtung: sichtungTab, reports: reportsTab, ergebnisse: ergebnisTab };
+    const inhalte = { strafkonto: strafkontoTab, reglement: reglementTab, katalog: katalogTab, flaggen: flaggenTab, protokoll: protokollTab, cockpit: cockpitTab, briefing: briefingTab, serien: serienTab, rennen: rennenTab, strecken: streckenTab, partner: partnerTab, fahrer: fahrerTab, teams: teamsTab, sichtung: sichtungTab, reports: reportsTab, ergebnisse: ergebnisTab };
     if (!tabErlaubt(tab)) tab = "cockpit";
     if (tab !== "briefing" && tab !== "cockpit") briefingFrage = "";
     const steward = istSteward();
@@ -3313,6 +3346,11 @@
     if (b.dataset.nurMeine !== undefined) { nurMeine = !!b.dataset.nurMeine; return zeichne(); }
     if (b.dataset.abbrechen) { form = null; planer = null; sichtungForm = null; return zeichne(); }
     if (b.dataset.serienReiter) { serienReiter = b.dataset.serienReiter; form = null; setzeMeldung(""); return zeichne(); }
+    if (b.dataset.strafkonto) {
+      serieId = b.dataset.strafkonto; tab = "strafkonto"; form = null; setzeMeldung("");
+      await lade().catch(() => setzeMeldung("Die Daten konnten nicht geladen werden.", true));
+      return zeichne();
+    }
     if (b.dataset.serieNeu) { form = { art: "serie", id: null, werte: b.dataset.serieNeu === "event" ? { ...NEUE_SERIE, typ: "event", rennenGesamt: 1, gewerteteRennen: 1 } : NEUE_SERIE }; planer = null; return zeigeFormular(); }
     if (b.dataset.terminNeu) { const s = serieVon(b.dataset.terminNeu); rennenFilter = s.id; tab = "rennen"; planer = null; form = neuesRennen(s.id); return zeigeFormular(); }
     if (b.dataset.serieSchieben) {
@@ -3362,6 +3400,8 @@
         el.punkteGesamt.value = NEUE_SERIE.punkteGesamt.join(", ");
         document.getElementById("s-punkteGesamt").innerHTML = punkteHtml(NEUE_SERIE.punkteGesamt, "punkteGesamt");
         el.nachReglement.checked = true;
+        el.strafpunkteGrenze.value = NEUE_SERIE.strafpunkteGrenze;
+        el.strafpunkteGrenze.dispatchEvent(new Event("input", { bubbles: true }));
       }
       feldPunkte.form.elements.nachReglement.dispatchEvent(new Event("change", { bubbles: true }));
       const wieder = art && document.querySelector(`#s-${liste} ${art}`);
@@ -3621,6 +3661,11 @@
     if (["f-strafe", "f-akte-strafe"].includes(f.id) && !w.art) { f.elements.art.required = true; f.elements.art.reportValidity(); return; }
     // Stewards können eine Strafe nicht selbst löschen, deshalb fragt die Seite vorher nach.
     if (f.id === "f-strafe" && istSteward() && !window.confirm(`${f.elements.art.selectedOptions[0].textContent}${w.art === "zeit" ? ` ${w.wert} s` : w.art === "punkte" ? ` (${w.wert})` : ""} für ${(f.elements.cust.selectedOptions[0] || {}).textContent} eintragen? Löschen kann das nur ein Liga-Admin.`)) return;
+    if (f.dataset.sperreVerbuesst) {
+      if (!window.confirm("Rennsperre als verbüßt eintragen? Die Punkte, die zu der Sperre geführt haben, verfallen dann. Das Rennen zählt nicht als Streichergebnis.")) return;
+      strafKonto.offen = f.dataset.sperreVerbuesst;
+      return aktion({ aktion: "strafe-hinzufuegen", serie: serieId, rennen: w.rennen, cust: f.dataset.sperreVerbuesst, art: "sperre", grund: "Rennsperre nach Strafpunkten", name: ((d.details.strafkonten || []).find((k) => k.cust === f.dataset.sperreVerbuesst) || {}).name }, "Rennsperre eingetragen, das Konto ist aktualisiert.");
+    }
     if (f.id === "f-akte-strafe") {
       const [serie, rennen] = String(w.rennen || "").split("|");
       const r = (akte.daten.rennen || []).find((x) => x.serie === serie && x.id === rennen);
@@ -3878,14 +3923,14 @@
       return;
     }
     if (t.id === "s-art" || t.id === "s-rennen") {
-      // „Nicht startberechtigt“ gilt für gemeldete Fahrer, die gefehlt haben, alle anderen Strafen für die Starter.
+      // Rennsperre und offenes Pflichtgespräch gelten für gemeldete Fahrer, die gefehlt haben, alle anderen Strafen für die Starter.
       const el = t.form.elements, er = d.details.ergebnisse.find((x) => x.id === el.rennen.value), vorher = el.cust.value;
-      const liste = !er ? [] : el.art.value !== "sperre" ? er.fahrer : (d.details.fahrer || []).filter((x) => x.custId && x.mitglied && !er.fahrer.some((y) => String(y.cust) === String(x.custId))).map((x) => ({ cust: String(x.custId), name: x.name }));
+      const liste = !er ? [] : !["sperre", "gespraech"].includes(el.art.value) ? er.fahrer : (d.details.fahrer || []).filter((x) => x.custId && x.mitglied && !er.fahrer.some((y) => String(y.cust) === String(x.custId))).map((x) => ({ cust: String(x.custId), name: x.name }));
       document.getElementById("s-fahrer").innerHTML = liste.length ? fahrerOptionen({ fahrer: liste }, vorher) : '<option value="">Niemand hat gefehlt</option>';
     }
     if (t.id === "s-art") {
       const box = document.getElementById("s-wert");
-      box.hidden = ["dsq", "verwarnung", "sperre"].includes(t.value);
+      box.hidden = ["dsq", "verwarnung", "sperre", "gespraech"].includes(t.value);
       box.querySelector("label").textContent = t.value === "zeit" ? "Sekunden" : "Strafpunkte";
       return;
     }

@@ -350,7 +350,7 @@
       dialog.innerHTML = `<div class="liga-fk ${farbe(k)} ${rang(c.rating)} gross">${fahrerkarte(k, f, s, d, true)}</div>
         <dl class="liga-fk-zahlen">
           <div><dt>Rennen</dt><dd>${c.rennen}</dd></div><div><dt>Siege</dt><dd>${f.siege}</dd></div><div><dt>Podien</dt><dd>${c.podien}</dd></div>
-          <div><dt>Ausfälle</dt><dd>${c.ausfaelle}</dd></div><div><dt>Inc/Runde</dt><dd>${inc}</dd></div><div><dt>Strafpunkte</dt><dd>${f.strafpunkte}</dd></div>
+          <div><dt>Ausfälle</dt><dd>${c.ausfaelle}</dd></div><div><dt>Inc/Runde</dt><dd>${inc}</dd></div>${d.reglement ? "" : `<div><dt>Strafpunkte</dt><dd>${f.strafpunkte}</dd></div>`}
         </dl>
         ${c.rating === null && d.rennenGesamt >= 3 ? '<p class="liga-fk-hinweis">Das Gesamtrating erscheint nach drei gefahrenen Rennen.</p>' : ""}
         <div class="liga-serie-aktion"><button type="button" class="liga-mini" data-fk-bild>Bild kopieren</button><button type="button" class="liga-mini zweit" data-fk-speichern>Bild speichern</button><button type="button" class="liga-mini zweit" data-fk-link>Link kopieren</button>${f.pid ? `<a class="liga-mini zweit" href="/fahrer?id=${encodeURIComponent(f.pid)}">Zum Profil</a>` : ""}<button type="button" class="liga-mini zweit" data-fk-zu>Schließen</button></div>
@@ -630,7 +630,8 @@
     if (!k.fahrer.length) return `<div class="liga-scroll ${farbe(k)}"><p class="liga-hinweis">In dieser Klasse ist noch niemand gewertet.</p></div>`;
     const spitze = Math.max(0, ...k.fahrer.map((f) => f.punkte));
     // Strafspalte nur, wenn in dieser Wertung überhaupt jemand Strafpunkte hat
-    const mitStrafe = k.fahrer.some((f) => f.strafpunkte);
+    // Bei Wertung nach Reglement stehen Strafpunkte nur auf dem Konto des Fahrers, sie ändern die Tabelle nicht
+    const mitStrafe = !d.reglement && k.fahrer.some((f) => f.strafpunkte);
     const kopfzeile = d.rennen.map((r) => `<th class="zahl nur-breit liga-rkopf" title="${esc([r.strecke, r.variante].filter(Boolean).join(" · "))}">R${r.nr}<small>${esc(datum(r.start))}</small></th>`).join("");
     const abstand = (f) => (f.punkte === spitze ? '<small class="liga-abstand spitze">Spitze</small>' : `<small class="liga-abstand">−${pkt(spitze - f.punkte)}</small>`);
     const zeilen = k.fahrer.map((f) => {

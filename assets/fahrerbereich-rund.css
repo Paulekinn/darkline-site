@@ -211,3 +211,19 @@
 .fb-fahrzeug .fb-grund small{color:var(--muted)}
 .fb-grund[hidden]{display:none}
 .fb-grund textarea[aria-invalid="true"]{border-color:var(--red)}
+
+/* Eigenes Strafpunktekonto */
+.fb-konto-stand{margin:0}
+.fb-konto-stand b{font-size:1.7rem;line-height:1}
+.fb-konto-balken{height:8px;overflow:hidden;border-radius:4px;background:rgba(255,255,255,.12)}
+.fb-konto-balken i{display:block;height:100%;border-radius:4px;background:#3fbf7f}
+.fb-konto-balken i.halb{background:#f2c14e}
+.fb-konto-balken i.voll{background:#ff4d57}
+.fb-konto-liste{display:grid;gap:9px;margin:0;padding:0;list-style:none}
+.fb-konto-liste li{display:flex;justify-content:space-between;gap:10px}
+.fb-konto-liste li>div{min-width:0}
+.fb-konto-liste b{font-size:.86rem}
+.fb-konto-liste small{display:block;margin-top:2px;font-size:.76rem;color:var(--muted);overflow-wrap:anywhere}
+.fb-konto-liste span{flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+.fb-konto-liste .weg{opacity:.6}
+.fb-konto-liste .weg span{text-decoration:line-through}

@@ -11,6 +11,7 @@ const { Hinweis } = D;
 const G = require("./liga-strecken");
 const Renntag = require("./liga-renntag");
 const Regeln = require("./liga-regeln");
+const Strafkonto = require("./liga-strafkonto");
 const Meldungen = require("./liga-meldungen");
 const Dc = require("./liga-discord");
 const F = require("./liga-fahrzeuge");
@@ -77,10 +78,20 @@ function renndaten(bisher, stamm) {
   return { ...(Number.isInteger(gemeldet) ? { gemeldet } : {}), ...(bisher && bisher.verkuerzt ? { verkuerzt: true } : {}), ...(bisher && bisher.ohnePunkte ? { ohnePunkte: true } : {}) };
 }
 
+// Strafpunktestand eines Fahrers in allen laufenden Seasons, für seine Akte
+async function kontenZuFahrer(kat, privatJeSerie, cust) {
+  const [reports, katalog] = await Promise.all([R.alleReports(false), Regeln.katalogLesen()]);
+  return privatJeSerie.flatMap(({ serie, privat }) => {
+    const x = kat.serien.find((y) => y.id === serie);
+    return x && x.status !== "beendet" ? Strafkonto.konten(x, privat, reports, katalog).filter((k) => k.cust === cust) : [];
+  }).map(({ serieName, punkte, grenze, verwarnungen, faellig }) => ({ serieName, punkte, grenze, verwarnungen, faellig }));
+}
+
 // Details einer Serie: Fahrer mit Profil, Rennen mit Listen, Ergebnisse und Strafen
 async function serienDetails(kat, id) {
   const serie = serieFinden(kat, id);
   const [alle, ergebnisse, privat, oeffentlich, alleReports, fahrzeuge, teams] = await Promise.all([eintraege(), D.ergebnisseLesen(id), D.privatLesen(id), P.oeffentlicheProfile(), R.alleReports(false), F.derSerie(id).catch(() => new Map()), Teams.alle(false).catch(() => [])]);
+  const strafkonten = Strafkonto.konten(serie, privat, alleReports, await Regeln.katalogLesen(), ergebnisse);
   const standCtx = { serie, rennen: kat.rennen, reports: alleReports, privat, jetzt: Date.now() };
   const mitglieder = alle.filter((e) => e.typ === "serie" && e.serieId === id);
   const direkt = alle.filter((e) => e.typ === "rennen" && kat.rennen.some((r) => r.id === e.rennenId && r.serie === id));
@@ -117,7 +128,7 @@ async function serienDetails(kat, id) {
     }
   } catch (e) { /* Ohne Tabelle zeigt die Ansicht nur Platz, Runden und Incidents. */ }
   return {
-    serie: id, fahrer, fehlend,
+    serie: id, fahrer, fehlend, strafkonten,
     rennen: A.baueRennen(kat.rennen.filter((r) => r.serie === id), alle, opt).map(({ id: rid, titel, start, status, plaetze, starter, warteliste }) => ({ id: rid, titel, start, status, plaetze, starter, warteliste })),
     ergebnisse: ergebnisse.map((e) => {
       const p = punkteJe.get(String(e.start)) || new Map();
@@ -264,7 +275,7 @@ async function protokollText(b, kat) {
     "passwort-setzen": () => `Passwort für alle kommenden Rennen gesetzt: ${serie(b.serie)}`,
     "ergebnis-veroeffentlichen": () => `Ergebnis veröffentlicht in ${serie(b.serie)}`,
     "ergebnis-loeschen": () => `Ergebnis gelöscht in ${serie(b.serie)}`,
-    "strafe-hinzufuegen": () => `Strafe eingetragen in ${serie(b.serie)}: ${b.art === "zeit" ? `${b.sekunden} Sekunden Zeitstrafe` : b.art === "dsq" ? "Disqualifikation" : b.art === "verwarnung" ? "Verwarnung" : b.art === "sperre" ? "Nicht startberechtigt" : `${b.punkte} Strafpunkte`}${b.name ? `, ${b.name}` : ""}`,
+    "strafe-hinzufuegen": () => `Strafe eingetragen in ${serie(b.serie)}: ${b.art === "zeit" ? `${b.sekunden} Sekunden Zeitstrafe` : b.art === "dsq" ? "Disqualifikation" : b.art === "verwarnung" ? "Verwarnung" : b.art === "sperre" ? "Rennsperre verbüßt" : b.art === "gespraech" ? "Nicht startberechtigt, Pflichtgespräch offen" : `${b.punkte} Strafpunkte`}${b.name ? `, ${b.name}` : ""}`,
     "g61-anfrage-erledigt": () => `Garage-61-Anfrage als erledigt markiert: ${b.name || b.discordId}`,
     "fahrer-sperren": () => `Fahrer gesperrt: ${b.name || b.discordId}, ${b.bis ? `bis ${String(b.bis).split("-").reverse().join(".")}` : "bis auf Weiteres"}`,
     "fahrer-entsperren": () => `Sperre aufgehoben: ${b.name || b.discordId}`,
@@ -341,7 +352,8 @@ async function cockpitHinweise(kat) {
   const rennen = kat.rennen.filter((r) => serien.some((s) => s.id === r.serie));
   const ergebnisse = new Map(await Promise.all(serien.map(async (s) => [s.id, await D.ergebnisseLesen(s.id)])));
   const pruefungen = serien.flatMap((s) => ergebnisse.get(s.id).filter((e) => e.pruefung && !e.pruefung.erledigt).map((e) => ({ serie: s.id, serieName: s.name, id: e.id, strecke: e.strecke, start: e.start, noShows: e.pruefung.noShows, incidents: e.pruefung.incidents, fahrzeuge: e.pruefung.fahrzeuge || [] })));
-  const strafkonten = (await Promise.all(serien.map(async (s) => D.strafkonten(s, await D.privatLesen(s.id))))).flat();
+  const [reports, katalog] = await Promise.all([R.alleReports(false), Regeln.katalogLesen()]);
+  const strafkonten = (await Promise.all(serien.map(async (s) => Strafkonto.konten(s, await D.privatLesen(s.id), reports, katalog)))).flat().map(({ verlauf, ...k }) => k);
   const mitSichtung = serien.filter((s) => s.einstufungArt === "sichtung");
   const sichtungen = mitSichtung.length ? await eintraege().then((alle) => Promise.all(mitSichtung.map((s) => Sichtung.fortschritt(s, alle)))).catch(() => []) : [];
   const wert = { fehlendeErgebnisse: D.rennenOhneErgebnis(rennen, ergebnisse, Date.now()), pruefungen, strafkonten, sichtungen };
@@ -1102,7 +1114,7 @@ const aktionen = {
   // Strafe ohne Report: Strafpunkte (Standard), Zeitstrafe oder Disqualifikation für ein Rennen
   async "strafe-hinzufuegen"(b, kat) {
     serieFinden(kat, b.serie);
-    const art = ["zeit", "dsq", "verwarnung", "sperre"].includes(b.art) ? b.art : "punkte";
+    const art = ["zeit", "dsq", "verwarnung", "sperre", "gespraech"].includes(b.art) ? b.art : "punkte";
     if (art === "punkte") keinePunkteBeiEvents(kat, b.serie, "strafpunkte");
     const punkte = Number(b.punkte);
     const sekunden = Number(b.sekunden);
@@ -1112,7 +1124,7 @@ const aktionen = {
     const gestartet = ergebnis && ergebnis.fahrer.find((f) => f.cust === String(b.cust));
     // Nicht startberechtigt (Reglement 4.5): betrifft nur gemeldete Fahrer, die im Rennen gefehlt haben. Es zählt dann nicht als Streichergebnis.
     let fahrer = gestartet;
-    if (art === "sperre" && ergebnis) {
+    if ((art === "sperre" || art === "gespraech") && ergebnis) {
       if (gestartet) throw new Hinweis("Dieser Fahrer ist in dem Rennen gestartet. „Nicht startberechtigt“ gilt nur für Fahrer, die gefehlt haben.");
       const { gemeldet } = await gemeldeteFahrer(kat, b.serie);
       fahrer = gemeldet.has(String(b.cust)) ? { cust: String(b.cust), name: gemeldet.get(String(b.cust)) } : null;
@@ -1126,7 +1138,7 @@ const aktionen = {
       : art === "dsq" ? { ...privat, disqualifikationen: [...(privat.disqualifikationen || []), strafe] }
         // Verwarnungen ändern die Wertung nicht, sie stehen nur in der Liste und in der Akte.
         : art === "verwarnung" ? { ...privat, verwarnungen: [...(privat.verwarnungen || []), strafe] }
-          : art === "sperre" ? { ...privat, rennsperren: [...(privat.rennsperren || []), strafe] }
+          : art === "sperre" || art === "gespraech" ? { ...privat, rennsperren: [...(privat.rennsperren || []), { ...strafe, anlass: art }] }
             : { ...privat, strafen: [...privat.strafen, { ...strafe, punkte }] }));
     if (art !== "verwarnung") await neuBerechnen(kat, b.serie);
     return {};
@@ -1408,7 +1420,7 @@ module.exports = async (req, res) => {
       ]);
       const seasons = kat.serien.filter((x) => alle.some((e) => e.discordId === discordId && e.typ === "serie" && e.serieId === x.id)).map((x) => ({ id: x.id, name: x.name, status: x.status || "" }));
       const rennen = ergebnisseJe.flatMap(([x, liste]) => liste.filter((e) => e.fahrer.some((f) => f.cust === cust)).map((e) => ({ serie: x.id, serieName: x.name, event: x.typ === "event", id: e.id, strecke: e.strecke, start: e.start }))).sort((a, b) => String(b.start).localeCompare(String(a.start)));
-      return res.status(200).json({ ...R.fahrerAkte(await R.alleReports(true), privatJeSerie, { cust, discordId }), profil, sperre, seasons, rennen, discordId: D.istId(discordId) ? discordId : "" });
+      return res.status(200).json({ ...R.fahrerAkte(await R.alleReports(true), privatJeSerie, { cust, discordId }), profil, sperre, seasons, rennen, konten: cust ? await kontenZuFahrer(kat, privatJeSerie, cust) : [], discordId: D.istId(discordId) ? discordId : "" });
     }
     const details = D.istId((req.query || {}).serie) && kat.serien.some((x) => x.id === req.query.serie) ? await serienDetails(kat, req.query.serie) : null;
     const alleReports = await R.alleReports(true);

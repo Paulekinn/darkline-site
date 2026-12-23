@@ -134,7 +134,7 @@ const SERIEN = {
     uebertragung: "https://www.twitch.tv/beispielkanal",
     beschreibung: "Acht Sprintrennen auf den Klassikern Europas, gewertet in Pro, Pro-Am und Am. Läuft gerade, fünf Rennen sind gefahren." }),
   // So ist Season 1 geplant: GT3 und GT4 im selben Rennen, je PRO und AM nach iRating, Punkte nach Reglement 1.3.1, Kapitel 4
-  "multiclass-s1": serie({ name: "Multiclass Season 1", saison: "Season 1", status: "laeuft", farbe: "gelb", fahrzeugklassen: ["GT3", "GT4"], rennenGesamt: 8, gewerteteRennen: 7, mindestRundenProzent: 60, mindestStarter: 5,
+  "multiclass-s1": serie({ name: "Multiclass Season 1", saison: "Season 1", status: "laeuft", farbe: "gelb", fahrzeugklassen: ["GT3", "GT4"], rennenGesamt: 8, gewerteteRennen: 7, mindestRundenProzent: 60, mindestStarter: 5, strafpunkteGrenze: 12,
     nachReglement: true, punkte: [30, 27, 24, 22, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], punkteGesamt: Array.from({ length: 20 }, (_, i) => 20 - i), punkteDanach: 0, klassen: [{ name: "PRO", min: 2500, max: "" }, { name: "AM", min: 0, max: 2499 }],
     beschreibung: "Beispiel für die nächste Liga: GT3 und GT4 fahren zusammen, gewertet wird getrennt in PRO und AM nach iRating. Vier Rennen sind gefahren." }),
   "gt4-cup": serie({ name: "GT4 Cup", saison: "Saison 1", status: "anmeldung", farbe: "blau", fahrzeugklassen: ["GT4"], rennenGesamt: 6, gewerteteRennen: 6, freieWechsel: 1,
@@ -266,7 +266,21 @@ async function fuellen() {
   const multi = { GT3: [...FELD.slice(0, 4), ...FELD_PRO.slice(0, 2), ...FELD.slice(4, 10)], GT4: [...FELD_PRO.slice(2), ...FELD.slice(10, 16)] };
   for (const [klasse, feld] of Object.entries(multi)) for (const f of feld) await melden("multiclass-s1", f, klasse);
   const multiErgebnisse = [0, 1, 2, 3].map((i) => ergebnisMulti(RENNEN[`multi-r${i + 1}`], 21 + i, STRECKEN[i][2], multi.GT3, multi.GT4));
+  // Der Letzte aus GT3 fehlt im vierten Rennen, er hat damit seine Rennsperre abgesessen
+  const letzte = multiErgebnisse[3].fahrer.filter((x) => multi.GT3.some((f) => f.profil.custId === x.cust)).sort((a, b) => a.gesamt - b.gesamt).pop();
+  multiErgebnisse[3].fahrer = multiErgebnisse[3].fahrer.filter((x) => x !== letzte);
   for (const e of multiErgebnisse) await D.ergebnisSpeichern("multiclass-s1", e);
+  // Strafpunktekonten: einer über der Grenze, der das letzte Rennen verpasst hat, dazu zwei mit wenigen Punkten
+  {
+    const mf = multi.GT3.filter((f) => multiErgebnisse.every((e) => e.fahrer.some((x) => x.cust === f.profil.custId)));
+    const fehlt = multi.GT3.find((f) => !multiErgebnisse[3].fahrer.some((x) => x.cust === f.profil.custId));
+    const wann = (tage) => String(Date.now() - tage * 864e5);
+    const s = (f, i, tage, mehr) => ({ id: wann(tage), rennen: multiErgebnisse[i].id, cust: f.profil.custId, name: f.profil.iracingName, ...mehr });
+    await D.privatSchreiben("multiclass-s1", { einstufung: {},
+      strafen: [s(fehlt, 0, 24, { punkte: 5, grund: "Auffahrunfall" }), s(fehlt, 1, 17, { punkte: 4, grund: "Unsicheres Zurückfahren" }), s(mf[1], 2, 10, { punkte: 3, grund: "Missachtung Blau" })],
+      zeitstrafen: [s(fehlt, 2, 10, { sekunden: 30, grund: "Abdrängen" }), s(mf[0], 1, 17.1, { sekunden: 10, grund: "Abdrängen" })],
+      verwarnungen: [s(fehlt, 1, 17.2, { grund: "Funkdisziplin" }), s(fehlt, 2, 10.1, { grund: "Track Limits" }), s(mf[0], 0, 24.1, { grund: "Track Limits" }), s(mf[0], 2, 10.2, { grund: "Track Limits" })] });
+  }
   await D.tabelleNeu("multiclass-s1", SERIEN["multiclass-s1"], multiErgebnisse, rennenListe);
 
   // Tippspiel: erfundene Tipper für die Multiclass-Season, zwei ausgewertete Rennen und das nächste offene. Carla hat mitgetippt, Anna noch nicht.

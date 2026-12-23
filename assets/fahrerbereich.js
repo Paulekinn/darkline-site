@@ -763,6 +763,21 @@
     </article>`;
   }
 
+  // Eigenes Strafpunktekonto je Season (Reglement 8.5). Der Server liefert nur das eigene.
+  const kontoEintrag = (x) => (x.typ === "punkte" ? "Strafpunkte" : x.typ === "zeit" ? `${x.sekunden} Sekunden Zeitstrafe` : x.typ === "dsq" ? "Disqualifikation" : x.typ === "sperre" ? "Rennsperre verbüßt" : `Verwarnung${x.frei ? ", die erste ist frei" : ""}`);
+  function strafkontoKarten() {
+    return (stand.strafkonten || []).map((k) => {
+      const anteil = k.grenze ? Math.min(100, Math.round((k.punkte / k.grenze) * 100)) : 0;
+      const zeilen = [...k.verlauf].reverse().map((x) => `<li${x.verfallen ? ' class="weg"' : ""}><div><b>${esc(kontoEintrag(x))}</b><small>${esc([x.zeit ? tagText(x.zeit.slice(0, 10)) : "", x.strecke, x.verfallen ? "verfallen" : ""].filter(Boolean).join(" · "))}</small>${x.grund ? `<small>${esc(x.grund)}</small>` : ""}</div>${x.typ === "sperre" ? "" : `<span>${x.punkte ? `+${x.punkte}` : "0"}</span>`}</li>`).join("");
+      return `<section class="fb-panel ${farbe(k.farbe)}"><h3>Dein Strafpunktekonto</h3><p class="fb-klein">${esc(k.serieName)}</p>
+        <p class="fb-konto-stand"><b>${esc(k.punkte)}</b>${k.grenze ? ` von ${esc(k.grenze)} Strafpunkten` : " Strafpunkte"}</p>
+        ${k.grenze ? `<div class="fb-konto-balken" aria-hidden="true"><i class="${k.faellig ? "voll" : anteil >= 50 ? "halb" : ""}" style="width:${anteil}%"></i></div>` : ""}
+        ${k.faellig ? '<p class="fb-klein"><b>Grenze erreicht.</b> Damit bist du für das nächste Rennen gesperrt. Die Rennleitung meldet sich bei dir.</p>' : ""}
+        ${zeilen ? `<ul class="fb-konto-liste">${zeilen}</ul>` : '<p class="fb-klein">Keine Einträge. So soll es sein.</p>'}
+        <p class="fb-klein">${k.grenze ? `Bei ${esc(k.grenze)} Punkten folgt eine Rennsperre. ` : ""}Andere Fahrer sehen dein Konto nicht. <a href="/regelwerk#r-8.5">Regeln dazu</a></p></section>`;
+    }).join("");
+  }
+
   function reportsAnsicht() {
     const { meine, urteile } = stand.reports;
     const zeilen = urteile.map((r) => `<li class="${farbe(r.serieFarbe)}"><div><b>${esc(r.gegen)}</b><small>${esc(r.rennenTitel)} · gemeldet von ${esc(r.von)}</small><small>${esc(r.urteil.begruendung)}</small></div><span class="fb-status ${urteilKlasse(r.urteil)}">${esc(urteilText(r.urteil))}</span></li>`).join("");
@@ -772,7 +787,7 @@
         <h3 class="fb-zwischen">Deine Fälle</h3>
         ${meine.length ? `<div class="fb-faelle">${meine.map(fallKarte).join("")}</div>` : '<p class="fb-leer">Du bist an keinem Report beteiligt.</p>'}
       </div>
-      <aside class="fb-seiten-spalte"><section class="fb-panel"><h3>Urteile</h3>${zeilen ? `<ul class="fb-urteile">${zeilen}</ul>` : '<p class="fb-klein">Noch keine Urteile.</p>'}</section></aside>
+      <aside class="fb-seiten-spalte">${strafkontoKarten()}<section class="fb-panel"><h3>Urteile</h3>${zeilen ? `<ul class="fb-urteile">${zeilen}</ul>` : '<p class="fb-klein">Noch keine Urteile.</p>'}</section></aside>
     </div>`;
   }
 

@@ -4,6 +4,9 @@ process.env.SESSION_SECRET = "test-geheimnis-mit-mindestens-32-zeichen!";
 const A = require("../api/_lib/liga-anmeldung");
 const S = require("../api/_lib/session");
 const D = require("../api/_lib/liga-daten");
+const Strafkonto = require("../api/_lib/liga-strafkonto");
+const KATALOG = require("../api/_lib/liga-regeln").STANDARD;
+const REGL = { id: "s", name: "S", nachReglement: true, strafpunkteGrenze: 12 };
 const R = require("../api/_lib/liga-reports");
 const REPORT = { id: "r1", von: { discordId: "1", name: "Melder" }, gegen: { discordId: "2", name: "Gemeldet" }, stelle: "Runde 3", beschreibung: "Berührung", status: "offen", notizen: "intern geheim", urteil: null };
 const ENTSCHIEDEN = { ...REPORT, status: "entschieden", urteil: { art: "strafpunkte", punkte: 4, begruendung: "Klar", zeit: iso0(1000), von: "Rennleiter" } };
@@ -308,11 +311,47 @@ const tests = {
     assert.strictEqual(p.erledigt, false);
     assert.strictEqual(D.pruefungNachRennen({ fahrer: ruhig }, [{ name: "F1", cust: "1" }]), null);
   },
-  "Strafpunktekonto: meldet nur erreichte Grenzen": () => {
-    const privat = { strafen: [{ cust: "1", name: "A", punkte: 6 }, { cust: "1", name: "A", punkte: 6 }, { cust: "2", name: "B", punkte: 5 }] };
-    assert.deepStrictEqual(D.strafkonten({ id: "s", name: "S", strafpunkteGrenze: 10 }, privat).map((k) => [k.cust, k.punkte]), [["1", 12]]);
-    assert.deepStrictEqual(D.strafkonten({ id: "s", name: "S", strafpunkteGrenze: 0 }, privat), []);
-    assert.deepStrictEqual(D.strafkonten({ id: "s", name: "S" }, privat), []);
+  "Strafpunktekonto: ohne Reglement zählen nur eingetragene Punkte": () => {
+    const privat = { strafen: [{ cust: "1", name: "A", punkte: 6 }, { cust: "1", name: "A", punkte: 6 }, { cust: "2", name: "B", punkte: 5 }], verwarnungen: [{ cust: "2", name: "B" }, { cust: "2", name: "B" }], zeitstrafen: [{ cust: "2", name: "B", sekunden: 30 }] };
+    const lies = (s) => Strafkonto.konten({ id: "s", name: "S", ...s }, privat, [], KATALOG).map((k) => [k.cust, k.punkte, k.faellig]);
+    assert.deepStrictEqual(lies({ strafpunkteGrenze: 10 }), [["1", 12, true], ["2", 5, false]]);
+    assert.deepStrictEqual(lies({ strafpunkteGrenze: 0 }), [["1", 12, false], ["2", 5, false]]);
+    assert.deepStrictEqual(lies({ typ: "event" }), []);
+  },
+  "Strafpunktekonto: erste Verwarnung frei, jede weitere ein Punkt": () => {
+    const reports = [{ id: "r1", serie: "s", gegen: { cust: "1", name: "A" }, urteil: { art: "verwarnung", begruendung: "Erste", zeit: "2027-01-01T10:00:00.000Z" } }, { id: "r2", serie: "andere", gegen: { cust: "1", name: "A" }, urteil: { art: "verwarnung", begruendung: "Andere Season", zeit: "2027-01-02T10:00:00.000Z" } }];
+    const hand = (tag) => ({ id: String(Date.parse(tag)), cust: "1", name: "A", grund: "Hand" });
+    const [k] = Strafkonto.konten(REGL, { verwarnungen: [hand("2027-01-09T10:00:00Z"), hand("2027-01-05T10:00:00Z")] }, reports, KATALOG);
+    assert.deepStrictEqual([k.punkte, k.verwarnungen, k.faellig], [2, 3, false]);
+    assert.deepStrictEqual(k.verlauf.map((x) => [x.punkte, !!x.frei, x.ausReport]), [[0, true, true], [1, false, false], [1, false, false]]);
+  },
+  "Strafpunktekonto: Zeitstrafen und Disqualifikation nach Anlage A": () => {
+    assert.deepStrictEqual([5, 7, 10, 15, 30, 60, 90, 3].map((s) => Strafkonto.punkteAusKatalog(KATALOG, "zeit", s)), [0, 0, 1, 1, 2, 4, 4, 0]);
+    assert.strictEqual(Strafkonto.punkteAusKatalog(KATALOG, "dsq"), 5);
+    assert.strictEqual(Strafkonto.punkteAusKatalog(null, "dsq"), 0);
+    const [k] = Strafkonto.konten(REGL, { zeitstrafen: [{ cust: "1", name: "A", sekunden: 10 }], disqualifikationen: [{ cust: "1", name: "A" }], strafen: [{ cust: "1", name: "A", punkte: 2 }] }, [], KATALOG);
+    assert.strictEqual(k.punkte, 8);
+  },
+  "Strafpunktekonto: verbüßte Rennsperre löscht nur die Punkte davor": () => {
+    const am = (tag, mehr) => ({ id: String(Date.parse(`2027-01-${tag}T10:00:00Z`)), cust: "1", name: "A", ...mehr });
+    const strafen = [am("01", { punkte: 7 }), am("05", { punkte: 6 }), am("07", { punkte: 2 })];
+    const stand = (rennsperren, mehr = strafen) => { const [k] = Strafkonto.konten(REGL, { strafen: mehr, rennsperren }, [], KATALOG); return [k.punkte, k.faellig, k.verlauf.filter((x) => x.verfallen).length]; };
+    assert.deepStrictEqual(stand([]), [15, true, 0]);
+    // Die Punkte vom 07. kamen nach dem Erreichen der Grenze und bleiben
+    assert.deepStrictEqual(stand([am("10", { anlass: "sperre" })]), [2, false, 2]);
+    // Ein offenes Pflichtgespräch oder eine Sperre vor dem Erreichen der Grenze löscht nichts
+    assert.deepStrictEqual(stand([am("10", { anlass: "gespraech" })]), [15, true, 0]);
+    assert.deepStrictEqual(stand([am("03", { anlass: "sperre" })]), [15, true, 0]);
+    // Danach erneut zwölf Punkte: wieder fällig, die alte Sperre zählt nicht doppelt
+    assert.deepStrictEqual(stand([am("10", { anlass: "sperre" })], [...strafen, am("20", { punkte: 10 })]), [12, true, 2]);
+  },
+  "Strafpunktekonto: der Fahrer sieht nur sein Konto, ohne interne Gründe": () => {
+    const reports = [{ id: "r1", serie: "s", gegen: { cust: "1", name: "A" }, urteil: { art: "verwarnung", begruendung: "Aus Urteil", zeit: "2027-01-01T10:00:00.000Z" } }];
+    const liste = Strafkonto.konten(REGL, { strafen: [{ cust: "1", name: "A", punkte: 3, grund: "Intern" }, { cust: "2", name: "Berta", punkte: 9 }] }, reports, KATALOG);
+    const eigen = Strafkonto.eigenes(liste, "1", REGL);
+    assert.strictEqual(eigen.punkte, 3);
+    assert.ok(!/Intern|Berta/.test(JSON.stringify(eigen)) && /Aus Urteil/.test(JSON.stringify(eigen)));
+    assert.deepStrictEqual([Strafkonto.eigenes(liste, "7", REGL).punkte, Strafkonto.eigenes(liste, "7", REGL).verlauf], [0, []]);
   },
   "Abstimmung: Stimmen bleiben verborgen, bis man selbst abgestimmt hat": () => {
     const r = { von: { discordId: "1" }, gegen: { discordId: "2" } };

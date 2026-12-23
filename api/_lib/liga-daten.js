@@ -352,14 +352,6 @@ function pruefungNachRennen(ergebnis, starter, fahrzeuge = []) {
   return noShows.length || incidents.length || fahrzeuge.length ? { noShows, incidents, fahrzeuge, erledigt: false } : null;
 }
 
-// Strafpunkte je Fahrer, die die Grenze der Serie erreicht haben.
-function strafkonten(serie, privat) {
-  if (!(serie.strafpunkteGrenze > 0)) return [];
-  const je = new Map();
-  (privat.strafen || []).forEach((s) => { const e = je.get(s.cust) || { name: s.name, cust: s.cust, punkte: 0 }; e.punkte += s.punkte; je.set(s.cust, e); });
-  return [...je.values()].filter((e) => e.punkte >= serie.strafpunkteGrenze).sort((a, b) => b.punkte - a.punkte).map((e) => ({ ...e, serie: serie.id, serieName: serie.name, grenze: serie.strafpunkteGrenze }));
-}
-
 const MAX_BILD_BYTES = 3 * 1024 * 1024;
 // Erkennt das Bildformat an den ersten Bytes, null wenn es weder JPEG noch WebP ist.
 function bildTyp(buf) {
@@ -542,4 +534,4 @@ async function tabelleNeu(serie, regeln, alleErgebnisse, rennen) {
   return warnungen;
 }
 
-module.exports = { rennenTitel, pruefePartner, oeffentlichePartner, partnerSpeichern, hinweiseAnhaengen, streckeZumRennen, istSichtung, wertungsErgebnisse, sichtungVorschlag, SICHTUNG_STANDARD, SICHTUNG_FELDER,pruefungNachRennen, strafkonten, streckenZusammen, streckenImportSpeichern, streckeAusImportEntfernen, datumPlus, rennenOhneErgebnis, wirksamerStatus, pruefeStrecke, streckeSpeichern, streckeLoeschen, serieDatenLoeschen, pruefeBild, bildTyp, einstellungenSpeichern, bildSpeichern, bildLesen, bildLoeschen, abgleichen, ordner, Hinweis, istId, brauchtId, slug, pruefeSerie, pruefeRennen, oeffentlichesRennen, neueRennenId, katalog, katalogVerwerfen, serieSpeichern, rennenSpeichern, serieLoeschen, rennenLoeschen, tabelleLesen, privatLesen, privatSchreiben, privatAendern, jsonAendern, nochAktuell, nichtUeberschreiben, konflikt, ergebnisseLesen, ergebnisSpeichern, ergebnisLoeschen, tabelleNeu };
+module.exports = { rennenTitel, pruefePartner, oeffentlichePartner, partnerSpeichern, hinweiseAnhaengen, streckeZumRennen, istSichtung, wertungsErgebnisse, sichtungVorschlag, SICHTUNG_STANDARD, SICHTUNG_FELDER,pruefungNachRennen, streckenZusammen, streckenImportSpeichern, streckeAusImportEntfernen, datumPlus, rennenOhneErgebnis, wirksamerStatus, pruefeStrecke, streckeSpeichern, streckeLoeschen, serieDatenLoeschen, pruefeBild, bildTyp, einstellungenSpeichern, bildSpeichern, bildLesen, bildLoeschen, abgleichen, ordner, Hinweis, istId, brauchtId, slug, pruefeSerie, pruefeRennen, oeffentlichesRennen, neueRennenId, katalog, katalogVerwerfen, serieSpeichern, rennenSpeichern, serieLoeschen, rennenLoeschen, tabelleLesen, privatLesen, privatSchreiben, privatAendern, jsonAendern, nochAktuell, nichtUeberschreiben, konflikt, ergebnisseLesen, ergebnisSpeichern, ergebnisLoeschen, tabelleNeu };

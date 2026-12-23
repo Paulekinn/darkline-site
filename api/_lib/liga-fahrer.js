@@ -18,6 +18,8 @@ const Sperren = require("./liga-sperren");
 const Meldungen = require("./liga-meldungen");
 const Verlauf = require("./liga-verlauf");
 const Briefing = require("./liga-briefing");
+const Strafkonto = require("./liga-strafkonto");
+const Regeln = require("./liga-regeln");
 // Garage-61-Anfrage im Discord: Link zum Team und der Name für den Abgleich mit der Mitgliederliste
 const g61Extra = (name) => ({ name, link: Sichtung.teamLink(), linkText: "In Garage 61 öffnen" });
 // Was ein gesperrter Fahrer nicht mehr darf: sich zu Seasons, Rennen und Community-Rennen anmelden oder selbst eines beantragen
@@ -90,12 +92,23 @@ async function laufendeTabellen(kat) {
 // Seasons mit Sichtung, in denen der Fahrer gemeldet ist
 const sichtungSerien = (kat, alle, discordId) => kat.serien.filter((x) => x.einstufungArt === "sichtung" && x.status !== "beendet" && alle.some((e) => e.typ === "serie" && e.serieId === x.id && e.discordId === discordId));
 
+// Eigenes Strafpunktekonto je laufender Season, in der der Fahrer gemeldet ist (Reglement 8.5). Nur er selbst und die Rennleitung sehen es.
+async function eigeneKonten(kat, alle, discordId, profil) {
+  const seasons = !profil || !profil.custId ? [] : kat.serien.filter((x) => x.nachReglement && x.typ !== "event" && x.status !== "beendet" && alle.some((e) => e.typ === "serie" && e.serieId === x.id && e.discordId === discordId));
+  if (!seasons.length) return [];
+  const [reports, katalog] = await Promise.all([R.alleReports(false), Regeln.katalogLesen()]);
+  return Promise.all(seasons.map(async (x) => {
+    const [privat, ergebnisse] = await Promise.all([D.privatLesen(x.id), D.ergebnisseLesen(x.id)]);
+    return Strafkonto.eigenes(Strafkonto.konten(x, privat, reports, katalog, ergebnisse), profil.custId, x);
+  }));
+}
+
 async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
   const pid = profil ? fahrerKennung(profil.custId) : "";
   // Fahrzeug je Season mit Fahrzeugwahl, in der der Fahrer gemeldet ist
   const mitWahl = kat.serien.filter((x) => (x.modelle || []).length && x.status !== "beendet" && alle.some((e) => e.typ === "serie" && e.serieId === x.id && e.discordId === s.id));
   // Die Abfragen hängen nicht voneinander ab und laufen deshalb gleichzeitig.
-  const [oeffentlich, wunsch, tabellen, reports, fahrzeuge, sichtungOffen, anfragen, imTeam, teams, community, gastAnfragen, sperre, briefings, profile] = await Promise.all([
+  const [oeffentlich, wunsch, tabellen, reports, fahrzeuge, sichtungOffen, anfragen, imTeam, teams, community, gastAnfragen, sperre, briefings, profile, strafkonten] = await Promise.all([
     pid ? P.angabenVon(pid).catch(() => null) : null,
     P.wunschLesen(s.id).catch(() => null),
     profil ? laufendeTabellen(kat) : null,
@@ -114,6 +127,7 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     Briefing.eigene(s.id).catch((e) => { console.warn("Briefing:", e.message); return null; }),
     // Öffentliche Angaben für die Starterliste. Ohne Antwort stehen dort nur die Namen.
     P.alleProfile(false).catch(() => []),
+    eigeneKonten(kat, alle, s.id, profil).catch((e) => { console.warn("Strafpunktekonto:", e.message); return []; }),
   ]);
   const meinTeam = Teams.teamVon(teams, s.id);
   // Eigene Abzeichen mit Fortschritt. Ein Fehler blendet nur die Karte aus.
@@ -159,6 +173,7 @@ async function antwort(res, s, profil, alle, kat, frisch, extra = {}) {
     // Termine beendeter Serien gehören nicht mehr in den Fahrerbereich.
     rennen,
     reports,
+    strafkonten,
   });
 }
 

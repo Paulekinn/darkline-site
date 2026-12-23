@@ -424,3 +424,21 @@ details.a-einstellung:not([open]){gap:0}
   .a-nav-titel{padding-bottom:2px}
   .a-nav-bild{width:16px;height:16px}
 }
+
+/* Strafpunktekonto: eine Zeile je Fahrer mit Balken bis zur Grenze, der Verlauf klappt auf */
+.a-konto{border-radius:var(--r-klein);background:var(--a-flaeche2)}
+.a-konto>summary{display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer;list-style:none}
+.a-konto>summary::-webkit-details-marker{display:none}
+.a-konto>summary:focus-visible{outline:2px solid var(--a-text);outline-offset:2px;border-radius:var(--r-klein)}
+.a-konto>summary>b{flex:0 1 190px;min-width:0;overflow-wrap:anywhere}
+.a-konto>summary>strong{flex:none;min-width:66px;text-align:right}
+.a-konto-balken{flex:1 1 90px;height:8px;overflow:hidden;border-radius:4px;background:var(--a-linie)}
+.a-konto-balken i{display:block;height:100%;border-radius:4px;background:var(--a-ok)}
+.a-konto-balken i.gelb{background:var(--a-gelb)}
+.a-konto-balken i.rot{background:var(--a-rot-hell)}
+.a-konto-inhalt{display:grid;gap:10px;justify-items:start;padding:0 14px 14px}
+.a-konto-inhalt .a-scroll{width:100%}
+.a-konto-inhalt td small{display:block;color:var(--a-leise)}
+.a-konto-weg td{color:var(--a-leise)}
+.a-konto-weg td:last-child{text-decoration:line-through}
+@media (max-width:560px){.a-konto>summary{flex-wrap:wrap}.a-konto>summary>b{flex:1 1 60%}.a-konto-balken{order:5;flex-basis:100%}}
