@@ -529,6 +529,8 @@
   // Text direkt in der Karte ändern. Der Entwurf bleibt beim Neuzeichnen und beim Wechsel des Menüpunkts erhalten.
   let briefingEdit = null; // { id, text, vorher, vorlaeufig, warVorlaeufig }
   const briefingOffen = () => !!briefingEdit && (briefingEdit.text.trim() !== briefingEdit.vorher.trim() || briefingEdit.vorlaeufig !== briefingEdit.warVorlaeufig);
+  // Vorschau der Streckenhinweise unter dem Textfeld, dieselbe Darstellung wie beim Briefing
+  const hinweiseVorschau = (text) => `<div class="a-feld breit"><span class="a-beschriftung">So sehen es die Fahrer</span><div class="a-briefing-text" data-hinweise-vorschau>${briefingVorschau(text || "")}</div></div>`;
   const briefingVorschau = (text) => (text.trim() ? briefingText(text) : "<p>Noch kein Text.</p>");
   function briefingFormular(id) {
     const b = (d.briefings || []).find((x) => x.rennen === id);
@@ -1442,7 +1444,7 @@
   const hinweiseFeld = (s) => {
     if (!s || !s.id) return '<p class="a-hinweis">Streckenhinweise (Eventnotes) kannst du eintragen, sobald eine Strecke aus der Bibliothek gewählt ist. Fehlt sie dort, lege sie unter „Strecken“ an.</p>';
     const eigene = (form.hinweise || {})[s.id], anzahl = d.rennen.filter((r) => r.streckeId === s.id && r.id !== form.id).length;
-    return `${feld("Streckenhinweise (Eventnotes, Markdown)", `<textarea name="streckenHinweise" style="min-height:170px" data-strecke="${esc(s.id)}" maxlength="4000" placeholder="**Track Limits:** z. B. Ausgang Kurve 4 und letzte Schikane&#10;&#10;**Boxeneinfahrt:** z. B. durchgezogene Linie nicht überfahren">${esc(eigene ? eigene.text : s.hinweise || "")}</textarea>`, true)}
+    return `${feld("Streckenhinweise (Eventnotes, Markdown)", `<textarea name="streckenHinweise" style="min-height:170px" data-strecke="${esc(s.id)}" maxlength="4000" placeholder="**Track Limits:** z. B. Ausgang Kurve 4 und letzte Schikane&#10;&#10;**Boxeneinfahrt:** z. B. durchgezogene Linie nicht überfahren">${esc(eigene ? eigene.text : s.hinweise || "")}</textarea>`, true)}${hinweiseVorschau(eigene ? eigene.text : s.hinweise)}
       <p class="a-hinweis">Die Hinweise gehören zur Strecke und gelten für alle Rennen hier${anzahl ? `, zurzeit auch für ${anzahl} ${anzahl === 1 ? "weiteres" : "weitere"} Rennen` : ""}. Was nur für dieses Rennen gilt, schreibst du ins Briefing.</p>`;
   };
 
@@ -1553,7 +1555,7 @@
         ${feld("Kurven", eingabe("kurven", w.kurven ?? "", 'type="number" min="1"'))}
         ${feld("Notiz für die Rennleitung", eingabe("notiz", w.notiz, 'maxlength="300"'), true)}
       </div>`)}
-      ${abschnittForm(2, "Hinweise für Fahrer", `${feld("Streckenhinweise (Eventnotes, Markdown)", `<textarea name="hinweise" maxlength="4000" placeholder="**Track Limits:** z. B. Ausgang Kurve 4 und letzte Schikane, alle vier Räder neben der weißen Linie gelten als Verstoß.&#10;&#10;**Boxeneinfahrt:** z. B. durchgezogene Linie nicht überfahren.">${esc(w.hinweise || "")}</textarea>`, true)}
+      ${abschnittForm(2, "Hinweise für Fahrer", `${feld("Streckenhinweise (Eventnotes, Markdown)", `<textarea name="hinweise" style="min-height:170px" maxlength="4000" placeholder="**Track Limits:** z. B. Ausgang Kurve 4 und letzte Schikane, alle vier Räder neben der weißen Linie gelten als Verstoß.&#10;&#10;**Boxeneinfahrt:** z. B. durchgezogene Linie nicht überfahren.">${esc(w.hinweise || "")}</textarea>`, true)}${hinweiseVorschau(w.hinweise)}
         <p class="a-hinweis">Erscheinen öffentlich bei jedem Rennen auf dieser Strecke unter dem Briefing, in Seasons, Events und Community-Rennen. Eine Änderung gilt sofort für alle Rennen hier.</p>`)}
       ${abschnittForm(3, "Streckenkarte", form.id ? bildFeld(`strecke:${form.id}`) : '<p class="a-hinweis">Nach dem Speichern kannst du direkt die Karte hochladen.</p>')}
       ${formLeiste("Strecke speichern", form.id ? '<button type="button" class="a-knopf gefahr" data-strecke-loeschen="1">Löschen</button>' : "")}
@@ -3962,6 +3964,10 @@
       app.querySelectorAll("tr[data-suche]").forEach((z) => { z.hidden = !!q && !z.dataset.suche.includes(q); });
       app.querySelectorAll("tbody[data-proam]").forEach((g) => { g.hidden = !g.querySelector("tr[data-suche]:not([hidden])"); });
       return;
+    }
+    if (t.name === "streckenHinweise" || t.name === "hinweise") {
+      const v = t.form && t.form.querySelector("[data-hinweise-vorschau]");
+      if (v) v.innerHTML = briefingVorschau(t.value);
     }
     if (t.name === "streckenHinweise") {
       const id = t.dataset.strecke, bisher = (form.hinweise || {})[id];
