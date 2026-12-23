@@ -120,7 +120,7 @@ const tests = {
     const F = require("../assets/liga-reglement-format.js");
     assert.deepStrictEqual(["5.10", "4.3", "", "5.8", "04.0", "5"].sort(F.nummerVergleich), ["04.0", "4.3", "5", "5.8", "5.10", ""]);
     const zeile = (nr) => ({ nr, vergehen: "A", erklaerung: "b", min: "5 Sek." });
-    assert.deepStrictEqual(K.pruefeKatalog({ eintraege: [zeile("5.8"), zeile("4.3"), zeile("01.0")], strafpunkte: [{ strafe: "DT", punkte: 3 }] }).eintraege.map((x) => x.nr), ["01.0", "4.3", "5.8"]);
+    assert.deepStrictEqual(K.pruefeKatalog({ fassung: K.STANDARD.fassung, eintraege: [zeile("5.8"), zeile("4.3"), zeile("01.0")], strafpunkte: [{ strafe: "DT", punkte: 3 }] }).eintraege.map((x) => x.nr), ["01.0", "4.3", "5.8"]);
   },
   "Reglement: Text und Blöcke lassen sich verlustfrei umwandeln": () => {
     const F = require("../assets/liga-reglement-format.js");
@@ -143,11 +143,14 @@ const tests = {
   },
   "Strafenkatalog: PDF-Stand ist vollständig und gültig": () => {
     const k = K.pruefeKatalog(K.STANDARD, new Date(Date.UTC(2026, 10, 10)));
-    // 42 Einträge im PDF, 16.0 und 16.1 sind seit 2026-12-17 als Doppelung von 12.0 und 12.1 entfernt
-    assert.strictEqual(k.eintraege.length, 40);
-    assert.strictEqual(new Set(k.eintraege.map((x) => x.nr)).size, 40);
-    assert.ok(!k.eintraege.some((x) => x.nr.startsWith("16.")));
-    assert.strictEqual(k.strafpunkte.length, 13);
+    assert.strictEqual(k.eintraege.length, 63);
+    assert.strictEqual(new Set(k.eintraege.map((x) => x.nr)).size, 63);
+    // Beim Speichern darf kein Text abgeschnitten werden
+    assert.deepStrictEqual(k.eintraege, K.STANDARD.eintraege);
+    // Die SP jeder Zeile passen zur Punktetabelle
+    const sp = (t) => /^Verw/.test(t) ? "0*" : /^\d+ Sek/.test(t) ? String(Strafkonto.punkteAusKatalog(K.STANDARD, "zeit", parseInt(t, 10))) : String(K.STANDARD.strafpunkte.find((p) => p.strafe === t).punkte);
+    k.eintraege.filter((x) => x.sp && !/^(18|15\.2)/.test(x.nr)).forEach((x) => assert.strictEqual(x.sp, [x.min, x.max].filter(Boolean).map(sp).join(" oder "), x.nr));
+    assert.ok(k.eintraege.every((x) => K.STANDARD.gruppen[x.nr.split(".")[0]]));
     assert.deepStrictEqual(k.strafpunkte.find((p) => p.strafe === "DQ"), { strafe: "DQ", punkte: 5 });
     assert.strictEqual(k.stand, "2026-11-10");
   },
@@ -164,12 +167,13 @@ const tests = {
   "Strafenkatalog: Eingaben werden geprüft": () => {
     const zeile = { nr: "1", vergehen: "A", erklaerung: "b", min: "5 Sek.", max: "", hinweis: "", kommentar: "" };
     const p = [{ strafe: "DT", punkte: "3" }];
-    assert.strictEqual(K.pruefeKatalog({ eintraege: [zeile], strafpunkte: p }).strafpunkte[0].punkte, 3);
-    assert.throws(() => K.pruefeKatalog({ eintraege: [], strafpunkte: p }), /mindestens einen/);
-    assert.throws(() => K.pruefeKatalog({ eintraege: [zeile, zeile], strafpunkte: p }), /mehrfach/);
-    assert.throws(() => K.pruefeKatalog({ eintraege: [{ ...zeile, nr: "" }], strafpunkte: p }), /Nummer/);
-    assert.throws(() => K.pruefeKatalog({ eintraege: [zeile], strafpunkte: [{ strafe: "DT", punkte: "" }] }), /ganze Zahl/);
-    assert.throws(() => K.pruefeKatalog({ eintraege: [zeile], strafpunkte: [{ strafe: "", punkte: 1 }] }), /Namen/);
+    assert.strictEqual(K.pruefeKatalog({ fassung: K.STANDARD.fassung, eintraege: [zeile], strafpunkte: p }).strafpunkte[0].punkte, 3);
+    assert.throws(() => K.pruefeKatalog({ fassung: K.STANDARD.fassung, eintraege: [], strafpunkte: p }), /mindestens einen/);
+    assert.throws(() => K.pruefeKatalog({ fassung: K.STANDARD.fassung, eintraege: [zeile], strafpunkte: p, fassung: "alt" }), /inzwischen erneuert/);
+    assert.throws(() => K.pruefeKatalog({ fassung: K.STANDARD.fassung, eintraege: [zeile, zeile], strafpunkte: p }), /mehrfach/);
+    assert.throws(() => K.pruefeKatalog({ fassung: K.STANDARD.fassung, eintraege: [{ ...zeile, nr: "" }], strafpunkte: p }), /Nummer/);
+    assert.throws(() => K.pruefeKatalog({ fassung: K.STANDARD.fassung, eintraege: [zeile], strafpunkte: [{ strafe: "DT", punkte: "" }] }), /ganze Zahl/);
+    assert.throws(() => K.pruefeKatalog({ fassung: K.STANDARD.fassung, eintraege: [zeile], strafpunkte: [{ strafe: "", punkte: 1 }] }), /Namen/);
   },
   "Zugang: nur Events und Serien mit ein oder zwei Rennen brauchen Zugangsdaten": () => {
     const stand = (serie) => A.baueRennen([SERIENRENNEN], [], { ...OPT, serien: { gt3: { name: "GT3", ...serie } } })[0].zugangNoetig;
@@ -326,11 +330,11 @@ const tests = {
     assert.deepStrictEqual(k.verlauf.map((x) => [x.punkte, !!x.frei, x.ausReport]), [[0, true, true], [1, false, false], [1, false, false]]);
   },
   "Strafpunktekonto: Zeitstrafen und Disqualifikation nach Anlage A": () => {
-    assert.deepStrictEqual([5, 7, 10, 15, 30, 60, 90, 3].map((s) => Strafkonto.punkteAusKatalog(KATALOG, "zeit", s)), [0, 0, 1, 1, 2, 4, 4, 0]);
+    assert.deepStrictEqual([5, 7, 10, 15, 30, 60, 90, 3].map((s) => Strafkonto.punkteAusKatalog(KATALOG, "zeit", s)), [1, 1, 2, 2, 3, 4, 4, 0]);
     assert.strictEqual(Strafkonto.punkteAusKatalog(KATALOG, "dsq"), 5);
     assert.strictEqual(Strafkonto.punkteAusKatalog(null, "dsq"), 0);
     const [k] = Strafkonto.konten(REGL, { zeitstrafen: [{ cust: "1", name: "A", sekunden: 10 }], disqualifikationen: [{ cust: "1", name: "A" }], strafen: [{ cust: "1", name: "A", punkte: 2 }] }, [], KATALOG);
-    assert.strictEqual(k.punkte, 8);
+    assert.strictEqual(k.punkte, 9);
   },
   "Strafpunktekonto: verbüßte Rennsperre löscht nur die Punkte davor": () => {
     const am = (tag, mehr) => ({ id: String(Date.parse(`2027-01-${tag}T10:00:00Z`)), cust: "1", name: "A", ...mehr });

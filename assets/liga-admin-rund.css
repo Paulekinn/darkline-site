@@ -167,20 +167,16 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 .a-flagge.fcy,.a-flagge.sc{display:grid;place-items:center;font-weight:800;font-size:.68rem;color:#050606}.a-flagge.fcy{background:#f5c518}.a-flagge.sc{background:#f4f5f6}.a-flagge.fcy::before{content:"FCY"}.a-flagge.sc::before{content:"SC"}
 .a-flagge.orange{background:radial-gradient(circle at center,#ff7a12 0 8px,#050606 9px)}
 .a-flagge.ziel{background-color:#f4f5f6;background-image:conic-gradient(#050606 25%,transparent 0 50%,#050606 0 75%,transparent 0);background-size:14px 14px}
-.a-kz{display:grid;grid-template-columns:76px minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) 64px minmax(0,1.3fr) minmax(0,1.3fr) 34px;gap:8px;align-items:start}
+.a-kz{display:grid;grid-template-columns:76px minmax(0,1fr) minmax(0,1fr) 112px 34px;grid-template-areas:"nr verg verg abs weg" ". erk erk erk ." ". min max sp ." ". hin hin hin .";gap:8px;align-items:start}
+.a-kf-nr{grid-area:nr}.a-kf-vergehen{grid-area:verg}.a-kf-abschnitt{grid-area:abs}.a-kf-erklaerung{grid-area:erk}.a-kf-min{grid-area:min}.a-kf-max{grid-area:max}.a-kf-sp{grid-area:sp}.a-kf-hinweis{grid-area:hin}.a-kz .a-loeschen{grid-area:weg}
 .a-kz+.a-kz{padding-top:8px;border-top:1px solid var(--a-linie)}
 .a-kf{display:grid;gap:3px;min-width:0}
 .a-kf>span{font:600 .62rem var(--a-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--a-leise)}
 .a-kf input,.a-kf textarea{width:100%;min-width:0;padding:6px 8px;font-size:.86rem}
 .a-kf textarea{min-height:34px}
 .a-kz .a-loeschen{margin-top:17px}
-@media (min-width:1500px){.a-kz+.a-kz .a-kf>span{display:none}.a-kz+.a-kz .a-loeschen{margin-top:0}}
-@media (max-width:1499px){
-  .a-kz{grid-template-columns:76px minmax(0,1fr) minmax(0,1fr) 64px 34px;grid-template-areas:"nr erk erk erk weg" ". min max sp ." ". hin kom kom ."}
-  .a-kf-nr{grid-area:nr}.a-kf-erklaerung{grid-area:erk}.a-kf-min{grid-area:min}.a-kf-max{grid-area:max}.a-kf-sp{grid-area:sp}.a-kf-hinweis{grid-area:hin}.a-kf-kommentar{grid-area:kom}.a-kz .a-loeschen{grid-area:weg}
-}
 @media (max-width:620px){
-  .a-kz{grid-template-columns:minmax(0,1fr) 34px;grid-template-areas:"nr weg" "erk erk" "min min" "max max" "sp sp" "hin hin" "kom kom"}
+  .a-kz{grid-template-columns:minmax(0,1fr) 34px;grid-template-areas:"nr weg" "verg verg" "abs abs" "erk erk" "min min" "max max" "sp sp" "hin hin"}
 }
 @media (max-width:620px){.a-speicherleiste{flex-wrap:nowrap;padding:8px 10px;gap:8px}.a-speicherstatus{font-size:.76rem}.a-speicherleiste:not(.offen) [data-verwerfen]{display:none}.a-speicherleiste .a-knopf{padding-inline:10px}}
 /* Fahrzeuge im Feld (Fahrer einer Season) */

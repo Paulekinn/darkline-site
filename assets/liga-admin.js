@@ -2439,14 +2439,12 @@
         <div class="a-scroll a-nur-breit"><table class="a-r-tabelle"><thead><tr><th>Gemeldet</th><th>Rennen</th><th>Entscheidung</th><th>Eingang</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div></section>` : ""}`;
   }
 
-  // Vorlagen aus dem Strafenkatalog. Folgezeilen übernehmen den Namen des Vergehens von der Zeile darüber.
   // Für die Auswahl beim Urteil: Vorlagen nach Vergehen gruppiert, damit man nicht durch 40 Zeilen scrollen muss
-  const katalogAuswahl = (name, id, gewaehlt) => `<select name="${name}" id="${id}"><option value="">Keins ausgewählt</option>${katalogGruppen().map(([gruppe, liste]) => `<optgroup label="${esc(gruppe)}">${liste.map((k) => `<option value="${esc(k.nr)}"${k.nr === gewaehlt ? " selected" : ""}>${esc(`${k.nr} ${k.erklaerung}`)}</option>`).join("")}</optgroup>`).join("")}</select>`;
-  const katalogGruppen = () => [...katalogVorlagen().reduce((m, k) => { const g = `${String(k.nr).split(".")[0]} ${k.gruppe}`; m.set(g, [...(m.get(g) || []), k]); return m; }, new Map())];
-  function katalogVorlagen() {
-    let gruppe = "";
-    return d.katalog.eintraege.map((k) => { gruppe = k.vergehen || gruppe; return { ...k, gruppe }; }).filter((k) => k.min || k.max);
-  }
+  const katalogAuswahl = (name, id, gewaehlt) => `<select name="${name}" id="${id}"><option value="">Keins ausgewählt</option>${katalogGruppen().map(([gruppe, liste]) => `<optgroup label="${esc(gruppe)}">${liste.map((k) => `<option value="${esc(k.nr)}"${k.nr === gewaehlt ? " selected" : ""}>${esc(`${k.nr} ${k.vergehen}`)}</option>`).join("")}</optgroup>`).join("")}</select>`;
+  const katalogGruppen = () => [...katalogVorlagen().reduce((m, k) => { const g = `${String(k.nr).split(".")[0]} ${katalogGruppe(k)}`; m.set(g, [...(m.get(g) || []), k]); return m; }, new Map())];
+  const katalogGruppe = (k) => (d.katalog.gruppen || {})[String(k.nr).split(".")[0].trim()] || k.vergehen;
+  // „Verweis“ zeigt nur auf eine andere Nummer, „Straffrei“ ist kein Verstoß: beides lässt sich nicht als Strafe wählen
+  const katalogVorlagen = () => d.katalog.eintraege.filter((k) => (k.min || k.max) && !/^(verweis|straffrei)/i.test(k.min));
   // Nur Verwarnung, Sekunden und DQ lassen sich als Urteil abbilden. Alles andere zeigt der Strafrahmen, die Rennleitung wählt selbst.
   function vorlageAus(k) {
     const t = String(k.min || "").toLowerCase();
@@ -2454,23 +2452,23 @@
     if (t.startsWith("verwarn")) return { art: "verwarnung" };
     if (sekunden) return { art: "zeitstrafe", sekunden: Number(sekunden[1]) };
     if (t.startsWith("dq")) return { art: "dsq" };
+    // Nach Rennende wird aus einer Durchfahrtsstrafe eine Zeitstrafe von 30 Sekunden (Anlage A)
+    if (t === "dt") return { art: "zeitstrafe", sekunden: 30 };
     return null;
   }
-  // Strafpunkte aus der Spalte SP: „1“ → „+1 Strafpunkt“, „2-5“ → „+2-5 Strafpunkte“, „Verw.“ bleibt Text
-  const spText = (sp) => /^\d+(-\d+)?$/.test(sp) ? `+${sp} ${sp === "1" ? "Strafpunkt" : "Strafpunkte"}` : `Strafpunkte: ${sp}`;
-  const strafrahmen = (k) => `Strafrahmen ${k.nr}: ${k.min || "–"}${k.max ? ` bis ${k.max}` : ""}${k.sp ? ` · ${spText(k.sp)}` : ""}${k.hinweis ? ` · ${k.hinweis}` : ""}${k.kommentar ? ` · ${k.kommentar}` : ""}`;
+  const strafrahmen = (k) => `${k.nr} ${k.vergehen}: ${k.erklaerung} Regelstrafe: ${k.min || "–"}${k.max ? `, erhöhte Strafe: ${k.max}` : ""}${k.sp ? ` · Strafpunkte: ${k.sp}` : ""}${k.hinweis ? ` · Erhöht, wenn: ${k.hinweis}` : ""}`;
 
   // Direkte Strafe (Ergebnisse und Akte): Das Vergehen aus dem Katalog füllt Strafe, Wert und Grund vor, alles bleibt änderbar.
-  const STRAF_HINWEIS = "Füllt Strafe, Wert und Grund mit dem Mindeststrafmaß vor. Du kannst alles noch ändern.";
+  const STRAF_HINWEIS = "Füllt Strafe, Wert und Grund mit der Regelstrafe vor. Du kannst alles noch ändern.";
   const strafKatalogFeld = () => `<div class="a-feld breit"><label>Vergehen laut Strafenkatalog (optional)</label>${katalogAuswahl("katalog", "straf-katalog")}<small class="a-hinweis" id="straf-rahmen">${STRAF_HINWEIS}</small></div>`;
   function strafeVorbelegen(t) {
     const k = katalogVorlagen().find((x) => x.nr === t.value), v = k && vorlageAus(k), el = t.form.elements, wert = el.wert || el.menge;
-    document.getElementById("straf-rahmen").textContent = k ? `${strafrahmen(k)}${v ? "" : ". Diese Strafe lässt sich nicht automatisch eintragen, bitte Strafe und Wert selbst wählen."}` : STRAF_HINWEIS;
+    document.getElementById("straf-rahmen").textContent = k ? `${strafrahmen(k)}${v ? "" : " · Diese Strafe lässt sich nicht automatisch eintragen, bitte Strafe und Wert selbst wählen."}` : STRAF_HINWEIS;
     wert.value = (v && v.sekunden) || "";
     // Lässt sich die Strafe nicht abbilden, bleibt das Feld leer, damit nicht die vorige Auswahl gespeichert wird.
     if (k) { el.art.value = v ? { zeitstrafe: "zeit" }[v.art] || v.art : ""; el.art.dispatchEvent(new Event("change", { bubbles: true })); }
     // Eigener Text bleibt stehen, ersetzt wird nur ein leeres Feld oder der Text der vorigen Auswahl.
-    if (!el.grund.value.trim() || el.grund.dataset.vorlage === el.grund.value) { el.grund.value = k ? `${k.nr} ${k.gruppe}: ${k.erklaerung}`.slice(0, 200) : ""; el.grund.dataset.vorlage = el.grund.value; }
+    if (!el.grund.value.trim() || el.grund.dataset.vorlage === el.grund.value) { el.grund.value = k ? `${k.nr} ${k.vergehen}` : ""; el.grund.dataset.vorlage = el.grund.value; }
   }
 
   function aehnlicheFaelle(vergehen, reportId) {
@@ -2544,14 +2542,14 @@
 
   /* ---------- Strafenkatalog bearbeiten ---------- */
   let katalogEntwurf = null;
-  const KATALOG_LEER = { nr: "", vergehen: "", erklaerung: "", min: "", max: "", sp: "", hinweis: "", kommentar: "" };
+  const KATALOG_LEER = { nr: "", vergehen: "", abschnitt: "", erklaerung: "", min: "", max: "", sp: "", hinweis: "" };
 
-  // Felder tragen data-k (Zeile) und data-feld. Der Name des Vergehens steht im Kopf der Karte, gehört aber zur ersten Zeile.
+  // Felder tragen data-k (Zeile) und data-feld.
   function katalogAusFormular(f) {
     const je = new Map();
     f.querySelectorAll("[data-k][data-feld]").forEach((x) => { const i = x.dataset.k; if (!je.has(i)) je.set(i, { ...KATALOG_LEER }); je.get(i)[x.dataset.feld] = x.value; });
     const strafpunkte = [...f.querySelectorAll("tr[data-p-zeile]")].map((z) => Object.fromEntries([...z.querySelectorAll("input")].map((i) => [i.dataset.feld, i.value])));
-    return { eintraege: [...je.values()], strafpunkte };
+    return { fassung: d.katalog.fassung, gruppen: d.katalog.gruppen, eintraege: [...je.values()], strafpunkte };
   }
   // 01.2 → 01.3, 7 → 7.1
   const naechsteStufe = (nr) => { const m = /^(.*?)(\d+)$/.exec(String(nr || "").trim()); return m && m[1] ? `${m[1]}${String(Number(m[2]) + 1).padStart(m[2].length, "0")}` : `${String(nr || "").trim() || "0"}.1`; };
@@ -2667,24 +2665,24 @@
   function katalogTab() {
     const k = katalogEntwurf || d.katalog;
     const zelle = (feld, wert, breite, art) => `<td><input data-feld="${feld}" value="${esc(wert ?? "")}" size="${breite}"${art ? ` type="${art}" min="0"` : ""} aria-label="${esc(feld)}"></td>`;
-    // Ein Vergehen beginnt mit einer Zeile, die einen Namen trägt. Folgezeilen sind seine Stufen.
+    // Eine Karte je Gruppe, das ist die Zahl vor dem Punkt.
     const gruppen = [];
-    k.eintraege.forEach((x, i) => { if (x.vergehen || !gruppen.length) gruppen.push([]); gruppen[gruppen.length - 1].push(i); });
-    // Vorschläge für Mindest- und Höchststrafe: was im Katalog schon steht, dazu die Strafen aus der Punkte-Tabelle
+    k.eintraege.forEach((x, i) => { if (!i || String(k.eintraege[i - 1].nr).split(".")[0] !== String(x.nr).split(".")[0]) gruppen.push([]); gruppen[gruppen.length - 1].push(i); });
+    // Vorschläge für die Strafen: was im Katalog schon steht, dazu die Strafen aus der Punkte-Tabelle
     const strafen = [...new Set([...k.eintraege.flatMap((x) => [x.min, x.max]), ...k.strafpunkte.map((x) => x.strafe)].map((s) => String(s || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
     const kf = (i, f, titel, wert, art, max) => `<label class="a-kf a-kf-${f}"><span>${titel}</span>${art === "text"
       ? `<textarea class="a-wachsen" rows="1" data-k="${i}" data-feld="${f}" maxlength="${max}">${esc(wert ?? "")}</textarea>`
       : `<input data-k="${i}" data-feld="${f}" value="${esc(wert ?? "")}" maxlength="${max}"${art === "strafe" ? ' list="k-strafen" autocomplete="off"' : ""}>`}</label>`;
-    const zeile = (i) => { const x = k.eintraege[i]; return `<div class="a-kz">${kf(i, "nr", "Nr", x.nr, "", 10)}${kf(i, "erklaerung", "Erklärung", x.erklaerung, "text", 200)}${kf(i, "min", "Mindeststrafe", x.min, "strafe", 40)}${kf(i, "max", "Höchststrafe", x.max, "strafe", 40)}${kf(i, "sp", "SP", x.sp, "", 10)}${kf(i, "hinweis", "Hinweis", x.hinweis, "text", 80)}${kf(i, "kommentar", "Kommentar", x.kommentar, "text", 120)}<button type="button" class="a-loeschen" data-k-weg="${i}" title="Zeile ${esc(x.nr)} löschen" aria-label="Zeile ${esc(x.nr)} löschen">${MUELL}</button></div>`; };
+    const zeile = (i) => { const x = k.eintraege[i]; return `<div class="a-kz">${kf(i, "nr", "Nr", x.nr, "", 10)}${kf(i, "vergehen", "Vergehen", x.vergehen, "", 80)}${kf(i, "abschnitt", "Abschnitt", x.abschnitt, "", 30)}${kf(i, "erklaerung", "Wann liegt ein Verstoß vor?", x.erklaerung, "text", 500)}${kf(i, "min", "Regelstrafe", x.min, "strafe", 40)}${kf(i, "max", "Erhöhte Strafe", x.max, "strafe", 40)}${kf(i, "sp", "SP", x.sp, "", 12)}${kf(i, "hinweis", "Wann gilt die erhöhte Strafe?", x.hinweis, "text", 300)}<button type="button" class="a-loeschen" data-k-weg="${i}" title="Zeile ${esc(x.nr)} löschen" aria-label="Zeile ${esc(x.nr)} löschen">${MUELL}</button></div>`; };
     const karten = gruppen.map((g) => { const e = k.eintraege[g[0]]; const nr = String(e.nr || "").split(".")[0].trim(); return `<section class="a-kg">
-      <div class="a-kg-kopf"><span class="a-kg-nr">${esc(nr || "–")}</span><input class="a-kg-name" data-k="${g[0]}" data-feld="vergehen" value="${esc(e.vergehen || "")}" maxlength="80" placeholder="Name des Vergehens" aria-label="Name des Vergehens"><span class="a-chip">${g.length} ${g.length === 1 ? "Stufe" : "Stufen"}</span><button type="button" class="a-knopf zweit klein" data-k-stufe="${g[g.length - 1]}">Stufe hinzufügen</button></div>
+      <div class="a-kg-kopf"><span class="a-kg-nr">${esc(nr || "–")}</span><b class="a-kg-name">${esc(katalogGruppe(e) || "Neues Vergehen")}</b><span class="a-chip">${g.length} ${g.length === 1 ? "Eintrag" : "Einträge"}</span><button type="button" class="a-knopf zweit klein" data-k-stufe="${g[g.length - 1]}">Eintrag hinzufügen</button></div>
       <div class="a-kg-zeilen">${g.map(zeile).join("")}</div>
     </section>`; }).join("");
     const punkte = k.strafpunkte.map((x, i) => `<tr data-p-zeile="${i}">${zelle("strafe", x.strafe, 20)}${zelle("punkte", x.punkte, 5, "number")}<td><button type="button" class="a-loeschen" data-p-weg="${i}" title="Strafe löschen" aria-label="Strafe löschen">${MUELL}</button></td></tr>`).join("");
     setTimeout(() => { kFiltern(); alleTextHoehen(app); });
     return `<form id="f-katalog" novalidate>
-      <section class="a-karte"><div class="a-kartenkopf"><h2>Vergehen und Strafrahmen</h2><div class="a-leiste"><span class="a-chip">${gruppen.length} Vergehen</span><span class="a-chip">Stand ${esc(datumKurz(k.stand || d.katalog.stand))}</span><a class="a-knopf zweit klein" href="/regelwerk?teil=strafen" target="_blank" rel="noopener">Öffentliche Ansicht</a></div></div>
-        <p class="a-hinweis">Jede Karte ist ein Vergehen, die Zeilen darin sind seine Stufen. Änderungen erscheinen nach dem Speichern im Regelwerk und in den Vorlagen bei Urteilen. Bereits gesprochene Urteile bleiben unverändert. Bei Mindest- und Höchststrafe schlägt das Feld die bisher verwendeten Strafen vor.</p>
+      <section class="a-karte"><div class="a-kartenkopf"><h2>Vergehen und Strafen</h2><div class="a-leiste"><span class="a-chip">${k.eintraege.length} Vergehen</span><span class="a-chip">Stand ${esc(datumKurz(k.stand || d.katalog.stand))}</span><a class="a-knopf zweit klein" href="/regelwerk?teil=strafen" target="_blank" rel="noopener">Öffentliche Ansicht</a></div></div>
+        <p class="a-hinweis">Die Karten sind nach der Zahl vor dem Punkt gruppiert. SP in derselben Reihenfolge wie die Strafen, 0* heißt ab der zweiten Verwarnung 1 SP. Änderungen erscheinen nach dem Speichern im Regelwerk und in den Vorlagen bei Urteilen. Bereits gesprochene Urteile bleiben unverändert. Bei den Strafen schlägt das Feld die bisher verwendeten Strafen vor.</p>
         ${suchFeld("k-suche", kSuche, "Im Strafenkatalog suchen, z. B. Kollision")}
         <datalist id="k-strafen">${strafen.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
         <div class="a-kg-liste">${karten}</div>
@@ -2706,7 +2704,7 @@
   function abstimmung(r) {
     if (r.ichBeteiligt) return "";
     const s = r.stimmen;
-    const vergehenText = (nr) => { const k = nr && katalogVorlagen().find((x) => x.nr === nr); return nr ? `nach ${k ? `${k.nr} ${k.gruppe}: ${k.erklaerung}` : nr}` : ""; };
+    const vergehenText = (nr) => { const k = nr && katalogVorlagen().find((x) => x.nr === nr); return nr ? `nach ${k ? `${k.nr} ${k.vergehen}` : nr}` : ""; };
     const stimmeText = (x) => [(URTEILE.find(([a]) => a === x.art) || [])[1], x.punkte ? `${x.punkte} Punkte` : "", x.sekunden ? `${x.sekunden} s` : "", vergehenText(x.vergehen)].filter(Boolean).join(", ");
     const liste = s.liste ? `<ul class="a-stimmen">${s.liste.map((x) => `<li><b>${esc(x.name)}</b><span>${esc(stimmeText(x))}</span>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="a-hinweis">${s.anzahl ? "Die anderen Stimmen siehst du, sobald du selbst abgestimmt hast." : "Noch keine Stimme abgegeben."}</p>`;
     const ergebnis = s.mehrheit ? `<p class="a-meldung">Mehrheit: ${esc(stimmeText(s.mehrheit))} (${s.mehrheit.anzahl} Stimmen). Die Entscheidung unten ist damit vorbelegt.</p>` : "";
@@ -2714,7 +2712,7 @@
     const erklaerung = r.urteil ? "" : `<p class="a-hinweis">Jeder Steward gibt eine Stimme ab und kann sie bis zum Urteil ändern. Die Stimmen der anderen siehst du erst nach deiner eigenen. Ab ${s.noetig} gleichen Stimmen ist das Urteil vorbelegt.</p>`;
     const form = r.urteil ? "" : `<form id="f-stimme" class="a-felder" novalidate>
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
-        <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${(() => { const k = e.vergehen && katalogVorlagen().find((x) => x.nr === e.vergehen); return k ? esc(strafrahmen(k)) : "Wählst du ein Vergehen, wird die Stimme mit dem Mindeststrafmaß vorbelegt."; })()}</small></div>
+        <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${(() => { const k = e.vergehen && katalogVorlagen().find((x) => x.nr === e.vergehen); return k ? esc(strafrahmen(k)) : "Wählst du ein Vergehen, wird die Stimme mit der Regelstrafe vorbelegt."; })()}</small></div>
         ${feld("Deine Stimme", `<select name="art">${e.art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(r).map(([v, t]) => `<option value="${v}"${v === e.art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
         <div class="a-feld" data-stimme-wert${e.art === "strafpunkte" || e.art === "zeitstrafe" ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
         ${feld("Kurze Notiz (optional, nur intern)", `<input name="notiz" maxlength="300" value="${esc(e.notiz || "")}">`, true)}
@@ -3444,8 +3442,6 @@
       if (b.dataset.kWeg) {
         const i = Number(b.dataset.kWeg), x = liste[i];
         if ((x.vergehen || x.erklaerung) && !window.confirm(`Zeile ${x.nr || ""} löschen?`)) return;
-        // Trägt die Zeile den Namen des Vergehens, geht er an die nächste Stufe über
-        if (x.vergehen && liste[i + 1] && !liste[i + 1].vergehen) liste[i + 1].vergehen = x.vergehen;
         liste.splice(i, 1);
       }
       regelnOffen.katalog = true;
@@ -3876,7 +3872,7 @@
     if (t.id === "straf-katalog") return strafeVorbelegen(t);
     if (t.id === "s-katalog") {
       const k = katalogVorlagen().find((x) => x.nr === t.value);
-      document.getElementById("s-rahmen").textContent = k ? strafrahmen(k) : "Wählst du ein Vergehen, wird die Stimme mit dem Mindeststrafmaß vorbelegt.";
+      document.getElementById("s-rahmen").textContent = k ? strafrahmen(k) : "Wählst du ein Vergehen, wird die Stimme mit der Regelstrafe vorbelegt.";
       const v = k && vorlageAus(k);
       if (!v) return;
       const f = t.form;
@@ -3901,7 +3897,7 @@
       }
       // Eigene Begründung bleibt stehen. Ersetzt wird nur ein leeres Feld oder der Text einer früheren Vorlage.
       const b = f.elements.begruendung;
-      const vorlageText = `${k.nr} ${k.gruppe}: ${k.erklaerung}.`;
+      const vorlageText = `${k.nr} ${k.vergehen}.`;
       if (!b.value.trim() || b.dataset.vorlage === b.value) { b.value = vorlageText; b.dataset.vorlage = vorlageText; }
       return;
     }

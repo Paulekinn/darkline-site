@@ -1,4 +1,4 @@
-// Strafenkatalog (Anlage A, Stand 1.2.0 vom 15.12.2026). Die Rennleitung kann ihn selbst bearbeiten, ohne Livegang. Ohne gespeicherte Fassung gilt der Stand des PDFs.
+// Strafenkatalog (Anlage A). Die Rennleitung kann ihn selbst bearbeiten, ohne Livegang. Ohne gespeicherte Fassung gilt der Stand des PDFs (liga-strafenkatalog.js).
 const { blobGet, blobPut } = require("./blob");
 const { Hinweis } = require("./liga-daten");
 const { nummerVergleich, ordneReglement } = require("../../assets/liga-reglement-format.js");
@@ -6,70 +6,22 @@ const { nummerVergleich, ordneReglement } = require("../../assets/liga-reglement
 const PFAD = "liga/daten/strafenkatalog.json";
 const REGLEMENT_PFAD = "liga/daten/reglement.json";
 const FLAGGEN_PFAD = "liga/daten/flaggen.json";
-const VW = "Verwarnung";
-// sp: Strafpunkte, die zusätzlich zur Strafe aufs Strafpunktekonto kommen (Reglement 8.5). Leer heißt: im Katalog nicht festgelegt.
-const z = (nr, vergehen, erklaerung, min, max = "", hinweis = "", kommentar = "", sp = "") => ({ nr, vergehen, erklaerung, min, max, sp, hinweis, kommentar });
-
-const STANDARD = {
-  stand: "2026-12-15",
-  eintraege: [
-    z("01.0", "Anschieben eines Teilnehmers", "ohne Vorteil, TN ohne Schaden", "Verwarnung (s/w Flagge)", "5 Sek.", "", "", "0"),
-    z("01.1", "", "mit Vorteil, TN ohne Schaden / mit Schaden", "5 Sek.", "10 Sek.", "Je nach Situation", "Position zurückgeben wenn möglich", "1"),
-    z("01.2", "", "Wiederholungsfall, TN unabhängig", "10 Sek.", "20 Sek.", "Strafmaß erhöhen"),
-    z("02.0", "Abdrängen von der Strecke", "eines anderen Teilnehmers; Unabsichtlich / ohne Vorteil / ohne Schaden", "Verwarnung (s/w Flagge)", "10 Sek.", "Je nach Situation", "", "0"),
-    z("02.1", "", "Abdrängen mit Vorteil / mit Schaden", "10 Sek.", "20 Sek.", "Je nach Situation"),
-    z("02.2", "", "Wiederholungsfall; TN unabhängig", "30 Sek.", "DQ", "Max. Strafe", "", "2-5"),
-    z("03.0", "Behinderung", "(Q1+2) In der Qualifikation", "+ 3 Plätze", "BS", "", "", "0-4"),
-    z("03.1", "", "(R) Versehentlich / Gefährlich", VW, "5 Sek.", "", "", "0"),
-    z("03.2", "", "(R) Wiederholungsfall; TN unabhängig", "10 Sek.", "20 Sek.", "Max. Strafe", "", "Verw."),
-    z("04.0", "Kollision", "Verursachen einer Kollision", "5 Sek.", "10 Sek.", "", "z.B. Divebombs"),
-    z("04.1", "", "Wiederholungsfall, TN unabhängig", "10 Sek.", "30 Sek.", "Max. Strafe", "", "1"),
-    z("05.0", "Unsportliches Verhalten", "Versuch eines absichtlichen Unfalls", VW, "10 Sek.", "", "", "0"),
-    z("05.1", "", "Wiederholungsfall; TN unabhängig", "DQ", "", "", "", "5"),
-    z("05.2", "", "Verursachen eines Unfalls", "DQ", "", "", "", "5"),
-    z("05.3", "", "Wiederholungsfall; TN unabhängig", "DQ", "S&H 60 Sek.", "Max. Strafe", "Serienausschluss prüfen!", "5"),
-    z("06.0", "Unsafe Rejoin", "Unsafe Rejoin", VW, "10 Sek.", "", "", "Verw."),
-    z("06.1", "", "Unsafe Rejoin mit Kontakt", "30 Sek.", "S&H 60 Sek.", "", "Bei Wiederholung, DQ", "2-5"),
-    z("07.0", "Gefahrensituation", "Gefahrensituation nicht richtig gehandhabt", VW, "30 Sek.", "", "Keine Bremsbereitschaft, Überholen, Verunfallen"),
-    z("08.0", "Blaue Flaggen", "Einfache Missachtung blauer Flaggen", VW, "5 Sek."),
-    z("08.1", "", "Wiederholungsfall; TN unabhängig", "10 Sek.", "30 Sek."),
-    z("09.0", "Zurückrunden", "Erfolgloser Versuch des Zurückrundens ohne Kollision", VW, "5 Sek."),
-    z("09.1", "", "mit Kollision", "10 Sek.", "DT"),
-    z("10.0", "Einführungsrunde", "Unerlaubtes Überholen", VW, "5 Sek.", "", "Bei Kollisionsvermeidung nichts"),
-    z("10.1", "", "Zurückfallen in der Formation", VW, "5 Sek."),
-    z("11.0", "Startphase", "Startformation verlassen", "10 Sek.", "DT"),
-    z("11.1", "", "Bewegung vor Startsignal", "10 Sek.", "DT"),
-    z("12.0", "Chat / Voice", "Beleidigung, Bedrohung", VW, "30 Sek.", "", "Je nach Härte / Wiederholung DQ"),
-    z("12.1", "", "Benutzung im Rennen", VW, "DT"),
-    z("13.0", "Boxenstopp", "Kein ordnungsgemäßer Räderwechsel", "30 Sek.", "", "", "", "0"),
-    z("13.1", "", "Pflichtstopp außerhalb des Boxenstoppfensters", "30 Sek.", "", "", "", "0"),
-    z("13.2", "", "Nicht absolvierter Pflichtboxenstopp", "DQ"),
-    z("14.0", "Safety Car", "Versehentliches, sofort korrigiertes Überholen", VW, "5 Sek.", "", "", "0"),
-    z("14.1", "", "Überholen unter SC mit Positionsgewinn", "30 Sek.", "DQ", "", "", "2-5"),
-    z("14.2", "", "Vorsätzliches Überholen mehrerer TN", "DQ", "", "", "", "5"),
-    z("15.1", "Full Course Yellow", "Pit-Limiter nicht aktiviert", VW, "30 Sek.", "", "RT berücksichtigen"),
-    z("15.2", "", "Pflichtboxenstopp während FCY", "30 Sek."),
-    z("15.3", "", "Strafe/n während FCY angetreten", "15 Sek."),
-    // 16 war eine Doppelung von 12 (Chat / Voice), seit 2026-12-17 entfernt. Die Nummern danach bleiben wie im PDF.
-    z("17.0", "Track Limits", "Nichteinhaltung der Streckenbegrenzung", VW, "DQ", "17x DT, 25x DQ", "", "0"),
-    z("17.1", "", "mit Vorteil", "10 Sek.", "", "", "", "0"),
-    z("18.0", "Verwarnungen", "2 Verwarnungen", "", "", "", "Verwarnung nur Renntag", "1"),
-  ],
-  strafpunkte: [["Verwarnung", 0], ["05s Zeitstrafe", 0], ["10s Zeitstrafe", 1], ["30s Zeitstrafe", 2], ["60s Zeitstrafe", 4], ["BS", 4], ["DT", 3], ["S&G", 3], ["S&H 10s", 3], ["S&H 20s", 4], ["S&H 30s", 4], ["S&H 60s", 5], ["DQ", 5]].map(([strafe, punkte]) => ({ strafe, punkte })),
-};
+const STANDARD = require("./liga-strafenkatalog");
 
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
 
 function pruefeKatalog(e, jetzt = new Date()) {
-  const eintraege = (Array.isArray(e && e.eintraege) ? e.eintraege : []).map((x) => ({ nr: text(x.nr, 10), vergehen: text(x.vergehen, 80), erklaerung: text(x.erklaerung, 200), min: text(x.min, 40), max: text(x.max, 40), sp: text(x.sp, 10), hinweis: text(x.hinweis, 80), kommentar: text(x.kommentar, 120) }));
+  const eintraege = (Array.isArray(e && e.eintraege) ? e.eintraege : []).map((x) => ({ nr: text(x.nr, 10), vergehen: text(x.vergehen, 80), abschnitt: text(x.abschnitt, 30), erklaerung: text(x.erklaerung, 500), min: text(x.min, 40), max: text(x.max, 40), sp: text(x.sp, 12), hinweis: text(x.hinweis, 300) }));
   const strafpunkte = (Array.isArray(e && e.strafpunkte) ? e.strafpunkte : []).map((x) => ({ strafe: text(x.strafe, 40), punkte: Number(String(x.punkte ?? "").trim() || NaN) }));
+  // Eine noch offene Seite mit dem alten Katalog darf den neuen nicht überschreiben
+  if (e && e.fassung !== STANDARD.fassung) throw new Hinweis("Der Strafenkatalog wurde inzwischen erneuert. Bitte lade die Seite neu und trag deine Änderung noch einmal ein.");
   if (!eintraege.length) throw new Hinweis("Der Strafenkatalog braucht mindestens einen Eintrag.");
   if (eintraege.length > 300 || strafpunkte.length > 60) throw new Hinweis("Der Strafenkatalog ist zu lang.");
   if (eintraege.some((x) => !x.nr)) throw new Hinweis("Jeder Eintrag im Strafenkatalog braucht eine Nummer.");
   const doppelt = eintraege.map((x) => x.nr).find((n, i, l) => l.indexOf(n) !== i);
   if (doppelt) throw new Hinweis(`Die Nummer ${doppelt} steht mehrfach im Strafenkatalog.`);
   if (strafpunkte.some((x) => !x.strafe || !Number.isInteger(x.punkte) || x.punkte < 0 || x.punkte > 100)) throw new Hinweis("Bitte gib bei jeder Strafe einen Namen und die Punkte als ganze Zahl von 0 bis 100 an.");
-  return { stand: jetzt.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }), eintraege: sortiert(eintraege), strafpunkte };
+  return { fassung: STANDARD.fassung, stand: jetzt.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }), eintraege: sortiert(eintraege), strafpunkte };
 }
 
 const sortiert = (liste) => [...liste].sort((a, b) => nummerVergleich(a.nr, b.nr));
@@ -127,8 +79,10 @@ const flaggenSpeichern = (f) => blobPut(FLAGGEN_PFAD, JSON.stringify(f), "applic
 
 async function katalogLesen() {
   const t = await blobGet(PFAD);
-  const k = t ? JSON.parse(t) : STANDARD;
-  return { ...k, eintraege: sortiert(k.eintraege) };
+  // Gespeichertes aus einer älteren Fassung der Anlage A gilt nicht mehr, so setzt sich ein neues PDF durch.
+  const gespeichert = t ? JSON.parse(t) : null;
+  const k = gespeichert && gespeichert.fassung === STANDARD.fassung ? gespeichert : STANDARD;
+  return { ...k, eintraege: sortiert(k.eintraege), gruppen: STANDARD.gruppen, hinweise: STANDARD.hinweise };
 }
 const katalogSpeichern = (k) => blobPut(PFAD, JSON.stringify(k), "application/json");
 
