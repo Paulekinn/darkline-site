@@ -76,16 +76,18 @@ module.exports = {
   strafpunkte: [["Erste Verwarnung der Saison", 0], ["Weitere Verwarnung", 1], ["5 Sek. Zeitstrafe", 1], ["10 Sek. Zeitstrafe", 2], ["15 Sek. Zeitstrafe", 2], ["20 Sek. Zeitstrafe", 3], ["30 Sek. Zeitstrafe", 3], ["60 Sek. Zeitstrafe", 4], ["3 Plätze zurück", 1], ["Boxenstart", 4], ["DT", 3], ["DQ", 5], ["S&G, auch mit 10 oder 20 Sek.", 3], ["S&G mit 30 oder 60 Sek.", 5], ["S&H 10 Sek.", 3], ["S&H 20 oder 30 Sek.", 4], ["S&H 60 Sek.", 5], ["Zulässig vorgezogener Pflichtstopp", 0]].map(([strafe, punkte]) => ({ strafe, punkte })),
   // Überschriften für die Auswahl beim Urteil und die Karten im Cockpit
   gruppen: { "01": "Anschieben", "02": "Abdrängen", "03": "Behinderung und Blockieren", "04": "Kollision", "05": "Vorsatz", "06": "Rückkehr auf die Strecke", "07": "Gelbe Flagge", "08": "Überrunden", "09": "Zurückrunden", 10: "Einführungsrunde", 11: "Start und Teamabsprachen", 12: "Kommunikation", 13: "Pflichtstopp und Fast Repair", 14: "Safety Car", 15: "Full Course Yellow", 16: "Kommunikation, Verweise", 17: "Track Limits", 18: "Verwarnungen und Sperren", 19: "Sicherheit und Anweisungen" },
+  // Anleitung für Rennleitung und Stewards (A.1.0), nur im Cockpit, nie über die öffentliche Schnittstelle
+  intern: { titel: "So findet die Rennleitung die passende Strafe", punkte: [
+    ["Zuständigkeit · 8.2–8.4", "Zweikämpfe, Überholmanöver und Kontakte werden grundsätzlich nur auf Protest untersucht. Einführungsrunde, Start und erste Rennrunde prüft die Rennleitung gesondert. Weitere Ausnahmen stehen in 8.2."],
+    ["Kontakt mit Unfallfolge", "Beim selben Vorgang zuerst Kollisionsvorsatz (05), dann Rückkehr (06.1), dann regelwidriges Zurückrunden (09.1), sonst 04 prüfen. Unfallfolge bedeutet Schaden, Dreher, Kontrollverlust oder erzwungene Linienänderung durch Kontakt."],
+    ["Ohne Unfallfolge", "Bei unzulässigem Überholen zuerst 14 bzw. 15, bei lokalem Gelb 07 prüfen. Sonst Abdrängen (02) vor Behinderung (03). Leichter Schub von hinten fällt unter 01. Ein erlaubtes Manöver wird nicht allein durch einen Unfall zum Verstoß."],
+    ["Eine Handlung · 8.5", "Für dieselbe Handlung gilt die speziellste Regel. Sind zwei Regeln gleich spezifisch, entscheidet die Ursache des Vorfalls. Eigenständige Verstöße werden getrennt bewertet. Abschnitt 8.5 erlaubt die Kombination von Strafarten."],
+    ["Stufe und Wiederholung", "Die erhöhte Strafe gilt nur, wenn die Voraussetzung in der letzten Spalte nachgewiesen ist. Andernfalls gilt die Regelstrafe. Zwischenstufen sind ausgeschlossen. Ist der Verstoß selbst nicht belegt, entfällt die Strafe."],
+    ["Wiederholungsfall", "Grundsätzlich zählt derselbe Verstoß nach Bekanntgabe der Entscheidung in derselben Saison auch bei anderem Gegner als Wiederholung. Eine eigene Wiederholungsnummer hat Vorrang. Bei Nr. 11.4 zählt allein die Abfolge der Verstöße im selben Rennen."],
+  ] },
+  // Öffentlich im Regelwerk unter der Tabelle, für Fahrer
   hinweise: [
-    { titel: "So findet die Rennleitung die passende Strafe", punkte: [
-      ["Zuständigkeit · 8.2–8.4", "Zweikämpfe, Überholmanöver und Kontakte werden grundsätzlich nur auf Protest untersucht. Einführungsrunde, Start und erste Rennrunde prüft die Rennleitung gesondert. Weitere Ausnahmen stehen in 8.2."],
-      ["Kontakt mit Unfallfolge", "Beim selben Vorgang zuerst Kollisionsvorsatz (05), dann Rückkehr (06.1), dann regelwidriges Zurückrunden (09.1), sonst 04 prüfen. Unfallfolge bedeutet Schaden, Dreher, Kontrollverlust oder erzwungene Linienänderung durch Kontakt."],
-      ["Ohne Unfallfolge", "Bei unzulässigem Überholen zuerst 14 bzw. 15, bei lokalem Gelb 07 prüfen. Sonst Abdrängen (02) vor Behinderung (03). Leichter Schub von hinten fällt unter 01. Ein erlaubtes Manöver wird nicht allein durch einen Unfall zum Verstoß."],
-      ["Eine Handlung · 8.5", "Für dieselbe Handlung gilt die speziellste Regel. Sind zwei Regeln gleich spezifisch, entscheidet die Ursache des Vorfalls. Eigenständige Verstöße werden getrennt bewertet. Abschnitt 8.5 erlaubt die Kombination von Strafarten."],
-      ["Stufe und Wiederholung", "Die erhöhte Strafe gilt nur, wenn die Voraussetzung in der letzten Spalte nachgewiesen ist. Andernfalls gilt die Regelstrafe. Zwischenstufen sind ausgeschlossen. Ist der Verstoß selbst nicht belegt, entfällt die Strafe."],
-      ["Wiederholungsfall", "Grundsätzlich zählt derselbe Verstoß nach Bekanntgabe der Entscheidung in derselben Saison auch bei anderem Gegner als Wiederholung. Eine eigene Wiederholungsnummer hat Vorrang. Bei Nr. 11.4 zählt allein die Abfolge der Verstöße im selben Rennen."],
-    ] },
-    { titel: "Prüfreihenfolge beim Pflichtboxenstopp", text: "Die erste zutreffende Regel entscheidet. Beim Fast Repair zusätzlich Nr. 13.3 prüfen.", punkte: [
+    { titel: "Wann zählt der Pflichtboxenstopp?", text: "Die erste zutreffende Regel entscheidet. Für den Fast Repair gilt zusätzlich Nr. 13.3.", punkte: [
       ["1 Gültiger Stopp · 5.8", "Entscheidend ist die Boxeneinfahrt nach der Simulationszeit. Bei 65 Minuten Renndauer öffnet das Fenster nach 25 und schließt nach 40 Minuten. Unter FCY oder SC darf der Stopp früher erfolgen. Alle vier Räder müssen bei einem Stopp gewechselt werden."],
       ["2 Endgültiger Abbruch · 4.4", "Ist das Fenster am Wertungszeitpunkt noch offen oder noch nicht geöffnet, oder begann der Stopp rechtzeitig, gilt 4.4 statt 13.0–13.2. Vor Einfahrt fallen 100 % der Ausgleichszeit an, bis zur Ausfahrt nach vollständigem Wechsel 50 %, danach 0 %."],
       ["3 Kein gültiger Stopp", "Wer alle vier Räder nur außerhalb der zulässigen Zeit wechselt, fällt unter 13.1. Für einen rechtzeitigen Teilwechsel gilt sonst 13.0. In allen übrigen Fällen gilt 13.2, auch wenn der Teilnehmer nur tankt oder reparieren lässt."],
@@ -101,6 +103,7 @@ module.exports = {
     ] },
     { titel: "Umsetzung der Entscheidung", punkte: [
       ["Verwarnungen · 8.5", "Die erste Verwarnung der Saison bleibt ohne SP. Ab der zweiten zählt jede weitere Verwarnung einen SP. Die Zahl der Verwarnungen bleibt nach einer Rennsperre bestehen."],
+      ["Wiederholung", "Derselbe Verstoß zählt nach Bekanntgabe der Entscheidung in derselben Saison als Wiederholung, auch gegen einen anderen Gegner. Ausnahme ist Nr. 11.4, dort zählen nur Verstöße im selben Rennen."],
       ["Mehrere Strafen · 8.5", "Bei mehreren Strafen für dasselbe Vergehen zählt nur der höchste SP-Wert. Bei eigenständigen Vergehen werden die SP addiert. Ein Fahrzeug- oder Fahrzeugklassenwechsel ändert weder SP noch Verwarnungen oder Sanktionen (6.4)."],
       ["12 SP · 8.5 und 6.2", "Ab zwölf SP ist der Teilnehmer für den nächsten stattfindenden Wertungslauf gesperrt und automatisch abgemeldet. Jede Rennsperre umfasst die gesamte Veranstaltung einschließlich Training, Qualifikation und Rennen."],
       ["Strafpunktekonto · 8.5", "Nach vollständiger Verbüßung einer Strafpunktsperre verfallen alle bis zur Verhängung angerechneten SP. Später verhängte SP bleiben bestehen. Beispiel: 14 SP bei Verhängung und danach 2 weitere SP ergeben nach Verbüßung in derselben Saison 2 SP."],

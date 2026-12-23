@@ -81,9 +81,12 @@ async function katalogLesen() {
   const t = await blobGet(PFAD);
   // Gespeichertes aus einer älteren Fassung der Anlage A gilt nicht mehr, so setzt sich ein neues PDF durch.
   const gespeichert = t ? JSON.parse(t) : null;
-  const k = gespeichert && gespeichert.fassung === STANDARD.fassung ? gespeichert : STANDARD;
+  // „intern“ darf nicht mit hinaus, diese Antwort ist öffentlich
+  const { intern, ...k } = gespeichert && gespeichert.fassung === STANDARD.fassung ? gespeichert : STANDARD;
   return { ...k, eintraege: sortiert(k.eintraege), gruppen: STANDARD.gruppen, hinweise: STANDARD.hinweise };
 }
+// Fürs Cockpit kommt die Anleitung für Rennleitung und Stewards dazu
+const katalogCockpit = async () => ({ ...(await katalogLesen()), intern: STANDARD.intern });
 const katalogSpeichern = (k) => blobPut(PFAD, JSON.stringify(k), "application/json");
 
 // null heißt: Es gilt die Fassung aus dem PDF, die mit der Seite ausgeliefert wird (assets/liga-reglement.js).
@@ -121,4 +124,4 @@ async function regeln(req, res) {
   return res.status(200).json({ katalog, reglement, fahrzeuge, flaggen });
 }
 
-module.exports = { STANDARD, pruefeKatalog, pruefeReglement, katalogLesen, katalogSpeichern, reglementLesen, reglementSpeichern, regeln, fahrzeugUebersicht, FLAGGEN_ARTEN, FLAGGEN_STANDARD, pruefeFlaggen, flaggenLesen, flaggenSpeichern };
+module.exports = { STANDARD, pruefeKatalog, pruefeReglement, katalogLesen, katalogCockpit, katalogSpeichern, reglementLesen, reglementSpeichern, regeln, fahrzeugUebersicht, FLAGGEN_ARTEN, FLAGGEN_STANDARD, pruefeFlaggen, flaggenLesen, flaggenSpeichern };

@@ -145,6 +145,8 @@ const tests = {
     const k = K.pruefeKatalog(K.STANDARD, new Date(Date.UTC(2026, 10, 10)));
     assert.strictEqual(k.eintraege.length, 63);
     assert.strictEqual(new Set(k.eintraege.map((x) => x.nr)).size, 63);
+    // Die Anleitung für die Rennleitung bleibt aus den öffentlichen Hinweisen heraus
+    assert.ok(K.STANDARD.intern.punkte.length === 6 && !JSON.stringify(K.STANDARD.hinweise).includes("So findet"));
     // Beim Speichern darf kein Text abgeschnitten werden
     assert.deepStrictEqual(k.eintraege, K.STANDARD.eintraege);
     // Die SP jeder Zeile passen zur Punktetabelle

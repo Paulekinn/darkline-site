@@ -504,8 +504,10 @@
   }
 
   // Stewards: Reglement und Strafenkatalog in der öffentlichen Ansicht, nur zum Nachlesen
+  // Anleitung zur Auswahl der Strafe, steht nicht im öffentlichen Regelwerk
+  const strafHilfe = () => { const h = d.katalog.intern; return h ? `<section class="a-karte"><h2>${esc(h.titel)}</h2><p class="a-hinweis">Nur für Rennleitung und Stewards, steht nicht im öffentlichen Regelwerk.</p><dl class="a-strafhilfe">${h.punkte.map(([t, x]) => `<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl></section>` : ""; };
   // Der Reiter bestimmt, welcher Teil des Regelwerks offen ist
-  const regelnLesen = () => { const z = `/regelwerk${{ katalog: "?teil=strafen", flaggen: "?teil=flaggen" }[tab] || ""}`; return `<section class="a-karte"><div class="a-kartenkopf"><h2>Reglement und Anlagen</h2><a class="a-knopf zweit klein" href="${z}" target="_blank" rel="noopener">In neuem Tab öffnen</a></div><iframe class="a-regeln-lesen" src="${z}" title="Reglement und Anlagen"></iframe></section>`; };
+  const regelnLesen = () => { const z = `/regelwerk${{ katalog: "?teil=strafen", flaggen: "?teil=flaggen" }[tab] || ""}`; return `${tab === "katalog" ? strafHilfe() : ""}<section class="a-karte"><div class="a-kartenkopf"><h2>Reglement und Anlagen</h2><a class="a-knopf zweit klein" href="${z}" target="_blank" rel="noopener">In neuem Tab öffnen</a></div><iframe class="a-regeln-lesen" src="${z}" title="Reglement und Anlagen"></iframe></section>`; };
 
   // Stewards sehen im Cockpit nur, was Reports betrifft.
   // Offene Reports: der am längsten wartende oben (überall gleich: Cockpit, Reports, Stewards)
@@ -2680,7 +2682,7 @@
     </section>`; }).join("");
     const punkte = k.strafpunkte.map((x, i) => `<tr data-p-zeile="${i}">${zelle("strafe", x.strafe, 20)}${zelle("punkte", x.punkte, 5, "number")}<td><button type="button" class="a-loeschen" data-p-weg="${i}" title="Strafe löschen" aria-label="Strafe löschen">${MUELL}</button></td></tr>`).join("");
     setTimeout(() => { kFiltern(); alleTextHoehen(app); });
-    return `<form id="f-katalog" novalidate>
+    return `${strafHilfe()}<form id="f-katalog" novalidate>
       <section class="a-karte"><div class="a-kartenkopf"><h2>Vergehen und Strafen</h2><div class="a-leiste"><span class="a-chip">${k.eintraege.length} Vergehen</span><span class="a-chip">Stand ${esc(datumKurz(k.stand || d.katalog.stand))}</span><a class="a-knopf zweit klein" href="/regelwerk?teil=strafen" target="_blank" rel="noopener">Öffentliche Ansicht</a></div></div>
         <p class="a-hinweis">Die Karten sind nach der Zahl vor dem Punkt gruppiert. SP in derselben Reihenfolge wie die Strafen, 0* heißt ab der zweiten Verwarnung 1 SP. Änderungen erscheinen nach dem Speichern im Regelwerk und in den Vorlagen bei Urteilen. Bereits gesprochene Urteile bleiben unverändert. Bei den Strafen schlägt das Feld die bisher verwendeten Strafen vor.</p>
         ${suchFeld("k-suche", kSuche, "Im Strafenkatalog suchen, z. B. Kollision")}

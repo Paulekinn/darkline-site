@@ -151,6 +151,10 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 .a-speicherleiste.offen .nein{display:none}
 .a-speicherleiste:not(.offen) [data-verwerfen]{visibility:hidden}
 .a-ungespeichert{display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:var(--a-gelb);vertical-align:middle}
+.a-strafhilfe{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin:0}
+.a-strafhilfe>div{padding:12px;border-radius:8px;background:var(--a-seite)}
+.a-strafhilfe dt{margin-bottom:4px;font-weight:700}
+.a-strafhilfe dd{margin:0;font-size:.88rem;line-height:1.5}
 /* Strafenkatalog als Karten je Vergehen */
 .a-kg-liste{display:grid;gap:12px}
 .a-kg{padding:12px;border-left:3px solid var(--a-gelb);border-radius:8px;background:var(--a-seite)}
