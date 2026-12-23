@@ -178,6 +178,36 @@ const hash = (t) => crypto.createHash("sha256").update(t).digest("base64url");
   assert.strictEqual((await teile(lisa, geraet.b)).cockpit.length, 1);
   assert.strictEqual((await schick(lisa, "vorfall-zurueck", { rennen: "../x", id: zwei.id })).code, 400);
 
+  // Update: nur unterschriebene Versionen, nur vollständig, laden nur mit Anmeldung
+  const paar = crypto.generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });
+  require("../api/_lib/flagline-schluessel.js").schluessel = paar.publicKey;
+  const paket = (nr, exe) => { const kopf = JSON.stringify({ nr, sha256: crypto.createHash("sha256").update(exe).digest("hex"), groesse: exe.length, neu: ["Schöner"] }); return { kopf, signatur: crypto.sign("sha256", Buffer.from(kopf), paar.privateKey).toString("base64") }; };
+  const { STUECK } = require("../api/_lib/liga-flagline.js");
+  const hoch = async (wer, p, exe) => { let a; for (let i = 0; i * STUECK < exe.length; i++) a = await tue(wer, "flagline-teil", { ...p, teil: i, daten: exe.subarray(i * STUECK, (i + 1) * STUECK).toString("base64") }); return a; };
+  const exe = crypto.randomBytes(STUECK + 1000), p1 = paket(202612240000, exe);
+  assert.deepStrictEqual(await (await lesen("was=update", schluessel)).json(), {});
+  assert.strictEqual((await lesen("was=update", "falsch")).status, 401);
+  assert.ok((await hoch("steward", p1, exe)).error);
+  assert.ok((await hoch("leitung", { ...p1, kopf: p1.kopf.replace("Schöner", "Anders") }, exe)).error.includes("unterschrieben"));
+  assert.ok((await tue("leitung", "flagline-fertig", p1)).error.includes("vollständig"));
+  assert.ok(!(await hoch("leitung", p1, exe)).error);
+  assert.ok((await tue("leitung", "flagline-teil", { ...p1, teil: 2, daten: "AAAA" })).error);
+  await tue("leitung", "flagline-teil", { ...p1, teil: 1, daten: "AAAA" });
+  assert.ok((await tue("leitung", "flagline-fertig", p1)).error.includes("beschädigt"));
+  assert.deepStrictEqual(await (await lesen("was=update", schluessel)).json(), {});
+  await hoch("leitung", p1, exe);
+  assert.ok(!(await tue("leitung", "flagline-fertig", p1)).error);
+  assert.deepStrictEqual(await (await lesen("was=update", schluessel)).json(), { ...p1, teile: 2 });
+  const stueck = (i, s = schluessel, nr = 202612240000) => lesen(`was=update-teil&nr=${nr}&teil=${i}`, s);
+  assert.ok(Buffer.concat([Buffer.from(await (await stueck(0)).arrayBuffer()), Buffer.from(await (await stueck(1)).arrayBuffer())]).equals(exe));
+  assert.deepStrictEqual([(await stueck(0, "falsch")).status, (await stueck(2)).status, (await stueck("../x")).status, (await stueck(0, schluessel, 1)).status], [401, 404, 404, 404]);
+  const cockpitTeil = await hole(`${basis}/api/liga?r=admin&nur=flagline-teil&nr=202612240000&teil=0`);
+  assert.ok(cockpitTeil.headers.get("content-type").includes("json"), "Ohne Anmeldung keine Exe");
+  assert.ok((await hoch("leitung", p1, exe)).error.includes("schon veröffentlicht"));
+  for (const nr of [202612250000, 202612260000]) { const p = paket(nr, exe); await hoch("leitung", p, exe); assert.ok(!(await tue("leitung", "flagline-fertig", p)).error); }
+  const liegt = (await require("../api/_lib/blob.js").blobList("flagline/")).map((x) => x.pathname);
+  assert.deepStrictEqual(liegt.sort(), ["flagline/202612250000/00", "flagline/202612250000/01", "flagline/202612260000/00", "flagline/202612260000/01", "flagline/aktuell.json"]);
+
   // Ohne Rolle in Discord endet der Zugang, auch mit gültigem Schlüssel
   const { signieren } = require("../api/_lib/session.js");
   const fremd = signieren("racewarden", { id: "777777777777777777", name: "Ohne Rolle", rolle: "steward", exp: Date.now() / 1000 + 60 });

@@ -2909,9 +2909,80 @@
     }).join("");
   }
 
+  /* ---------- Flagline, das PC-Programm der Stewards ---------- */
+  let flagline;            // undefined: noch nicht geholt, null: noch nichts veröffentlicht
+  let flaglineLaeuft = "";
+  async function flaglineLaden() {
+    if (flaglineLaeuft) return;
+    flaglineLaeuft = "Wird geladen …";
+    const a = await fetch(`${API}&nur=flagline`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    flaglineLaeuft = "";
+    flagline = (a && a.flagline) || null;
+    if (tab === "vorfaelle" && !vorfallId) zeichne();
+  }
+  function flaglineKarte() {
+    if (flagline === undefined) flaglineLaden();
+    const f = flagline, lauf = flaglineLaeuft ? `<p class="a-hinweis" id="fl-lauf" role="status">${esc(flaglineLaeuft)}</p>` : '<p class="a-hinweis" id="fl-lauf" role="status" hidden></p>';
+    const stand = f ? `<p class="a-hinweis">Stand vom ${esc(zeit(f.am))}, veröffentlicht von ${esc(f.von)}. Wer Flagline schon hat, bekommt die neue Version dort angeboten.</p>${(f.neu || []).length ? `<ul>${f.neu.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`
+      : flagline === null ? '<p class="a-hinweis">Hier ist noch keine Version veröffentlicht.</p>' : "";
+    const neu = istSteward() ? "" : `<label class="a-knopf zweit klein" for="fl-datei">Neue Version veröffentlichen</label><input type="file" id="fl-datei" accept=".flagline" hidden${flaglineLaeuft ? " disabled" : ""}>`;
+    return `<section class="a-karte"><h2>Flagline</h2>${stand}<div class="a-leiste">${f ? `<button type="button" class="a-knopf klein" data-flagline-laden="1"${flaglineLaeuft ? " disabled" : ""}>Herunterladen</button>` : ""}${neu}</div>${lauf}</section>`;
+  }
+  function flaglineSagt(text) {
+    flaglineLaeuft = text;
+    const p = document.getElementById("fl-lauf");
+    if (p) { p.textContent = text; p.hidden = !text; }
+  }
+  async function flaglineHolen() {
+    const f = flagline, teile = [];
+    try {
+      for (let i = 0; i < f.teile; i++) {
+        flaglineSagt(`Flagline wird geladen, ${Math.round((100 * i) / f.teile)} %`);
+        const r = await fetch(`${API}&nur=flagline-teil&nr=${f.nr}&teil=${i}`, { cache: "no-store" });
+        if (!r.ok) throw new Error();
+        teile.push(await r.blob());
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(teile, { type: "application/octet-stream" }));
+      a.download = "Flagline.exe";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      flaglineSagt("");
+    } catch (e) {
+      flaglineSagt("");
+      setzeMeldung("Das Herunterladen hat nicht geklappt. Lade die Seite neu und versuche es noch einmal.", true);
+    }
+    zeichne();
+  }
+  // Aufbau der Datei: Kennung, unterschriebener Kopf und Unterschrift in je einer Zeile, danach die Exe
+  async function flaglineVeroeffentlichen(datei) {
+    if (!datei || flaglineLaeuft) return;
+    const roh = new Uint8Array(await datei.arrayBuffer()), zeilen = [];
+    let ab = 0;
+    while (zeilen.length < 3) {
+      const ende = roh.indexOf(10, ab);
+      if (ende < 0 || ende - ab > 20000) break;
+      zeilen.push(new TextDecoder().decode(roh.subarray(ab, ende)));
+      ab = ende + 1;
+    }
+    if (zeilen.length < 3 || zeilen[0] !== "FLAGLINE1") { setzeMeldung("Das ist keine Update-Datei. Nimm die Datei „Flagline-Update.flagline“ aus dem Ordner „fertig“.", true); return zeichne(); }
+    const [, kopf, signatur] = zeilen, exe = roh.subarray(ab), STUECK = 2400000, teile = Math.ceil(exe.length / STUECK);
+    if (!window.confirm("Diese Version jetzt für alle Stewards veröffentlichen? Flagline bietet sie ihnen dann zum Aktualisieren an.")) return zeichne();
+    let gut = true;
+    for (let i = 0; gut && i < teile; i++) {
+      flaglineSagt(`Wird hochgeladen, ${Math.round((100 * i) / teile)} %. Bitte lass die Seite offen.`);
+      const daten = await new Promise((ja) => { const l = new FileReader(); l.onload = () => ja(String(l.result).split(",")[1]); l.readAsDataURL(new Blob([exe.subarray(i * STUECK, (i + 1) * STUECK)])); });
+      gut = await sende({ aktion: "flagline-teil", kopf, signatur, teil: i, daten }, "");
+    }
+    if (gut) { flaglineSagt("Wird geprüft …"); gut = await sende({ aktion: "flagline-fertig", kopf, signatur }, "Die neue Version ist veröffentlicht."); }
+    flaglineSagt("");
+    if (gut) flagline = undefined;
+    zeichne();
+  }
+
   function vorfallListe() {
     const alle = vorfaelleAlle();
-    if (!alle.length) return `<section class="a-karte"><h2>Vorfälle</h2><p class="a-leer">Hier liegt noch nichts. Öffne in Flagline einen Vorfall und drücke „Ins Cockpit“, dann erscheint er hier und ihr könnt darüber abstimmen. Die Fahrer sehen davon nichts.</p></section>`;
+    if (!alle.length) return `<section class="a-karte"><h2>Vorfälle</h2><p class="a-leer">Hier liegt noch nichts. Öffne in Flagline einen Vorfall und drücke „Ins Cockpit“, dann erscheint er hier und ihr könnt darüber abstimmen. Die Fahrer sehen davon nichts.</p></section>` + flaglineKarte();
     const rennen = [...new Map(alle.map((v) => [v.rennen, v])).values()];
     if (!rennen.some((r) => r.rennen === vRennen)) vRennen = (alle.find(vOffen) || alle[0]).rennen;
     const hier = alle.filter((v) => v.rennen === vRennen), offen = hier.filter((v) => !v.entschieden), fertig = hier.filter((v) => v.entschieden);
@@ -2925,7 +2996,7 @@
       <div class="a-leiste a-v-filter">${rennen.length > 1 ? `<select id="v-rennen" aria-label="Rennen">${rennen.map((r) => `<option value="${esc(r.rennen)}"${r.rennen === vRennen ? " selected" : ""}>${esc(`${r.serieName}, ${r.rennenTitel} (${datumKurz(r.start)})`)}</option>`).join("")}</select>` : `<b>${esc(hier[0].serieName)}, ${esc(hier[0].rennenTitel)}</b>`}${knopf("offen", "Offen", offen.length)}${knopf("fertig", "Entschieden", fertig.length)}${knopf("alle", "Alle", hier.length)}</div>
       ${liste.length ? `<div class="a-liste a-nur-handy">${liste.map((v) => `<button type="button" class="a-fall ${serienFarbe(v.serie)}" data-vorfall="${esc(v.id)}"><span class="a-fall-kopf">${vChip(v)}${hinweis(v)}<time>${esc(v.zeit)}</time></span><b>${esc(v.titel)}</b><small>${esc([vOrt(v), vNamen(v).map((x) => `${x.nr} ${x.name}`).join(", ")].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>
       <div class="a-scroll a-nur-breit"><table class="a-r-tabelle"><thead><tr><th>Zeit</th><th>Runde</th><th>Vorfall</th><th>Beteiligt</th><th>Notizen</th><th>Stand</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div>`
-    : `<p class="a-leer">${vStand === "offen" ? "Alles entschieden, zu diesem Rennen ist kein Vorfall offen." : "Hier ist noch nichts entschieden."}</p>`}</section>`;
+    : `<p class="a-leer">${vStand === "offen" ? "Alles entschieden, zu diesem Rennen ist kein Vorfall offen." : "Hier ist noch nichts entschieden."}</p>`}</section>` + flaglineKarte();
   }
 
   const vNaechster = (v) => {
@@ -3512,6 +3583,7 @@
       if (await aktion({ aktion: "sichtung-zuordnen", serie: serieId, slug, discordId: wahl }, wahl ? "Zugeordnet." : "Zuordnung gelöst.")) sichtungLaden();
       return;
     }
+    if (b.dataset.flaglineLaden) return flaglineHolen();
     if (b.dataset.protokollSeite) { protokollSeite = b.dataset.protokollSeite; if (protokollSeite === "fahrer") fahrerProtokoll = null; return zeichne(); }
     if (b.dataset.protokollFilter !== undefined) {
       fahrerProtokollArt = b.dataset.protokollFilter;
@@ -4055,6 +4127,7 @@
   });
 
   app.addEventListener("change", async (e) => {
+    if (e.target.id === "fl-datei") return flaglineVeroeffentlichen(e.target.files[0]);
     const t = e.target;
     if (t.id === "a-serie") {
       serieId = t.value; vorschau = null; datei = null; zugelassen = []; sichtungForm = null; ergebnisOffen = null; setzeMeldung("");

@@ -12,6 +12,7 @@ const { appendCookie, readCookie, getLigaAdminSession, signieren, signiertLesen 
 const D = require("./liga-daten");
 const A = require("./liga-anmeldung");
 const R = require("./liga-reports");
+const Flagline = require("./liga-flagline");
 const { klassenFarbwert } = require("./liga-farben");
 
 const TAGE = 30;
@@ -174,6 +175,9 @@ module.exports = async (req, res) => {
 
   const s = await anmeldung(req);
   if (!s) return res.status(401).json({ error: "Bitte melde dich neu an." });
+  // Neue Version des Programms
+  if (q.was === "update") return res.status(200).json(await Flagline.stand());
+  if (q.was === "update-teil") return Flagline.teilSenden(req, res);
   const ich = { name: s.name, rolle: s.rolle };
   // Regelmäßige Abfrage: Nur wenn sich ein Report geändert hat, werden alle gelesen.
   if (q.was === "reports") {

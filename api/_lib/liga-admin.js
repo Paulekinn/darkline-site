@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const { getLigaAdminSession, clearLigaAdminSession, fahrerKennung } = require("./session");
 const P = require("./liga-profil");
 const { blobPut, blobGet, blobDelete, blobList } = require("./blob");
+const Flagline = require("./liga-flagline");
 const A = require("./liga-anmeldung");
 const D = require("./liga-daten");
 const Aktivitaet = require("./liga-aktivitaet");
@@ -328,6 +329,7 @@ async function protokollText(b, kat) {
     "vorfall-stimme": async () => `Stimme abgegeben: ${await vorfall()}`,
     "vorfall-urteil": async () => `Urteil zu einem Vorfall (${(b.urteil || {}).art}): ${await vorfall()}`,
     "vorfall-entfernen": () => `Vorfall aus dem Cockpit entfernt: ${rennen(b.rennen)}, ${String(b.titel || "").slice(0, 80)}`,
+    "flagline-fertig": () => "Neue Version von Flagline veröffentlicht",
     "report-status": async () => `Report-Status geändert: ${await report()}`,
     "report-uebernehmen": async () => `${b.abgeben ? "Report abgegeben" : "Report übernommen"}: ${await report()}`,
     "report-urteil": async () => `Urteil gesprochen (${(b.urteil || {}).art}): ${await report()}`,
@@ -449,6 +451,8 @@ async function rolleVerteilen(serie, kat) {
 }
 
 const aktionen = {
+  "flagline-teil": (b) => Flagline.teilSpeichern(b),
+  "flagline-fertig": (b, kat, s) => Flagline.veroeffentlichen(b, s.name),
   async "serie-speichern"(b, kat) {
     // Die Einrichtung der Sichtung steht im eigenen Menüpunkt. Das Season-Formular schickt sie nicht mit, sie bleibt erhalten.
     const gespeichert = b.id && D.istId(b.id) ? JSON.parse((await blobGet(`liga/daten/serien/${b.id}.json`)) || "{}") : {};
@@ -1467,6 +1471,9 @@ module.exports = async (req, res) => {
     if ((req.query || {}).nur === "protokoll") return res.status(200).json({ angemeldet: true, protokoll: await protokollLesen().catch(() => []) });
     // Was Fahrer im Fahrerbereich geändert haben. Ein Lesefehler soll nicht wie ein leeres Protokoll aussehen.
     if ((req.query || {}).nur === "fahrerprotokoll") return res.status(200).json({ angemeldet: true, eintraege: await Verlauf.lesen() });
+    // Flagline, das PC-Programm der Stewards: Stand und Stücke zum Herunterladen
+    if ((req.query || {}).nur === "flagline") return res.status(200).json({ angemeldet: true, flagline: await Flagline.ansicht() });
+    if ((req.query || {}).nur === "flagline-teil") return Flagline.teilSenden(req, res);
     const kat = await D.katalog(true, true);
     // Alle registrierten Fahrer, erst beim Öffnen der Ansicht geholt
     if ((req.query || {}).nur === "fahrer") return res.status(200).json({ angemeldet: true, fahrer: await alleFahrer(kat), ...(istSteward(s) ? {} : { nummernSperren: await Nummern.lesen().catch(() => null) }) });
