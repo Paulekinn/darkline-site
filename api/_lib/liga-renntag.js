@@ -80,7 +80,7 @@ function erinnerungKarte(r) {
       ...(ablauf ? [feld("Ablauf", ablauf, false)] : []),
       ...(r.fahrzeuge ? [feld("Fahrzeuge", r.fahrzeuge, false)] : []),
       // Streckenhinweise kommen aus der Streckenbibliothek, damit Discord und Fahrerbereich dasselbe sagen. Zu lange Texte werden gekürzt.
-      ...(r.streckenHinweise ? [feld(`Streckenhinweise ${r.streckenHinweise.name}`.slice(0, 256), String(r.streckenHinweise.text).length > 900 ? `${String(r.streckenHinweise.text).slice(0, 900).trim()} … [weiterlesen](${LINK}/fahrerbereich)` : r.streckenHinweise.text, false)] : []),
+      ...(r.streckenHinweise ? [feld(`Streckenhinweise (Eventnotes) · ${r.streckenHinweise.name}`.slice(0, 256), String(r.streckenHinweise.text).length > 900 ? `${String(r.streckenHinweise.text).slice(0, 900).trim()} … [weiterlesen](${LINK}/fahrerbereich)` : r.streckenHinweise.text, false)] : []),
     ],
     footer: { text: r.zugangNoetig ? "Server und Passwort stehen im Fahrerbereich." : "Die Session findest du in iRacing bei unserer Liga." },
   };

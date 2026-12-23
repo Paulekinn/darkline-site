@@ -265,7 +265,7 @@
         ${fakt("Belegung", belegung(r))}${fakt("Fahrzeuge", r.fahrzeuge)}${fakt("Training", r.training)}${fakt("Qualifying", r.qualifying)}${fakt("Rennen", r.renndauer)}${fakt("Wetter", r.wetter)}
       </dl>
       ${zugang ? `<div class="fb-zugang">${zugang}</div>` : ""}
-      ${r.streckenHinweise ? `<details class="fb-briefing-box fb-hinweise-box"${hinweiseOffen ? " open" : ""}><summary>Streckenhinweise · ${esc(r.streckenHinweise.name)}</summary><div class="fb-briefing">${md(r.streckenHinweise.text)}</div></details>` : ""}
+      ${r.streckenHinweise ? `<details class="fb-briefing-box fb-hinweise-box"${hinweiseOffen ? " open" : ""}><summary>Streckenhinweise (Eventnotes) · ${esc(r.streckenHinweise.name)}</summary><div class="fb-briefing">${md(r.streckenHinweise.text)}</div></details>` : ""}
       ${starterBlock(r)}
     </article>`;
   }

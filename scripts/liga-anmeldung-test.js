@@ -2519,7 +2519,7 @@ const tests = {
     const T = require("../api/_lib/liga-renntag");
     const basis = { titel: "Rennen 1", serieName: "GT3", strecke: "Spa", start: iso(START), plaetze: 40, starter: [] };
     const k = T.erinnerungKarte({ ...basis, streckenHinweise: { name: "Spa · GP", text: "Track Limits Eau Rouge" } });
-    const f = k.fields.find((x) => x.name === "Streckenhinweise Spa · GP");
+    const f = k.fields.find((x) => x.name === "Streckenhinweise (Eventnotes) · Spa · GP");
     assert.strictEqual(f.value, "Track Limits Eau Rouge");
     const lang = T.erinnerungKarte({ ...basis, streckenHinweise: { name: "Spa", text: "a".repeat(2000) } }).fields.find((x) => x.name.startsWith("Streckenhinweise"));
     assert.ok(lang.value.length <= 1024 && lang.value.includes("weiterlesen"));

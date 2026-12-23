@@ -1440,9 +1440,9 @@
   // Streckenhinweise direkt im Rennen: gespeichert werden sie an der Strecke, damit jedes Rennen dort dasselbe zeigt.
   // form.hinweise merkt sich Eingaben je Strecke, bis das Rennen gespeichert ist.
   const hinweiseFeld = (s) => {
-    if (!s || !s.id) return '<p class="a-hinweis">Streckenhinweise (Event Notes) kannst du eintragen, sobald eine Strecke aus der Bibliothek gewählt ist. Fehlt sie dort, lege sie unter „Strecken“ an.</p>';
+    if (!s || !s.id) return '<p class="a-hinweis">Streckenhinweise (Eventnotes) kannst du eintragen, sobald eine Strecke aus der Bibliothek gewählt ist. Fehlt sie dort, lege sie unter „Strecken“ an.</p>';
     const eigene = (form.hinweise || {})[s.id], anzahl = d.rennen.filter((r) => r.streckeId === s.id && r.id !== form.id).length;
-    return `${feld("Streckenhinweise für Fahrer (Event Notes, Markdown)", `<textarea name="streckenHinweise" style="min-height:170px" data-strecke="${esc(s.id)}" maxlength="4000" placeholder="**Track Limits:** z. B. Ausgang Kurve 4 und letzte Schikane&#10;&#10;**Boxeneinfahrt:** z. B. durchgezogene Linie nicht überfahren">${esc(eigene ? eigene.text : s.hinweise || "")}</textarea>`, true)}
+    return `${feld("Streckenhinweise (Eventnotes, Markdown)", `<textarea name="streckenHinweise" style="min-height:170px" data-strecke="${esc(s.id)}" maxlength="4000" placeholder="**Track Limits:** z. B. Ausgang Kurve 4 und letzte Schikane&#10;&#10;**Boxeneinfahrt:** z. B. durchgezogene Linie nicht überfahren">${esc(eigene ? eigene.text : s.hinweise || "")}</textarea>`, true)}
       <p class="a-hinweis">Die Hinweise gehören zur Strecke und gelten für alle Rennen hier${anzahl ? `, zurzeit auch für ${anzahl} ${anzahl === 1 ? "weiteres" : "weitere"} Rennen` : ""}. Was nur für dieses Rennen gilt, schreibst du ins Briefing.</p>`;
   };
 
@@ -1553,7 +1553,7 @@
         ${feld("Kurven", eingabe("kurven", w.kurven ?? "", 'type="number" min="1"'))}
         ${feld("Notiz für die Rennleitung", eingabe("notiz", w.notiz, 'maxlength="300"'), true)}
       </div>`)}
-      ${abschnittForm(2, "Hinweise für Fahrer", `${feld("Streckenhinweise (Markdown)", `<textarea name="hinweise" maxlength="4000" placeholder="**Track Limits:** z. B. Ausgang Kurve 4 und letzte Schikane, alle vier Räder neben der weißen Linie gelten als Verstoß.&#10;&#10;**Boxeneinfahrt:** z. B. durchgezogene Linie nicht überfahren.">${esc(w.hinweise || "")}</textarea>`, true)}
+      ${abschnittForm(2, "Hinweise für Fahrer", `${feld("Streckenhinweise (Eventnotes, Markdown)", `<textarea name="hinweise" maxlength="4000" placeholder="**Track Limits:** z. B. Ausgang Kurve 4 und letzte Schikane, alle vier Räder neben der weißen Linie gelten als Verstoß.&#10;&#10;**Boxeneinfahrt:** z. B. durchgezogene Linie nicht überfahren.">${esc(w.hinweise || "")}</textarea>`, true)}
         <p class="a-hinweis">Erscheinen öffentlich bei jedem Rennen auf dieser Strecke unter dem Briefing, in Seasons, Events und Community-Rennen. Eine Änderung gilt sofort für alle Rennen hier.</p>`)}
       ${abschnittForm(3, "Streckenkarte", form.id ? bildFeld(`strecke:${form.id}`) : '<p class="a-hinweis">Nach dem Speichern kannst du direkt die Karte hochladen.</p>')}
       ${formLeiste("Strecke speichern", form.id ? '<button type="button" class="a-knopf gefahr" data-strecke-loeschen="1">Löschen</button>' : "")}

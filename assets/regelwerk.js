@@ -5,7 +5,7 @@
   const knoepfe = [...document.querySelectorAll("[data-teil]")];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // PDFs. Die Anlagen gibt es nur als Ansicht hier, immer aktuell.
-  const PDF = { reglement: ["Reglement_DSRS_1.3.1.pdf", "Reglement 1.3.1 als PDF"] };
+  const PDF = { reglement: ["Reglement_DSRS_1.3.2.pdf", "Reglement 1.3.2 als PDF"] };
   const pdfLink = (t) => (PDF[t] ? `<a class="rw-pdf" href="dokumente/${PDF[t][0]}" target="_blank" rel="noopener">${PDF[t][1]} ↓</a>` : "");
   // Anlagen zum Reglement: Buchstabe, Reiter und Titel
   const ANLAGEN = [["A", "strafen", "Strafen", "Vergehen, Strafrahmen und Strafpunkte"], ["B", "fahrzeuge", "Fahrzeugklassen und Fahrzeugübersicht", "Klassen und erlaubte Fahrzeuge je Season"], ["C", "flaggen", "Flaggensignale und deren Bedeutung", "Was jede Flagge bedeutet und was zu tun ist"], ["F", "boxenausfahrt", "Positionsbestimmung an der Boxenausfahrt", "Wer hinter dem Safety Car Anspruch auf die Position hat"]];
