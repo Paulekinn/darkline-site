@@ -457,3 +457,22 @@ details.a-einstellung:not([open]){gap:0}
 .a-konto-weg td{color:var(--a-leise)}
 .a-konto-weg td:last-child{text-decoration:line-through}
 @media (max-width:560px){.a-konto>summary{flex-wrap:wrap}.a-konto>summary>b{flex:1 1 60%}.a-konto-balken{order:5;flex-basis:100%}}
+
+/* Vorfälle aus RaceWarden */
+.a-v-nr{display:inline-block;min-width:30px;margin-right:7px;padding:2px 6px;border-radius:4px;background:var(--a-text);color:#08090a;font:700 .78rem/1.3 var(--a-mono);text-align:center}
+.a-v-alle{display:flex;flex-wrap:wrap;gap:5px 14px}
+.a-v-wer{white-space:nowrap}
+.a-r-tabelle .a-v-zeit{font-family:var(--a-mono);font-weight:700;color:var(--a-text);white-space:nowrap}
+.a-v-filter{margin:10px 0 14px}
+.a-v-filter select{flex:0 1 420px;min-width:0}
+.a-v-filter .a-filter{flex:none}
+.a-v-ort{margin:0;font-size:1rem}
+.a-v-ort b{font:700 1.25rem/1.2 var(--a-mono);margin-right:8px}
+.a-v-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.a-v-liste li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:7px 10px;background:var(--a-flaeche2);border-radius:var(--r-klein)}
+.a-v-liste .a-v-nr{margin-right:0}
+.a-v-liste small{color:var(--a-leise);font-size:.8rem}
+.a-v-liste li>.a-leiste{margin-left:auto}
+.a-meldung.a-v-report{display:grid;gap:6px;border-color:var(--a-gelb);background:color-mix(in srgb,var(--a-gelb) 10%,var(--a-flaeche));color:var(--a-text)}
+.a-v-notizen li{display:grid;gap:4px}
+.a-v-faelle{margin:0}

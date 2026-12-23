@@ -758,7 +758,7 @@
       ? `<p class="fb-klein">${r.endgueltig ? "Dein Einspruch wurde geprüft." : "Dein Einspruch liegt der Rennleitung vor."}</p>`
       : r.kannEinspruch ? `<details class="fb-einspruch-box"><summary>Einspruch einlegen</summary><form class="fb-einspruch" data-id="${esc(r.id)}"><label for="e-${esc(r.id)}" class="fb-klein">Einmal möglich, bis ${esc(datum(r.einspruchFrist))}, ${esc(uhr(r.einspruchFrist))}.</label><textarea id="e-${esc(r.id)}" name="text" maxlength="2000" rows="3"></textarea><button type="submit" class="fb-knopf">Einspruch senden</button></form></details>` : "";
     return `<article class="fb-fall ${farbe(r.serieFarbe)}">
-      <div class="fb-fall-kopf"><div><h3>${esc(r.rennenTitel)}</h3><p class="fb-klein">${esc(r.von)} meldet ${esc(r.gegen)} · ${esc(r.ort || r.stelle)}</p></div>${status}</div>
+      <div class="fb-fall-kopf"><div><h3>${esc(r.rennenTitel)}</h3><p class="fb-klein">${r.vonLeitung ? `Von der Rennleitung untersucht: ${esc(r.gegen)}` : `${esc(r.von)} meldet ${esc(r.gegen)}`} · ${esc(r.ort || r.stelle)}</p></div>${status}</div>
       <p class="fb-fall-text">${esc(r.beschreibung)}</p>${clip}${urteil}${r.kannEinspruch && r.urteil ? restBalken(r.urteil.zeit, r.einspruchFrist, `Einspruch bis ${esc(wann(r.einspruchFrist))}`) : ""}${einspruch}
     </article>`;
   }
@@ -780,7 +780,7 @@
 
   function reportsAnsicht() {
     const { meine, urteile } = stand.reports;
-    const zeilen = urteile.map((r) => `<li class="${farbe(r.serieFarbe)}"><div><b>${esc(r.gegen)}</b><small>${esc(r.rennenTitel)} · gemeldet von ${esc(r.von)}</small><small>${esc(r.urteil.begruendung)}</small></div><span class="fb-status ${urteilKlasse(r.urteil)}">${esc(urteilText(r.urteil))}</span></li>`).join("");
+    const zeilen = urteile.map((r) => `<li class="${farbe(r.serieFarbe)}"><div><b>${esc(r.gegen)}</b><small>${esc(r.rennenTitel)} · ${r.vonLeitung ? "untersucht von der Rennleitung" : `gemeldet von ${esc(r.von)}`}</small><small>${esc(r.urteil.begruendung)}</small></div><span class="fb-status ${urteilKlasse(r.urteil)}">${esc(urteilText(r.urteil))}</span></li>`).join("");
     return `<div class="fb-raster">
       <div class="fb-haupt-spalte">
         <section class="fb-panel"><h3>Vorfall melden</h3>${stand.fahrer.profil ? reportFristen() : ""}${reportForm()}</section>

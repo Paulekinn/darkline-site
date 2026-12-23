@@ -1,5 +1,5 @@
 // Verbindung für RaceWarden, das PC-Programm der Stewards. Es liest Rennen, Fahrer mit Wertung und Reports.
-// Schreiben kann es nur in die gemeinsame Liste der Stewards (liga-racewarden-team.js), nie in Reports oder Urteile.
+// Schreiben kann es nur in die gemeinsame Liste der Stewards (liga-racewarden-team.js) und einzelne Vorfälle ins Cockpit schicken (liga-vorfaelle.js), nie in Reports oder Urteile.
 //
 // Anmeldung:
 //   1. RaceWarden öffnet im Browser ?r=racewarden&port=…&state=…&pruef=…   (pruef = SHA-256 eines Geheimnisses, das nur das Programm kennt)
@@ -56,7 +56,7 @@ function verbindenSeite(req, res) {
   const s = getLigaAdminSession(req);
   if (!s) return res.redirect(302, "/api/discord-login?ziel=racewarden");
   return seite(res, 200, "RaceWarden verbinden", `<h1>RaceWarden verbinden?</h1><p>Du bist angemeldet als <strong>${esc(s.name)}</strong> (${s.rolle === "steward" ? "Steward" : "Rennleitung"}).</p>
-<p>RaceWarden darf dann auf diesem PC:</p><ul><li>Rennen, gemeldete Fahrer und Reports lesen</li><li>Vorfälle, Haken und Notizen mit den anderen Stewards teilen, mit deinem Namen</li></ul>
+<p>RaceWarden darf dann auf diesem PC:</p><ul><li>Rennen, gemeldete Fahrer und Reports lesen</li><li>Vorfälle, Haken und Notizen mit den anderen Stewards teilen, mit deinem Namen</li><li>Vorfälle ins Cockpit schicken, wenn du auf „Ins Cockpit“ drückst</li></ul>
 <form method="post" action="/api/liga?r=racewarden&amp;was=verbinden"><button>Verbinden</button></form><p class="klein">Abgestimmt und entschieden wird weiter nur im Cockpit.</p>`);
 }
 
@@ -141,13 +141,19 @@ async function fahrerZu(kat, serieId) {
   });
 }
 
-async function team(req, res) {
+// Was RaceWarden schreiben darf. Jede Funktion bekommt die geprüften Angaben zur Person.
+const SCHREIBEN = {
+  team: (b, s) => require("./liga-racewarden-team")(b, s),
+  vorfall: (b, s) => require("./liga-vorfaelle").senden(b, s),
+  "vorfall-zurueck": (b) => require("./liga-vorfaelle").entfernen(b.rennen, b.id, false),
+};
+async function schreiben(req, res, was) {
   const s = await anmeldung(req);
   if (!s) return res.status(401).json({ error: "Bitte melde dich neu an." });
   // Wer sich verbunden hat, als RaceWarden nur lesen durfte, hat dem Teilen noch nicht zugestimmt
   if (!s.team) return res.status(403).json({ error: "Melde dich unter „Reports“ einmal ab und wieder an, dann teilt RaceWarden Haken und Notizen mit den anderen Stewards." });
   try {
-    return res.status(200).json(await require("./liga-racewarden-team")(req.body && typeof req.body === "object" ? req.body : {}, s));
+    return res.status(200).json((await SCHREIBEN[was](req.body && typeof req.body === "object" ? req.body : {}, s)) || {});
   } catch (e) {
     if (e instanceof D.Hinweis) return res.status(400).json({ error: e.message });
     throw e;
@@ -160,7 +166,7 @@ module.exports = async (req, res) => {
   if (req.method === "POST") {
     if (q.was === "verbinden") return verbinden(req, res);
     if (q.was === "tausch") return tauschen(req, res);
-    if (q.was === "team") return team(req, res);
+    if (Object.prototype.hasOwnProperty.call(SCHREIBEN, q.was)) return schreiben(req, res, q.was);
     return res.status(405).json({ error: "Nicht erlaubt" });
   }
   if (req.method !== "GET") return res.status(405).json({ error: "Nicht erlaubt" });

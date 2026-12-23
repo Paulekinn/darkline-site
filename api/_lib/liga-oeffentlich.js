@@ -2,6 +2,7 @@
 const D = require("./liga-daten");
 const P = require("./liga-profil");
 const R = require("./liga-reports");
+const Vorfaelle = require("./liga-vorfaelle");
 const { eventReihe } = require("./liga-events");
 const Community = require("./liga-community");
 const A = require("./liga-anmeldung");
@@ -114,12 +115,12 @@ module.exports = async (req, res) => {
   if (antwort.tabelle) antwort.fahrerprofile = await P.oeffentlicheProfile();
   if (antwort.tabelle) [...(antwort.tabelle.klassen || []), ...(antwort.tabelle.gesamt || [])].forEach((k) => k.fahrer.forEach((f) => { delete f.irating; }));
   // Reports selbst bleiben intern, nur ob ein Rennen noch vorläufig ist, wird veröffentlicht.
-  if (antwort.tabelle) R.staendeSetzen(antwort.tabelle, { serie: serien.find((s) => s.id === kennung), rennen, reports: await R.alleReports(false), privat: await D.privatLesen(kennung), jetzt: Date.now() });
+  if (antwort.tabelle) R.staendeSetzen(antwort.tabelle, { serie: serien.find((s) => s.id === kennung), rennen, reports: await Vorfaelle.mitOffenen(await R.alleReports(false)), privat: await D.privatLesen(kennung), jetzt: Date.now() });
   // Bei wiederkehrenden Events: Siegerliste und Bestenliste über alle Ausgaben
   const serie = serien.find((s) => s.id === kennung);
   if (serie && serie.typ === "event" && serie.eventReihe) {
     const reihe = serien.filter((s) => s.typ === "event" && s.eventReihe === serie.eventReihe);
-    const [tabellen, privat, reports] = await Promise.all([Promise.all(reihe.map(async (s) => [s.id, await D.tabelleLesen(s.id)])), Promise.all(reihe.map(async (s) => [s.id, await D.privatLesen(s.id)])), R.alleReports(false)]);
+    const [tabellen, privat, reports] = await Promise.all([Promise.all(reihe.map(async (s) => [s.id, await D.tabelleLesen(s.id)])), Promise.all(reihe.map(async (s) => [s.id, await D.privatLesen(s.id)])), R.alleReports(false).then((r) => Vorfaelle.mitOffenen(r))]);
     const privatJe = new Map(privat);
     antwort.eventreihe = eventReihe(serie.eventReihe, reihe, new Map(tabellen), (s, start) => R.ergebnisStand(start, { serie: s, rennen, reports, privat: privatJe.get(s.id), jetzt: Date.now() }) === "vorlaeufig");
   }

@@ -1070,7 +1070,7 @@ const tests = {
         await Admin(anfrage(steward, "POST", { body: { aktion, discordId: "111111", serie: "s1" } }), r);
         assert.deepStrictEqual([r.code, /eigenen Antrag/.test(r.body.error)], [403, true], `${aktion}: nicht beim eigenen Antrag`);
       }
-      assert.deepStrictEqual([...Admin.STEWARD_AKTIONEN].sort(), ["fahrzeug-entscheiden", "nummer-ablehnen", "nummer-bestaetigen", "report-notiz", "report-status", "report-stimme", "report-uebernehmen", "report-urteil", "strafe-hinzufuegen"]);
+      assert.deepStrictEqual([...Admin.STEWARD_AKTIONEN].sort(), ["fahrzeug-entscheiden", "nummer-ablehnen", "nummer-bestaetigen", "report-notiz", "report-status", "report-stimme", "report-uebernehmen", "report-urteil", "strafe-hinzufuegen", "vorfall-entfernen", "vorfall-fall", "vorfall-notiz", "vorfall-stimme", "vorfall-urteil"]);
     } finally {
       if (alt === undefined) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = alt;
     }

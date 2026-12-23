@@ -196,7 +196,7 @@ function sichtFahrer(report, einsprueche, discordId, jetzt, serie) {
   const urteil = report.urteil ? { art: report.urteil.art, punkte: report.urteil.punkte, sekunden: report.urteil.sekunden, begruendung: report.urteil.begruendung, zeit: report.urteil.zeit } : null;
   return {
     id: report.id, rennenTitel: report.rennenTitel, serieName: report.serieName, serieFarbe: report.serieFarbe, start: report.start, erstellt: report.erstellt,
-    von: report.von.name, gegen: report.gegen.name, stelle: report.stelle, session: report.session || "", zeitstempel: report.zeitstempel || "", ort: vorfallOrt(report), beschreibung: report.beschreibung, clip: report.clip, status: report.status, urteil,
+    von: report.von.name, vonLeitung: report.quelle === "racewarden", gegen: report.gegen.name, stelle: report.stelle, session: report.session || "", zeitstempel: report.zeitstempel || "", ort: vorfallOrt(report), beschreibung: report.beschreibung, clip: report.clip, status: report.status, urteil,
     endgueltig: !!report.endgueltig, beteiligt: beteiligt(report, discordId), rolle: report.von.discordId === discordId ? "melder" : report.gegen.discordId === discordId ? "gemeldet" : "",
     meinEinspruch: eigene[0] ? eigene[0].text : "",
     einspruchFrist: report.urteil ? new Date(frist).toISOString() : "",

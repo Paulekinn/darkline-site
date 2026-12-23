@@ -5,6 +5,7 @@
 const crypto = require("crypto");
 const { blobPut, blobGet, blobDelete, blobList, blobInhalte } = require("./blob");
 const D = require("./liga-daten");
+const Vorfaelle = require("./liga-vorfaelle");
 
 const LISTE = "liga/daten/racewarden/";
 const DA = "liga/daten/racewarden-da/";
@@ -50,12 +51,17 @@ async function aufraeumen() {
   if (alt.length) await blobDelete(alt);
 }
 
-// Ein Aufruf für alles: eigene Einträge abgeben, geänderte der anderen abholen, zeigen wer da ist.
+// Alle Listen zu einer Aufzeichnung mit ihrem Steward, für die Notizen an einem Vorfall im Cockpit
+const listen = async (rennen, aufzeichnung) => (await blobInhalte(`${LISTE}${rennen}/`)).map(([p, t]) => ({ wer: { id: p.split("/").pop().split("~")[0] }, ...JSON.parse(t) }))
+  .filter((x) => x.aufzeichnung === aufzeichnung).map((x) => ({ wer: { ...x.wer, name: x.name }, vorfaelle: x.vorfaelle }));
+
+// Ein Aufruf für alles: eigene Einträge abgeben, geänderte der anderen abholen, zeigen wer da ist und was im Cockpit liegt.
 module.exports = async (b, s) => {
   if (!D.istId(b.rennen) || !/^[a-f0-9]{16}$/.test(String(b.geraet || "")) || !/^[\w-]{3,120}$/.test(String(b.aufzeichnung || ""))) throw new D.Hinweis("Bitte wähle ein Rennen aus.");
   const jetzt = Date.now() / 1000, eigene = `${s.id}~${b.geraet}.json`, ordner = `${LISTE}${b.rennen}/`, da = `${DA}${b.rennen}/`;
-  if (Array.isArray(b.vorfaelle)) {
-    const inhalt = JSON.stringify({ name: s.name, aufzeichnung: b.aufzeichnung, vorfaelle: b.vorfaelle.slice(0, MAX_VORFAELLE).map((v) => pruefeVorfall(v, jetzt)).filter(Boolean) });
+  const vorfaelle = Array.isArray(b.vorfaelle) ? b.vorfaelle.slice(0, MAX_VORFAELLE).map((v) => pruefeVorfall(v, jetzt)).filter(Boolean) : null;
+  if (vorfaelle) {
+    const inhalt = JSON.stringify({ name: s.name, aufzeichnung: b.aufzeichnung, vorfaelle });
     if (inhalt.length > MAX_ZEICHEN) throw new D.Hinweis("Die Liste ist zu groß zum Teilen.");
     if ((await blobGet(ordner + eigene)) === null) {
       if (!(await D.katalog(true, true)).rennen.some((r) => r.id === b.rennen)) throw new D.Hinweis("Dieses Rennen gibt es nicht mehr. Bitte wähle ein anderes.");
@@ -67,7 +73,7 @@ module.exports = async (b, s) => {
   const offen = Number.isInteger(o.session) && Number.isFinite(o.t) ? { session: o.session, t: o.t, autos: (Array.isArray(o.autos) ? o.autos : []).filter((n) => NUMMER.test(n)).slice(0, 80), manuell: o.manuell === true } : null;
   await blobPut(da + eigene, JSON.stringify({ name: s.name, aufzeichnung: b.aufzeichnung, zeit: jetzt, offen }), "application/json");
 
-  const [dateien, anwesend] = await Promise.all([blobList(ordner), blobInhalte(da)]);
+  const [dateien, anwesend, cockpit] = await Promise.all([blobList(ordner), blobInhalte(da), Vorfaelle.fuerRaceWarden(b.rennen, b.aufzeichnung, s, vorfaelle)]);
   const kennt = objekt(b.kennt), fremd = dateien.filter((d) => d.pathname !== ordner + eigene);
   const andere = await Promise.all(fremd.map(async (d) => {
     const id = kennung(d.pathname);
@@ -77,7 +83,8 @@ module.exports = async (b, s) => {
     return { id, stand: d.uploadedAt, name: x.name || "", vorfaelle: x.aufzeichnung === b.aufzeichnung ? x.vorfaelle : [] };
   }));
   return {
-    jetzt: Date.now() / 1000, andere,
+    jetzt: Date.now() / 1000, andere, cockpit,
     da: anwesend.filter(([p]) => !p.startsWith(`${da}${s.id}~`)).map(([, t]) => JSON.parse(t)).filter((x) => jetzt - x.zeit < DA_S).map((x) => ({ name: x.name, offen: x.aufzeichnung === b.aufzeichnung ? x.offen : null })),
   };
 };
+Object.assign(module.exports, { pruefeVorfall, listen });

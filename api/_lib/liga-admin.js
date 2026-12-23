@@ -7,6 +7,7 @@ const A = require("./liga-anmeldung");
 const D = require("./liga-daten");
 const Aktivitaet = require("./liga-aktivitaet");
 const R = require("./liga-reports");
+const Vorfaelle = require("./liga-vorfaelle");
 const { Hinweis } = D;
 const G = require("./liga-strecken");
 const Renntag = require("./liga-renntag");
@@ -36,7 +37,7 @@ const { leseErgebnis, berechneTabelle, klasseFuer } = require("../../assets/liga
 // Ältere Sitzungen ohne Rolle gelten als volle Rennleitung.
 const istSteward = (s) => !!s && s.rolle === "steward";
 // Strafen nach einem Rennen (etwa Runde 1) tragen Stewards selbst ein. Löschen darf nur die volle Rennleitung.
-const STEWARD_AKTIONEN = new Set(["report-stimme", "report-status", "report-uebernehmen", "report-notiz", "report-urteil", "strafe-hinzufuegen", "fahrzeug-entscheiden", "nummer-bestaetigen", "nummer-ablehnen"]);
+const STEWARD_AKTIONEN = new Set(["report-stimme", "report-status", "report-uebernehmen", "report-notiz", "report-urteil", "vorfall-stimme", "vorfall-fall", "vorfall-notiz", "vorfall-urteil", "vorfall-entfernen", "strafe-hinzufuegen", "fahrzeug-entscheiden", "nummer-bestaetigen", "nummer-ablehnen"]);
 // Über den eigenen Wechsel entscheidet ein Steward nicht selbst.
 const WECHSEL_AKTIONEN = new Set(["fahrzeug-entscheiden", "nummer-bestaetigen", "nummer-ablehnen"]);
 const NUR_LEITUNG = "Das darf nur die volle Rennleitung.";
@@ -92,7 +93,7 @@ async function serienDetails(kat, id) {
   const serie = serieFinden(kat, id);
   const [alle, ergebnisse, privat, oeffentlich, alleReports, fahrzeuge, teams] = await Promise.all([eintraege(), D.ergebnisseLesen(id), D.privatLesen(id), P.oeffentlicheProfile(), R.alleReports(false), F.derSerie(id).catch(() => new Map()), Teams.alle(false).catch(() => [])]);
   const strafkonten = Strafkonto.konten(serie, privat, alleReports, await Regeln.katalogLesen(), ergebnisse);
-  const standCtx = { serie, rennen: kat.rennen, reports: alleReports, privat, jetzt: Date.now() };
+  const standCtx = { serie, rennen: kat.rennen, reports: await Vorfaelle.mitOffenen(alleReports), privat, jetzt: Date.now() };
   const mitglieder = alle.filter((e) => e.typ === "serie" && e.serieId === id);
   const direkt = alle.filter((e) => e.typ === "rennen" && kat.rennen.some((r) => r.id === e.rennenId && r.serie === id));
   const ids = [...new Set([...mitglieder, ...direkt].map((e) => e.discordId))];
@@ -202,6 +203,10 @@ function darfEntscheiden(report, s) {
   if (R.beteiligt(report, s.id)) throw new Hinweis("Du bist an diesem Vorfall beteiligt und kannst nicht darüber entscheiden.");
 }
 
+function darfVorfall(v, s) {
+  if (Vorfaelle.beteiligt(v, s.id)) throw new Hinweis("Du bist an diesem Vorfall beteiligt und kannst nicht darüber entscheiden.");
+}
+
 async function neuBerechnen(kat, id) {
   return D.tabelleNeu(id, serieFinden(kat, id), await D.ergebnisseLesen(id), kat.rennen);
 }
@@ -245,6 +250,7 @@ async function protokollText(b, kat) {
   const serie = (id) => (kat.serien.find((s) => s.id === id) || {}).name || id;
   const rennen = (id) => (kat.rennen.find((r) => r.id === id) || {}).titel || id;
   const strecke = (id) => (kat.strecken.find((s) => s.id === id) || {}).name || id;
+  const vorfall = async () => { const v = await Vorfaelle.lesen(b.rennen, b.id); return `${v.rennenTitel}, ${v.titel} bei ${Vorfaelle.zeitText(v.t)}`; };
   const report = async () => { const r = await R.lesen(b.id); return `${r.rennenTitel}, ${r.von.name} gegen ${r.gegen.name}`; };
   const texte = {
     "serie-speichern": () => `${b.id ? "Serie geändert" : "Serie angelegt"}: ${(b.serie || {}).name}`,
@@ -319,6 +325,9 @@ async function protokollText(b, kat) {
     "team-admin-logo-weg": () => `Teamlogo entfernt: ${b.name || b.team}`,
     "team-admin-entfernen": () => `Fahrer aus Team entfernt: ${b.fahrerName || b.discordId}, ${b.name || b.team}`,
     "team-admin-bearbeiten": () => `Team geändert: ${b.name} (${String(b.kuerzel || "").toUpperCase()})`,
+    "vorfall-stimme": async () => `Stimme abgegeben: ${await vorfall()}`,
+    "vorfall-urteil": async () => `Urteil zu einem Vorfall (${(b.urteil || {}).art}): ${await vorfall()}`,
+    "vorfall-entfernen": () => `Vorfall aus dem Cockpit entfernt: ${rennen(b.rennen)}, ${String(b.titel || "").slice(0, 80)}`,
     "report-status": async () => `Report-Status geändert: ${await report()}`,
     "report-uebernehmen": async () => `${b.abgeben ? "Report abgegeben" : "Report übernommen"}: ${await report()}`,
     "report-urteil": async () => `Urteil gesprochen (${(b.urteil || {}).art}): ${await report()}`,
@@ -395,7 +404,7 @@ async function berichtZumErgebnis(kat, serieId, id) {
   if (!ergebnis) throw new Hinweis("Dieses Ergebnis gibt es nicht.");
   const bericht = Renntag.berichtDaten(serie, ergebnis, await D.tabelleLesen(serieId), kat.rennen);
   if (!bericht) throw new Hinweis("Für dieses Rennen gibt es noch keinen Rennbericht.");
-  const stand = R.ergebnisStand(ergebnis.start, { serie, rennen: kat.rennen, reports: await R.alleReports(true), privat: await D.privatLesen(serieId), jetzt: Date.now() });
+  const stand = R.ergebnisStand(ergebnis.start, { serie, rennen: kat.rennen, reports: await Vorfaelle.mitOffenen(await R.alleReports(true), true), privat: await D.privatLesen(serieId), jetzt: Date.now() });
   // Namen aus dem Ergebnis über die iRacing-ID dem Discord-Konto zuordnen. Ohne Treffer bleibt es beim Namen.
   const { discord } = await gemeldeteFahrer(kat, serieId).catch(() => ({ discord: new Map() }));
   const erwaehnungen = Object.fromEntries((ergebnis.fahrer || []).filter((f) => discord.get(String(f.cust))).map((f) => [f.name, discord.get(String(f.cust))]));
@@ -491,6 +500,7 @@ const aktionen = {
     for (const r of rennen) await Tippspiel.rennenLoeschen(r.id).catch(() => {});
     await Tippspiel.serieLoeschen(b.id).catch(() => {});
     await R.derSerieLoeschen(b.id);
+    await Vorfaelle.derSerieLoeschen(b.id);
     await D.serieDatenLoeschen(b.id);
     await Sichtung.derSerieLoeschen(b.id).catch(() => {});
     await Anfragen.derSerieLoeschen(b.id).catch(() => {});
@@ -1072,8 +1082,8 @@ const aktionen = {
     const serie = serieFinden(kat, b.serie);
     const ergebnis = (await D.ergebnisseLesen(b.serie)).find((e) => e.id === String(b.id));
     if (!ergebnis) throw new Hinweis("Dieses Ergebnis gibt es nicht.");
-    const offen = (await R.alleReports(true)).some((r) => r.serie === serie.id && Math.abs(new Date(r.start) - new Date(ergebnis.start)) <= 12 * 3600e3 && (!r.urteil || ((r.einsprueche || []).length > 0 && !r.endgueltig)));
-    if (offen) throw new Hinweis("Zu diesem Rennen sind noch Reports oder Einsprüche offen. Entscheide sie zuerst.");
+    const offen = (await Vorfaelle.mitOffenen(await R.alleReports(true), true)).some((r) => r.serie === serie.id && Math.abs(new Date(r.start) - new Date(ergebnis.start)) <= 12 * 3600e3 && (!r.urteil || ((r.einsprueche || []).length > 0 && !r.endgueltig)));
+    if (offen) throw new Hinweis("Zu diesem Rennen sind noch Reports, Vorfälle oder Einsprüche offen. Entscheide sie zuerst.");
     await D.privatAendern(b.serie, (privat) => ({ ...privat, endgueltig: [...new Set([...(privat.endgueltig || []), ergebnis.start])] }));
     return {};
   },
@@ -1290,7 +1300,72 @@ const aktionen = {
       r.endgueltig = einsprueche.length > 0;
     });
     const warnungen = (await neuBerechnen(kat, report.serie)) || [];
+    await Vorfaelle.nachziehen(entschieden);
     await R.discordMelden(entschieden, urteil, vorher);
+    return { warnungen: warnungen.filter((w) => w.startsWith("Zeitstrafe")) };
+  },
+  /* ---------- Vorfälle aus RaceWarden ---------- */
+  async "vorfall-stimme"(b, kat, s) {
+    await Vorfaelle.aendern(b.rennen, b.id, (v) => {
+      darfVorfall(v, s);
+      keinePunkteBeiEvents(kat, v.serie, (b.stimme || {}).art);
+      Vorfaelle.stimmen(v, b.fall, s, b.stimme || {});
+    });
+    return {};
+  },
+  async "vorfall-fall"(b, kat, s) {
+    let fall = "";
+    await Vorfaelle.aendern(b.rennen, b.id, (v) => {
+      darfVorfall(v, s);
+      if (b.weg) Vorfaelle.fallWeg(v, b.weg); else Vorfaelle.fallNeu(v);
+      fall = v.faelle[v.faelle.length - 1].id;
+    });
+    return { fall };
+  },
+  async "vorfall-notiz"(b, kat, s) {
+    await Vorfaelle.aendern(b.rennen, b.id, (v) => { darfVorfall(v, s); Vorfaelle.notizSetzen(v, s, { cockpit: String(b.notiz || "").trim().slice(0, 1000) }); });
+    return {};
+  },
+  async "vorfall-entfernen"(b, kat, s) {
+    darfVorfall(await Vorfaelle.lesen(b.rennen, b.id), s);
+    await Vorfaelle.entfernen(b.rennen, b.id, !istSteward(s));
+    return {};
+  },
+  // Wie bei Reports: Stewards entscheiden nach einer Mehrheit und in deren Sinn, ein Liga-Admin auch ohne.
+  async "vorfall-urteil"(b, kat, s) {
+    const v = await Vorfaelle.lesen(b.rennen, b.id), fall = Vorfaelle.fallVon(v, b.fall), e = b.urteil || {}, frei = e.art === "kein-vergehen";
+    darfVorfall(v, s);
+    serieFinden(kat, v.serie);
+    if (fall.reportId) throw new Hinweis("Dieses Urteil steht schon bei den Reports. Bitte ändere es dort.");
+    const urteil = R.pruefeUrteil({ ...e, begruendung: frei ? "Kein Vergehen" : e.begruendung });
+    const gegen = frei ? null : Vorfaelle.fahrerVon(v, e.gegen);
+    if (istSteward(s)) {
+      if (fall.urteil) throw new Hinweis("Ein gesprochenes Urteil kann nur ein Liga-Admin ändern.");
+      const m = Vorfaelle.mehrheit(fall.stimmen);
+      if (!m) throw new Hinweis("Als Steward kannst du erst entscheiden, wenn mindestens 2 Stimmen gleich sind. Ohne Mehrheit entscheidet ein Liga-Admin.");
+      if (m.art !== urteil.art || (gegen && m.gegen !== gegen.nr)) throw new Hinweis("Als Steward musst du so entscheiden, wie die Mehrheit abgestimmt hat.");
+    }
+    keinePunkteBeiEvents(kat, v.serie, urteil.art);
+    if (gegen) Vorfaelle.doppelt(v, fall, gegen.nr);
+    let ziel = null;
+    if (R.istStrafend(urteil)) {
+      const ab = (x) => Math.abs(new Date(x.start) - new Date(v.start));
+      const ergebnis = (await D.ergebnisseLesen(v.serie)).filter((x) => ab(x) <= 12 * 3600e3).sort((x, y) => ab(x) - ab(y))[0];
+      if (!ergebnis) throw new Hinweis("Für eine Strafe muss das Rennergebnis zuerst unter „Ergebnisse“ eingelesen werden. Eure Stimmen bleiben gespeichert.");
+      const fahrer = gegen.cust && ergebnis.fahrer.find((f) => f.cust === gegen.cust);
+      if (!fahrer) throw new Hinweis(`${gegen.name} steht nicht im eingelesenen Ergebnis dieses Rennens.`);
+      ziel = { rennen: ergebnis.id, cust: fahrer.cust, name: fahrer.name };
+    }
+    const fertig = { ...urteil, ...(ziel || {}), von: s.name, zeit: new Date().toISOString() };
+    const report = gegen ? Vorfaelle.alsReport(v, fall, gegen, fertig) : null;
+    if (report) {
+      await D.privatAendern(v.serie, (privat) => R.urteilAnwenden(privat, report.id, urteil, ziel));
+      await R.speichern(report);
+    }
+    await Vorfaelle.aendern(v.rennen, v.id, (x) => Object.assign(Vorfaelle.fallVon(x, fall.id), { urteil: fertig, gegen: gegen ? gegen.nr : "", ...(report ? { reportId: report.id } : {}) }));
+    if (!report) return { warnungen: [] };
+    const warnungen = (await neuBerechnen(kat, v.serie)) || [];
+    await R.discordMelden(report, urteil, null);
     return { warnungen: warnungen.filter((w) => w.startsWith("Zeitstrafe")) };
   },
   async "fahrer-aus-serie"(b, kat) {
@@ -1379,7 +1454,7 @@ module.exports = async (req, res) => {
   if (req.method === "GET") {
     if (!s) return res.status(200).json({ angemeldet: false });
     if ((req.query || {}).nur === "status") return res.status(200).json({ angemeldet: true });
-    if ((req.query || {}).nur === "stand") return res.status(200).json({ angemeldet: true, stand: await R.stand() });
+    if ((req.query || {}).nur === "stand") return res.status(200).json({ angemeldet: true, stand: (await Promise.all([R.stand(), Vorfaelle.stand()])).join("|") });
     if (istSteward(s) && ["protokoll", "fahrerprotokoll", "teams", "zugang", "discordrollen"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
     // Wer Zugriff auf die Rennleitung hat, nur für die volle Rennleitung und nur beim Öffnen des Protokolls
     if ((req.query || {}).nur === "zugang") {
@@ -1429,6 +1504,7 @@ module.exports = async (req, res) => {
     const communityErgebnis = (serie) => { const a = communityListe.find((x) => Community.rennenId(x) === serie); return a ? Community.alsLigaErgebnis(a) : null; };
     const ergebnisseJe = new Map(await Promise.all([...new Set(alleReports.map((r) => r.serie))].filter((x) => D.istId(x)).map(async (id) => [id, Community.idAusRennen(id) ? [communityErgebnis(id)].filter(Boolean) : await D.ergebnisseLesen(id).catch(() => [])])));
     const reports = alleReports.map((r) => ({ ...r, ichBeteiligt: R.beteiligt(r, s.id), ichBearbeiter: !!(r.bearbeiter && r.bearbeiter.id === s.id), stimmen: R.stimmenSicht(r, s.id), kontext: R.rennKontext(r, ergebnisseJe.get(r.serie) || []), ...(Community.idAusRennen(r.serie) ? { communityErgebnis: communityErgebnis(r.serie) } : {}) }));
+    const vorfaelle = await Vorfaelle.fuerCockpit(s, alleReports);
     // Discord nachziehen: Garage-61-Anfragen schließen, wenn der Fahrer im Team ist, und fällige Report-Erinnerungen
     await Meldungen.regelmaessig().catch((e) => console.warn("Liga-Meldungen:", e.message));
     // Wer hat das Briefing bestätigt? Für Rennleitung und Stewards gleich.
@@ -1436,8 +1512,8 @@ module.exports = async (req, res) => {
     // Stewards bekommen nur, was sie für Reports und zum Nachlesen brauchen, ohne Hinweise der Rennleitung. Von den Anträgen sehen sie nur Fahrzeug- und Nummernwechsel, eigene sind markiert.
     const wechsel = await wechselAntraege(kat);
     if (istSteward(s)) for (const x of [...wechsel.nummernWuensche, ...wechsel.fahrzeugAntraege]) x.eigen = String(x.discordId) === String(s.id);
-    if (istSteward(s)) return res.status(200).json({ angemeldet: true, rolle: "steward", name: s.name, ...briefing, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogCockpit(), reglement: await Regeln.reglementLesen(), flaggen: await Regeln.flaggenLesen(), ...COCKPIT_LEER, ...wechsel, beitrittsAnfragen: [], communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [], details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0 });
-    return res.status(200).json({ angemeldet: true, rolle: "leitung", name: s.name, ...briefing, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogCockpit(), reglement: await Regeln.reglementLesen(), flaggen: await Regeln.flaggenLesen(), ...(await cockpitHinweise(kat).catch(() => COCKPIT_LEER)), ...wechsel, beitrittsAnfragen: (await Anfragen.alle().catch(() => [])).filter((a) => kat.serien.some((x) => x.id === a.serie)).map((a) => ({ ...a, serieName: kat.serien.find((x) => x.id === a.serie).name })), ...(await gastDaten(kat).catch(() => ({ gastAnfragen: [], gastHinweise: [], iracingLigaLink: "" }))), ...(await Promise.all([Community.alle(true), eintraege()]).then(([liste, meldungen]) => ({ communityAntraege: Community.offeneFuerCockpit(liste, kat), communityAenderungen: Community.aenderungenFuerCockpit(liste, kat), communityKommend: Community.kommendeFuerCockpit(liste, meldungen), communityErgebnisse: Community.ergebnisseFuerCockpit(liste, alleReports) })).catch(() => ({ communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [] }))), gesperrt: await gesperrteFahrer().catch(() => []), details, reports, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0, partner: kat.partner || [] });
+    if (istSteward(s)) return res.status(200).json({ angemeldet: true, rolle: "steward", name: s.name, ...briefing, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogCockpit(), reglement: await Regeln.reglementLesen(), flaggen: await Regeln.flaggenLesen(), ...COCKPIT_LEER, ...wechsel, beitrittsAnfragen: [], communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [], details, reports, vorfaelle, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0 });
+    return res.status(200).json({ angemeldet: true, rolle: "leitung", name: s.name, ...briefing, serien: kat.serien, rennen: kat.rennen, strecken: kat.strecken, katalog: await Regeln.katalogCockpit(), reglement: await Regeln.reglementLesen(), flaggen: await Regeln.flaggenLesen(), ...(await cockpitHinweise(kat).catch(() => COCKPIT_LEER)), ...wechsel, beitrittsAnfragen: (await Anfragen.alle().catch(() => [])).filter((a) => kat.serien.some((x) => x.id === a.serie)).map((a) => ({ ...a, serieName: kat.serien.find((x) => x.id === a.serie).name })), ...(await gastDaten(kat).catch(() => ({ gastAnfragen: [], gastHinweise: [], iracingLigaLink: "" }))), ...(await Promise.all([Community.alle(true), eintraege()]).then(([liste, meldungen]) => ({ communityAntraege: Community.offeneFuerCockpit(liste, kat), communityAenderungen: Community.aenderungenFuerCockpit(liste, kat), communityKommend: Community.kommendeFuerCockpit(liste, meldungen), communityErgebnisse: Community.ergebnisseFuerCockpit(liste, alleReports) })).catch(() => ({ communityAntraege: [], communityAenderungen: [], communityKommend: [], communityErgebnisse: [] }))), gesperrt: await gesperrteFahrer().catch(() => []), details, reports, vorfaelle, kopfbildVersion: kat.einstellungen.kopfbildVersion || 0, partner: kat.partner || [] });
   }
   if (req.method !== "POST") return res.status(405).json({ error: "Nicht erlaubt" });
   if (!gleicheHerkunft(req)) return res.status(403).json({ error: "Anfrage abgelehnt." });
