@@ -111,6 +111,9 @@ function pruefeSerie(e) {
     ohneKlassen,
     fahrzeugklassenNamen: { "GT3 Class": "GT3", IMSA23: "GT3" },
     punkte,
+    // Wertung nach Reglement 1.3.1, Kapitel 4 (liga-wertung.js): eigene Punkte in der Gesamtwertung, Streichergebnis am Saisonende, Strafpunkte ohne Abzug
+    nachReglement: e.typ !== "event" && (e.nachReglement === true || e.nachReglement === "true"),
+    punkteGesamt: (Array.isArray(e.punkteGesamt) ? e.punkteGesamt : String(e.punkteGesamt || "").split(/[\s,;]+/).filter(Boolean)).map((p) => ganzzahl(p, "Punktetabelle Gesamt", 0, 1000)),
     punkteDanach: ganzzahl(e.punkteDanach, "Punkte danach", 0, 1000),
     bonusPole: ganzzahl(e.bonusPole, "Bonus Pole", 0, 100),
     bonusSchnellsteRunde: ganzzahl(e.bonusSchnellsteRunde, "Bonus schnellste Runde", 0, 100),

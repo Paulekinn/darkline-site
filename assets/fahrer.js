@@ -31,7 +31,7 @@
   const kanalName = (url) => (/twitch\.tv/.test(url) ? "Twitch" : "YouTube");
 
   const tagsVon = (r) => (r.pole ? '<span class="liga-tag pp" title="Pole-Position" tabindex="0">PP</span>' : "") + (r.schnellsteRunde ? '<span class="liga-tag sr" title="Schnellste Runde" tabindex="0">SR</span>' : "") + (r.zeitstrafe ? `<span class="liga-tag minus" title="Zeitstrafe">+${r.zeitstrafe}s</span>` : "") + (r.strafe ? `<span class="liga-tag minus" title="Strafpunkte">−${r.strafe}</span>` : "");
-  const wertung = (r) => (r.status === "OK" ? `<b>${r.event ? `P${r.platz}` : r.punkte}</b>` : `<b><span class="liga-tag aus">${esc(r.status)}</span></b>`);
+  const wertung = (r) => (r.status === "OK" ? `<b>${r.event ? `P${r.platz}` : window.LigaKarte.punkteText(r.punkte)}</b>` : `<b><span class="liga-tag aus">${esc(r.status)}</span></b>`);
 
   // Ein Klick auf das Rennen öffnet sein Ergebnis auf der Serienseite, die Zeile dieses Fahrers hervorgehoben
   let profilPid = "";
@@ -56,7 +56,7 @@
       <td class="liga-neben">${esc(datum(r.start))}</td>
       <td><a class="fa-serie s-${esc(r.serieFarbe)}" href="/liga?serie=${encodeURIComponent(r.serie)}">${esc(r.serieName)}</a></td>
       <td class="liga-neben">${esc(r.klasse)}</td>
-      <td class="zahl liga-punkte${r.gestrichen ? " gestrichen" : ""}">${ok ? `<b>${r.event ? `P${r.platz}` : r.punkte}</b>` : `<b class="liga-aus">${esc(r.status)}</b>`}${tags ? `<small class="liga-abstand">${tags}</small>` : ""}</td>
+      <td class="zahl liga-punkte${r.gestrichen ? " gestrichen" : ""}">${ok ? `<b>${r.event ? `P${r.platz}` : window.LigaKarte.punkteText(r.punkte)}</b>` : `<b class="liga-aus">${esc(r.status)}</b>`}${tags ? `<small class="liga-abstand">${tags}</small>` : ""}</td>
     </tr>`;
   }
 
@@ -118,7 +118,7 @@
   function seasonChips(karten) {
     const l = karten.filter((k) => k.serieTyp !== "event").slice(0, 4);
     if (!l.length) return "";
-    return `<ul class="fa-seasons" aria-label="Seasons">${l.map((k) => `<li><a class="fa-season s-${esc(k.farbe || "rot")}" href="/liga?serie=${encodeURIComponent(k.serie)}"${k.klasse ? ` title="Klasse ${esc(k.klasse)}"` : ""}><b>${esc(k.serieName)}</b>${k.pos ? `<span>P${esc(k.pos)}</span>` : ""}${k.punkte != null ? `<span>${esc(k.punkte)} Pkt.</span>` : ""}</a></li>`).join("")}</ul>`;
+    return `<ul class="fa-seasons" aria-label="Seasons">${l.map((k) => `<li><a class="fa-season s-${esc(k.farbe || "rot")}" href="/liga?serie=${encodeURIComponent(k.serie)}"${k.klasse ? ` title="Klasse ${esc(k.klasse)}"` : ""}><b>${esc(k.serieName)}</b>${k.pos ? `<span>P${esc(k.pos)}</span>` : ""}${k.punkte != null ? `<span>${esc(window.LigaKarte.punkteText(k.punkte))} Pkt.</span>` : ""}</a></li>`).join("")}</ul>`;
   }
 
   function zeige(d) {

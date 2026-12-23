@@ -28,7 +28,7 @@ function baueSeite(serie, gruppe, fahrer) {
   const titel = c.rating === null ? fahrer.name : `${fahrer.name} · Darkline Rating ${c.rating}`;
   const werte = WERTE.filter(([, feld]) => c[feld] !== null).map(([label, feld]) => `${label} ${c[feld]}`).join(" · ");
   const zeilen = [
-    `${serie.name} · ${gruppe.name} · P${fahrer.pos} · ${fahrer.punkte} Punkte`,
+    `${serie.name} · ${gruppe.name} · P${fahrer.pos} · ${Number(fahrer.punkte).toLocaleString("de-DE", { maximumFractionDigits: 2, useGrouping: false })} Punkte`,
     werte,
     c.abzeichen.map((a) => a.text).join(" · "),
   ].filter(Boolean).join("\n");

@@ -51,8 +51,9 @@
   const URTEILE = [["kein-vergehen", "Kein Vergehen"], ["verwarnung", "Verwarnung"], ["strafpunkte", "Strafpunkte"], ["zeitstrafe", "Zeitstrafe"], ["dsq", "Disqualifikation"]];
   const NEUE_SERIE = { name: "", typ: "liga", saison: "", status: "geplant", anmeldungOffen: true, farbe: "rot", beschreibung: "", uebertragung: "", kategorie: "Sports_Car", fahrzeugklassen: [], rennenGesamt: 8, gewerteteRennen: 7, anmeldeschlussMinuten: 60,
     klassen: [{ name: "Pro", min: 2500, max: null }, { name: "Pro-Am", min: 1500, max: 2499 }, { name: "Am", min: 0, max: 1499 }],
-    // Vorgaben nach Regelwerk Kapitel 4: Punkte bis Platz 16, danach 1 Punkt für jeden gewerteten Fahrer, Wertung ab 60 % der Siegerrunden, Punkte ab 5 Startern
-    punkte: [25, 21, 18, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], punkteDanach: 1, bonusPole: 1, bonusSchnellsteRunde: 1, mindestRundenProzent: 60, mindestStarter: 5 };
+    // Vorgaben nach Reglement 1.3.1, Kapitel 4: PRO und AM bis Platz 20, eigene Punkte in der Gesamtwertung, Wertung ab 60 % der Runden, Punkte ab 5 Meldungen
+    nachReglement: true, punkte: [30, 27, 24, 22, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], punkteGesamt: Array.from({ length: 20 }, (_, i) => 20 - i),
+    punkteDanach: 0, bonusPole: 1, bonusSchnellsteRunde: 1, mindestRundenProzent: 60, mindestStarter: 5, punkteVerkuerztProzent: 50 };
   const NEUES_RENNEN = { titel: "", serie: "", status: "geplant", datum: "", startzeit: "20:00", strecke: "", fahrzeuge: "", plaetze: 40, training: "", qualifying: "", renndauer: "", wetter: "", server: "", passwort: "", briefing: "", uebertragung: "", broadcaster: "", ohneUebertragung: false };
 
   let d = null;
@@ -215,7 +216,7 @@
   // Zahlenfeld mit üblichen Werten zum Anklicken
   const zahlWahl = (name, wert, titel, werte, attr, kopf) => `<div class="a-feld a-zahlwahl"${kopf || ""}><label>${esc(titel)}</label>${eingabe(name, wert, `type="number" ${attr || 'min="0"'}`)}<div class="a-chips">${werte.map(([v, t]) => `<button type="button" class="a-filter" data-setze="${esc(v)}" aria-pressed="${String(v) === String(wert)}">${esc(t)}</button>`).join("")}</div></div>`;
   // Punkte je Platz als einzelne Felder; gespeichert wird weiter die Liste im versteckten Feld „punkte“
-  const punkteHtml = (punkte) => `${punkte.map((p, i) => `<label class="p${i + 1}"><span>P${i + 1}</span><input type="number" min="0" max="1000" data-punkt="${i}" value="${esc(p)}" aria-label="Punkte für Platz ${i + 1}"></label>`).join("")}<button type="button" class="a-knopf zweit klein" data-punkt-mehr="1">+ Platz</button>${punkte.length > 1 ? '<button type="button" class="a-knopf zweit klein" data-punkt-weg="1">− Platz</button>' : ""}`;
+  const punkteHtml = (punkte, liste = "punkte") => `${punkte.map((p, i) => `<label class="p${i + 1}"><span>P${i + 1}</span><input type="number" min="0" max="1000" data-punkt="${i}" value="${esc(p)}" aria-label="${liste === "punkte" ? "Punkte" : "Gesamtpunkte"} für Platz ${i + 1}"></label>`).join("")}<button type="button" class="a-knopf zweit klein" data-punkt-mehr="${liste}">+ Platz</button>${punkte.length > 1 ? `<button type="button" class="a-knopf zweit klein" data-punkt-weg="${liste}">− Platz</button>` : ""}`;
   const klasseZeile = (k) => `<div class="a-klasse"><input name="k_name" value="${esc(k.name)}" placeholder="Name" aria-label="Klassenname">${farbAuswahl(k.farbe || "")}<input name="k_min" type="number" min="0" value="${esc(k.min)}" aria-label="iRating von"><input name="k_max" type="number" min="0" value="${esc(k.max ?? "")}" placeholder="offen" aria-label="iRating bis"><button type="button" class="a-knopf weg klein" data-klasse-weg="1">Weg</button></div>`;
 
   /* ---------- Partner-Auswahl ---------- */
@@ -408,7 +409,8 @@
     app.querySelector("#s-rollen-fehler").textContent = rollenHinweis();
     serienCheck();
   }
-  const PUNKTE_VORLAGEN = [["DSRS-Reglement, 16 Plätze", NEUE_SERIE.punkte], ["F1, Top 10", [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]], ["Linear, 20 bis 1", Array.from({ length: 20 }, (_, i) => 20 - i)]];
+  const mindestText = (nachReglement) => (nachReglement ? "Mindestzahl an gemeldeten Fahrern" : "Mindestzahl an Startern");
+  const PUNKTE_VORLAGEN = [["DSRS-Reglement 1.3.1", NEUE_SERIE.punkte], ["F1, Top 10", [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]], ["Linear, 20 bis 1", Array.from({ length: 20 }, (_, i) => 20 - i)]];
   const KLASSEN_VORLAGEN = [["PRO und AM, Grenze 2.500", [{ name: "PRO", min: 2500, max: null }, { name: "AM", min: 0, max: 2499 }]], ["Pro, Pro-Am und Am", NEUE_SERIE.klassen]];
   const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   const heute = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
@@ -1141,11 +1143,11 @@
   // Kurzfassung je Abschnitt, steht zugeklappt in der Kopfzeile
   function serienKurz(f) {
     f.querySelectorAll("[data-setze]").forEach((b) => b.setAttribute("aria-pressed", String(b.closest(".a-zahlwahl").querySelector("input").value === b.dataset.setze)));
-    const streicher = document.getElementById("s-streicher"), weg = Number(f.elements.rennenGesamt.value) - Number(f.elements.gewerteteRennen.value);
-    if (streicher) streicher.textContent = weg > 0 ? `${weg === 1 ? "Das schlechteste Ergebnis" : `Die ${weg} schlechtesten Ergebnisse`} jedes Fahrers ${weg === 1 ? "wird" : "werden"} gestrichen.` : weg < 0 ? "Es können nicht mehr Rennen gewertet werden, als gefahren werden." : "Alle Rennen zählen, es gibt kein Streichergebnis.";
     const el = f.elements;
-    const wert = (n) => (el[n] ? String(el[n].value || "").trim() : "");
     const an = (n) => !!(el[n] && el[n].checked);
+    const streicher = document.getElementById("s-streicher"), weg = Number(f.elements.rennenGesamt.value) - Number(f.elements.gewerteteRennen.value);
+    if (streicher) streicher.textContent = weg > 0 ? `${weg === 1 ? "Das schlechteste Ergebnis" : `Die ${weg} schlechtesten Ergebnisse`} jedes Fahrers ${weg === 1 ? "wird" : "werden"} gestrichen${an("nachReglement") ? ", aber erst am Saisonende. Disqualifikationen und Rennsperren lassen sich nicht streichen" : ""}.` : weg < 0 ? "Es können nicht mehr Rennen gewertet werden, als gefahren werden." : "Alle Rennen zählen, es gibt kein Streichergebnis.";
+    const wert = (n) => (el[n] ? String(el[n].value || "").trim() : "");
     const event = wert("typ") === "event";
     const text = (s) => (s.options ? (s.options[s.selectedIndex] || {}).text || "" : (([...s].find((x) => x.checked) || { closest: () => null }).closest("label") || document.createElement("i")).querySelector("b")?.textContent || "");
     const fz = form.fz, autos = fzZahl(fz), art = platzArt(fz);
@@ -1161,7 +1163,7 @@
       fahrzeuge: [fz.klassen.length > 1 && fz.multi ? `Multiclass: ${fz.klassen.join(", ")}` : fz.klassen.join(", "), autos ? zahl(autos, "Auto erlaubt", "Autos erlaubt") : fz.frei ? "Freie Fahrzeugwahl" : "", Number(wert("freieWechsel")) ? zahl(Number(wert("freieWechsel")), "freier Wechsel", "freie Wechsel") : ""],
       plaetze: art === "gesamt" ? [Number(fz.gesamt) > 0 ? `${fz.gesamt} Plätze${fz.multi && fz.klassen.length > 1 ? " für alle Klassen zusammen" : ""}` : "Zahl fehlt noch"] : art === "klasse" ? [fz.klassen.map((k) => `${k} ${Number(fz.plaetze[k]) > 0 ? fz.plaetze[k] : "ohne Grenze"}`).join(", "), fz.klassen.every((k) => Number(fz.plaetze[k]) > 0) && `zusammen ${platzSumme(fz)}`] : ["Ohne Grenze"],
       klassen: wert("einstufungArt") === "keine" ? ["Keine Klassen, eine gemeinsame Wertung"] : [text(el.einstufungArt), klassen.length ? `${zahl(klassen.length, "Klasse", "Klassen")}: ${klassen.join(", ")}` : "Noch keine Klasse angelegt"],
-      punkte: [punkte.length ? `${punkte.slice(0, 3).join(", ")}${punkte.length > 3 ? " …" : ""} (${zahl(punkte.length, "Platz", "Plätze")})` : "Keine Punkte", Number(wert("bonusPole")) && `Pole +${wert("bonusPole")}`, Number(wert("bonusSchnellsteRunde")) && `Schnellste Runde +${wert("bonusSchnellsteRunde")}`],
+      punkte: [an("nachReglement") && "Nach Reglement 1.3.1", punkte.length ? `${punkte.slice(0, 3).join(", ")}${punkte.length > 3 ? " …" : ""} (${zahl(punkte.length, "Platz", "Plätze")})` : "Keine Punkte", Number(wert("bonusPole")) && `Pole +${wert("bonusPole")}`, Number(wert("bonusSchnellsteRunde")) && `Schnellste Runde +${wert("bonusSchnellsteRunde")}`],
       briefing: [wert("briefingVorlage") ? `${wert("briefingVorlage").split("\n").find((z) => z.trim()).replace(/[#*_>`]/g, "").trim().slice(0, 60)}${/\[[^\]]+\]/.test(wert("briefingVorlage")) ? " · enthält noch Platzhalter [ ]" : ""}` : "Leer"],
       extras: [!form.id && "Bild nach dem Speichern", partner ? zahl(partner, "Partner", "Partner") : "Kein Partner"],
     };
@@ -1225,15 +1227,18 @@
       ${serieTeil(6, "klassen", "Klasseneinteilung", `${wahlKarten("einstufungArt", w.ohneKlassen ? "keine" : w.einstufungArt || "irating", [["irating", "Nach iRating", "Das iRating aus dem Profil entscheidet"], ["sichtung", "Nach Sichtung", "Rundenzeiten aus Garage 61 entscheiden"], ["keine", "Keine Klassen", "Alle fahren in einer Wertung, bei Multiclass je Fahrzeugklasse"]])}
         <div class="a-spalte" id="a-klassen-bereich"${w.ohneKlassen ? " hidden" : ""}><div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${KLASSEN_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-klassen-vorlage="${i}">${esc(t)}</button>`).join("")}</div><div class="a-klassen-kopf"><span>Name</span><span>Farbe</span><span>iRating von</span><span>iRating bis</span><span></span></div><div class="a-klassen" id="a-klassen">${w.klassen.map(klasseZeile).join("")}</div><div><button type="button" class="a-knopf zweit klein" data-klasse-neu="1">Klasse hinzufügen</button></div><div id="a-klassen-check"></div>
           <p class="a-hinweis" data-nur-sichtung${w.einstufungArt === "sichtung" ? "" : " hidden"}>Zeitraum, Strecken, Runden, Wertung, Pace-Grenzen und Steckbrief richtest du nach dem Speichern im Menüpunkt „Sichtung“ ein. Wer nicht alle Strecken abgibt, wird nach den iRating-Grenzen oben eingestuft.</p></div>`)}
-      <div data-nur-liga${nurLiga}>${serieTeil(7, "punkte", "Punkte", `<div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${PUNKTE_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-punkte-vorlage="${i}">${esc(t)}</button>`).join("")}</div><input type="hidden" name="punkte" value="${esc(w.punkte.join(", "))}"><div class="a-punkte" id="s-punkte">${punkteHtml(w.punkte)}</div>
-      <h4 class="a-klapp-unter">Zusatzpunkte</h4><div class="a-felder unten">
+      <div data-nur-liga${nurLiga}>${serieTeil(7, "punkte", "Punkte", `<div class="a-leiste"><span class="a-beschriftung">Vorlage</span>${PUNKTE_VORLAGEN.map(([t], i) => `<button type="button" class="a-knopf zweit klein" data-punkte-vorlage="${i}">${esc(t)}</button>`).join("")}</div>
+      <div class="a-schalter-liste">${schalter("nachReglement", w.nachReglement, "Wertung nach Reglement 1.3.1", "Eigene Punkte in der Gesamtwertung, das schlechteste Rennen fällt erst am Saisonende weg, Strafpunkte kosten keine Meisterschaftspunkte", 'id="s-reglement"')}</div>
+      <h4 class="a-klapp-unter">Punkte in den Klassen, zum Beispiel PRO und AM</h4><input type="hidden" name="punkte" value="${esc(w.punkte.join(", "))}"><div class="a-punkte" id="s-punkte">${punkteHtml(w.punkte)}</div>
+      <div class="a-spalte" data-nur-reglement${w.nachReglement ? "" : " hidden"}><h4 class="a-klapp-unter">Punkte in der Gesamtwertung</h4><input type="hidden" name="punkteGesamt" value="${esc((w.punkteGesamt || []).join(", "))}"><div class="a-punkte" id="s-punkteGesamt">${punkteHtml(w.punkteGesamt || [], "punkteGesamt")}</div><p class="a-hinweis">Je Fahrzeugklasse eine Gesamtwertung über alle Fahrer. Pole und schnellste Runde zählen hier nicht.</p></div>
+      <h4 class="a-klapp-unter">Zusatzpunkte in den Klassen</h4><div class="a-felder unten">
         ${feld("Jeder Platz danach", eingabe("punkteDanach", w.punkteDanach, 'type="number" min="0"'))}
         ${feld("Pole-Position", eingabe("bonusPole", w.bonusPole, 'type="number" min="0"'))}
         ${feld("Schnellste Runde", eingabe("bonusSchnellsteRunde", w.bonusSchnellsteRunde, 'type="number" min="0"'))}
       </div>
       <h4 class="a-klapp-unter">Wann gibt es Punkte?</h4><div class="a-felder unten">
         ${feld("Mindestrunden (% der Siegerrunden)", eingabe("mindestRundenProzent", w.mindestRundenProzent, 'type="number" min="0" max="100"'))}
-        ${feld("Mindestzahl an Startern", eingabe("mindestStarter", w.mindestStarter ?? 5, 'type="number" min="0"'))}
+        <div class="a-feld"><label id="s-mindest-text">${esc(mindestText(w.nachReglement))}</label>${eingabe("mindestStarter", w.mindestStarter ?? 5, 'type="number" min="0"')}</div>
         ${feld("Bei verkürztem Rennen (% der Punkte)", eingabe("punkteVerkuerztProzent", w.punkteVerkuerztProzent ?? 50, 'type="number" min="0" max="100"'))}
       </div>`)}</div>
       ${serieTeil(8, "briefing", "Briefing-Vorlage", `<textarea name="briefingVorlage" maxlength="10000" placeholder="Wird bei jedem neuen Rennen automatisch eingefügt">${esc(w.briefingVorlage || "")}</textarea>`, "Der Text steht automatisch in jedem neuen Rennen und lässt sich dort anpassen. Bereits angelegte Rennen bleiben unverändert. Markdown ist möglich.")}
@@ -2236,7 +2241,7 @@
     const nr = (v.tabelle.rennen || []).map((r) => r.start).lastIndexOf(v.rennen.start);
     const tabelle = (titel, zeilen, punkte) => `<div class="a-vs-klasse"><h4>${esc(titel)} <span class="a-chip">${zeilen.length}</span></h4><div class="a-scroll"><table><thead><tr><th class="rechts">Platz</th><th>Fahrer</th><th class="rechts a-nur-breit-zelle">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Incidents</th>${punkte ? '<th class="rechts">Punkte</th><th class="rechts">Season danach</th>' : ""}</tr></thead><tbody>${zeilen.map(({ platz, name, l, f }) => {
       const x = roh.get(name) || {};
-      return `<tr><td class="rechts"><b class="a-vs-platz p${platz}">${esc(platz || "–")}</b></td><td class="umbruch">${esc(name)}${l && l.pole ? ' <span class="a-chip hell">Pole</span>' : ""}${l && l.schnellsteRunde ? ' <span class="a-chip hell">Schnellste Runde</span>' : ""}${l && l.zeitstrafe ? ` <span class="a-chip rot">+${esc(l.zeitstrafe)} s</span>` : ""}</td><td class="rechts a-nur-breit-zelle">${x.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${x.runden ?? "–"}</td><td class="rechts">${x.incidents ?? "–"}</td>${punkte ? `<td class="rechts">${l.status === "OK" ? `<b>+${l.punkte}</b>` : esc(l.status)}</td><td class="rechts">P${f.pos} · ${f.punkte}</td>` : ""}</tr>`;
+      return `<tr><td class="rechts"><b class="a-vs-platz p${platz}">${esc(platz || "–")}</b></td><td class="umbruch">${esc(name)}${l && l.pole ? ' <span class="a-chip hell">Pole</span>' : ""}${l && l.schnellsteRunde ? ' <span class="a-chip hell">Schnellste Runde</span>' : ""}${l && l.zeitstrafe ? ` <span class="a-chip rot">+${esc(l.zeitstrafe)} s</span>` : ""}</td><td class="rechts a-nur-breit-zelle">${x.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${x.runden ?? "–"}</td><td class="rechts">${x.incidents ?? "–"}</td>${punkte ? `<td class="rechts">${l.status === "OK" ? `<b>+${pkt(l.punkte)}</b>` : esc(l.status)}</td><td class="rechts">P${f.pos} · ${pkt(f.punkte)}</td>` : ""}</tr>`;
     }).join("")}</tbody></table></div></div>`;
     const alsZeile = (f) => ({ platz: f.gesamt, name: f.name });
     if (nr < 0) return v.fahrer.length ? tabelle(v.sichtung ? "Sichtung, ohne Punkte" : "Ergebnis", v.fahrer.map(alsZeile), false) : "";
@@ -2274,16 +2279,16 @@
     const lesen = istSteward();
     const istEvent = (serieVon(serieId) || {}).typ === "event";
     const titelVon = (e) => e.titel || [e.strecke, e.variante].filter(Boolean).join(" · ");
-    const standChips = (e) => `${e.sichtung ? '<span class="a-chip hell" title="Zählt nicht für die Tabelle">Sichtung</span>' : ""}${e.stand === "vorlaeufig" ? '<span class="a-chip gelb" title="Wird 72 Stunden nach Rennende automatisch endgültig">Vorläufig</span>' : '<span class="a-chip gruen">Endgültig</span>'}${e.verkuerzt ? '<span class="a-chip rot" title="Unter 75 % der Distanz: anteilige Punkte">Verkürzt</span>' : ""}`;
+    const standChips = (e) => `${e.sichtung ? '<span class="a-chip hell" title="Zählt nicht für die Tabelle">Sichtung</span>' : ""}${e.stand === "vorlaeufig" ? '<span class="a-chip gelb" title="Wird 72 Stunden nach Rennende automatisch endgültig">Vorläufig</span>' : '<span class="a-chip gruen">Endgültig</span>'}${e.ohnePunkte ? '<span class="a-chip rot" title="Unter 25 % der Renndauer: keine Punkte">Ohne Punkte</span>' : e.verkuerzt ? '<span class="a-chip rot" title="Unter 75 % der Renndauer: anteilige Punkte">Verkürzt</span>' : ""}`;
     const menue = (e) => `<details class="a-menue"><summary class="a-knopf zweit klein" aria-label="Weitere Aktionen">…</summary><div class="a-menue-liste">
-        <button type="button" data-ergebnis-distanz="${esc(e.id)}" data-wert="${e.verkuerzt ? "" : "1"}">${e.verkuerzt ? "Wieder volle Distanz werten" : "Verkürzt werten (unter 75 %, anteilige Punkte)"}</button>
+        ${DISTANZEN.filter(([w]) => w !== (e.ohnePunkte ? "keine" : e.verkuerzt ? "halb" : "voll")).map(([w, t]) => `<button type="button" data-ergebnis-distanz="${esc(e.id)}" data-wert="${w}">${t}</button>`).join("")}
         <button type="button" data-bericht-posten="${esc(e.id)}">Rennbericht in Discord posten</button>
         <button type="button" class="gefahr" data-ergebnis-loeschen="${esc(e.id)}" data-titel="${esc(titelVon(e))}">Ergebnis löschen</button></div></details>`;
     const ansicht = (e) => {
       const strafenHier = det.strafen.filter((x) => x.rennen === e.id);
       const zeilen = [...e.fahrer].sort((a, b) => (a.gesamt || 999) - (b.gesamt || 999)).map((f) => {
-        const st = strafenHier.filter((x) => String(x.cust) === String(f.cust)).map((x) => (x.typ === "punkte" ? `${strafeKurz(x)} P.` : strafeKurz(x)));
-        return `<tr><td class="rechts">${f.gesamt ? `P${f.gesamt}` : "–"}</td><td class="umbruch">${esc(f.name)}${f.gast ? ' <span class="a-chip hell">Gast</span>' : ""}</td><td class="rechts a-nur-breit-zelle">${f.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${f.runden ?? "–"}</td><td class="rechts">${f.incidents ?? "–"}</td><td class="rechts">${f.punkte ?? "–"}${f.status && f.status !== "OK" ? ` <small>${esc(f.status)}</small>` : ""}</td><td>${st.length ? `<span class="a-chip rot">${esc(st.join(", "))}</span>` : ""}</td></tr>`;
+        const st = strafenHier.filter((x) => String(x.cust) === String(f.cust)).map(strafeKurz);
+        return `<tr><td class="rechts">${f.gesamt ? `P${f.gesamt}` : "–"}</td><td class="umbruch">${esc(f.name)}${f.gast ? ' <span class="a-chip hell">Gast</span>' : ""}</td><td class="rechts a-nur-breit-zelle">${f.start ?? "–"}</td><td class="rechts a-nur-breit-zelle">${f.runden ?? "–"}</td><td class="rechts">${f.incidents ?? "–"}</td><td class="rechts">${f.punkte === undefined || f.punkte === null ? "–" : pkt(f.punkte)}${f.status && f.status !== "OK" ? ` <small>${esc(f.status)}</small>` : ""}</td><td>${st.length ? `<span class="a-chip rot">${esc(st.join(", "))}</span>` : ""}</td></tr>`;
       }).join("");
       return `<div class="a-erg-ansicht"><div class="a-scroll"><table><thead><tr><th class="rechts">Ziel</th><th>Fahrer</th><th class="rechts a-nur-breit-zelle">Start</th><th class="rechts a-nur-breit-zelle">Runden</th><th class="rechts">Incidents</th><th class="rechts">Punkte</th><th>Strafe</th></tr></thead><tbody>${zeilen}</tbody></table></div><a class="a-knopf zweit klein" href="/liga?serie=${encodeURIComponent(serieId)}" target="_blank" rel="noopener">Öffentliche Tabelle ↗</a></div>`;
     };
@@ -2301,7 +2306,7 @@
       return `<tr><td>${esc(s.name)}</td><td class="umbruch">${e ? esc(titelVon(e)) : '<span class="a-chip hell" title="Das Ergebnis dieses Rennens wurde gelöscht. Die Strafe zählt erst wieder, wenn es neu eingelesen ist.">Ergebnis gelöscht</span>'}</td><td class="rechts">${esc(wert)}</td><td class="umbruch">${esc(s.grund || "")}</td><td class="rechts">${aktion}</td></tr>`;
     }).join("");
     const juengstes = det.ergebnisse[det.ergebnisse.length - 1];
-    const artOptionen = [...(istEvent ? [] : [["punkte", "Strafpunkte"]]), ["zeit", "Zeitstrafe"], ["dsq", "Disqualifikation"], ["verwarnung", "Verwarnung"]];
+    const artOptionen = [...(istEvent ? [] : [["punkte", "Strafpunkte"]]), ["zeit", "Zeitstrafe"], ["dsq", "Disqualifikation"], ["verwarnung", "Verwarnung"], ...((serieVon(serieId) || {}).nachReglement ? [["sperre", "Nicht startberechtigt (Rennsperre, Pflichtgespräch)"]] : [])];
     const strafKatalog = strafKatalogFeld();
     const strafForm = det.ergebnisse.length ? `${istEvent ? '<p class="a-hinweis">Bei Events zählt nur die Platzierung, deshalb gibt es hier keine Strafpunkte. Zeitstrafen und Disqualifikationen verändern das Ergebnis.</p>' : ""}<form class="a-felder" id="f-strafe" novalidate>
         ${feld("Rennen", `<select name="rennen" id="s-rennen">${[...det.ergebnisse].reverse().map((e) => `<option value="${esc(e.id)}">${esc(titelVon(e))} · ${esc(datumKurz(e.start))}</option>`).join("")}</select>`)}
@@ -2328,10 +2333,13 @@
   const fahrerOptionen = (e, gewaehlt) => e.fahrer.map((f) => `<option value="${esc(f.cust)}"${f.cust === gewaehlt ? " selected" : ""}>${esc(f.name)}</option>`).join("");
 
   /* ---------- Reports ---------- */
+  // Halbe Punkte in deutscher Schreibweise
+  const pkt = (n) => Number(n).toLocaleString("de-DE", { maximumFractionDigits: 2 });
+  const DISTANZEN = [["voll", "Volle Punkte (ab 75 % der Renndauer)"], ["halb", "Verkürzt werten (25 bis unter 75 %)"], ["keine", "Keine Punkte (unter 25 %)"]];
   // Ein Einspruch ist laut Reglement 8.6 ausgeschlossen: Ein gespeichertes Urteil gilt sofort.
   const braucht = (r) => r.status !== "entschieden";
-  const strafeKurz = (s) => (s.typ === "zeit" ? `+${s.sekunden} s` : s.typ === "dsq" ? "DSQ" : s.typ === "verwarnung" ? "Verwarnung" : `−${s.punkte}`);
-  const urteilKurz = (u) => (u.art === "strafpunkte" ? `−${u.punkte} Punkte` : u.art === "zeitstrafe" ? `+${u.sekunden} s` : (URTEILE.find(([a]) => a === u.art) || [])[1] || "");
+  const strafeKurz = (s) => (s.typ === "zeit" ? `+${s.sekunden} s` : s.typ === "dsq" ? "DSQ" : s.typ === "verwarnung" ? "Verwarnung" : s.typ === "sperre" ? "Nicht startberechtigt" : `${s.punkte} Strafpunkt${s.punkte === 1 ? "" : "e"}`);
+  const urteilKurz = (u) => (u.art === "strafpunkte" ? `${u.punkte} Strafpunkt${u.punkte === 1 ? "" : "e"}` : u.art === "zeitstrafe" ? `+${u.sekunden} s` : (URTEILE.find(([a]) => a === u.art) || [])[1] || "");
   function reportChip(r) {
     if (r.urteil) return `<span class="a-chip">${esc(urteilKurz(r.urteil))}</span>`;
     // Übernommen heißt: jemand ist federführend. Ohne Namen (ältere Reports) bleibt es „In Prüfung“.
@@ -2466,7 +2474,7 @@
   /* ---------- Anlage C: Flaggensignale bearbeiten ---------- */
   // Eine gemeinsame Fassung für alle Seasons. Die Nummern C.2 … ergeben sich aus der Reihenfolge.
   let flaggenEntwurf = null;
-  const FLAGGEN_ARTEN = [["gruen", "Grün"], ["gelb", "Gelb"], ["blau", "Blau"], ["rot", "Rot"], ["schwarzweiss", "Schwarz-Weiß"], ["schwarz", "Schwarz"], ["orange", "Schwarz-Orange"], ["weiss", "Weiß"], ["ziel", "Zielflagge"]];
+  const FLAGGEN_ARTEN = [["gruen", "Grün"], ["gelb", "Gelb"], ["blau", "Blau"], ["rot", "Rot"], ["schwarzweiss", "Schwarz-Weiß"], ["schwarz", "Schwarz"], ["orange", "Schwarz-Orange"], ["weiss", "Weiß"], ["ziel", "Zielflagge"], ["fcy", "FCY-Tafel"], ["sc", "SC-Tafel"]];
   const flaggenAktuell = () => flaggenEntwurf || d.flaggen || { allgemein: "", flaggen: [], missachtung: "" };
   function flaggenAusFormular(f) {
     const feld = (w, n) => (w.querySelector(`[data-feld="${n}"]`) || {}).value || "";
@@ -3341,12 +3349,22 @@
     if (b.dataset.rennenFilter) { rennenFilter = b.dataset.rennenFilter; return zeichne(); }
     if (b.dataset.setze !== undefined) { const i = b.closest(".a-zahlwahl").querySelector("input"); i.value = b.dataset.setze; i.dispatchEvent(new Event("input", { bubbles: true })); return; }
     if (b.dataset.punkteVorlage || b.dataset.punktMehr || b.dataset.punktWeg) {
-      const feldPunkte = app.querySelector('#f-serie [name="punkte"]'), jetzt = feldPunkte.value.split(/[\s,;]+/).filter(Boolean);
+      const liste = b.dataset.punktMehr || b.dataset.punktWeg || "punkte";
+      const feldPunkte = app.querySelector(`#f-serie [name="${liste}"]`), jetzt = feldPunkte.value.split(/[\s,;]+/).filter(Boolean);
       const neu = b.dataset.punkteVorlage ? PUNKTE_VORLAGEN[Number(b.dataset.punkteVorlage)][1] : b.dataset.punktMehr ? [...jetzt, Math.max(0, (Number(jetzt[jetzt.length - 1]) || 0) - 1)] : jetzt.slice(0, -1);
       const art = b.dataset.punktMehr ? "[data-punkt-mehr]" : b.dataset.punktWeg ? "[data-punkt-weg]" : "";
       feldPunkte.value = neu.join(", ");
-      document.getElementById("s-punkte").innerHTML = punkteHtml(neu);
-      const wieder = art && document.querySelector(`#s-punkte ${art}`);
+      document.getElementById(`s-${liste}`).innerHTML = punkteHtml(neu, liste);
+      // Die Vorlage des Reglements stellt alle Regeln aus Kapitel 4 ein, die anderen Vorlagen nur die Punkte je Platz.
+      if (b.dataset.punkteVorlage === "0") {
+        const el = feldPunkte.form.elements;
+        for (const k of ["punkteDanach", "bonusPole", "bonusSchnellsteRunde", "mindestRundenProzent", "mindestStarter", "punkteVerkuerztProzent"]) el[k].value = NEUE_SERIE[k];
+        el.punkteGesamt.value = NEUE_SERIE.punkteGesamt.join(", ");
+        document.getElementById("s-punkteGesamt").innerHTML = punkteHtml(NEUE_SERIE.punkteGesamt, "punkteGesamt");
+        el.nachReglement.checked = true;
+      }
+      feldPunkte.form.elements.nachReglement.dispatchEvent(new Event("change", { bubbles: true }));
+      const wieder = art && document.querySelector(`#s-${liste} ${art}`);
       if (wieder) wieder.focus({ preventScroll: true });
       return;
     }
@@ -3493,9 +3511,9 @@
       return zeichne();
     }
     if (b.dataset.ergebnisDistanz) {
-      const verkuerzt = !!b.dataset.wert;
-      if (!window.confirm(verkuerzt ? "Dieses Rennen als verkürzt werten? Es gibt dann nur noch anteilige Platzpunkte, die Tabelle wird neu berechnet." : "Wieder volle Punkte für dieses Rennen vergeben?")) return;
-      return aktion({ aktion: "ergebnis-distanz", serie: serieId, id: b.dataset.ergebnisDistanz, verkuerzt }, "Renndistanz geändert, die Tabelle ist aktualisiert.");
+      const distanz = b.dataset.wert;
+      if (!window.confirm({ halb: "Dieses Rennen als verkürzt werten? Es gibt dann nur noch anteilige Platzpunkte, die Tabelle wird neu berechnet.", keine: "Für dieses Rennen keine Punkte vergeben? Die Tabelle wird neu berechnet.", voll: "Wieder volle Punkte für dieses Rennen vergeben?" }[distanz])) return;
+      return aktion({ aktion: "ergebnis-distanz", serie: serieId, id: b.dataset.ergebnisDistanz, distanz }, "Renndistanz geändert, die Tabelle ist aktualisiert.");
     }
     if (b.dataset.fz) return fzKlick(b);
     if (b.dataset.anfrageEntscheid) {
@@ -3685,6 +3703,7 @@
       w.testlauf = f.elements.testlauf.checked;
       w.ohneTippspiel = !f.elements.tippspiel.checked;
       delete w.tippspiel;
+      w.nachReglement = f.elements.nachReglement.checked;
       w.aufAnfrage = f.elements.aufAnfrage.checked;
       w.ohneKlassen = w.einstufungArt === "keine";
       if (w.ohneKlassen) w.einstufungArt = "irating";
@@ -3696,7 +3715,7 @@
       delete w.platzArt;
       Object.assign(w, fzWerte(form.fz, form.werte));
       // Eingaben merken, damit sie bei einem Fehler im Formular stehen bleiben
-      form.werte = { ...w, punkte: String(w.punkte).split(/[\s,;]+/).filter(Boolean) };
+      form.werte = { ...w, punkte: String(w.punkte).split(/[\s,;]+/).filter(Boolean), punkteGesamt: String(w.punkteGesamt || "").split(/[\s,;]+/).filter(Boolean) };
       // Nach dem Speichern steht man im Reiter, in den die Serie jetzt gehört.
       if (await aktion({ aktion: "serie-speichern", id: form.id, serie: w, vorher: form.vorher }, w.typ === "event" ? "Event gespeichert." : "Season gespeichert.")) { serienReiter = w.status === "beendet" ? "archiv" : w.typ === "event" ? "event" : "liga"; zeichne(); }
     } else if (f.id === "f-rennen") {
@@ -3850,17 +3869,27 @@
       document.getElementById("u-fahrer").innerHTML = er ? fahrerOptionen(er, r.gegen.cust) : "";
       return;
     }
+    if (t.id === "s-reglement") {
+      app.querySelector("[data-nur-reglement]").hidden = !t.checked;
+      document.getElementById("s-mindest-text").textContent = mindestText(t.checked);
+      // Wer den Schalter ohne Vorlage einschaltet, bekommt die Gesamtpunkte des Reglements als Vorschlag.
+      const g = t.form.elements.punkteGesamt;
+      if (t.checked && !g.value) { g.value = NEUE_SERIE.punkteGesamt.join(", "); document.getElementById("s-punkteGesamt").innerHTML = punkteHtml(NEUE_SERIE.punkteGesamt, "punkteGesamt"); }
+      return;
+    }
+    if (t.id === "s-art" || t.id === "s-rennen") {
+      // „Nicht startberechtigt“ gilt für gemeldete Fahrer, die gefehlt haben, alle anderen Strafen für die Starter.
+      const el = t.form.elements, er = d.details.ergebnisse.find((x) => x.id === el.rennen.value), vorher = el.cust.value;
+      const liste = !er ? [] : el.art.value !== "sperre" ? er.fahrer : (d.details.fahrer || []).filter((x) => x.custId && x.mitglied && !er.fahrer.some((y) => String(y.cust) === String(x.custId))).map((x) => ({ cust: String(x.custId), name: x.name }));
+      document.getElementById("s-fahrer").innerHTML = liste.length ? fahrerOptionen({ fahrer: liste }, vorher) : '<option value="">Niemand hat gefehlt</option>';
+    }
     if (t.id === "s-art") {
       const box = document.getElementById("s-wert");
-      box.hidden = t.value === "dsq" || t.value === "verwarnung";
+      box.hidden = ["dsq", "verwarnung", "sperre"].includes(t.value);
       box.querySelector("label").textContent = t.value === "zeit" ? "Sekunden" : "Strafpunkte";
       return;
     }
-    if (t.id === "s-rennen") {
-      const er = d.details.ergebnisse.find((x) => x.id === t.value);
-      document.getElementById("s-fahrer").innerHTML = er ? fahrerOptionen(er) : "";
-      return;
-    }
+    if (t.id === "s-rennen") return;
     if (t.dataset.fahrzeugVon !== undefined) {
       if (!t.value || !window.confirm(`Fahrzeug auf ${t.value} setzen? Der Wechsel wird als Entscheidung der Rennleitung eingetragen.`)) return zeichne();
       return aktion({ aktion: "fahrzeug-setzen", serie: serieId, discordId: t.dataset.fahrzeugVon, modell: t.value }, "Fahrzeug gespeichert.");
@@ -3878,7 +3907,7 @@
     if (t.name === "k_farbe") { const feld = t.parentElement.querySelector(".a-farbfeld"); if (feld) feld.style.background = window.LigaKarte.klassenFarbwert(t.value) || ""; }
     // Andere Kategorie: passende Klassen anbieten, Gewähltes bleibt erhalten
     if (t.name === "kategorie" && t.form && t.form.id === "f-serie") fzZeichnen();
-    if (t.dataset.punkt !== undefined) t.form.elements.punkte.value = [...t.form.querySelectorAll("[data-punkt]")].map((x) => Number(x.value) || 0).join(", ");
+    if (t.dataset.punkt !== undefined) t.form.elements[t.closest(".a-punkte").id.slice(2)].value = [...t.closest(".a-punkte").querySelectorAll("[data-punkt]")].map((x) => Number(x.value) || 0).join(", ");
     if (t.closest && t.closest("#a-klassen")) { klassenKontrolle(); return serienCheck(); }
     if (t.closest && t.closest("#f-serie")) serienCheck();
     if (t.id === "a-strecken-suche") { streckenSuche = t.value; streckenAlle = false; return streckenListeNeu(); }

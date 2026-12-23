@@ -47,6 +47,8 @@
       </div>`;
   }
 
+  const pkt = window.LigaKarte.punkteText;
+
   /* ---------- Titelkampf: die Spitze jeder Wertung und was jeder noch braucht ---------- */
   function karte(k, d) {
     const erster = k.fahrer[0];
@@ -58,14 +60,14 @@
     // Voller Balken: heutige Punkte. Heller Balken: was bis zum Saisonende noch möglich ist.
     const balken = (f) => (titelLaeuft ? `<span class="liga-tk-balken"><u style="width:${anteil(f.titel.maxEnde)}%"></u><i style="width:${anteil(f.punkte)}%"></i></span>` : "");
     // Früh in der Saison ist fast jeder noch im Rennen, dann sagt der Rückstand mehr.
-    const titelText = (f) => (f !== erster && f.titel.text === "Noch im Titelrennen" ? `${erster.punkte - f.punkte} Punkte Rückstand` : f.titel.text);
+    const titelText = (f) => (f !== erster && f.titel.text === "Noch im Titelrennen" ? `${pkt(erster.punkte - f.punkte)} Punkte Rückstand` : f.titel.text);
     const status = (f) => (d.rennenGesamt > 1 && f.titel && f.titel.text ? `<span class="liga-tk-status ${esc(f.titel.status)}">${esc(titelText(f))}</span>` : "");
-    const abstand = zweiter ? `${erster.punkte - zweiter.punkte} vor Platz 2` : "Allein in der Klasse";
-    const zeilen = rest.map((f) => `<li><span class="liga-tk-zeile"><span><em>P${f.pos}</em>${esc(f.name)}</span><span>${f.punkte}</span></span>${balken(f)}${status(f)}</li>`).join("");
+    const abstand = zweiter ? `${pkt(erster.punkte - zweiter.punkte)} vor Platz 2` : "Allein in der Klasse";
+    const zeilen = rest.map((f) => `<li><span class="liga-tk-zeile"><span><em>P${f.pos}</em>${esc(f.name)}</span><span>${pkt(f.punkte)}</span></span>${balken(f)}${status(f)}</li>`).join("");
     const weitere = titelLaeuft ? k.fahrer.slice(4).filter((f) => f.titel.status !== "raus").length : 0;
     return `<button type="button" class="liga-karte ${farbe(k)}" data-k="${esc(k.id)}" aria-label="Tabelle ${esc(k.name)} öffnen">
       <span class="liga-karte-kopf"><span class="liga-karte-klasse">${esc(k.name)}</span></span>
-      <span class="liga-karte-erster"><span class="liga-karte-name">${esc(erster.name)}<small>${esc(abstand)} · ${erster.siege} ${erster.siege === 1 ? "Sieg" : "Siege"}</small>${status(erster)}</span><span class="liga-karte-punkte">${erster.punkte}</span></span>
+      <span class="liga-karte-erster"><span class="liga-karte-name">${esc(erster.name)}<small>${esc(abstand)} · ${erster.siege} ${erster.siege === 1 ? "Sieg" : "Siege"}</small>${status(erster)}</span><span class="liga-karte-punkte">${pkt(erster.punkte)}</span></span>
       ${titelLaeuft ? `<span class="liga-tk-erster">${balken(erster)}</span>` : ""}
       ${zeilen ? `<ul class="liga-karte-rest">${zeilen}</ul>` : ""}
       ${weitere ? `<span class="liga-tk-weitere">+${weitere} weitere noch im Titelrennen</span>` : ""}
@@ -117,7 +119,7 @@
       const klasse = `liga-fk ${farbe(k)} ${rang(f.karte.rating)}`;
       return f.pid
         ? `<a class="${klasse}" href="/fahrer?id=${encodeURIComponent(f.pid)}" aria-label="Fahrerprofil von ${esc(f.name)} öffnen">${fahrerkarte(k, f, s, d)}</a>`
-        : `<button type="button" class="${klasse}" data-karte-k="${esc(k.id)}" data-karte-f="${f.pos}" aria-label="Fahrerkarte von ${esc(f.name)} öffnen">${fahrerkarte(k, f, s, d)}</button>`;
+        : `<button type="button" class="${klasse}" data-karte-k="${esc(k.id)}" data-karte-f="${f.pos}" data-karte-n="${esc(f.name)}" aria-label="Fahrerkarte von ${esc(f.name)} öffnen">${fahrerkarte(k, f, s, d)}</button>`;
     }).join("");
     return abschnitt("Fahrerkarten", `Top ${gezeigt.length} von ${alle.length}`, "Nach jedem Rennen automatisch neu berechnet. Ein Klick auf einen Namen in der Tabelle öffnet das Profil jedes Fahrers.", `<div class="liga-fk-raster">${karten}</div><p class="liga-legende"><a href="/regelwerk?teil=karte">Was bedeuten Rating, Werte und Abzeichen? →</a></p>`);
   }
@@ -243,7 +245,7 @@
     if (flaggenBild) { x.drawImage(flaggenBild, R, 444, 40, 30); textX += 54; }
     x.fillStyle = "#9aa3a0";
     schrift(500, 30);
-    x.fillText(`${s.name} · P${f.pos} · ${f.punkte} Punkte`, textX, 469);
+    x.fillText(`${s.name} · P${f.pos} · ${pkt(f.punkte)} Punkte`, textX, 469);
 
     trenner(512);
 
@@ -363,7 +365,8 @@
       const knopf = e.target.closest("[data-karte-k]");
       if (knopf) {
         const k = gruppen.find((x) => x.id === knopf.dataset.karteK);
-        const f = k && k.fahrer.find((x) => String(x.pos) === knopf.dataset.karteF);
+        // Bei Gleichstand teilen sich Fahrer einen Platz, dann entscheidet der Name.
+        const f = k && k.fahrer.find((x) => String(x.pos) === knopf.dataset.karteF && x.name === knopf.dataset.karteN);
         if (f && f.karte) oeffne(k, f);
         return;
       }
@@ -428,16 +431,17 @@
   }
 
   /* ---------- Tabelle ---------- */
-  function zelle(r) {
+  const sp = (n) => `${n} Strafpunkt${n === 1 ? "" : "e"}`;
+  function zelle(r, d) {
     // Jedes Ergebnis als kleine Kachel: Punkte groß, Platz klein, Strafen als Abzeichen in der Ecke
     if (!r) return '<td class="zahl liga-leerzelle nur-breit"><span class="liga-rz leer" title="Nicht gestartet">·</span></td>';
-    const strafeText = [r.zeitstrafe ? `+${r.zeitstrafe}s` : "", r.strafe ? `−${r.strafe}` : ""].filter(Boolean).join(" ");
-    const strafe = strafeText ? `<i class="liga-rz-strafe" title="Strafe der Rennleitung">${strafeText}</i>` : "";
+    const strafeText = [r.zeitstrafe ? `+${r.zeitstrafe}s` : "", r.strafe ? (d.reglement ? `${r.strafe} SP` : `−${r.strafe}`) : ""].filter(Boolean).join(" ");
+    const strafe = strafeText ? `<i class="liga-rz-strafe" title="${d.reglement && r.strafe ? `${sp(r.strafe)} auf dem Strafpunktekonto` : "Strafe der Rennleitung"}">${strafeText}</i>` : "";
     const gestrichen = r.gestrichen ? " gestrichen" : "";
     const titel = r.gestrichen ? ' title="Streichergebnis"' : "";
     if (r.status !== "OK") return `<td class="zahl liga-rennen nur-breit${gestrichen}"><span class="liga-rz aus"${titel}><b>${esc(r.status)}</b>${strafe}</span></td>`;
     const tags = (r.pole ? '<span class="liga-tag pp" title="Pole-Position" tabindex="0">PP</span>' : "") + (r.schnellsteRunde ? '<span class="liga-tag sr" title="Schnellste Runde" tabindex="0">SR</span>' : "");
-    return `<td class="zahl liga-rennen nur-breit ${podium(r.platz)}${gestrichen}"><span class="liga-rz ${podium(r.platz)}"${titel}><b>${r.punkte}</b><small>P${r.platz}${tags}</small>${strafe}</span></td>`;
+    return `<td class="zahl liga-rennen nur-breit ${podium(r.platz)}${gestrichen}"><span class="liga-rz ${podium(r.platz)}"${titel}><b>${pkt(r.punkte)}</b><small>P${r.platz}${tags}</small>${strafe}</span></td>`;
   }
 
   // Öffentliche Zusatzangaben je anonymer Kennung
@@ -551,7 +555,7 @@
   function fahrerLink(klasseId, pos, name, pid) {
     const p = (pid && fahrerProfile[pid]) || {};
     const vor = window.LigaKarte.flagge(p.land) + (p.nummer ? `<span class="liga-tab-nr">#${esc(p.nummer)}</span>` : "");
-    return `${vor}${pid ? `<a class="liga-fahrerlink" href="/fahrer?id=${encodeURIComponent(pid)}">${esc(name)}</a>` : `<button type="button" class="liga-fahrerlink" data-karte-k="${esc(klasseId)}" data-karte-f="${pos}">${esc(name)}</button>`}`;
+    return `${vor}${pid ? `<a class="liga-fahrerlink" href="/fahrer?id=${encodeURIComponent(pid)}">${esc(name)}</a>` : `<button type="button" class="liga-fahrerlink" data-karte-k="${esc(klasseId)}" data-karte-f="${pos}" data-karte-n="${esc(name)}">${esc(name)}</button>`}`;
   }
   // Fahrerklasse als Farbchip, ohne die Fahrzeugklasse doppelt zu nennen
   function klassenChip(id, k, d) {
@@ -593,13 +597,13 @@
     // Punkte wie in der Gesamtwertung: Zahl groß, darunter klein Pole, schnellste Runde und Strafen
     const punkte = (z) => {
       const w = wert(z);
-      const strafe = (z.zeitstrafe ? `<span class="liga-tag minus">+${z.zeitstrafe}s</span>` : "") + (z.strafe ? `<span class="liga-tag minus">−${z.strafe}</span>` : "");
+      const strafe = (z.zeitstrafe ? `<span class="liga-tag minus">+${z.zeitstrafe}s</span>` : "") + (z.strafe ? `<span class="liga-tag minus"${d.reglement ? ` title="${sp(z.strafe)} auf dem Strafpunktekonto">${z.strafe} SP` : `>−${z.strafe}`}</span>` : "");
       const tags = w.status !== "OK" ? "" : (w.pole ? '<span class="liga-tag pp" title="Pole-Position" tabindex="0">PP</span>' : "") + (w.schnellsteRunde ? '<span class="liga-tag sr" title="Schnellste Runde" tabindex="0">SR</span>' : "");
       const unten = tags || strafe ? `<small class="liga-abstand">${tags}${strafe}</small>` : "";
       if (w.status !== "OK") return `<b class="liga-aus">${esc(w.status)}</b>${unten}`;
       // Bei Events zählt nur die Platzierung, die Spalte zeigt dann nur Pole, schnellste Runde und Strafen.
       if (d.istEvent) return unten || '<span class="liga-leerzelle">·</span>';
-      return `<b>${w.punkte}</b>${unten}`;
+      return `<b>${pkt(w.punkte)}</b>${unten}`;
     };
     const reihen = zeilen.map((z) => {
       const w = wert(z);
@@ -628,19 +632,19 @@
     // Strafspalte nur, wenn in dieser Wertung überhaupt jemand Strafpunkte hat
     const mitStrafe = k.fahrer.some((f) => f.strafpunkte);
     const kopfzeile = d.rennen.map((r) => `<th class="zahl nur-breit liga-rkopf" title="${esc([r.strecke, r.variante].filter(Boolean).join(" · "))}">R${r.nr}<small>${esc(datum(r.start))}</small></th>`).join("");
-    const abstand = (f) => (f.punkte === spitze ? '<small class="liga-abstand spitze">Spitze</small>' : `<small class="liga-abstand">−${spitze - f.punkte}</small>`);
+    const abstand = (f) => (f.punkte === spitze ? '<small class="liga-abstand spitze">Spitze</small>' : `<small class="liga-abstand">−${pkt(spitze - f.punkte)}</small>`);
     const zeilen = k.fahrer.map((f) => {
       return `<tr${zeilenKlasse(k, d, f.klasse && f.klasse.id, f.pos)}>
       <td><span class="liga-fahrer"><span class="liga-pos ${podium(f.pos)}"><b>${f.pos}</b></span>${k.gesamt ? fahrerLink(f.klasse.id, f.klassenPos, f.name, f.pid) : f.karte ? fahrerLink(k.id, f.pos, f.name, f.pid) : esc(f.name)}</span></td>
-      ${k.gesamt ? `<td>${klassenChip(f.klasse.id, k, d)}</td>` : ""}      ${f.rennen.map(zelle).join("")}
+      ${k.gesamt ? `<td>${klassenChip(f.klasse.id, k, d)}</td>` : ""}      ${f.rennen.map((r) => zelle(r, d)).join("")}
       <td class="zahl nur-breit liga-neben${f.siege ? "" : " liga-leerzelle"}">${f.siege || "·"}</td>
       <td class="zahl nur-breit liga-neben">${f.incidentsProRunde === null ? "·" : f.incidentsProRunde.toLocaleString("de-DE", { minimumFractionDigits: 2 })}</td>
-      ${mitStrafe ? `<td class="zahl nur-breit liga-neben ${f.strafpunkte ? "liga-strafe" : "liga-leerzelle"}">${f.strafpunkte ? "−" + f.strafpunkte : "·"}</td>` : ""}
-      <td class="zahl liga-punkte"><b>${f.punkte}</b>${abstand(f)}</td>
+      ${mitStrafe ? `<td class="zahl nur-breit liga-neben ${f.strafpunkte ? "liga-strafe" : "liga-leerzelle"}">${f.strafpunkte ? (d.reglement ? "" : "−") + f.strafpunkte : "·"}</td>` : ""}
+      <td class="zahl liga-punkte"><b>${pkt(f.punkte)}</b>${abstand(f)}</td>
     </tr>`;
     }).join("");
     return `<div class="liga-scroll ${farbe(k)}" tabindex="0" role="region" aria-label="Tabelle ${esc(k.name)}"><table class="liga-tabelle liga-gesamt${k.gesamt ? " mit-klasse" : ""}">
-      <thead><tr><th>Fahrer</th>${k.gesamt ? "<th>Klasse</th>" : ""}${kopfzeile}<th class="zahl nur-breit">Siege</th><th class="zahl nur-breit">Inc/Runde</th>${mitStrafe ? '<th class="zahl nur-breit">Strafe</th>' : ""}<th class="zahl liga-punkte">Punkte</th></tr></thead>
+      <thead><tr><th>Fahrer</th>${k.gesamt ? "<th>Klasse</th>" : ""}${kopfzeile}<th class="zahl nur-breit">Siege</th><th class="zahl nur-breit">Inc/Runde</th>${mitStrafe ? `<th class="zahl nur-breit">${d.reglement ? '<span title="Strafpunkte auf dem Strafpunktekonto, sie ändern die Meisterschaftspunkte nicht">Strafpkt.</span>' : "Strafe"}</th>` : ""}<th class="zahl liga-punkte">Punkte</th></tr></thead>
       <tbody>${zeilen}</tbody>
     </table></div>`;
   }
@@ -716,21 +720,26 @@
         <li>Gewertet wird, wer mindestens ${r.mindestRundenProzent} % der Runden des Klassensiegers schafft.</li>
         <li>Zeitstrafen und Disqualifikationen wirken direkt auf die Platzierung.</li>
       </ul>`;
-    const punkte = r.punkte.map((p, i) => `<div class="${podium(i + 1)}">P${i + 1}<b>${p}</b></div>`).join("") + (r.punkteDanach ? `<div>P${r.punkte.length + 1}+<b>${r.punkteDanach}</b></div>` : "");
+    const tafel = (liste) => liste.map((p, i) => `<div class="${podium(i + 1)}">P${i + 1}<b>${p}</b></div>`).join("");
+    const nachReglement = !!r.nachReglement;
+    const gesamtTafel = nachReglement && r.klassen.length > 1 ? (r.punkteGesamt || []).length ? r.punkteGesamt : r.punkte : null;
+    const klassenNamen = [...r.klassen].sort((a, b) => b.min - a.min).map((k) => k.name).join(" und ");
+    const punkte = tafel(r.punkte) + (r.punkteDanach ? `<div>P${r.punkte.length + 1}+<b>${r.punkteDanach}</b></div>` : "");
     return `${r.ohneKlassen ? "" : `<div class="liga-regel-klassen">${klassen}</div>`}
-      <h3 class="liga-regel-titel">${r.ohneKlassen ? "Punkte pro Rennen" : "Punkte pro Rennen und Klasse"}</h3>
+      <h3 class="liga-regel-titel">${gesamtTafel && r.klassen.length === 2 ? `Punkte in ${esc(klassenNamen)}` : r.ohneKlassen ? "Punkte pro Rennen" : "Punkte pro Rennen und Klasse"}</h3>
       <div class="liga-punktetafel">${punkte}</div>
+      ${gesamtTafel ? `<h3 class="liga-regel-titel">Punkte in der Gesamtwertung</h3><div class="liga-punktetafel">${tafel(gesamtTafel)}</div>` : ""}
       <ul class="liga-regelliste">
-        <li>Je ${r.bonusPole} Bonuspunkt für die Pole und ${r.bonusSchnellsteRunde} für die schnellste Runde der eigenen Klasse.</li>
-        <li>Gewertet wird, wer mindestens ${r.mindestRundenProzent} % der Runden des Klassensiegers schafft.</li>
-        ${r.mindestStarter > 0 ? `<li>Punkte gibt es ab ${r.mindestStarter} gestarteten Teilnehmern.</li>` : ""}
-        ${r.punkteVerkuerztProzent !== undefined ? `<li>Wird weniger als 75 % der ausgeschriebenen Renndistanz gefahren, gibt es ${r.punkteVerkuerztProzent} % der Platzpunkte.</li>` : ""}
-        ${r.gewerteteRennen < r.rennenGesamt ? `<li>Es zählen die besten ${r.gewerteteRennen} von ${r.rennenGesamt} Rennen. Strafpunkte werden immer abgezogen.</li>` : ""}
+        <li>Je ${r.bonusPole} Bonuspunkt für die Pole und ${r.bonusSchnellsteRunde} für die schnellste Runde der eigenen Klasse${gesamtTafel ? ", aber nicht in der Gesamtwertung" : ""}.</li>
+        <li>Gewertet wird, wer mindestens ${r.mindestRundenProzent} % der Runden ${nachReglement ? "des Besten seiner Fahrzeugklasse" : "des Klassensiegers"} schafft.</li>
+        ${r.mindestStarter > 0 ? `<li>Punkte gibt es ab ${r.mindestStarter} ${nachReglement ? "gemeldeten Fahrern" : "gestarteten Teilnehmern"}.</li>` : ""}
+        ${nachReglement ? `<li>Endet ein Rennen vorzeitig, gibt es ab 25 % der Renndauer ${r.punkteVerkuerztProzent ?? 50} % der Platzpunkte ohne Bonus, ab 75 % volle Punkte und darunter keine.</li>` : r.punkteVerkuerztProzent !== undefined ? `<li>Wird weniger als 75 % der ausgeschriebenen Renndistanz gefahren, gibt es ${r.punkteVerkuerztProzent} % der Platzpunkte.</li>` : ""}
+        ${nachReglement ? `${r.gewerteteRennen < r.rennenGesamt ? `<li>Am Saisonende ${r.rennenGesamt - r.gewerteteRennen === 1 ? "fällt das schlechteste Ergebnis" : `fallen die ${r.rennenGesamt - r.gewerteteRennen} schlechtesten Ergebnisse`} weg, auch ein verpasstes Rennen. Disqualifikationen und Rennsperren lassen sich nicht streichen.</li>` : ""}<li>Strafpunkte stehen auf einem eigenen Konto und kosten keine Meisterschaftspunkte.</li>` : r.gewerteteRennen < r.rennenGesamt ? `<li>Es zählen die besten ${r.gewerteteRennen} von ${r.rennenGesamt} Rennen. Strafpunkte werden immer abgezogen.</li>` : ""}
         ${r.ohneKlassen ? "" : sichtung ? `<li>Die Klasse richtet sich nach der Sichtung: Auf jeder Sichtungsstrecke zählt die beste Runde im Vergleich zur schnellsten der Fahrzeugklasse${r.sichtungMindestRunden ? `, gültig ab ${r.sichtungMindestRunden} gefahrenen Runden` : ""}. Entscheidend ist der Mittelwert über alle Strecken. Die Sichtung zählt nicht für die Tabelle. Wer nicht jede Strecke gefahren ist, wird nach iRating oder von der Rennleitung eingestuft. Die Rennleitung bestätigt jede Einstufung.</li>` : "<li>Die Klasse richtet sich nach dem iRating zum Start und bleibt danach gleich.</li>"}
         ${(r.modelle || []).length ? `<li>Bei der Anmeldung wählt jeder Fahrer sein Fahrzeug (${r.modelle.length} zur Auswahl). ${r.freieWechsel ? `${r.freieWechsel === 1 ? "Ein Wechsel" : `${r.freieWechsel} Wechsel`} während der Season ${r.freieWechsel === 1 ? "ist" : "sind"} frei, jeder weitere nur mit Zustimmung der Rennleitung.` : "Ein Wechsel während der Season ist nur mit Zustimmung der Rennleitung möglich."} Wer ohne Genehmigung ein anderes Fahrzeug fährt, dem kann die Rennleitung das Ergebnis streichen.</li>` : ""}
         ${r.typ !== "event" ? "<li>Gaststarter erscheinen im Rennergebnis, bekommen aber keine Punkte und nehmen auch niemandem welche weg.</li>" : ""}
         ${r.klassen.length > 1 ? "<li>Die Gesamtwertung vergibt eigene Punkte nach dem Zieleinlauf der ganzen Fahrzeugklasse. Die Klassenwertungen bleiben davon unberührt.</li>" : ""}
-        <li>Bei Punktgleichheit entscheiden die Anzahl der Siege, dann der zweiten Plätze und so weiter, zuletzt das jüngste Rennen.</li>
+        <li>Bei Punktgleichheit entscheiden die Anzahl der Siege, dann der zweiten Plätze und so weiter, zuletzt das jüngste Rennen.${nachReglement ? " Ist auch das gleich, teilen sich die Fahrer den Platz." : ""}</li>
       </ul>`;
   }
 
@@ -766,7 +775,7 @@
     const schluss = Number(s.anmeldeschlussMinuten);
     const schlussText = schluss > 0 ? (schluss % 60 === 0 ? `${schluss / 60} Std. vor Start` : `${schluss} Min. vor Start`) : "";
     const eckdaten = [
-      ["flag", event ? "Format" : "Rennen", event ? "Einzelrennen" : `${s.rennenGesamt}${s.gewerteteRennen < s.rennenGesamt ? `, beste ${s.gewerteteRennen} zählen` : ""}`],
+      ["flag", event ? "Format" : "Rennen", event ? "Einzelrennen" : `${s.rennenGesamt}${s.gewerteteRennen < s.rennenGesamt ? (s.nachReglement ? `, ${s.rennenGesamt - s.gewerteteRennen} Streichergebnis${s.rennenGesamt - s.gewerteteRennen === 1 ? "" : "se"}` : `, beste ${s.gewerteteRennen} zählen`) : ""}`],
       start ? ["uhr", "Start", `${start} Uhr`] : null,
       ablaufTeile.length ? ["stopp", "Ablauf", ablaufTeile, true] : null,
       wetter ? ["wetter", "Wetter", wetter] : null,
@@ -1510,7 +1519,7 @@
       ansichtKnoepfe.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ansicht === ansicht)));
       const offeneRunden = d.rennen.filter((x) => x.vorlaeufig).map((x) => `R${x.nr}`).join(", ");
       const hinweis = r ? (r.vorlaeufig ? vorlaeufigHinweis("Strafen der Rennleitung können dieses Ergebnis noch ändern.") : "") : offeneRunden ? vorlaeufigHinweis(`${offeneRunden} noch nicht endgültig. Strafen der Rennleitung können die Wertung noch ändern.`) : "";
-      $("liga-tabelle").innerHTML = r ? `${hinweis}<p class="liga-renninfo"><b>R${r.nr}</b>${esc([r.strecke, r.variante, datum(r.start)].filter(Boolean).join(" · "))}</p>${rennTabelle(k, r, d)}` : `${hinweis}${tabelle(k, d)}`;
+      $("liga-tabelle").innerHTML = r ? `${hinweis}<p class="liga-renninfo"><b>R${r.nr}</b>${esc([r.strecke, r.variante, datum(r.start)].filter(Boolean).join(" · "))}${r.wertung ? `<span>${r.wertung === "halb" ? "Verkürztes Rennen: anteilige Platzpunkte, kein Bonus" : "Ohne Wertung: für dieses Rennen gibt es keine Punkte"}</span>` : ""}</p>${rennTabelle(k, r, d)}` : `${hinweis}${tabelle(k, d)}`;
       $("liga-legende").style.display = r ? "none" : "";
       if (linkFahrer) document.querySelectorAll("#liga-tabelle a.liga-fahrerlink").forEach((a) => {
         if (new URL(a.href, location.href).searchParams.get("id") === linkFahrer) a.closest("tr").classList.add("liga-ich");

@@ -133,9 +133,9 @@ const SERIEN = {
     klassen: [{ name: "Pro", min: 2500, max: "", farbe: "lila" }, { name: "Pro-Am", min: 1500, max: 2499 }, { name: "Am", min: 0, max: 1499 }],
     uebertragung: "https://www.twitch.tv/beispielkanal",
     beschreibung: "Acht Sprintrennen auf den Klassikern Europas, gewertet in Pro, Pro-Am und Am. Läuft gerade, fünf Rennen sind gefahren." }),
-  // So ist Season 1 geplant: GT3 und GT4 im selben Rennen, je PRO und AM nach iRating, Punkte nach Reglement 4.1 bis 4.4
+  // So ist Season 1 geplant: GT3 und GT4 im selben Rennen, je PRO und AM nach iRating, Punkte nach Reglement 1.3.1, Kapitel 4
   "multiclass-s1": serie({ name: "Multiclass Season 1", saison: "Season 1", status: "laeuft", farbe: "gelb", fahrzeugklassen: ["GT3", "GT4"], rennenGesamt: 8, gewerteteRennen: 7, mindestRundenProzent: 60, mindestStarter: 5,
-    punkte: [25, 21, 18, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], klassen: [{ name: "PRO", min: 2500, max: "" }, { name: "AM", min: 0, max: 2499 }],
+    nachReglement: true, punkte: [30, 27, 24, 22, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], punkteGesamt: Array.from({ length: 20 }, (_, i) => 20 - i), punkteDanach: 0, klassen: [{ name: "PRO", min: 2500, max: "" }, { name: "AM", min: 0, max: 2499 }],
     beschreibung: "Beispiel für die nächste Liga: GT3 und GT4 fahren zusammen, gewertet wird getrennt in PRO und AM nach iRating. Vier Rennen sind gefahren." }),
   "gt4-cup": serie({ name: "GT4 Cup", saison: "Saison 1", status: "anmeldung", farbe: "blau", fahrzeugklassen: ["GT4"], rennenGesamt: 6, gewerteteRennen: 6, freieWechsel: 1,
     modelle: "BMW M4 G82 GT4\nPorsche 718 Cayman GT4 Clubsport MR\nMercedes-AMG GT4\nAston Martin Vantage GT4",

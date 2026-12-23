@@ -53,9 +53,97 @@ const FUENF = [{ c: 1, n: "A" }, { c: 2, n: "B" }, { c: 3, n: "C" }, { c: 4, n: 
 const TITEL = { ...EINE_KLASSE, punkte: [25, 18, 15, 12, 10], punkteDanach: 0, rennenGesamt: 3, gewerteteRennen: 3 };
 const rennenMit = (anzahl, feld) => Array.from({ length: anzahl }, (_, i) => datei(i + 1, i + 1, feld));
 
+// Season 1 nach Reglement 1.3.1, Kapitel 4
+const DSRS = { nachReglement: true, status: "laeuft", kategorie: "", klassen: [{ id: "pro", name: "PRO", min: 2500, max: null }, { id: "am", name: "AM", min: 0, max: 2499 }], fahrzeugklassenNamen: { "GT3 Class": "GT3" },
+  punkte: [30, 27, 24, 22, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], punkteGesamt: Array.from({ length: 20 }, (_, i) => 20 - i), punkteDanach: 0,
+  bonusPole: 1, bonusSchnellsteRunde: 1, mindestRundenProzent: 60, mindestStarter: 5, punkteVerkuerztProzent: 50, rennenGesamt: 8, gewerteteRennen: 7 };
+const DSRS_OHNE = { ...DSRS, bonusPole: 0, bonusSchnellsteRunde: 0 };
+const pro = (...namen) => namen.map((n) => ({ c: n.charCodeAt(0), n, ir: 3000 }));
+
 const OHNE_KATEGORIE = { ...OHNE_BONUS, kategorie: "" };
 
 const tests = {
+  "Reglement 4.1 bis 4.3: Gesamt, PRO und AM je Fahrzeugklasse, Bonus nur in PRO und AM": () => {
+    const t = tabelle([datei(1, 1, [
+      { c: 1, n: "P1", ir: 3000, s: 1 }, { c: 2, n: "A1", ir: 1000, s: 0 }, { c: 3, n: "P2", ir: 3000, s: 2, b: 900000 },
+      { c: 4, n: "G1", ir: 3000, s: 3, fz: 9, fzn: "GT4" }, { c: 5, n: "G2", ir: 1000, s: 4, fz: 9, fzn: "GT4" },
+    ])], DSRS);
+    assert.deepStrictEqual(t.klassen.map((k) => k.name), ["GT3 PRO", "GT3 AM", "GT4 PRO", "GT4 AM"]);
+    assert.deepStrictEqual(t.gesamt.map((g) => [g.name, g.fahrer.map((f) => [f.name, f.punkte])]), [["GT3 Gesamt", [["P1", 20], ["A1", 19], ["P2", 18]]], ["GT4 Gesamt", [["G1", 20], ["G2", 19]]]]);
+    assert.deepStrictEqual(t.klassen.map((k) => k.fahrer.map((f) => [f.name, f.punkte])), [[["P1", 31], ["P2", 28]], [["A1", 32]], [["G1", 32]], [["G2", 32]]]);
+  },
+  "Reglement 4.2: ab Platz 21 gibt es keine Punkte": () => {
+    const t = tabelle([datei(1, 1, Array.from({ length: 22 }, (_, i) => ({ c: i + 1, ir: 3000 })))], DSRS_OHNE);
+    assert.deepStrictEqual([19, 20, 21].map((i) => t.klassen[0].fahrer[i].punkte), [1, 0, 0]);
+    assert.strictEqual(t.gesamt[0].fahrer[20].punkte, 0);
+  },
+  "Reglement 4.4: 25 bis unter 75 % ergeben halbe Punkte ohne Rundung und ohne Bonus": () => {
+    const r = { ...lies(datei(1, 1, pro("A", "B"))), verkuerzt: true };
+    const t = berechneTabelle([r], DSRS);
+    assert.deepStrictEqual(t.klassen[0].fahrer.map((f) => f.punkte), [15, 13.5]);
+    assert.deepStrictEqual(t.gesamt[0].fahrer.map((f) => f.punkte), [10, 9.5]);
+    assert.strictEqual(t.rennen[0].wertung, "halb");
+  },
+  "Reglement 4.4 und 4.5: ein Rennen unter 25 % zählt nicht und ist kein Streichergebnis": () => {
+    const r = [1, 2, 3].map((i) => lies(datei(i, i, i === 3 ? pro("A", "B") : pro("B", "A"))));
+    r[0].ohnePunkte = true;
+    const f = fahrer(berechneTabelle(r, { ...DSRS_OHNE, rennenGesamt: 3, gewerteteRennen: 2 }).klassen[0], "A");
+    assert.strictEqual(f.rennen[0].punkte, 0);
+    assert.deepStrictEqual(f.rennen.map((x) => x.gestrichen), [false, true, false]);
+    assert.strictEqual(f.punkte, 30);
+  },
+  "Reglement 4.4: die Mindestzahl gilt für gemeldete Teilnehmer, nicht für Starter": () => {
+    const mit = (gemeldet) => fahrer(berechneTabelle([{ ...lies(datei(1, 1, pro("A", "B"))), ...(gemeldet === undefined ? {} : { gemeldet }) }], DSRS_OHNE).klassen[0], "A").punkte;
+    assert.deepStrictEqual([mit(4), mit(5), mit(undefined)], [0, 30, 30]);
+  },
+  "Reglement 4.4: 60 % der Runden zählen am Besten der Fahrzeugklasse": () => {
+    const feld = [{ c: 1, n: "P", ir: 3000, l: 20 }, { c: 2, n: "A", ir: 1000, l: 12 }, { c: 3, n: "B", ir: 1000, l: 11 }];
+    const am = berechneTabelle([lies(datei(1, 1, feld))], DSRS_OHNE).klassen[1];
+    assert.deepStrictEqual(am.fahrer.map((f) => [f.name, f.rennen[0].status, f.punkte]), [["A", "OK", 30], ["B", "DNF", 0]]);
+  },
+  "Reglement 4.5: gestrichen wird erst am Saisonende, ein verpasstes Rennen zuerst": () => {
+    const regeln = { ...DSRS_OHNE, rennenGesamt: 3, gewerteteRennen: 2 };
+    const d1 = datei(1, 1, pro("A", "B")), d2 = datei(2, 2, pro("B", "A")), d3 = datei(3, 3, pro("A"));
+    assert.strictEqual(fahrer(tabelle([d1, d2], regeln).klassen[0], "A").punkte, 57);
+    const k = tabelle([d1, d2, d3], regeln).klassen[0];
+    assert.deepStrictEqual([fahrer(k, "A").punkte, fahrer(k, "B").punkte], [60, 57]);
+    assert.deepStrictEqual(fahrer(k, "B").rennen.map((r) => r && r.gestrichen), [false, false, null]);
+    // Fällt das letzte Rennen aus, beendet der Status die Season
+    assert.strictEqual(fahrer(tabelle([d1, d2], { ...regeln, status: "beendet" }).klassen[0], "A").punkte, 30);
+  },
+  "Reglement 4.5: Disqualifikation und Rennsperre lassen sich nicht streichen": () => {
+    const regeln = { ...DSRS_OHNE, rennenGesamt: 3, gewerteteRennen: 2 };
+    const r = [datei(1, 1, pro("A", "B")), datei(2, 2, pro("B", "A")), datei(3, 3, pro("A"))];
+    const dsq = fahrer(tabelle(r, regeln, { disqualifikationen: [{ rennen: "3", cust: "65" }] }).klassen[0], "A");
+    assert.deepStrictEqual([dsq.punkte, dsq.rennen.map((x) => x.gestrichen)], [30, [false, true, false]]);
+    assert.strictEqual(fahrer(tabelle(r, regeln, { rennsperren: [{ rennen: "3", cust: "66" }] }).klassen[0], "B").punkte, 30);
+  },
+  "Reglement 4.6: Streichergebnisse zählen beim Gleichstand nicht, danach entscheidet das letzte Rennen": () => {
+    const regeln = { ...DSRS_OHNE, rennenGesamt: 2, gewerteteRennen: 2 };
+    assert.deepStrictEqual(tabelle([datei(1, 1, pro("A", "B")), datei(2, 2, pro("B", "A"))], regeln).klassen[0].fahrer.map((f) => [f.name, f.pos]), [["B", 1], ["A", 2]]);
+  },
+  "Reglement 4.6: ist alles gleich, teilen sich beide den Platz und den Titel": () => {
+    const regeln = { ...DSRS_OHNE, rennenGesamt: 3, gewerteteRennen: 3 };
+    const k = tabelle([datei(1, 1, pro("A", "B")), datei(2, 2, pro("B", "A")), datei(3, 3, pro("C"))], regeln).klassen[0];
+    assert.deepStrictEqual(k.fahrer.map((f) => [f.name, f.punkte, f.pos, f.titel.status]), [["A", 57, 1, "meister"], ["B", 57, 1, "meister"], ["C", 30, 3, ""]]);
+  },
+  "Reglement 8.5: Strafpunkte stehen im Konto und kosten keine Meisterschaftspunkte": () => {
+    const f = fahrer(tabelle([datei(1, 1, pro("A", "B"))], DSRS_OHNE, { strafen: [{ rennen: "1", cust: "65", punkte: 4 }] }).klassen[0], "A");
+    assert.deepStrictEqual([f.punkte, f.strafpunkte], [30, 4]);
+  },
+  "Reglement 6.4: nach einem Wechsel der Fahrzeugklasse verfallen die Punkte": () => {
+    const gt4 = (n) => ({ ...pro(n)[0], fz: 9, fzn: "GT4" });
+    const t = tabelle([datei(1, 1, [...pro("A", "B"), gt4("C")]), datei(2, 2, [...pro("B"), gt4("A"), gt4("C")])], DSRS_OHNE);
+    assert.deepStrictEqual(t.klassen.filter((k) => k.fahrer.length).map((k) => [k.name, k.fahrer.map((f) => [f.name, f.punkte])]), [["GT3 PRO", [["B", 57]]], ["GT4 PRO", [["C", 57], ["A", 30]]]]);
+    assert.ok(t.gesamt[0].fahrer.every((f) => f.name !== "A"));
+    assert.strictEqual(t.rennen[0].ergebnisse[0].zeilen[0].name, "A");
+  },
+  "Reglement: Titelkampf rechnet das Streichergebnis am Saisonende ein": () => {
+    const regeln = { ...DSRS_OHNE, rennenGesamt: 3, gewerteteRennen: 2 };
+    // A 60, B 54 nach zwei Rennen. Am Ende streicht A mindestens eine Null, B höchstens eine 27: A 60, B 57.
+    const k = tabelle([datei(1, 1, pro("A", "B")), datei(2, 2, pro("A", "B"))], regeln).klassen[0];
+    assert.deepStrictEqual([fahrer(k, "A").titel.status, fahrer(k, "B").titel.status, fahrer(k, "B").titel.maxEnde], ["meister", "raus", 57]);
+  },
   "Regel 4.3: unter der Mindestzahl an Startern gibt es keine Punkte": () => {
     const regeln = { ...EINE_KLASSE, punkte: [25, 21, 18, 15, 13], punkteDanach: 1, bonusPole: 1, bonusSchnellsteRunde: 1, mindestRundenProzent: 60, mindestStarter: 5, rennenGesamt: 2, gewerteteRennen: 2 };
     const vier = [{ c: 1 }, { c: 2 }, { c: 3 }, { c: 4 }];

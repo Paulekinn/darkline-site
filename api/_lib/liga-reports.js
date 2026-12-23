@@ -351,6 +351,7 @@ function fahrerAkte(reports, privatJeSerie, { cust, discordId }) {
     ...(privat.zeitstrafen || []).map((s) => ({ ...s, typ: "zeit" })),
     ...(privat.disqualifikationen || []).map((s) => ({ ...s, typ: "dsq" })),
     ...(privat.verwarnungen || []).map((s) => ({ ...s, typ: "verwarnung" })),
+    ...(privat.rennsperren || []).map((s) => ({ ...s, typ: "sperre" })),
   ].filter((s) => String(s.cust) === cust).map((s) => ({ id: s.id, serie, serieName, typ: s.typ, punkte: s.punkte, sekunden: s.sekunden, grund: s.grund || "", ausReport: !!s.reportId })));
   const gegen = faelle.filter((f) => f.rolle === "gemeldet");
   return {

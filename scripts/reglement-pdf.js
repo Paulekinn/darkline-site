@@ -1,5 +1,6 @@
 // Erzeugt das Reglement als PDF aus der Fassung, die auf der Website gilt. Im Cockpit gemachte Änderungen sind also enthalten.
 // Aufruf: node scripts/reglement-pdf.js   → dokumente/Reglement_DSRS_<Version>.pdf (braucht Microsoft Edge)
+// Mit --lokal gilt die Fassung aus assets/liga-reglement.js, z. B. für eine neue Version vor der Veröffentlichung.
 // Danach in assets/regelwerk.js bei PDF den neuen Dateinamen eintragen.
 const fs = require("fs");
 const os = require("os");
@@ -22,6 +23,7 @@ const block = (b) => {
 };
 
 async function reglement() {
+  if (process.argv.includes("--lokal")) return zuAnzeige(require("../assets/liga-reglement.js"));
   const { reglement: imCockpit } = await fetch("https://darklineperformance.de/api/liga?r=regeln", { signal: AbortSignal.timeout(10000) }).then((r) => { if (!r.ok) throw new Error(`Website antwortet mit ${r.status}`); return r.json(); });
   return zuAnzeige(imCockpit || require("../assets/liga-reglement.js"));
 }

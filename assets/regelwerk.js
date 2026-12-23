@@ -1,14 +1,14 @@
-/* Regelwerk: Reglement mit den Anlagen A (Strafen), B (Fahrzeugklassen) und C (Flaggensignale), dazu die Fahrerkarte */
+/* Regelwerk: Reglement mit den Anlagen A (Strafen), B (Fahrzeugklassen), C (Flaggensignale) und F (Boxenausfahrt), dazu die Fahrerkarte */
 (function () {
   "use strict";
   const inhalt = document.getElementById("rw-inhalt");
   const knoepfe = [...document.querySelectorAll("[data-teil]")];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  // PDFs. Anlage A gibt es nur noch als Ansicht hier (immer aktuell), Anlage C als PDF noch unter der alten Benennung „Anhang B“.
-  const PDF = { reglement: ["Reglement_DSRS_1.3.0.pdf", "Reglement 1.3.0 als PDF"], flaggen: ["Anhang_B_Flaggensignale_1.0.2.pdf", "PDF 1.0.2"] };
+  // PDFs. Die Anlagen gibt es nur als Ansicht hier, immer aktuell.
+  const PDF = { reglement: ["Reglement_DSRS_1.3.1.pdf", "Reglement 1.3.1 als PDF"] };
   const pdfLink = (t) => (PDF[t] ? `<a class="rw-pdf" href="dokumente/${PDF[t][0]}" target="_blank" rel="noopener">${PDF[t][1]} ↓</a>` : "");
   // Anlagen zum Reglement: Buchstabe, Reiter und Titel
-  const ANLAGEN = [["A", "strafen", "Strafen", "Vergehen, Strafrahmen und Strafpunkte"], ["B", "fahrzeuge", "Fahrzeugklassen und Fahrzeugübersicht", "Klassen und erlaubte Fahrzeuge je Season"], ["C", "flaggen", "Flaggensignale und deren Bedeutung", "Was jede Flagge bedeutet und was zu tun ist"]];
+  const ANLAGEN = [["A", "strafen", "Strafen", "Vergehen, Strafrahmen und Strafpunkte"], ["B", "fahrzeuge", "Fahrzeugklassen und Fahrzeugübersicht", "Klassen und erlaubte Fahrzeuge je Season"], ["C", "flaggen", "Flaggensignale und deren Bedeutung", "Was jede Flagge bedeutet und was zu tun ist"], ["F", "boxenausfahrt", "Positionsbestimmung an der Boxenausfahrt", "Wer hinter dem Safety Car Anspruch auf die Position hat"]];
   const TEILE = new Set(["reglement", "karte", ...ANLAGEN.map(([, t]) => t)]);
   const anlageZu = Object.fromEntries(ANLAGEN.map(([b, t]) => [b, t]));
   const deDatum = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? `${m[3]}.${m[2]}.${m[1]}` : ""; };
@@ -18,8 +18,8 @@
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/https:\/\/[^\s<]+?(?=[.,]?(?:\s|<|$))/g, (u) => `<a href="${u.includes("liga.darklineperformance") ? "/liga" : u}">${u}</a>`)
     .replace(/kontakt@darklineperformance\.de/g, '<a href="mailto:kontakt@darklineperformance.de">kontakt@darklineperformance.de</a>')
-    // „Anlage A“ bis „Anlage C“ führen zum Reiter der Anlage
-    .replace(/\bAnlage ([ABC])\b/g, (m, b) => `<a href="/regelwerk?teil=${anlageZu[b]}" data-teil-link="${anlageZu[b]}">${m}</a>`);
+    // „Anlage A“, B, C und F führen zum Reiter der Anlage. D und E liegen noch nicht vor.
+    .replace(/\bAnlage ([ABCF])\b/g, (m, b) => `<a href="/regelwerk?teil=${anlageZu[b]}" data-teil-link="${anlageZu[b]}">${m}</a>`);
 
   function block(b) {
     if (b.art === "ul") return `<ul>${b.items.map((x) => `<li>${formatiere(x)}</li>`).join("")}</ul>`;
@@ -136,7 +136,7 @@
       </div>`;
   }
 
-  // Anlage C kommt vom Server: gespeicherte Fassung aus dem Cockpit, sonst der Stand des PDFs (dann ohne Datum).
+  // Anlage C kommt vom Server: gespeicherte Fassung aus dem Cockpit, sonst der Stand des Dokuments.
   // Die Nummern C.2 … vergibt die Anzeige, damit sie nach dem Hinzufügen oder Löschen einer Flagge stimmen.
   function flaggen(f) {
     const kopf = `<div class="rw-kopfzeile"><span class="lbl">Anlage C · Flaggensignale und deren Bedeutung · ${f && f.stand ? `Aktueller Stand ${esc(deDatum(f.stand))}` : "Bestandteil des Serienreglements 2026"}</span>${f && f.stand ? "" : pdfLink("flaggen")}</div>`;
@@ -147,6 +147,12 @@
       <div class="rw-flaggen">${f.flaggen.map((x, i) => `<article><div class="rw-flagge ${esc(x.art)}" aria-hidden="true"></div><div><h3>C.${i + 2} ${esc(x.titel)}</h3><p>${formatiere(x.text)}</p></div></article>`).join("")}</div>
       ${f.missachtung ? `<p class="rw-hinweis"><b>C.${n + 2} Missachtung von Flaggensignalen.</b> ${formatiere(f.missachtung)}</p>` : ""}`;
   }
+
+  /* ---------- Anlage F: Positionsbestimmung an der Boxenausfahrt ---------- */
+  const boxenausfahrt = () => `<div class="rw-kopfzeile"><span class="lbl">Anlage F · Positionsbestimmung an der Boxenausfahrt · Reglement 5.10</span></div>
+      <figure class="rw-beispiel"><img src="img/regeln/boxenausfahrt.webp" width="1536" height="874" alt="Rennstrecke und Boxenausfahrt von oben: Eine gedachte Bezugslinie verläuft vom Ende der Boxenausfahrtslinie quer über die Strecke. Das orange Fahrzeug aus der Box ist mit seiner Front näher an der Linie als das blaue auf der Strecke."></figure>
+      <p class="rw-hinweis">Maßgeblich ist die in den Eventnotes dargestellte Bezugslinie. Sie verläuft grundsätzlich vom Ende der durchgezogenen Boxenausfahrtslinie quer zur Fahrtrichtung über die gesamte Rennstrecke. Entscheidend ist, welche Fahrzeugfront diese Linie zuerst erreicht.</p>
+      <p class="rw-hinweis"><b>Im Beispiel muss Blau das Einordnen von Orange ermöglichen.</b> Die Bestimmungen zur Boxengasse gemäß Abschnitt 7.7 bleiben unberührt.</p>`;
 
   /* ---------- Anlage B: Fahrzeugklassen und Fahrzeugübersicht ---------- */
   // Klassenfarben wie in assets/liga-karte.js (FAHRZEUG_FARBEN)
@@ -225,9 +231,13 @@
 
   function zeige() {
     knoepfe.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.teil === teil)));
+    // Handy: Die Reiter laufen seitlich über, der gewählte soll ganz zu sehen sein
+    const gewaehlt = knoepfe.find((b) => b.dataset.teil === teil);
+    if (gewaehlt) { const leiste = gewaehlt.parentElement, r = gewaehlt.getBoundingClientRect(), l = leiste.getBoundingClientRect(); if (r.right > l.right) leiste.scrollLeft += r.right - l.right; else if (r.left < l.left) leiste.scrollLeft -= l.left - r.left; }
     if (teil === "reglement") { inhalt.innerHTML = reglement(); markieren(); aktuellesKapitel(); }
     else if (teil === "flaggen") inhalt.innerHTML = flaggen(flaggenDaten);
     else if (teil === "fahrzeuge") inhalt.innerHTML = fahrzeuge(fahrzeugDaten);
+    else if (teil === "boxenausfahrt") inhalt.innerHTML = boxenausfahrt();
     else if (teil === "karte") inhalt.innerHTML = karte();
     else inhalt.innerHTML = katalog ? strafen(katalog) : '<p class="rw-hinweis">Der Strafenkatalog wird geladen …</p>';
   }

@@ -91,21 +91,22 @@ function pruefeReglement(e, jetzt = new Date()) {
 
 // Anlage C: Flaggensignale. Die Nummern (C.1, C.2 …) vergibt die Anzeige, gespeichert werden nur Titel und Text.
 // Die Art bestimmt das Flaggenbild, sie muss eine der bekannten sein.
-const FLAGGEN_ARTEN = ["gruen", "gelb", "blau", "schwarzweiss", "schwarz", "orange", "weiss", "rot", "ziel"];
+const FLAGGEN_ARTEN = ["gruen", "gelb", "blau", "schwarzweiss", "schwarz", "orange", "weiss", "rot", "ziel", "fcy", "sc"];
 const FLAGGEN_STANDARD = {
-  stand: "",
-  allgemein: "Die Flaggensignale dienen der Sicherheit aller Teilnehmer und sind jederzeit zu beachten. Die in iRacing angezeigten Flaggensignale sowie die Anweisungen der Rennleitung sind verbindlich. Verstöße können entsprechend dem Hauptreglement und Anlage A geahndet werden.",
+  stand: "2026-12-15",
+  allgemein: "Flaggen informieren die Teilnehmer über den Zustand der Strecke, den Rennverlauf oder eine Anweisung an ein einzelnes Fahrzeug. Ihre Bedeutung kann je nach Rennserie und Simulation abweichen.",
   flaggen: [
-    ["gruen", "Grüne Flagge", "Die Strecke ist frei und kann unter normalen Rennbedingungen befahren werden."],
-    ["gelb", "Gelbe Flagge", "Gefahr auf oder unmittelbar neben der Strecke. Fahrweise und Geschwindigkeit sind anzupassen; Überholmanöver sind grundsätzlich untersagt. Ein zur Kollisionsvermeidung notwendiges Vorbeifahren ist zulässig, die Position muss anschließend unverzüglich zurückgegeben werden."],
-    ["blau", "Blaue Flagge", "Ein schnelleres Fahrzeug nähert sich zum Überrunden. Das Überrunden ist zeitnah, sicher und vorhersehbar bei der nächstmöglichen Gelegenheit zu ermöglichen. Ein Positionskampf ist erforderlichenfalls zu unterbrechen."],
-    ["schwarzweiss", "Schwarz-Weiße Flagge", "Die Schwarz-Weiße Flagge stellt eine förmliche Verwarnung durch die Rennleitung dar. Der Teilnehmer muss das beanstandete Verhalten unverzüglich einstellen. Weitere oder wiederholte Verstöße können mit einer zusätzlichen Strafe geahndet werden."],
-    ["schwarz", "Schwarze Flagge", "Der Teilnehmer wurde durch die Simulation oder Rennleitung disqualifiziert oder darf das Rennen nicht fortsetzen. Den Anweisungen der Rennleitung ist unverzüglich Folge zu leisten."],
-    ["orange", "Schwarz-Orange Flagge", "Hinweis auf einen technischen Defekt oder eine Beschädigung. Das Fahrzeug ist schnellstmöglich und sicher an die Box zu bringen."],
-    ["weiss", "Weiße Flagge", "Ein deutlich langsameres Fahrzeug befindet sich auf der Strecke. Alle Teilnehmer müssen ihre Fahrweise entsprechend anpassen."],
-    ["ziel", "Zielflagge", "Das Rennen endet für den jeweiligen Teilnehmer. Nach dem Überqueren der Ziellinie ist das Tempo angemessen zu reduzieren; unnötige oder gefährliche Fahrmanöver sind zu vermeiden."],
-  ].map(([art, titel, text]) => ({ art, titel, text })),
-  missachtung: "Die Missachtung von Flaggensignalen stellt einen Verstoß gegen das Reglement dar. Verstöße werden durch die Rennleitung entsprechend der Art und Schwere des Vergehens geahndet.",
+    ["gruen", "Grüne Flagge", "Die Strecke ist frei. Nach einer gelben Flagge kennzeichnet Grün das Ende des Gefahrenbereichs. Die grüne Flagge kann auch den Start oder die Wiederaufnahme eines Rennens anzeigen."],
+    ["gelb", "Gelbe Flagge", "Im folgenden Streckenabschnitt besteht Gefahr, etwa durch ein verunfalltes Fahrzeug oder Trümmer auf der Fahrbahn. Gelb bedeutet, das Tempo zu reduzieren, auf mögliche Hindernisse zu achten und nicht zu überholen."],
+    ["blau", "Blaue Flagge", "Ein schnelleres Fahrzeug nähert sich von hinten. Im Rennen kündigt die blaue Flagge meist eine Überrundung an. Im Training oder in der Qualifikation kann sie auf einen Teilnehmer auf einer schnellen Runde hinweisen."],
+    ["schwarz", "Schwarze Flagge", "Im FIA-Rundstreckensport fordert die schwarze Flagge zusammen mit der Startnummer den betroffenen Teilnehmer auf, an der Box anzuhalten. In iRacing kann sie eine Warnung oder eine Strafe anzeigen. Die eingeblendete Meldung nennt die konkrete Maßnahme."],
+    ["orange", "Schwarze Flagge mit orangefarbenem Kreis", "Ein Schaden oder technischer Defekt am Fahrzeug gefährdet den Teilnehmer oder andere. Die Flagge fordert den betroffenen Teilnehmer auf, die Box zur Reparatur anzufahren. Ein Beispiel ist ein loses Karosserieteil."],
+    ["weiss", "Weiße Flagge", "Im FIA-Rundstreckensport warnt die weiße Flagge vor einem deutlich langsameren Fahrzeug im nächsten Streckenabschnitt. In iRacing zeigt sie an der Start-/Ziellinie den Beginn der letzten Rennrunde an."],
+    ["ziel", "Zielflagge", "Die schwarz-weiß karierte Flagge zeigt das Ende einer Sitzung an. Im Rennen markiert sie für jeden Teilnehmer beim Überqueren der Ziellinie das Ende seines Rennens."],
+    ["fcy", "Full Course Yellow (FCY)", "Full Course Yellow bedeutet, dass auf der gesamten Strecke gleichzeitig Gelb gilt. Alle Teilnehmer fahren mit einem vorgegebenen reduzierten Tempo. So können Einsatzkräfte etwa Trümmer entfernen, während das Feld weiterfährt. Die Fahrzeuge bleiben auf der Strecke verteilt. Da alle das gleiche Tempo fahren, bleiben die Zeitabstände weitgehend erhalten."],
+    ["sc", "Safety Car (SC)", "Das Safety Car ist ein Sicherheitsfahrzeug, das bei einer Gefahrenlage auf die Strecke fährt und das Tempo vorgibt. Das Fahrerfeld sammelt sich dahinter. So entsteht zwischen dem Ende der Fahrzeugkolonne und dem Safety Car eine größere Lücke für Bergungsarbeiten. Anders als bei einer FCY rückt das Feld hinter dem Safety Car zusammen. Die zuvor herausgefahrenen Zeitabstände verkleinern sich oder gehen ganz verloren."],
+  ].map(([art, titel, t]) => ({ art, titel, text: t })),
+  missachtung: "Wer ein Flaggensignal missachtet, kann andere Teilnehmer und Einsatzkräfte gefährden. Ein Beispiel ist ein Überholmanöver unter Gelb, während die Strecke hinter einer Kurve teilweise blockiert ist.",
 };
 
 function pruefeFlaggen(e, jetzt = new Date()) {
@@ -117,7 +118,7 @@ function pruefeFlaggen(e, jetzt = new Date()) {
   return { stand: jetzt.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }), allgemein: text(e.allgemein, 3000), flaggen, missachtung: text(e.missachtung, 3000) };
 }
 
-// Ohne gespeicherte Fassung gilt der Stand des PDFs (stand ist dann leer).
+// Ohne gespeicherte Fassung gilt der Stand des Dokuments vom 15.12.2026.
 async function flaggenLesen() {
   const t = await blobGet(FLAGGEN_PFAD);
   return t ? JSON.parse(t) : FLAGGEN_STANDARD;

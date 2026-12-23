@@ -150,7 +150,7 @@ const tests = {
   },
   "Anlage C: PDF-Stand ist gültig, Eingaben werden geprüft": () => {
     const f = K.pruefeFlaggen(K.FLAGGEN_STANDARD, new Date(Date.UTC(2026, 11, 17)));
-    assert.strictEqual(f.flaggen.length, 8);
+    assert.strictEqual(f.flaggen.length, 9);
     assert.strictEqual(f.stand, "2026-12-17");
     assert.ok(f.allgemein && f.missachtung);
     const gelb = { art: "gelb", titel: "Gelbe Flagge", text: "Langsam." };

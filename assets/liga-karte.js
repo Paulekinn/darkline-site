@@ -50,7 +50,7 @@
     const avatar = p.bild && d.pid ? `<img class="liga-fk-avatar" src="${esc(avatarVon(d.pid, p.bild))}" alt="" width="48" height="48">` : "";
     return `<div class="liga-fk-bild" style="background-image:url('${esc(bildVon(d.serie, d.bildVersion, d.serieInfo))}')" aria-hidden="true"></div>
       <div class="liga-fk-kopf"><div class="liga-fk-rating" title="${c.rating !== null ? "Gesamtwert aus Speed, Sauberkeit, Racecraft und Konstanz" : "Das Darkline Rating erscheint ab 3 gefahrenen Rennen"}"><b>${c.rating === null ? "–" : c.rating}</b><span>${esc(hinweis)}</span></div><span class="liga-fk-ecke"><span class="liga-fk-klasse" title="iRating-Klasse in dieser Wertung">${esc(d.klasse)}</span>${d.hilfe ? `<a class="liga-fk-hilfe" href="${HILFE}" title="Was bedeutet die Fahrerkarte?" aria-label="Erklärung der Fahrerkarte">?</a>` : ""}</span></div>
-      <div class="liga-fk-fahrer">${avatar}<div class="liga-fk-name"><strong>${p.nummer ? `<span class="liga-fk-nummer">#${esc(p.nummer)}</span> ` : ""}${esc(d.name)}</strong><small>${flagge(p.land)}${esc(d.serieName)} · P${d.pos}${d.serieTyp === "event" ? "" : ` · ${d.punkte} Punkte`}</small></div></div>
+      <div class="liga-fk-fahrer">${avatar}<div class="liga-fk-name"><strong>${p.nummer ? `<span class="liga-fk-nummer">#${esc(p.nummer)}</span> ` : ""}${esc(d.name)}</strong><small>${flagge(p.land)}${esc(d.serieName)} · P${d.pos}${d.serieTyp === "event" ? "" : ` · ${punkteText(d.punkte)} Punkte`}</small></div></div>
       ${werte(c)}
       <div class="liga-fk-form-zeile"><span class="liga-fk-unter">Letzte Rennen</span><div class="liga-fk-form" aria-label="Ergebnisse der letzten Rennen">${d.rennen.slice(-6).map(formKasten).join("")}</div></div>
       ${c.abzeichen.length ? `<div class="liga-fk-abzeichen">${c.abzeichen.map((a) => `<span class="a-${esc(a.art)}"${ABZEICHEN_INFO[a.art] ? ` title="${esc(ABZEICHEN_INFO[a.art])}"` : ""}>${esc(a.text)}</span>`).join("")}</div>` : ""}`;
@@ -102,5 +102,8 @@
   const fahrerReiter = (aktiv) => `<nav class="fa-reiter" aria-label="Fahrer und Hall of Fame">${[["fahrer", "/fahrer", HELM, "Alle Fahrer", "Startnummern und Profile"], ["hall", "/hall-of-fame", POKAL, "Hall of Fame", "Champions und Rekorde"]]
     .map(([id, href, bild, titel, text]) => `<a class="${id}" href="${href}"${id === aktiv ? ' aria-current="page"' : ""}>${bild}<span><b>${titel}</b><small>${text}</small></span></a>`).join("")}</nav>`;
 
-  window.LigaKarte = { verlassenText, verlassenFrage, fahrerReiter, stream, streamPill, HILFE, ABZEICHEN_INFO, WERTE, rang, klassenFarbe, KATEGORIEN, kategorieBadge, KLASSEN_FARBEN, klassenFarbwert, fahrzeugFarbe, bildVon, banner, bannerArt, avatarVon, flagge, werte, inhalt };
+  // Punkte in deutscher Schreibweise, bei verkürzten Rennen gibt es halbe (Reglement 4.4)
+  const punkteText = (p) => (typeof p === "number" ? p.toLocaleString("de-DE", { maximumFractionDigits: 2, useGrouping: false }) : p);
+
+  window.LigaKarte = { punkteText, verlassenText, verlassenFrage, fahrerReiter, stream, streamPill, HILFE, ABZEICHEN_INFO, WERTE, rang, klassenFarbe, KATEGORIEN, kategorieBadge, KLASSEN_FARBEN, klassenFarbwert, fahrzeugFarbe, bildVon, banner, bannerArt, avatarVon, flagge, werte, inhalt };
 })();

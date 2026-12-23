@@ -47,6 +47,8 @@
 .rw-haupt p{margin:0 0 9px;line-height:1.6;color:#d8ddda}
 .rw-haupt ul{margin:0 0 9px;padding-left:20px;line-height:1.6;color:#d8ddda}
 .rw-haupt a{color:var(--ink)}
+.rw-beispiel{margin:0 0 16px;max-width:860px}
+.rw-beispiel img{display:block;width:100%;height:auto;border-radius:12px;background:#fff}
 .rw-haupt figure{margin:8px 0 12px;max-width:560px}
 .rw-haupt figure img{display:block;width:100%;height:auto;background:#fff}
 .rw-haupt figcaption{margin-top:6px;font:.78rem/1.4 var(--f-mono);color:var(--muted)}
@@ -86,6 +88,11 @@
 .rw-flagge.schwarz{background:#050606}
 .rw-flagge.weiss{background:#f4f5f6}
 .rw-flagge.schwarzweiss{background:linear-gradient(135deg,#f4f5f6 50%,#050606 50%)}
+.rw-flagge.fcy,.rw-flagge.sc{display:grid;place-items:center;font-weight:800;font-size:1.15rem;color:#050606}
+.rw-flagge.fcy{background:#f5c518}
+.rw-flagge.sc{background:#f4f5f6}
+.rw-flagge.fcy::before{content:"FCY"}
+.rw-flagge.sc::before{content:"SC"}
 .rw-flagge.orange{background:radial-gradient(circle at center,#ff7a12 0 14px,#050606 15px)}
 .rw-flagge.ziel{background-color:#f4f5f6;background-image:conic-gradient(#050606 25%,transparent 0 50%,#050606 0 75%,transparent 0);background-size:26px 26px}
 @media (max-width:900px){

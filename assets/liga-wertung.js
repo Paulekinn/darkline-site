@@ -104,17 +104,34 @@
 
   const punkteFuer = (platz, regeln) => regeln.punkte[platz - 1] ?? (regeln.punkteDanach || 0);
 
+  // Schalter je Season (nachReglement): Wertung nach Reglement 1.3.1, Kapitel 4. Ohne ihn gilt die frühere Rechnung unverändert weiter.
+  // Events kennen keine Punkte und bleiben immer bei der früheren Rechnung.
+  const istReglement = (regeln) => !!regeln.nachReglement && regeln.typ !== "event";
+
+  // Rennen ohne Punktevergabe. Reglement 4.4: unter 25 % der Renndauer oder zu wenige gemeldete Teilnehmer (Zahl beim Einlesen gemerkt),
+  // die Zahl der Starter spielt dort keine Rolle. In der früheren Rechnung zählen die Starter.
+  function ohnePunkte(rennen, regeln) {
+    if (rennen.ohnePunkte) return true;
+    if (!(regeln.mindestStarter > 0)) return false;
+    return istReglement(regeln) ? Number.isInteger(rennen.gemeldet) && rennen.gemeldet < regeln.mindestStarter : rennen.fahrer.length < regeln.mindestStarter;
+  }
+
   // Wertet ein Rennen getrennt je Fahrzeugklasse und iRating-Klasse aus. Ergebnis: Map iRacing-ID → Rennwertung.
   function werteRennen(rennen, einstufung, regeln) {
     const ergebnis = new Map();
-    // Reglement 4.3: Unter der Mindestzahl an Startern gibt es keine Punkte, bei verkürzter Distanz nur einen Teil der Platzpunkte.
-    const keinePunkte = regeln.mindestStarter > 0 && rennen.fahrer.length < regeln.mindestStarter;
+    const reglement = istReglement(regeln);
+    const keinePunkte = ohnePunkte(rennen, regeln);
+    // Reglement 4.4: Bei halben Punkten wird nicht gerundet und es gibt keinen Bonus.
+    const gerundet = (p) => (reglement ? Math.round(p * 100) / 100 : Math.round(p));
+    const mitBonus = !(reglement && rennen.verkuerzt);
     const distanzFaktor = rennen.verkuerzt ? (regeln.punkteVerkuerztProzent ?? 50) / 100 : 1;
     const gruppen = [...new Set(rennen.fahrer.map((f) => f.fahrzeugklasseId))].flatMap((fz) => regeln.klassen.map((klasse) => ({ fz, klasse })));
     for (const { fz, klasse } of gruppen) {
       const starter = rennen.fahrer.filter((f) => f.fahrzeugklasseId === fz && einstufung.get(f.cust).klasse === klasse.id);
       const sieger = starter.find((f) => !f.disqualifiziert);
-      const siegerRunden = sieger ? sieger.runden : 0;
+      // Reglement 4.4: Maßstab für die Mindestrunden ist der Beste der ganzen Fahrzeugklasse, nicht der eigenen Wertungsklasse.
+      const massstab = reglement ? rennen.fahrer.find((f) => f.fahrzeugklasseId === fz && !f.disqualifiziert) : sieger;
+      const siegerRunden = massstab ? massstab.runden : 0;
       const gewertet = (f) => !f.disqualifiziert && siegerRunden > 0 && f.runden * 100 >= siegerRunden * regeln.mindestRundenProzent;
       const startPlaetze = starter.filter((f) => f.start !== null);
       const pole = startPlaetze.length ? startPlaetze.reduce((a, b) => (b.start < a.start ? b : a)) : null;
@@ -128,13 +145,13 @@
         // Bonuspunkte gibt es nur für gewertete Fahrer. Fällt der Halter aus, verfällt der Bonus.
         const hatPole = ok && f === pole;
         const hatRunde = ok && f === schnellste;
-        const basis = ok ? Math.round(punkteFuer(platz, regeln) * distanzFaktor) : 0;
+        const basis = ok ? gerundet(punkteFuer(platz, regeln) * distanzFaktor) : 0;
         ergebnis.set(f.cust, {
           klasse: klasse.id,
           fahrzeugklasse: fz,
           platz: ok ? platz : null,
           status: f.disqualifiziert ? "DSQ" : ok ? "OK" : "DNF",
-          punkte: keinePunkte ? 0 : basis + (hatPole ? regeln.bonusPole || 0 : 0) + (hatRunde ? regeln.bonusSchnellsteRunde || 0 : 0),
+          punkte: keinePunkte ? 0 : basis + (hatPole && mitBonus ? regeln.bonusPole || 0 : 0) + (hatRunde && mitBonus ? regeln.bonusSchnellsteRunde || 0 : 0),
           pole: hatPole,
           schnellsteRunde: hatRunde,
           runden: f.runden,
@@ -315,9 +332,16 @@
 
   // Titelkampf einer Wertung. Jede Aussage gilt nach aktuellem Stand mathematisch, auch mit Streichergebnissen.
   // Ein neu einsteigender Fahrer wird mitgerechnet, damit niemand zu früh zum Meister erklärt wird.
-  function titelStand(fahrer, regeln, rest) {
+  // bilanzen: nur bei Wertung nach Reglement, je Tabellenzeile die gewerteten Rennen (auch verpasste) mit Punkten und Streichverbot.
+  function titelStand(fahrer, regeln, rest, bilanzen) {
     if (!fahrer.length) return;
-    const punkteAus = (f, neu) => [...f.rennen.filter(Boolean).map((r) => r.punkte), ...neu].sort((a, b) => b - a).slice(0, regeln.gewerteteRennen).reduce((t, p) => t + p, 0) - f.strafpunkte;
+    const nachReglement = (f, neu) => {
+      const kuenftig = [...neu, ...Array.from({ length: Math.max(0, rest - neu.length) }, () => 0)].map((punkte) => ({ punkte }));
+      const alle = [...(bilanzen.get(f) || bilanzen.leer), ...kuenftig];
+      const weg = alle.filter((x) => !x.fest).map((x) => x.punkte).sort((a, b) => a - b).slice(0, streicherZahl(regeln));
+      return alle.reduce((t, x) => t + x.punkte, 0) - weg.reduce((t, p) => t + p, 0);
+    };
+    const punkteAus = (f, neu) => bilanzen ? nachReglement(f, neu) : [...f.rennen.filter(Boolean).map((r) => r.punkte), ...neu].sort((a, b) => b - a).slice(0, regeln.gewerteteRennen).reduce((t, p) => t + p, 0) - f.strafpunkte;
     const mal = (n, wert) => Array.from({ length: Math.max(0, n) }, () => wert);
     const bonus = (regeln.bonusPole || 0) + (regeln.bonusSchnellsteRunde || 0);
     const sieg = punkteFuer(1, regeln);
@@ -331,7 +355,8 @@
     fahrer.forEach((f) => { f.titel = { status: "", text: "", maxEnde: punkteAus(f, mal(rest, maximal)) }; });
 
     if (rest <= 0) {
-      erster.titel = { ...erster.titel, status: "meister", text: "Meister" };
+      // Reglement 4.6: Bei völligem Gleichstand teilen sich Fahrer den Platz, dann auch den Titel.
+      fahrer.filter((f) => f.pos === 1).forEach((f) => { f.titel = { ...f.titel, status: "meister", text: "Meister" }; });
       return;
     }
     // Wer alle restlichen Rennen ohne Bonus gewinnt, darf von niemandem mehr eingeholt werden, der immer Zweiter mit vollem Bonus wird.
@@ -342,7 +367,7 @@
 
     fahrer.forEach((f) => {
       if (f === erster) {
-        if (rivalen(f).every((r) => punkteAus(r, mal(rest, maximal)) < f.punkte)) { f.titel.status = "meister"; f.titel.text = "Meister"; return; }
+        if (rivalen(f).every((r) => punkteAus(r, mal(rest, maximal)) < punkteAus(f, []))) { f.titel.status = "meister"; f.titel.text = "Meister"; return; }
         // Matchball: der schlechteste Platz im nächsten Rennen, mit dem kein Rivale mehr vorbeikommt, ohne Bonus für den Führenden.
         for (let platz = tabellenplaetze; platz >= 1; platz--) {
           const eigene = punkteAus(f, [punkteFuer(platz, regeln)]);
@@ -366,6 +391,22 @@
       while (platz > 1 && punkteAus(f, [punkteFuer(platz, regeln) + bonus, ...mal(rest - 1, maximal)]) < erster.punkte) platz--;
       f.titel.text = platz === 1 ? "Braucht einen Sieg" : platz < Math.min(tabellenplaetze, anzahl) ? `Braucht mindestens P${platz}` : "Noch im Titelrennen";
     });
+  }
+
+  const streicherZahl = (regeln) => Math.max(0, regeln.rennenGesamt - regeln.gewerteteRennen);
+
+  // Reglement 4.6: mehr erste Plätze, zweite Plätze usw. ohne Streichergebnisse, dann der Platz im letzten gewerteten Rennen
+  // (auch wenn es gestrichen ist). Ist auch das gleich, ergibt sich 0: beide belegen denselben Platz.
+  function vergleicheReglement(a, b, letztes) {
+    if (b.punkte !== a.punkte) return b.punkte - a.punkte;
+    const anzahl = (s, p) => s.rennen.filter((r) => r && r.platz === p && !r.gestrichen && !r.ohneWertung).length;
+    const maxPlatz = Math.max(1, ...[a, b].flatMap((s) => s.rennen.map((r) => (r && r.platz) || 0)));
+    for (let p = 1; p <= maxPlatz; p++) {
+      const d = anzahl(b, p) - anzahl(a, p);
+      if (d) return d;
+    }
+    const wert = (s) => (letztes >= 0 && s.rennen[letztes] && s.rennen[letztes].platz) || 9999;
+    return wert(a) - wert(b);
   }
 
   // Reihenfolge bei Punktgleichheit: mehr Siege, mehr zweite Plätze usw., dann das bessere jüngste Rennen.
@@ -400,6 +441,12 @@
     // Gäste bleiben im Rennergebnis sichtbar, gewertet wird aber so, als wären sie nicht gefahren.
     const wertbar = rennenListe.map((r) => ({ ...r, fahrer: r.fahrer.filter((f) => !f.gast) }));
     const wertungen = wertbar.map((r) => werteRennen(r, einstufung, regeln));
+    const reglement = istReglement(regeln);
+    const zaehlt = wertbar.map((r) => !reglement || !ohnePunkte(r, regeln));
+    const rest = Math.max(0, regeln.rennenGesamt - rennenListe.length);
+    // Gestrichen wird erst am Saisonende (Reglement 4.5). Fallen Rennen aus, beendet der Status der Season sie.
+    const saisonEnde = rest === 0 || regeln.status === "beendet";
+    const restRennen = reglement && saisonEnde ? 0 : rest;
     const kennzahlen = wertbar.map(rennKennzahlen);
 
     const strafen = new Map();
@@ -409,6 +456,9 @@
       const key = `${idx}:${s.cust}`;
       strafen.set(key, (strafen.get(key) || 0) + Math.abs(Number(s.punkte) || 0));
     }
+
+    // Rennen, in denen ein Fahrer wegen Rennsperre oder offenem Pflichtgespräch nicht starten durfte. Sie sind kein Streichergebnis.
+    const nichtStartberechtigt = new Set(((privat && privat.rennsperren) || []).map((s) => `${rennenListe.findIndex((r) => r.id === String(s.rennen))}:${s.cust}`));
 
     const namen = new Map();
     rennenListe.forEach((r) => r.fahrer.forEach((f) => namen.set(f.cust, f.name)));
@@ -424,8 +474,12 @@
       fahrzeugeJeFahrer.get(f.cust).add(f.fahrzeugklasseId);
     }));
     fahrzeugeJeFahrer.forEach((set, cust) => {
-      if (set.size > 1) warnungen.push(`${namen.get(cust)} ist in ${set.size} Fahrzeugklassen gestartet und wird in jeder getrennt gewertet.`);
+      if (set.size > 1) warnungen.push(reglement ? `${namen.get(cust)} ist in ${set.size} Fahrzeugklassen gestartet. Gewertet wird die zuletzt gefahrene, die Punkte aus der früheren verfallen (Reglement 6.4).` : `${namen.get(cust)} ist in ${set.size} Fahrzeugklassen gestartet und wird in jeder getrennt gewertet.`);
     });
+    // Reglement 6.4: Nach einem Wechsel zählt nur noch die Fahrzeugklasse des letzten Starts.
+    const aktuelleFz = new Map();
+    wertbar.forEach((r) => r.fahrer.forEach((f) => aktuelleFz.set(f.cust, f.fahrzeugklasseId)));
+    const inWertung = (cust, fzId) => !reglement || aktuelleFz.get(cust) === fzId;
     const mehrere = fahrzeugklassen.length > 1;
 
     // Eine Saisonzeile eines Fahrers in einer Wertung
@@ -435,11 +489,25 @@
         if (!r || r.fahrzeugklasse !== fzId) return null;
         return { cust, platz: r.platz, status: r.status, punkte: r.punkte, pole: r.pole, schnellsteRunde: r.schnellsteRunde, strafe: strafen.get(`${i}:${cust}`) || 0, gestrichen: false, runden: r.runden, incidents: r.incidents, zeitstrafe: r.zeitstrafe };
       });
+      const strafSumme = () => rennen.reduce((t, r) => t + (r ? r.strafe : 0), 0);
+      let bilanz = null;
+      let summe;
+      if (reglement) {
+        rennen.forEach((r, i) => { if (r && !zaehlt[i]) r.ohneWertung = true; });
+        // Verpasste Rennen zählen mit null Punkten. Disqualifikation und Rennsperre lassen sich nicht streichen.
+        bilanz = alleWertungen.map((w, i) => ({ i, r: rennen[i], punkte: rennen[i] ? rennen[i].punkte : 0, fest: (!!w.get(cust) && w.get(cust).status === "DSQ") || nichtStartberechtigt.has(`${i}:${cust}`) })).filter((x) => zaehlt[x.i]);
+        // Reglement 4.5 bei gleichen Punkten: erst ein verpasstes Rennen, dann die schlechtere Platzierung, dann das frühere.
+        const weg = !saisonEnde ? [] : bilanz.filter((x) => !x.fest).sort((a, b) => a.punkte - b.punkte || !!a.r - !!b.r || ((b.r && b.r.platz) || 9999) - ((a.r && a.r.platz) || 9999) || a.i - b.i).slice(0, streicherZahl(regeln));
+        weg.forEach((x) => { if (x.r) x.r.gestrichen = true; });
+        summe = bilanz.reduce((t, x) => t + x.punkte, 0) - weg.reduce((t, x) => t + x.punkte, 0);
+      } else {
       // Beste Rennen zählen. Bei gleichen Punkten bleibt das jüngere Rennen in der Wertung.
       const gefahren = rennen.map((r, i) => ({ r, i })).filter((x) => x.r).sort((a, b) => b.r.punkte - a.r.punkte || b.i - a.i);
       gefahren.slice(regeln.gewerteteRennen).forEach((x) => { x.r.gestrichen = true; });
-      const summe = gefahren.slice(0, regeln.gewerteteRennen).reduce((t, x) => t + x.r.punkte, 0);
-      // Strafpunkte werden immer abgezogen, auch wenn das Rennen gestrichen wurde.
+      summe = gefahren.slice(0, regeln.gewerteteRennen).reduce((t, x) => t + x.r.punkte, 0);
+      }
+      // Frühere Rechnung: Strafpunkte werden immer abgezogen, auch wenn das Rennen gestrichen wurde.
+      // Reglement 8.5: Sie stehen nur auf dem Strafpunktekonto und ändern die Meisterschaftspunkte nicht.
       const strafpunkte = rennen.reduce((t, r) => t + (r ? r.strafe : 0), 0);
       const runden = rennen.reduce((t, r) => t + (r ? r.runden : 0), 0);
       const incidents = rennen.reduce((t, r) => t + (r ? r.incidents : 0), 0);
@@ -449,14 +517,22 @@
           // Anonyme Kennung für die öffentliche Profilseite, die der Server mitgibt. Die iRacing-ID selbst bleibt privat.
           ...(privat && privat.pid ? { pid: privat.pid(cust) } : {}),
           irating,
-          rennen: rennen.map((r) => r && { platz: r.platz, status: r.status, punkte: r.punkte, pole: r.pole, schnellsteRunde: r.schnellsteRunde, strafe: r.strafe, gestrichen: r.gestrichen, zeitstrafe: r.zeitstrafe }),
-          siege: rennen.filter((r) => r && r.platz === 1).length,
+          rennen: rennen.map((r) => r && { platz: r.platz, status: r.status, punkte: r.punkte, pole: r.pole, schnellsteRunde: r.schnellsteRunde, strafe: r.strafe, gestrichen: r.gestrichen, zeitstrafe: r.zeitstrafe, ...(r.ohneWertung ? { ohneWertung: true } : {}) }),
+          siege: rennen.filter((r) => r && r.platz === 1 && !r.ohneWertung).length,
           strafpunkte,
-          punkte: summe - strafpunkte,
+          punkte: reglement ? summe : summe - strafpunkte,
           incidentsProRunde: runden > 0 ? Math.round((incidents / runden) * 100) / 100 : null,
         },
         rennen,
+        bilanz,
       };
+    };
+    // Sortiert die Zeilen einer Wertung und vergibt die Plätze, nach Reglement bei völligem Gleichstand denselben.
+    const letztesGewertete = zaehlt.lastIndexOf(true);
+    const platzieren = (reihen) => {
+      const vgl = (a, b) => (reglement ? vergleicheReglement(a, b, letztesGewertete) : vergleiche(a, b, rennenListe.length));
+      reihen.sort((a, b) => vgl(a.zeile, b.zeile) || a.zeile.name.localeCompare(b.zeile.name, "de"));
+      reihen.forEach((x, i) => { x.zeile.pos = reglement && i && vgl(reihen[i - 1].zeile, x.zeile) === 0 ? reihen[i - 1].zeile.pos : i + 1; });
     };
 
     // Platz jedes Fahrers in seiner Klasse, damit Gesamtwertung und Rennergebnis auf die richtige Fahrerkarte zeigen
@@ -466,29 +542,43 @@
       // Ohne iRating-Klassen heißt die Wertung einfach wie die Fahrzeugklasse.
       const name = regeln.ohneKlassen ? fz.name : mehrere ? `${fz.name} ${k.name}` : k.name;
       const inGruppe = (r) => r && r.fahrzeugklasse === fz.id;
-      const reihen = [...einstufung.entries()].filter(([cust, e]) => e.klasse === k.id && wertungen.some((w) => inGruppe(w.get(cust)))).map(([cust, e]) => {
-        const { zeile, rennen } = saisonZeile(cust, e.irating, wertungen, fz.id);
+      const reihen = [...einstufung.entries()].filter(([cust, e]) => e.klasse === k.id && inWertung(cust, fz.id) && wertungen.some((w) => inGruppe(w.get(cust)))).map(([cust, e]) => {
+        const { zeile, rennen, bilanz } = saisonZeile(cust, e.irating, wertungen, fz.id);
         zeile.karte = fahrerKarte(rennen, kennzahlen, zeile.strafpunkte);
-        return { cust, zeile };
+        return { cust, zeile, bilanz };
       });
-      reihen.sort((a, b) => vergleiche(a.zeile, b.zeile, rennenListe.length));
-      reihen.forEach((x, i) => { x.zeile.pos = i + 1; klassenPlatz.set(`${fz.id}:${x.cust}`, { id, name, pos: i + 1, pid: x.zeile.pid }); });
+      platzieren(reihen);
+      reihen.forEach((x) => klassenPlatz.set(`${fz.id}:${x.cust}`, { id, name, pos: x.zeile.pos, pid: x.zeile.pid }));
       const fahrer = reihen.map((x) => x.zeile);
-      titelStand(fahrer, regeln, Math.max(0, regeln.rennenGesamt - rennenListe.length));
+      let bilanzen = null;
+      if (reglement) {
+        bilanzen = new Map(reihen.map((x) => [x.zeile, x.bilanz]));
+        bilanzen.leer = zaehlt.filter(Boolean).map(() => ({ punkte: 0 }));
+      }
+      titelStand(fahrer, regeln, restRennen, bilanzen);
       return { id, name, ...(regeln.ohneKlassen ? { offen: true } : {}), ...(k.farbe ? { farbe: k.farbe } : {}), fahrzeugId: fz.id, fahrzeugklasse: fz.name, min: k.min, max: k.max, fahrer };
     }));
 
+    // Nach einem Klassenwechsel fehlt der Fahrer in der alten Tabelle, im Rennergebnis von damals bleibt er in seiner Klasse sichtbar.
+    if (reglement) wertbar.forEach((r) => r.fahrer.forEach((f) => {
+      const key = `${f.fahrzeugklasseId}:${f.cust}`;
+      if (klassenPlatz.has(key)) return;
+      const k = regeln.klassen.find((x) => x.id === einstufung.get(f.cust).klasse);
+      klassenPlatz.set(key, { id: mehrere ? `${f.fahrzeugklasseId}-${k.id}` : k.id, name: k.name, pos: null, ...(privat && privat.pid ? { pid: privat.pid(f.cust) } : {}) });
+    }));
+
     // Gesamtwertung: eigene Punkte nach dem Zieleinlauf der ganzen Fahrzeugklasse, weil jede Fahrerklasse sonst ihre eigenen Siegpunkte vergibt.
-    const regelnGesamt = { ...regeln, klassen: [{ id: "gesamt", name: "Gesamt", min: 0, max: null }] };
+    // Reglement 4.2 und 4.3: eigene Punktetabelle und kein Bonus.
+    const regelnGesamt = { ...regeln, klassen: [{ id: "gesamt", name: "Gesamt", min: 0, max: null }], ...(reglement ? { punkte: (regeln.punkteGesamt || []).length ? regeln.punkteGesamt : regeln.punkte, punkteDanach: 0, bonusPole: 0, bonusSchnellsteRunde: 0 } : {}) };
     const einstufungGesamt = new Map([...einstufung].map(([cust, e]) => [cust, { ...e, klasse: "gesamt" }]));
     const wertungenGesamt = wertbar.map((r) => werteRennen(r, einstufungGesamt, regelnGesamt));
     const klassenId = (fz, cust) => (mehrere ? `${fz}-${einstufung.get(cust).klasse}` : einstufung.get(cust).klasse);
     const gesamt = regeln.klassen.length < 2 ? [] : fahrzeugklassen.map((fz) => {
-      const reihen = [...einstufung.entries()].filter(([cust]) => wertungenGesamt.some((w) => w.get(cust) && w.get(cust).fahrzeugklasse === fz.id)).map(([cust, e]) => ({ cust, zeile: saisonZeile(cust, e.irating, wertungenGesamt, fz.id).zeile }));
-      reihen.sort((a, b) => vergleiche(a.zeile, b.zeile, rennenListe.length));
-      const fahrer = reihen.map((x, i) => {
+      const reihen = [...einstufung.entries()].filter(([cust]) => inWertung(cust, fz.id) && wertungenGesamt.some((w) => w.get(cust) && w.get(cust).fahrzeugklasse === fz.id)).map(([cust, e]) => ({ cust, zeile: saisonZeile(cust, e.irating, wertungenGesamt, fz.id).zeile }));
+      platzieren(reihen);
+      const fahrer = reihen.map((x) => {
         const platz = klassenPlatz.get(`${fz.id}:${x.cust}`);
-        return { ...x.zeile, pos: i + 1, klasse: { id: platz.id, name: platz.name }, klassenPos: platz.pos };
+        return { ...x.zeile, klasse: { id: platz.id, name: platz.name }, klassenPos: platz.pos };
       });
       return { id: `gesamt-${fz.id}`, name: mehrere ? `${fz.name} Gesamt` : "Gesamt", gesamt: true, fahrzeugId: fz.id, fahrzeugklasse: fz.name, fahrer };
     });
@@ -497,9 +587,10 @@
       saison: regeln.saison,
       rennenGesamt: regeln.rennenGesamt,
       gewerteteRennen: regeln.gewerteteRennen,
-      restRennen: Math.max(0, regeln.rennenGesamt - rennenListe.length),
+      ...(reglement ? { reglement: true } : {}),
+      restRennen,
       maxProRennen: punkteFuer(1, regeln) + (regeln.bonusPole || 0) + (regeln.bonusSchnellsteRunde || 0),
-      rennen: rennenListe.map((r, i) => ({ nr: i + 1, strecke: r.strecke, variante: r.variante, start: r.start, bericht: rennBericht(wertbar[i], wertungen[i], kennzahlen[i], fahrzeugklassen), ergebnisse: rennErgebnis(wertbar[i], wertungen[i], wertungenGesamt[i], kennzahlen[i], fahrzeugklassen, klassenPlatz, (cust) => strafen.get(`${i}:${cust}`) || 0, r.fahrer.filter((f) => f.gast), klassenId) })),
+      rennen: rennenListe.map((r, i) => ({ nr: i + 1, strecke: r.strecke, variante: r.variante, start: r.start, ...(reglement && !zaehlt[i] ? { wertung: "keine" } : reglement && r.verkuerzt ? { wertung: "halb" } : {}), bericht: rennBericht(wertbar[i], wertungen[i], kennzahlen[i], fahrzeugklassen), ergebnisse: rennErgebnis(wertbar[i], wertungen[i], wertungenGesamt[i], kennzahlen[i], fahrzeugklassen, klassenPlatz, (cust) => strafen.get(`${i}:${cust}`) || 0, r.fahrer.filter((f) => f.gast), klassenId) })),
       klassen,
       gesamt,
       warnungen,

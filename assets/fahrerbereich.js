@@ -553,7 +553,7 @@
     const zahlen = [
       [stand.rennen.filter((r) => r.ich && r.status !== "abgesagt").length, "Rennen gemeldet"],
       [stand.serien.filter((s) => s.ich).length, "Serien"],
-      ...(k ? [[`P${k.pos}`, k.klasse], [k.punkte, "Punkte"]] : []),
+      ...(k ? [[`P${k.pos}`, k.klasse], [window.LigaKarte.punkteText(k.punkte), "Punkte"]] : []),
     ];
     const kuerzel = String(name || "?").split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase();
     // Nur Anzeige. Geändert wird die Nummer im Profil, dort steht sie an erster Stelle.

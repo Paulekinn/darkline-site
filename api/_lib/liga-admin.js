@@ -70,6 +70,13 @@ async function gemeldeteFahrer(kat, serieId, ergebnis) {
   return { gemeldet: new Map(vorhanden.map((p) => [String(p.custId), p.iracingName])), stamm, discord: new Map(vorhanden.map((p) => [String(p.custId), p.discordId])) };
 }
 
+// Was die Wertung über das Rennen hinaus braucht: Zahl der gemeldeten Teilnehmer (Reglement 4.4) und die Entscheidung zur Renndauer.
+// Beides stammt vom ersten Einlesen und bleibt, wenn eine korrigierte Datei folgt.
+function renndaten(bisher, stamm) {
+  const gemeldet = bisher ? bisher.gemeldet : stamm ? stamm.size : undefined;
+  return { ...(Number.isInteger(gemeldet) ? { gemeldet } : {}), ...(bisher && bisher.verkuerzt ? { verkuerzt: true } : {}), ...(bisher && bisher.ohnePunkte ? { ohnePunkte: true } : {}) };
+}
+
 // Details einer Serie: Fahrer mit Profil, Rennen mit Listen, Ergebnisse und Strafen
 async function serienDetails(kat, id) {
   const serie = serieFinden(kat, id);
@@ -114,7 +121,7 @@ async function serienDetails(kat, id) {
     rennen: A.baueRennen(kat.rennen.filter((r) => r.serie === id), alle, opt).map(({ id: rid, titel, start, status, plaetze, starter, warteliste }) => ({ id: rid, titel, start, status, plaetze, starter, warteliste })),
     ergebnisse: ergebnisse.map((e) => {
       const p = punkteJe.get(String(e.start)) || new Map();
-      return { id: e.id, start: e.start, strecke: e.strecke, variante: e.variante, titel: (naechstesGeplant(e.start) || {}).titel || "", verkuerzt: !!e.verkuerzt, sichtung: D.istSichtung(e, kat.rennen, id), stand: R.ergebnisStand(e.start, standCtx),
+      return { id: e.id, start: e.start, strecke: e.strecke, variante: e.variante, titel: (naechstesGeplant(e.start) || {}).titel || "", verkuerzt: !!e.verkuerzt, ohnePunkte: !!e.ohnePunkte, sichtung: D.istSichtung(e, kat.rennen, id), stand: R.ergebnisStand(e.start, standCtx),
         fahrer: e.fahrer.map((f) => ({ cust: f.cust, name: f.name, gesamt: f.gesamt, start: f.start, runden: f.runden, incidents: f.incidents, besteRunde: f.besteRunde, gast: !!f.gast, ...(p.get(f.name) || {}) })) };
     }).sort((a, b) => String(a.start).localeCompare(String(b.start))),
     strafen: [
@@ -122,6 +129,7 @@ async function serienDetails(kat, id) {
       ...(privat.zeitstrafen || []).map((s) => ({ ...s, typ: "zeit" })),
       ...(privat.disqualifikationen || []).map((s) => ({ ...s, typ: "dsq" })),
       ...(privat.verwarnungen || []).map((s) => ({ ...s, typ: "verwarnung" })),
+      ...(privat.rennsperren || []).map((s) => ({ ...s, typ: "sperre" })),
     ],
   };
 }
@@ -247,7 +255,7 @@ async function protokollText(b, kat) {
     "briefing-erinnern": () => `Briefing: Fehlende von Hand erinnert (${rennen(b.rennen)})`,
     "briefing-test": () => `Briefing: Testnachricht an die Rennleitung (${rennen(b.rennen)})`,
     "flaggen-speichern": () => "Anlage C (Flaggensignale) geändert",
-    "ergebnis-distanz": () => `Renndistanz ${b.verkuerzt ? "als verkürzt markiert" : "wieder als voll gewertet"} in ${serie(b.serie)}`,
+    "ergebnis-distanz": () => `Renndistanz ${b.distanz === "keine" ? "unter 25 % markiert, keine Punkte" : b.distanz === "halb" ? "als verkürzt markiert" : "wieder als voll gewertet"} in ${serie(b.serie)}`,
     "saison-planen": () => `${(b.rennen || []).length} Rennen geplant in ${serie(b.serie)}`,
     "rennen-speichern": () => `${b.id ? "Rennen geändert" : "Rennen angelegt"}: ${(b.rennen || {}).titel}${b.hinweise ? `, Streckenhinweise geändert: ${(b.rennen || {}).strecke}` : ""}`,
     "rennen-loeschen": () => `Rennen gelöscht: ${rennen(b.id)}`,
@@ -256,7 +264,7 @@ async function protokollText(b, kat) {
     "passwort-setzen": () => `Passwort für alle kommenden Rennen gesetzt: ${serie(b.serie)}`,
     "ergebnis-veroeffentlichen": () => `Ergebnis veröffentlicht in ${serie(b.serie)}`,
     "ergebnis-loeschen": () => `Ergebnis gelöscht in ${serie(b.serie)}`,
-    "strafe-hinzufuegen": () => `Strafe eingetragen in ${serie(b.serie)}: ${b.art === "zeit" ? `${b.sekunden} Sekunden Zeitstrafe` : b.art === "dsq" ? "Disqualifikation" : b.art === "verwarnung" ? "Verwarnung" : `${b.punkte} Strafpunkte`}${b.name ? `, ${b.name}` : ""}`,
+    "strafe-hinzufuegen": () => `Strafe eingetragen in ${serie(b.serie)}: ${b.art === "zeit" ? `${b.sekunden} Sekunden Zeitstrafe` : b.art === "dsq" ? "Disqualifikation" : b.art === "verwarnung" ? "Verwarnung" : b.art === "sperre" ? "Nicht startberechtigt" : `${b.punkte} Strafpunkte`}${b.name ? `, ${b.name}` : ""}`,
     "g61-anfrage-erledigt": () => `Garage-61-Anfrage als erledigt markiert: ${b.name || b.discordId}`,
     "fahrer-sperren": () => `Fahrer gesperrt: ${b.name || b.discordId}, ${b.bis ? `bis ${String(b.bis).split("-").reverse().join(".")}` : "bis auf Weiteres"}`,
     "fahrer-entsperren": () => `Sperre aufgehoben: ${b.name || b.discordId}`,
@@ -972,8 +980,9 @@ const aktionen = {
     const serie = serieFinden(kat, b.serie);
     const eingelesen = leseErgebnis(b.datei);
     const { gemeldet, stamm } = await gemeldeteFahrer(kat, b.serie, eingelesen);
-    const { ergebnis: neu, fremde, fehlend } = D.abgleichen(eingelesen, gemeldet, b.zugelassen, stamm);
+    const { ergebnis: abgeglichen, fremde, fehlend } = D.abgleichen(eingelesen, gemeldet, b.zugelassen, stamm);
     const vorhanden = await D.ergebnisseLesen(b.serie);
+    const neu = { ...abgeglichen, ...renndaten(vorhanden.find((e) => e.id === abgeglichen.id), stamm) };
     const bisher = vorhanden.filter((e) => e.id !== neu.id);
     const sichtung = D.istSichtung(neu, kat.rennen, b.serie);
     const wertung = D.wertungsErgebnisse([...bisher, neu], kat.rennen, b.serie);
@@ -1002,7 +1011,7 @@ const aktionen = {
     const pruefung = D.pruefungNachRennen(ergebnis, await erwarteteStarter(kat, serie, ergebnis).catch(() => []), fahrzeuge);
     // Wird eine korrigierte Datei erneut eingelesen, bleibt die Markierung für die verkürzte Distanz erhalten.
     const bisher = (await D.ergebnisseLesen(b.serie)).find((e) => e.id === ergebnis.id);
-    await D.ergebnisSpeichern(b.serie, { ...ergebnis, ...(pruefung ? { pruefung } : {}), ...(bisher && bisher.verkuerzt ? { verkuerzt: true } : {}) });
+    await D.ergebnisSpeichern(b.serie, { ...ergebnis, ...(pruefung ? { pruefung } : {}), ...renndaten(bisher, stamm) });
     const warnungen = (await neuBerechnen(kat, b.serie)) || [];
     const berichtOffen = !!process.env.LIGA_DISCORD_WEBHOOK && !(await Renntag.berichtSchonGepostet(ergebnis.id));
     return { warnungen, ergebnisId: ergebnis.id, berichtOffen };
@@ -1011,12 +1020,13 @@ const aktionen = {
     await Regeln.reglementSpeichern(Regeln.pruefeReglement(b.reglement));
     return {};
   },
-  // Reglement 4.3: Unter 75 % der ausgeschriebenen Distanz gibt es nur anteilige Platzpunkte. Das entscheidet die Rennleitung.
+  // Reglement 4.4: Unter 75 % der ausgeschriebenen Renndauer gibt es nur anteilige Platzpunkte, unter 25 % keine. Das entscheidet die Rennleitung.
   async "ergebnis-distanz"(b, kat) {
     serieFinden(kat, b.serie);
     const ergebnis = (await D.ergebnisseLesen(b.serie)).find((e) => e.id === String(b.id));
     if (!ergebnis) throw new Hinweis("Dieses Ergebnis gibt es nicht.");
-    await D.ergebnisSpeichern(b.serie, { ...ergebnis, verkuerzt: !!b.verkuerzt });
+    if (!["voll", "halb", "keine"].includes(b.distanz)) throw new Hinweis("Bitte wähle, wie viel der Renndauer gefahren wurde.");
+    await D.ergebnisSpeichern(b.serie, { ...ergebnis, verkuerzt: b.distanz === "halb", ohnePunkte: b.distanz === "keine" });
     await neuBerechnen(kat, b.serie);
     return {};
   },
@@ -1092,14 +1102,22 @@ const aktionen = {
   // Strafe ohne Report: Strafpunkte (Standard), Zeitstrafe oder Disqualifikation für ein Rennen
   async "strafe-hinzufuegen"(b, kat) {
     serieFinden(kat, b.serie);
-    const art = ["zeit", "dsq", "verwarnung"].includes(b.art) ? b.art : "punkte";
+    const art = ["zeit", "dsq", "verwarnung", "sperre"].includes(b.art) ? b.art : "punkte";
     if (art === "punkte") keinePunkteBeiEvents(kat, b.serie, "strafpunkte");
     const punkte = Number(b.punkte);
     const sekunden = Number(b.sekunden);
     if (art === "punkte" && (!Number.isInteger(punkte) || punkte < 1 || punkte > 1000)) throw new Hinweis("Bitte gib die Strafpunkte als ganze Zahl an.");
     if (art === "zeit" && (!Number.isInteger(sekunden) || sekunden < 1 || sekunden > 3600)) throw new Hinweis("Bitte gib die Zeitstrafe in ganzen Sekunden an.");
     const ergebnis = (await D.ergebnisseLesen(b.serie)).find((e) => e.id === String(b.rennen));
-    const fahrer = ergebnis && ergebnis.fahrer.find((f) => f.cust === String(b.cust));
+    const gestartet = ergebnis && ergebnis.fahrer.find((f) => f.cust === String(b.cust));
+    // Nicht startberechtigt (Reglement 4.5): betrifft nur gemeldete Fahrer, die im Rennen gefehlt haben. Es zählt dann nicht als Streichergebnis.
+    let fahrer = gestartet;
+    if (art === "sperre" && ergebnis) {
+      if (gestartet) throw new Hinweis("Dieser Fahrer ist in dem Rennen gestartet. „Nicht startberechtigt“ gilt nur für Fahrer, die gefehlt haben.");
+      const { gemeldet } = await gemeldeteFahrer(kat, b.serie);
+      fahrer = gemeldet.has(String(b.cust)) ? { cust: String(b.cust), name: gemeldet.get(String(b.cust)) } : null;
+      if (fahrer && ((await D.privatLesen(b.serie)).rennsperren || []).some((x) => x.rennen === ergebnis.id && x.cust === fahrer.cust)) throw new Hinweis("Das ist für dieses Rennen schon eingetragen.");
+    }
     if (!fahrer) throw new Hinweis("Bitte wähle Rennen und Fahrer aus.");
     const grund = String(b.grund || "").trim().slice(0, 200);
     if (art === "dsq" && !grund) throw new Hinweis("Bitte gib einen Grund für die Disqualifikation an.");
@@ -1108,18 +1126,19 @@ const aktionen = {
       : art === "dsq" ? { ...privat, disqualifikationen: [...(privat.disqualifikationen || []), strafe] }
         // Verwarnungen ändern die Wertung nicht, sie stehen nur in der Liste und in der Akte.
         : art === "verwarnung" ? { ...privat, verwarnungen: [...(privat.verwarnungen || []), strafe] }
-          : { ...privat, strafen: [...privat.strafen, { ...strafe, punkte }] }));
+          : art === "sperre" ? { ...privat, rennsperren: [...(privat.rennsperren || []), strafe] }
+            : { ...privat, strafen: [...privat.strafen, { ...strafe, punkte }] }));
     if (art !== "verwarnung") await neuBerechnen(kat, b.serie);
     return {};
   },
   async "strafe-loeschen"(b, kat) {
     serieFinden(kat, b.serie);
     await D.privatAendern(b.serie, (privat) => {
-      const alle = [...privat.strafen, ...(privat.zeitstrafen || []), ...(privat.disqualifikationen || []), ...(privat.verwarnungen || [])];
+      const alle = [...privat.strafen, ...(privat.zeitstrafen || []), ...(privat.disqualifikationen || []), ...(privat.verwarnungen || []), ...(privat.rennsperren || [])];
       if (alle.some((s) => s.id === String(b.id) && s.reportId)) throw new Hinweis("Diese Strafe gehört zu einem Report. Bitte ändere dort das Urteil.");
       // Auch eine gestrichene Wertung (etwa wegen eines nicht gemeldeten Fahrzeugs) lässt sich so zurücknehmen.
       const ohne = (l) => (l || []).filter((s) => s.id !== String(b.id));
-      return { ...privat, strafen: ohne(privat.strafen), zeitstrafen: ohne(privat.zeitstrafen), disqualifikationen: ohne(privat.disqualifikationen), verwarnungen: ohne(privat.verwarnungen) };
+      return { ...privat, strafen: ohne(privat.strafen), zeitstrafen: ohne(privat.zeitstrafen), disqualifikationen: ohne(privat.disqualifikationen), verwarnungen: ohne(privat.verwarnungen), rennsperren: ohne(privat.rennsperren) };
     });
     await neuBerechnen(kat, b.serie);
     return {};
