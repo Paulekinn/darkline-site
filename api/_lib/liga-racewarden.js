@@ -1,11 +1,11 @@
-// Verbindung für RaceWarden, das PC-Programm der Stewards. Es liest Rennen, Fahrer mit Wertung und Reports.
+// Verbindung für Flagline, das PC-Programm der Stewards. Es liest Rennen, Fahrer mit Wertung und Reports.
 // Schreiben kann es nur in die gemeinsame Liste der Stewards (liga-racewarden-team.js) und einzelne Vorfälle ins Cockpit schicken (liga-vorfaelle.js), nie in Reports oder Urteile.
 //
 // Anmeldung:
-//   1. RaceWarden öffnet im Browser ?r=racewarden&port=…&state=…&pruef=…   (pruef = SHA-256 eines Geheimnisses, das nur das Programm kennt)
+//   1. Flagline öffnet im Browser ?r=racewarden&port=…&state=…&pruef=…   (pruef = SHA-256 eines Geheimnisses, das nur das Programm kennt)
 //   2. Anmelden mit Discord wie im Cockpit, dann „Verbinden“ drücken
 //   3. Der Browser geht mit einem Code (2 Minuten gültig) zurück an das Programm auf demselben PC
-//   4. RaceWarden tauscht Code und Geheimnis gegen einen Schlüssel (30 Tage). Ein mitgelesener Code allein nützt nichts.
+//   4. Flagline tauscht Code und Geheimnis gegen einen Schlüssel (30 Tage). Ein mitgelesener Code allein nützt nichts.
 // Die Discord-Rolle wird bei jeder Abfrage geprüft. Wer sie verliert, hat sofort keinen Zugriff mehr.
 const crypto = require("crypto");
 const { appendCookie, readCookie, getLigaAdminSession, signieren, signiertLesen } = require("./session");
@@ -37,9 +37,9 @@ const FEHLER = {
   "keine-rolle": "Dein Discord-Konto hat keine Rolle als Steward oder Rennleitung. Bitte wende dich an einen Liga-Admin.",
   "kein-mitglied": "Du bist mit diesem Discord-Konto nicht auf unserem Server.",
 };
-const nochmal = (res, code, text) => seite(res, code, "RaceWarden", `<h1>Das hat nicht geklappt</h1><p>${esc(text)}</p><p>Drücke in RaceWarden noch einmal auf „Mit Discord anmelden“.</p>`);
+const nochmal = (res, code, text) => seite(res, code, "Flagline", `<h1>Das hat nicht geklappt</h1><p>${esc(text)}</p><p>Drücke in Flagline noch einmal auf „Mit Discord anmelden“.</p>`);
 
-// Nur Angaben, wie RaceWarden sie schickt. Zurück geht es immer an 127.0.0.1, nie an eine andere Adresse.
+// Nur Angaben, wie Flagline sie schickt. Zurück geht es immer an 127.0.0.1, nie an eine andere Adresse.
 function anfrageLesen(q) {
   const port = Number(q.port);
   return Number.isInteger(port) && port >= 1024 && port <= 65535 && /^[\w-]{20,60}$/.test(String(q.state || "")) && /^[\w-]{43}$/.test(String(q.pruef || "")) ? { port, state: String(q.state), pruef: String(q.pruef) } : null;
@@ -51,12 +51,12 @@ function verbindenSeite(req, res) {
   if (q.fehler) return nochmal(res, 400, FEHLER[q.fehler] || "Die Anmeldung bei Discord ist fehlgeschlagen.");
   const neu = anfrageLesen(q);
   const anfrage = neu || keksLesen(req);
-  if (!anfrage) return nochmal(res, 400, "Diese Seite öffnet RaceWarden von selbst.");
+  if (!anfrage) return nochmal(res, 400, "Diese Seite öffnet Flagline von selbst.");
   if (neu) appendCookie(res, `${KEKS}=${encodeURIComponent(new URLSearchParams(neu).toString())}; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=900`);
   const s = getLigaAdminSession(req);
   if (!s) return res.redirect(302, "/api/discord-login?ziel=racewarden");
-  return seite(res, 200, "RaceWarden verbinden", `<h1>RaceWarden verbinden?</h1><p>Du bist angemeldet als <strong>${esc(s.name)}</strong> (${s.rolle === "steward" ? "Steward" : "Rennleitung"}).</p>
-<p>RaceWarden darf dann auf diesem PC:</p><ul><li>Rennen, gemeldete Fahrer und Reports lesen</li><li>Vorfälle, Haken und Notizen mit den anderen Stewards teilen, mit deinem Namen</li><li>Vorfälle ins Cockpit schicken, wenn du auf „Ins Cockpit“ drückst</li></ul>
+  return seite(res, 200, "Flagline verbinden", `<h1>Flagline verbinden?</h1><p>Du bist angemeldet als <strong>${esc(s.name)}</strong> (${s.rolle === "steward" ? "Steward" : "Rennleitung"}).</p>
+<p>Flagline darf dann auf diesem PC:</p><ul><li>Rennen, gemeldete Fahrer und Reports lesen</li><li>Vorfälle, Haken und Notizen mit den anderen Stewards teilen, mit deinem Namen</li><li>Vorfälle ins Cockpit schicken, wenn du auf „Ins Cockpit“ drückst</li></ul>
 <form method="post" action="/api/liga?r=racewarden&amp;was=verbinden"><button>Verbinden</button></form><p class="klein">Abgestimmt und entschieden wird weiter nur im Cockpit.</p>`);
 }
 
@@ -141,7 +141,7 @@ async function fahrerZu(kat, serieId) {
   });
 }
 
-// Was RaceWarden schreiben darf. Jede Funktion bekommt die geprüften Angaben zur Person.
+// Was Flagline schreiben darf. Jede Funktion bekommt die geprüften Angaben zur Person.
 const SCHREIBEN = {
   team: (b, s) => require("./liga-racewarden-team")(b, s),
   vorfall: (b, s) => require("./liga-vorfaelle").senden(b, s),
@@ -150,8 +150,8 @@ const SCHREIBEN = {
 async function schreiben(req, res, was) {
   const s = await anmeldung(req);
   if (!s) return res.status(401).json({ error: "Bitte melde dich neu an." });
-  // Wer sich verbunden hat, als RaceWarden nur lesen durfte, hat dem Teilen noch nicht zugestimmt
-  if (!s.team) return res.status(403).json({ error: "Melde dich unter „Reports“ einmal ab und wieder an, dann teilt RaceWarden Haken und Notizen mit den anderen Stewards." });
+  // Wer sich verbunden hat, als Flagline nur lesen durfte, hat dem Teilen noch nicht zugestimmt
+  if (!s.team) return res.status(403).json({ error: "Melde dich unter „Reports“ einmal ab und wieder an, dann teilt Flagline Haken und Notizen mit den anderen Stewards." });
   try {
     return res.status(200).json((await SCHREIBEN[was](req.body && typeof req.body === "object" ? req.body : {}, s)) || {});
   } catch (e) {

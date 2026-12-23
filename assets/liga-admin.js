@@ -703,7 +703,7 @@
       <div class="a-kennzahlen">${kachel(offene.length, "Offene Reports", offene.length ? "alarm" : "")}${kachel(vorf, "Offene Vorfälle", vorf ? "warnung" : "", "vorfaelle")}</div>
       ${briefingKarte()}
       <section class="a-karte"><h2>Zu entscheiden</h2>${offene.length || antraege.length ? `<div class="a-liste">${offene.slice(0, 8).map(reportZeile).join("")}${antraege.map((a) => a.html).join("")}</div>` : '<p class="a-leer">Aktuell liegt nichts vor.</p>'}</section>
-      <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports und über Vorfälle aus RaceWarden sowie über Anträge auf ein anderes Fahrzeug oder eine andere Startnummer, nur nicht über deine eigenen. Außerdem trägst du unter „Ergebnisse“ Strafen ein, zum Beispiel nach Runde 1. Fahrer-Akten, Ergebnisse, Reglement, Strafenkatalog und Flaggen kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
+      <section class="a-karte a-karte-info"><h2>Hinweis</h2><p class="a-hinweis">Als Steward entscheidest du über Reports und über Vorfälle aus Flagline sowie über Anträge auf ein anderes Fahrzeug oder eine andere Startnummer, nur nicht über deine eigenen. Außerdem trägst du unter „Ergebnisse“ Strafen ein, zum Beispiel nach Runde 1. Fahrer-Akten, Ergebnisse, Reglement, Strafenkatalog und Flaggen kannst du nachlesen. Nach außen bleibst du anonym: Fahrer sehen bei Urteilen keinen Namen.</p></section>`;
   }
 
   function cockpitTab() {
@@ -2438,11 +2438,11 @@
     const tag = (iso) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
     const SCHWERE = { "kein-vergehen": "gruen", verwarnung: "", strafpunkte: "rot", zeitstrafe: "orange", dsq: "rot stark" };
     const entscheidung = (r) => r.urteil ? `<span class="a-chip a-urteil ${SCHWERE[r.urteil.art] ?? ""}">${esc(urteilKurz(r.urteil))}</span>` : reportChip(r);
-    const zeilen = erledigt.map((r) => `<tr class="a-r-zeile" data-r-oeffnen data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><td><div class="a-r-zwei"><b>${esc(r.gegen.name)}</b><small>${r.quelle ? "Vorfall aus RaceWarden" : `gemeldet von ${esc(r.von.name)}`}</small></div></td><td><div class="a-r-rennen ${serienFarbe(r.serie)}"><i aria-hidden="true"></i><div class="a-r-zwei"><b>${esc(r.rennenTitel)}</b><small>${esc(r.serieName)}</small></div></div></td><td><div class="a-r-urteil">${entscheidung(r)}</div></td><td><div class="a-r-zwei a-r-datum"><b>${esc(tag(r.erstellt))}</b><small>${esc(uhrzeit(r.erstellt))} Uhr</small></div></td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-report="${esc(r.id)}">Öffnen</button></td></tr>`).join("");
+    const zeilen = erledigt.map((r) => `<tr class="a-r-zeile" data-r-oeffnen data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><td><div class="a-r-zwei"><b>${esc(r.gegen.name)}</b><small>${r.quelle ? "Vorfall aus Flagline" : `gemeldet von ${esc(r.von.name)}`}</small></div></td><td><div class="a-r-rennen ${serienFarbe(r.serie)}"><i aria-hidden="true"></i><div class="a-r-zwei"><b>${esc(r.rennenTitel)}</b><small>${esc(r.serieName)}</small></div></div></td><td><div class="a-r-urteil">${entscheidung(r)}</div></td><td><div class="a-r-zwei a-r-datum"><b>${esc(tag(r.erstellt))}</b><small>${esc(uhrzeit(r.erstellt))} Uhr</small></div></td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-report="${esc(r.id)}">Öffnen</button></td></tr>`).join("");
     return `<section class="a-karte ${offen.length ? "a-karte-alarm" : ""}"><div class="a-kartenkopf"><h2>Zu entscheiden</h2><div class="a-leiste">${umschalter}<span class="a-chip ${alleOffen.length ? "rot" : "gruen"}">${alleOffen.length} offen</span></div></div>${offen.length ? `<div class="a-liste">${offen.map(reportZeile).join("")}</div>` : '<p class="a-leer">Alles entschieden, aktuell liegt kein Report vor.</p>'}</section>
       ${erledigt.length ? `<section class="a-karte" id="a-entschieden"><div class="a-kartenkopf"><h2>Entschieden</h2><span class="a-chip" id="a-entschieden-zahl">${erledigt.length}</span></div>
         <div class="a-filter"><input type="search" id="r-suche" placeholder="Fahrer oder Rennen suchen" aria-label="Entschiedene Reports durchsuchen">${new Set(erledigt.map((r) => r.serie)).size > 1 ? `<select id="r-serie" aria-label="Season filtern"><option value="">Alle Seasons</option>${[...new Map(erledigt.map((r) => [r.serie, r.serieName])).entries()].map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join("")}</select>` : ""}</div>
-        <div class="a-liste a-nur-handy">${erledigt.map((r) => `<button type="button" class="a-fall klein ${serienFarbe(r.serie)}" data-report="${esc(r.id)}" data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><span class="a-fall-kopf">${entscheidung(r)}<time>${esc(datumKurz(r.erstellt))}</time></span><b>${esc(r.gegen.name)} ${r.quelle ? "<span>Vorfall aus RaceWarden</span>" : `<span>gemeldet von</span> ${esc(r.von.name)}`}</b><small>${esc([r.serieName, r.rennenTitel].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>
+        <div class="a-liste a-nur-handy">${erledigt.map((r) => `<button type="button" class="a-fall klein ${serienFarbe(r.serie)}" data-report="${esc(r.id)}" data-r-suche="${suchText(r)}" data-r-serie="${esc(r.serie)}"><span class="a-fall-kopf">${entscheidung(r)}<time>${esc(datumKurz(r.erstellt))}</time></span><b>${esc(r.gegen.name)} ${r.quelle ? "<span>Vorfall aus Flagline</span>" : `<span>gemeldet von</span> ${esc(r.von.name)}`}</b><small>${esc([r.serieName, r.rennenTitel].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>
         <p class="a-leer" id="r-keine" hidden>Kein Report passt zur Suche.</p>
         <div class="a-scroll a-nur-breit"><table class="a-r-tabelle"><thead><tr><th>Gemeldet</th><th>Rennen</th><th>Entscheidung</th><th>Eingang</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div></section>` : ""}`;
   }
@@ -2869,7 +2869,7 @@
     const fertig = r.urteil && naechster ? `<div class="a-weiter"><span>Entschieden. ${((n) => (n === 1 ? "Noch 1 Report ist offen." : `Noch ${n} Reports sind offen.`))(d.reports.filter((x) => braucht(x) && !x.ichBeteiligt).length)}</span><button type="button" class="a-knopf" data-report="${esc(naechster.id)}">Nächster offener Report →</button></div>` : "";
     const fall = `<section class="a-karte"><div class="a-kartenkopf"><div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-report-zurueck="1">Zurück</button><h2>${esc(r.rennenTitel)}</h2>${reportChip(r)}</div><div class="a-leiste">${status}${weiter}</div></div>
       <p class="a-hinweis">${esc(r.serieName)} · Eingang ${esc(zeit(r.erstellt))}</p>${ablauf}${bearbeiterHinweis}
-      <p>${r.quelle ? `Vorfall aus RaceWarden gegen <b>${esc(r.gegen.name)}</b>` : `<b>${esc(r.von.name)}</b> meldet <b>${esc(r.gegen.name)}</b>`} · ${esc(vorfallOrt(r))}${r.quelle && (d.vorfaelle || []).some((v) => v.id === r.vorfall) ? ` <button type="button" class="a-knopf zweit klein" data-vorfall="${esc(r.vorfall)}">Vorfall ansehen</button>` : ""}</p>
+      <p>${r.quelle ? `Vorfall aus Flagline gegen <b>${esc(r.gegen.name)}</b>` : `<b>${esc(r.von.name)}</b> meldet <b>${esc(r.gegen.name)}</b>`} · ${esc(vorfallOrt(r))}${r.quelle && (d.vorfaelle || []).some((v) => v.id === r.vorfall) ? ` <button type="button" class="a-knopf zweit klein" data-vorfall="${esc(r.vorfall)}">Vorfall ansehen</button>` : ""}</p>
       <div class="a-leiste"><span class="a-beschriftung">Vorgeschichte ansehen</span>${r.quelle ? "" : akteKnopf(r.von.name, r.von.cust, r.von.discordId).replace(">Akte<", `>${esc(r.von.name)}<`)}${akteKnopf(r.gegen.name, r.gegen.cust, r.gegen.discordId).replace(">Akte<", `>${esc(r.gegen.name)}<`)}</div>
       <p class="a-text">${esc(r.beschreibung)}</p>${clip}${rennKontextHtml(r)}${historie}${urteil}</section>`;
     return `${fertig}<div class="a-report-raster"><div class="a-report-spalte">${fall}${notizen}</div><div class="a-report-spalte">${abstimmung(r)}${urteilForm(r)}</div></div>`;
@@ -2880,7 +2880,7 @@
     return r ? reportDetail(r) : reportListe();
   }
 
-  /* ---------- Vorfälle aus RaceWarden ---------- */
+  /* ---------- Vorfälle aus Flagline ---------- */
   // Von Stewards ins Cockpit geschickt, Fahrer sehen davon nichts. Erst eine Verwarnung oder Strafe wird zum entschiedenen Report.
   let vorfallId = null;
   let fallId = "";         // offener Fall, wenn ein Vorfall mehrere hat
@@ -2911,7 +2911,7 @@
 
   function vorfallListe() {
     const alle = vorfaelleAlle();
-    if (!alle.length) return `<section class="a-karte"><h2>Vorfälle</h2><p class="a-leer">Hier liegt noch nichts. Öffne in RaceWarden einen Vorfall und drücke „Ins Cockpit“, dann erscheint er hier und ihr könnt darüber abstimmen. Die Fahrer sehen davon nichts.</p></section>`;
+    if (!alle.length) return `<section class="a-karte"><h2>Vorfälle</h2><p class="a-leer">Hier liegt noch nichts. Öffne in Flagline einen Vorfall und drücke „Ins Cockpit“, dann erscheint er hier und ihr könnt darüber abstimmen. Die Fahrer sehen davon nichts.</p></section>`;
     const rennen = [...new Map(alle.map((v) => [v.rennen, v])).values()];
     if (!rennen.some((r) => r.rennen === vRennen)) vRennen = (alle.find(vOffen) || alle[0]).rennen;
     const hier = alle.filter((v) => v.rennen === vRennen), offen = hier.filter((v) => !v.entschieden), fertig = hier.filter((v) => v.entschieden);
@@ -2921,7 +2921,7 @@
     const hinweis = (v) => (v.reports.length ? '<span class="a-chip blau" title="Ein Fahrer hat wohl denselben Vorfall gemeldet">Report vorhanden</span>' : "");
     const zeilen = liste.map((v) => `<tr class="a-r-zeile" data-r-oeffnen><td class="a-v-zeit">${esc(v.zeit)}</td><td>${v.art === "rennen" ? (v.runde > 0 ? v.runde : "–") : esc(V_SESSION[v.art])}</td><td><b>${esc(v.titel)}</b></td><td><div class="a-v-alle">${wer(v)}</div></td><td>${v.notizen.length || "–"}</td><td><div class="a-r-urteil">${vChip(v)}${hinweis(v)}</div></td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-vorfall="${esc(v.id)}">Öffnen</button></td></tr>`).join("");
     return `<section class="a-karte"><div class="a-kartenkopf"><h2>Vorfälle</h2><span class="a-chip ${offen.length ? "gelb" : "gruen"}">${offen.length} offen</span></div>
-      <p class="a-hinweis">Von Stewards aus RaceWarden geschickt. Fahrer sehen davon nichts, bis ihr eine Verwarnung oder Strafe aussprecht.</p>
+      <p class="a-hinweis">Von Stewards aus Flagline geschickt. Fahrer sehen davon nichts, bis ihr eine Verwarnung oder Strafe aussprecht.</p>
       <div class="a-leiste a-v-filter">${rennen.length > 1 ? `<select id="v-rennen" aria-label="Rennen">${rennen.map((r) => `<option value="${esc(r.rennen)}"${r.rennen === vRennen ? " selected" : ""}>${esc(`${r.serieName}, ${r.rennenTitel} (${datumKurz(r.start)})`)}</option>`).join("")}</select>` : `<b>${esc(hier[0].serieName)}, ${esc(hier[0].rennenTitel)}</b>`}${knopf("offen", "Offen", offen.length)}${knopf("fertig", "Entschieden", fertig.length)}${knopf("alle", "Alle", hier.length)}</div>
       ${liste.length ? `<div class="a-liste a-nur-handy">${liste.map((v) => `<button type="button" class="a-fall ${serienFarbe(v.serie)}" data-vorfall="${esc(v.id)}"><span class="a-fall-kopf">${vChip(v)}${hinweis(v)}<time>${esc(v.zeit)}</time></span><b>${esc(v.titel)}</b><small>${esc([vOrt(v), vNamen(v).map((x) => `${x.nr} ${x.name}`).join(", ")].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>
       <div class="a-scroll a-nur-breit"><table class="a-r-tabelle"><thead><tr><th>Zeit</th><th>Runde</th><th>Vorfall</th><th>Beteiligt</th><th>Notizen</th><th>Stand</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div>`
@@ -2989,16 +2989,16 @@
   function vorfallDetail(v) {
     const f = vFall(v), naechster = vNaechster(v), alt = v.notizen.find((n) => n.ich), stimmen = v.faelle.some((x) => x.stimmen.anzahl), urteil = v.faelle.some((x) => x.urteil);
     const kopf = `<div class="a-kartenkopf"><div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-vorfall-zurueck="1">Zurück</button><h2>${esc(v.titel)}</h2>${vChip(v)}</div>${naechster ? `<button type="button" class="a-knopf zweit klein" data-vorfall="${esc(naechster.id)}">Nächster offener →</button>` : ""}</div>
-      <div class="a-leiste"><p class="a-v-ort"><b>${esc(v.zeit)}</b> ${esc(vOrt(v))}</p><button type="button" class="a-knopf klein" data-v-sprung="${esc(vNamen(v)[0].nr)}">▶ Im Replay ansehen</button></div><p class="a-hinweis" id="v-sprung" role="status">Der Knopf springt auf diesem PC direkt an die Stelle. Dafür müssen RaceWarden und das Replay dieses Rennens offen sein.</p><p class="a-hinweis">${esc(v.serieName)}, ${esc(v.rennenTitel)} · geschickt von ${esc(v.von)}, ${esc(zeit(v.erstellt))}</p>`;
+      <div class="a-leiste"><p class="a-v-ort"><b>${esc(v.zeit)}</b> ${esc(vOrt(v))}</p><button type="button" class="a-knopf klein" data-v-sprung="${esc(vNamen(v)[0].nr)}">▶ Im Replay ansehen</button></div><p class="a-hinweis" id="v-sprung" role="status">Der Knopf springt auf diesem PC direkt an die Stelle. Dafür müssen Flagline und das Replay dieses Rennens offen sein.</p><p class="a-hinweis">${esc(v.serieName)}, ${esc(v.rennenTitel)} · geschickt von ${esc(v.von)}, ${esc(zeit(v.erstellt))}</p>`;
     const zeile = (x) => `<li>${vNr(x.nr)}<b>${esc(x.name)}</b>${x.nahe ? "<small>in der Nähe</small>" : ""}${x.cust ? "" : "<small>ohne iRacing-ID</small>"}<span class="a-leiste"><button type="button" class="a-knopf zweit klein" data-v-sprung="${esc(x.nr)}" title="Stelle mit der Kamera dieses Fahrers ansehen">▶ Kamera</button>${x.cust ? akteKnopf(x.name, x.cust, x.discordId) : ""}</span></li>`;
     const beteiligte = `<ul class="a-v-liste">${v.beteiligte.map(zeile).join("")}</ul>`;
     if (v.ichBeteiligt) return `<section class="a-karte">${kopf}${beteiligte}<p class="a-meldung">Du bist an diesem Vorfall beteiligt. Notizen und Stimmen siehst du deshalb nicht, darüber entscheiden die anderen.</p></section>`;
     const reports = v.reports.length ? `<div class="a-meldung a-v-report"><b>${v.reports.length === 1 ? "Dazu gibt es wohl schon einen Report" : "Dazu gibt es wohl schon Reports"}</b><span>Entscheidet nur an einer Stelle, damit niemand doppelt bestraft wird.</span>${v.reports.map((r) => `<span class="a-leiste">${esc(r.von)} meldet ${esc(r.gegen)}${r.ort ? `, ${esc(r.ort)}` : ""}${r.urteil ? ` · entschieden: ${esc(r.urteil)}` : ""}<button type="button" class="a-knopf zweit klein" data-report="${esc(r.id)}">Report öffnen</button></span>`).join("")}</div>` : "";
     const historie = vNamen(v).some((x) => x.cust) ? `<div class="a-vorgeschichte"><span class="a-beschriftung">Bisherige Urteile in dieser Season</span><ul>${vNamen(v).map((x) => vorgeschichte({ id: "", serie: v.serie }, x)).join("")}</ul></div>` : "";
-    const weg = !urteil && (!stimmen || !istSteward()) ? `<div><button type="button" class="a-knopf gefahr klein" data-vorfall-weg="1" title="In RaceWarden bleibt der Vorfall stehen">Aus dem Cockpit entfernen</button></div>` : "";
+    const weg = !urteil && (!stimmen || !istSteward()) ? `<div><button type="button" class="a-knopf gefahr klein" data-vorfall-weg="1" title="In Flagline bleibt der Vorfall stehen">Aus dem Cockpit entfernen</button></div>` : "";
     const fall = `<section class="a-karte">${kopf}${reports}${beteiligte}${historie}${weg}</section>`;
     const zeilen = v.notizen.filter((n) => n.text || Object.keys(n.autos).length || (n.cockpit && !n.ich)).map((n) => `<li><b>${esc(n.name)}</b>${[n.text, n.ich ? "" : n.cockpit].filter(Boolean).map((t) => `<span class="a-text">${esc(t)}</span>`).join("")}${Object.entries(n.autos).map(([nr, t]) => `<span class="a-text">${vNr(nr)}${esc(vFahrer(v, nr).name)}: ${esc(t)}</span>`).join("")}</li>`).join("");
-    const notizen = `<form id="f-vnotiz" class="a-karte" novalidate><h2>Notizen der Stewards</h2>${zeilen ? `<ul class="a-stimmen a-v-notizen">${zeilen}</ul>` : '<p class="a-hinweis">Aus RaceWarden gibt es noch keine Notiz zu diesem Vorfall.</p>'}
+    const notizen = `<form id="f-vnotiz" class="a-karte" novalidate><h2>Notizen der Stewards</h2>${zeilen ? `<ul class="a-stimmen a-v-notizen">${zeilen}</ul>` : '<p class="a-hinweis">Aus Flagline gibt es noch keine Notiz zu diesem Vorfall.</p>'}
       <label class="a-beschriftung" for="v-notiz">Deine Notiz im Cockpit</label><textarea id="v-notiz" name="notiz" maxlength="1000" placeholder="Nur intern, die anderen Stewards sehen sie mit deinem Namen">${esc((alt && alt.cockpit) || "")}</textarea><div><button type="submit" class="a-knopf zweit">Notiz speichern</button></div></form>`;
     // Mehrere Fahrer in einem Vorfall: jeder bekommt einen eigenen Fall mit eigener Abstimmung
     const name = (x, i) => (x.urteil ? vUrteil(v, x) : x.stimmen.eigene && x.stimmen.eigene.gegen ? `Gegen ${x.stimmen.eigene.gegen}` : `Fall ${i + 1}`);
@@ -3007,7 +3007,7 @@
     return `<div class="a-report-raster"><div class="a-report-spalte">${fall}${notizen}</div><div class="a-report-spalte">${faelle}${vAbstimmung(v, f)}${vUrteilForm(v, f)}</div></div>`;
   }
 
-  // Springt in RaceWarden auf diesem PC an die Stelle. Meldungen stehen direkt am Knopf, damit ein halb ausgefülltes Formular stehen bleibt.
+  // Springt in Flagline auf diesem PC an die Stelle. Meldungen stehen direkt am Knopf, damit ein halb ausgefülltes Formular stehen bleibt.
   const RACEWARDEN = "http://127.0.0.1:8765/cockpit-sprung";
   async function imReplay(v, nummer) {
     const platz = document.getElementById("v-sprung"), sag = (t, fehler) => { platz.textContent = t; platz.classList.toggle("a-warn-text", !!fehler); };
@@ -3015,9 +3015,9 @@
     try {
       const r = await fetch(RACEWARDEN, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aufzeichnung: v.aufzeichnung, session: v.session, t: v.t, nummer }) });
       if (r.ok) return sag(`iRacing zeigt die Stelle kurz vor ${v.zeit}, mit der Kamera von ${nummer} ${vFahrer(v, nummer).name}.`);
-      sag((await r.json().catch(() => ({}))).fehler || "Das hat nicht geklappt. Bitte nimm die neueste Version von RaceWarden.", true);
+      sag((await r.json().catch(() => ({}))).fehler || "Das hat nicht geklappt. Bitte nimm die neueste Version von Flagline.", true);
     } catch (e) {
-      sag("RaceWarden antwortet nicht. Starte RaceWarden ab Version 2.0 auf diesem PC und öffne in iRacing das Replay dieses Rennens. Fragt der Browser nach dem Zugriff auf dein lokales Netzwerk, erlaube ihn.", true);
+      sag("Flagline antwortet nicht. Starte Flagline auf diesem PC und öffne in iRacing das Replay dieses Rennens. Fragt der Browser nach dem Zugriff auf dein lokales Netzwerk, erlaube ihn.", true);
     }
   }
 
@@ -3532,7 +3532,7 @@
       return zeichne();
     }
     if (b.dataset.vorfallWeg) {
-      if (!window.confirm("Diesen Vorfall aus dem Cockpit entfernen? Abgegebene Stimmen und Notizen im Cockpit gehen verloren. In RaceWarden bleibt er stehen.")) return;
+      if (!window.confirm("Diesen Vorfall aus dem Cockpit entfernen? Abgegebene Stimmen und Notizen im Cockpit gehen verloren. In Flagline bleibt er stehen.")) return;
       await vAktion("vorfall-entfernen", { titel: (vorfaelleAlle().find((x) => x.id === vorfallId) || {}).titel }, "Vorfall aus dem Cockpit entfernt.");
       return;
     }
