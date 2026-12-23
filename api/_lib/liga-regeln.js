@@ -55,7 +55,7 @@ function pruefeReglement(e, jetzt = new Date()) {
 
 // Anlage C: Flaggensignale. Die Nummern (C.1, C.2 …) vergibt die Anzeige, gespeichert werden nur Titel und Text.
 // Die Art bestimmt das Flaggenbild, sie muss eine der bekannten sein.
-const FLAGGEN_ARTEN = ["gruen", "gelb", "blau", "schwarzweiss", "schwarz", "orange", "weiss", "rot", "ziel", "fcy", "sc"];
+const FLAGGEN_ARTEN = ["gruen", "gelb", "blau", "schwarzweiss", "schwarz", "orange", "weiss", "rot", "ziel", "sc"];
 const FLAGGEN_STANDARD = {
   stand: "2026-12-15",
   allgemein: "Flaggen informieren die Teilnehmer über den Zustand der Strecke, den Rennverlauf oder eine Anweisung an ein einzelnes Fahrzeug. Ihre Bedeutung kann je nach Rennserie und Simulation abweichen.",
@@ -67,8 +67,7 @@ const FLAGGEN_STANDARD = {
     ["orange", "Schwarze Flagge mit orangefarbenem Kreis", "Ein Schaden oder technischer Defekt am Fahrzeug gefährdet den Teilnehmer oder andere. Die Flagge fordert den betroffenen Teilnehmer auf, die Box zur Reparatur anzufahren. Ein Beispiel ist ein loses Karosserieteil."],
     ["weiss", "Weiße Flagge", "Im FIA-Rundstreckensport warnt die weiße Flagge vor einem deutlich langsameren Fahrzeug im nächsten Streckenabschnitt. In iRacing zeigt sie an der Start-/Ziellinie den Beginn der letzten Rennrunde an."],
     ["ziel", "Zielflagge", "Die schwarz-weiß karierte Flagge zeigt das Ende einer Sitzung an. Im Rennen markiert sie für jeden Teilnehmer beim Überqueren der Ziellinie das Ende seines Rennens."],
-    ["fcy", "Full Course Yellow (FCY)", "Full Course Yellow bedeutet, dass auf der gesamten Strecke gleichzeitig Gelb gilt. Alle Teilnehmer fahren mit einem vorgegebenen reduzierten Tempo. So können Einsatzkräfte etwa Trümmer entfernen, während das Feld weiterfährt. Die Fahrzeuge bleiben auf der Strecke verteilt. Da alle das gleiche Tempo fahren, bleiben die Zeitabstände weitgehend erhalten."],
-    ["sc", "Safety Car (SC)", "Das Safety Car ist ein Sicherheitsfahrzeug, das bei einer Gefahrenlage auf die Strecke fährt und das Tempo vorgibt. Das Fahrerfeld sammelt sich dahinter. So entsteht zwischen dem Ende der Fahrzeugkolonne und dem Safety Car eine größere Lücke für Bergungsarbeiten. Anders als bei einer FCY rückt das Feld hinter dem Safety Car zusammen. Die zuvor herausgefahrenen Zeitabstände verkleinern sich oder gehen ganz verloren."],
+    ["sc", "Safety Car (SC)", "Das Safety Car ist ein Sicherheitsfahrzeug, das bei einer Gefahrenlage auf die Strecke fährt und das Tempo vorgibt. Das Fahrerfeld sammelt sich dahinter. So entsteht zwischen dem Ende der Fahrzeugkolonne und dem Safety Car eine größere Lücke für Bergungsarbeiten. Das Feld rückt hinter dem Safety Car zusammen. Die zuvor herausgefahrenen Zeitabstände verkleinern sich oder gehen ganz verloren."],
   ].map(([art, titel, t]) => ({ art, titel, text: t })),
   missachtung: "Wer ein Flaggensignal missachtet, kann andere Teilnehmer und Einsatzkräfte gefährden. Ein Beispiel ist ein Überholmanöver unter Gelb, während die Strecke hinter einer Kurve teilweise blockiert ist.",
 };

@@ -99,10 +99,10 @@
   }
 
   /* ---------- Strafenkatalog ---------- */
-  const LEGENDE = [["SP", "Strafpunkte der Meisterschaft"], ["S&H", "Stop-and-Hold-Strafe"], ["S&G", "Stop-and-Go-Strafe"], ["DT", "Durchfahrtsstrafe (Drive-Through)"], ["DQ", "Disqualifikation"], ["SC", "Safety Car"], ["FCY", "Full Course Yellow"]];
+  const LEGENDE = [["SP", "Strafpunkte der Meisterschaft"], ["S&H", "Stop-and-Hold-Strafe"], ["S&G", "Stop-and-Go-Strafe"], ["DT", "Durchfahrtsstrafe (Drive-Through)"], ["DQ", "Disqualifikation"], ["SC", "Safety Car"]];
   const ABK = Object.fromEntries(LEGENDE.map(([a, b]) => [esc(a), b]));
   // Abkürzungen direkt im Text erklären (Maus: Tooltip, Handy: antippen)
-  const abk = (t) => esc(t).replace(/S&amp;H|S&amp;G|\b(?:SP|DT|DQ|SC|FCY)\b/g, (m) => `<abbr title="${esc(ABK[m])}" tabindex="0">${m}</abbr>`);
+  const abk = (t) => esc(t).replace(/S&amp;H|S&amp;G|\b(?:SP|DT|DQ|SC)\b/g, (m) => `<abbr title="${esc(ABK[m])}" tabindex="0">${m}</abbr>`);
 
   // Strafmaß als Chip, farbig nach Schwere: Verwarnung grau, Zeit- und Platzstrafen gelb, DT/S&G/S&H/Boxengassenstart orange, DQ und Ausschluss rot
   const schwere = (t) => {
@@ -178,7 +178,7 @@
   }
 
   /* ---------- Anlage F: Positionsbestimmung an der Boxenausfahrt ---------- */
-  const boxenausfahrt = () => `<div class="rw-kopfzeile"><span class="lbl">Anlage F · Positionsbestimmung an der Boxenausfahrt · Reglement 5.10</span></div>
+  const boxenausfahrt = () => `<div class="rw-kopfzeile"><span class="lbl">Anlage F · Positionsbestimmung an der Boxenausfahrt · Reglement 5.9</span></div>
       <figure class="rw-beispiel"><img src="img/regeln/boxenausfahrt.webp" width="1536" height="874" alt="Rennstrecke und Boxenausfahrt von oben: Eine gedachte Bezugslinie verläuft vom Ende der Boxenausfahrtslinie quer über die Strecke. Das orange Fahrzeug aus der Box ist mit seiner Front näher an der Linie als das blaue auf der Strecke."></figure>
       <p class="rw-hinweis">Maßgeblich ist die in den Eventnotes dargestellte Bezugslinie. Sie verläuft grundsätzlich vom Ende der durchgezogenen Boxenausfahrtslinie quer zur Fahrtrichtung über die gesamte Rennstrecke. Entscheidend ist, welche Fahrzeugfront diese Linie zuerst erreicht.</p>
       <p class="rw-hinweis"><b>Im Beispiel muss Blau das Einordnen von Orange ermöglichen.</b> Die Bestimmungen zur Boxengasse gemäß Abschnitt 7.7 bleiben unberührt.</p>`;

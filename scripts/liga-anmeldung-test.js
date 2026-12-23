@@ -143,22 +143,22 @@ const tests = {
   },
   "Strafenkatalog: PDF-Stand ist vollständig und gültig": () => {
     const k = K.pruefeKatalog(K.STANDARD, new Date(Date.UTC(2026, 10, 10)));
-    assert.strictEqual(k.eintraege.length, 63);
-    assert.strictEqual(new Set(k.eintraege.map((x) => x.nr)).size, 63);
+    assert.strictEqual(k.eintraege.length, 56);
+    assert.strictEqual(new Set(k.eintraege.map((x) => x.nr)).size, 56);
     // Die Anleitung für die Rennleitung bleibt aus den öffentlichen Hinweisen heraus
     assert.ok(K.STANDARD.intern.punkte.length === 6 && !JSON.stringify(K.STANDARD.hinweise).includes("So findet"));
     // Beim Speichern darf kein Text abgeschnitten werden
     assert.deepStrictEqual(k.eintraege, K.STANDARD.eintraege);
     // Die SP jeder Zeile passen zur Punktetabelle
     const sp = (t) => /^Verw/.test(t) ? "0*" : /^\d+ Sek/.test(t) ? String(Strafkonto.punkteAusKatalog(K.STANDARD, "zeit", parseInt(t, 10))) : String(K.STANDARD.strafpunkte.find((p) => p.strafe === t).punkte);
-    k.eintraege.filter((x) => x.sp && !/^(18|15\.2)/.test(x.nr)).forEach((x) => assert.strictEqual(x.sp, [x.min, x.max].filter(Boolean).map(sp).join(" oder "), x.nr));
+    k.eintraege.filter((x) => x.sp && !/^17/.test(x.nr)).forEach((x) => assert.strictEqual(x.sp, [x.min, x.max].filter(Boolean).map(sp).join(" oder "), x.nr));
     assert.ok(k.eintraege.every((x) => K.STANDARD.gruppen[x.nr.split(".")[0]]));
     assert.deepStrictEqual(k.strafpunkte.find((p) => p.strafe === "DQ"), { strafe: "DQ", punkte: 5 });
     assert.strictEqual(k.stand, "2026-11-10");
   },
   "Anlage C: PDF-Stand ist gültig, Eingaben werden geprüft": () => {
     const f = K.pruefeFlaggen(K.FLAGGEN_STANDARD, new Date(Date.UTC(2026, 11, 17)));
-    assert.strictEqual(f.flaggen.length, 9);
+    assert.strictEqual(f.flaggen.length, 8);
     assert.strictEqual(f.stand, "2026-12-17");
     assert.ok(f.allgemein && f.missachtung);
     const gelb = { art: "gelb", titel: "Gelbe Flagge", text: "Langsam." };
@@ -166,18 +166,30 @@ const tests = {
     assert.throws(() => K.pruefeFlaggen({ flaggen: [{ ...gelb, art: "lila" }] }), /Flaggenbild/);
     assert.throws(() => K.pruefeFlaggen({ flaggen: [{ ...gelb, text: " " }] }), /Titel und eine Erklärung/);
   },
+  "Regelwerk: kein Full Course Yellow, Safety-Car-Vergehen verweisen auf den richtigen Abschnitt": () => {
+    const reglement = require("../assets/liga-reglement.js");
+    assert.ok(!/FCY|Full.Course/i.test(JSON.stringify([K.STANDARD, K.FLAGGEN_STANDARD, reglement])));
+    const sc = reglement.abschnitte.flatMap((h) => h.unter).find((u) => /Safety Car/.test(u.titel)).nr;
+    const vergehen = K.STANDARD.eintraege.filter((x) => x.nr.startsWith("14."));
+    assert.ok(vergehen.length === 7 && vergehen.every((x) => x.abschnitt.split(" / ")[0] === sc));
+    // Urteile merken sich die id: Sie bleibt trotz nachgerückter Nummer
+    assert.deepStrictEqual(["16.0", "19.4"].map((id) => K.STANDARD.eintraege.find((x) => x.id === id).nr), ["15.0", "18.4"]);
+    assert.strictEqual(new Set(K.STANDARD.eintraege.map((x) => x.id)).size, 56);
+  },
   "Strafenkatalog: gelöschte Gruppe, die folgenden rücken nach": () => {
     const F = require("../assets/liga-reglement-format.js");
-    const ohne = (g) => F.katalogNachruecken({ ...K.STANDARD, eintraege: K.STANDARD.eintraege.filter((x) => !x.nr.startsWith(g)) });
+    // Texte mit Nummernpaaren und einem zweistelligen Reglement-Abschnitt
+    const paare = JSON.parse(JSON.stringify(K.STANDARD).replace("zuerst 14,", "zuerst 14 bzw. 15,").replace("14 · Positionswechsel", "14 / 15 · Positionswechsel").replace("nach 14.3 ahnden", "nach 14.3 bzw. 15.1 ahnden").replace("5.9 · Restart", "5.10 · Restart"));
+    const ohne = (g) => F.katalogNachruecken({ ...paare, eintraege: paare.eintraege.filter((x) => !x.nr.startsWith(g)) });
     const k = ohne("15.");
     const alt = (id) => k.eintraege.find((x) => x.id === id);
-    assert.deepStrictEqual(["14.6", "16.0", "19.4"].map((id) => alt(id).nr), ["14.6", "15.0", "18.4"]);
-    assert.deepStrictEqual([k.gruppen["15"], k.gruppen["18"], k.gruppen["19"]], ["Kommunikation, Verweise", "Sicherheit und Anweisungen", undefined]);
+    assert.deepStrictEqual(["14.6", "17.0", "19.4"].map((id) => alt(id).nr), ["14.6", "15.0", "17.4"]);
+    assert.deepStrictEqual([k.gruppen["15"], k.gruppen["17"], k.gruppen["18"]], ["Track Limits", "Sicherheit und Anweisungen", undefined]);
     assert.deepStrictEqual(F.katalogLuecken(k.eintraege), []);
     const alles = JSON.stringify([k.hinweise, k.intern]);
     assert.ok(alles.includes("14 · Positionswechsel") && alles.includes("nach 14.3 ahnden") && alles.includes("zuerst 14, bei lokalem Gelb 07"));
     // Sekunden, Strafpunkte, Minuten und Abschnitte des Reglements bleiben unberührt
-    assert.ok(alles.includes("Die 15 Sekunden") && alles.includes("von 15, 20 und 25") && alles.includes("5.10 · Restart") && alles.includes("5.9 / 5.10"));
+    assert.ok(alles.includes("Die 15 Sekunden") && alles.includes("von 15, 20 und 25") && alles.includes("5.10 · Restart") && alles.includes("Safety Car · 5.9"));
     const l = ohne("07.");
     assert.strictEqual(l.eintraege.find((x) => x.id === "08.1").erklaerung.slice(0, 40), "Nach einer Entscheidung nach 07.0 oder 0");
     assert.ok(/gilt 11\.0\. .* unter 11\.2\./.test(l.eintraege.find((x) => x.id === "16.0").erklaerung));
@@ -185,7 +197,7 @@ const tests = {
     // Ohne Lücke ändert sich nichts, Gespeichertes bleibt nach dem Prüfen gleich
     assert.deepStrictEqual(F.katalogNachruecken(K.STANDARD), { ...K.STANDARD });
     const g = K.pruefeKatalog(k);
-    assert.deepStrictEqual([g.eintraege, g.gruppen, g.hinweise, g.intern], [k.eintraege, k.gruppen, k.hinweise, k.intern]);
+    assert.deepStrictEqual([g.eintraege, g.gruppen, g.hinweise, g.intern || K.STANDARD.intern], [k.eintraege, k.gruppen, k.hinweise, k.intern]);
     assert.strictEqual(K.pruefeKatalog(K.STANDARD).hinweise, undefined);
   },
   "Strafenkatalog: Eingaben werden geprüft": () => {

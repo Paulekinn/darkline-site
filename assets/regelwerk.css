@@ -88,10 +88,8 @@
 .rw-flagge.schwarz{background:#050606}
 .rw-flagge.weiss{background:#f4f5f6}
 .rw-flagge.schwarzweiss{background:linear-gradient(135deg,#f4f5f6 50%,#050606 50%)}
-.rw-flagge.fcy,.rw-flagge.sc{display:grid;place-items:center;font-weight:800;font-size:1.15rem;color:#050606}
-.rw-flagge.fcy{background:#f5c518}
+.rw-flagge.sc{display:grid;place-items:center;font-weight:800;font-size:1.15rem;color:#050606}
 .rw-flagge.sc{background:#f4f5f6}
-.rw-flagge.fcy::before{content:"FCY"}
 .rw-flagge.sc::before{content:"SC"}
 .rw-flagge.orange{background:radial-gradient(circle at center,#ff7a12 0 14px,#050606 15px)}
 .rw-flagge.ziel{background-color:#f4f5f6;background-image:conic-gradient(#050606 25%,transparent 0 50%,#050606 0 75%,transparent 0);background-size:26px 26px}

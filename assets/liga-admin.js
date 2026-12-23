@@ -2512,7 +2512,7 @@
   /* ---------- Anlage C: Flaggensignale bearbeiten ---------- */
   // Eine gemeinsame Fassung für alle Seasons. Die Nummern C.2 … ergeben sich aus der Reihenfolge.
   let flaggenEntwurf = null;
-  const FLAGGEN_ARTEN = [["gruen", "Grün"], ["gelb", "Gelb"], ["blau", "Blau"], ["rot", "Rot"], ["schwarzweiss", "Schwarz-Weiß"], ["schwarz", "Schwarz"], ["orange", "Schwarz-Orange"], ["weiss", "Weiß"], ["ziel", "Zielflagge"], ["fcy", "FCY-Tafel"], ["sc", "SC-Tafel"]];
+  const FLAGGEN_ARTEN = [["gruen", "Grün"], ["gelb", "Gelb"], ["blau", "Blau"], ["rot", "Rot"], ["schwarzweiss", "Schwarz-Weiß"], ["schwarz", "Schwarz"], ["orange", "Schwarz-Orange"], ["weiss", "Weiß"], ["ziel", "Zielflagge"], ["sc", "SC-Tafel"]];
   const flaggenAktuell = () => flaggenEntwurf || d.flaggen || { allgemein: "", flaggen: [], missachtung: "" };
   function flaggenAusFormular(f) {
     const feld = (w, n) => (w.querySelector(`[data-feld="${n}"]`) || {}).value || "";
