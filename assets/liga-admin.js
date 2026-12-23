@@ -504,8 +504,11 @@
   }
 
   // Stewards: Reglement und Strafenkatalog in der öffentlichen Ansicht, nur zum Nachlesen
+  // Aufgeklappte Karten im Strafenkatalog, bleiben beim Neuzeichnen offen
+  const kAuf = new Set();
+  const kGruppe = (nr) => String(nr || "").split(".")[0].trim();
   // Anleitung zur Auswahl der Strafe, steht nicht im öffentlichen Regelwerk
-  const strafHilfe = () => { const h = d.katalog.intern; return h ? `<section class="a-karte"><h2>${esc(h.titel)}</h2><p class="a-hinweis">Nur für Rennleitung und Stewards, steht nicht im öffentlichen Regelwerk.</p><dl class="a-strafhilfe">${h.punkte.map(([t, x]) => `<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl></section>` : ""; };
+  const strafHilfe = () => { const h = d.katalog.intern; return h ? `<section class="a-karte"><details class="a-kg" data-kg="hilfe"${kAuf.has("hilfe") ? " open" : ""}><summary class="a-kg-kopf"><b class="a-kg-name">${esc(h.titel)}</b></summary><p class="a-hinweis">Nur für Rennleitung und Stewards, steht nicht im öffentlichen Regelwerk.</p><dl class="a-strafhilfe">${h.punkte.map(([t, x]) => `<div><dt>${esc(t)}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl></details></section>` : ""; };
   // Der Reiter bestimmt, welcher Teil des Regelwerks offen ist
   const regelnLesen = () => { const z = `/regelwerk${{ katalog: "?teil=strafen", flaggen: "?teil=flaggen" }[tab] || ""}`; return `${tab === "katalog" ? strafHilfe() : ""}<section class="a-karte"><div class="a-kartenkopf"><h2>Reglement und Anlagen</h2><a class="a-knopf zweit klein" href="${z}" target="_blank" rel="noopener">In neuem Tab öffnen</a></div><iframe class="a-regeln-lesen" src="${z}" title="Reglement und Anlagen"></iframe></section>`; };
 
@@ -2559,16 +2562,25 @@
     const h = Math.max(0, ...liste.map((x) => parseInt(String(x.nr || "").split(".")[0], 10) || 0)) + 1;
     return `${String(h).padStart(2, "0")}.0`;
   }
+  const kZu = () => [...document.querySelectorAll("#k-gruppen .a-kg:not([hidden])")].filter((g) => !g.open);
+  const kAlleKnopf = () => { const b = document.querySelector("[data-k-alle]"); if (b) b.textContent = kZu().length ? "Alle aufklappen" : "Alle zuklappen"; };
   function kFiltern() {
     const f = document.getElementById("f-katalog");
     if (!f) return;
     const q = kSuche.trim().toLowerCase();
     let n = 0;
-    f.querySelectorAll(".a-kg").forEach((g) => {
-      const ok = !q || [...g.querySelectorAll("input,textarea")].some((x) => x.value.toLowerCase().includes(q));
-      g.hidden = !ok;
-      if (ok) n++;
+    // Ausgeblendete Zeilen bleiben im Formular und werden mitgespeichert
+    f.querySelectorAll("#k-gruppen .a-kg").forEach((g) => {
+      let treffer = 0;
+      g.querySelectorAll(".a-kz").forEach((z) => {
+        z.hidden = !!q && ![...z.querySelectorAll("input,textarea")].some((x) => x.value.toLowerCase().includes(q));
+        if (!z.hidden) treffer++;
+      });
+      g.hidden = !treffer;
+      g.open = q ? treffer > 0 : kAuf.has(g.dataset.kg);
+      n += treffer;
     });
+    kAlleKnopf();
     const t = document.getElementById("k-suche-treffer");
     if (t) t.textContent = q ? (n ? `${n} Vergehen gefunden` : "Nichts gefunden") : "";
     if (q) alleTextHoehen(f);
@@ -2676,24 +2688,26 @@
       ? `<textarea class="a-wachsen" rows="1" data-k="${i}" data-feld="${f}" maxlength="${max}">${esc(wert ?? "")}</textarea>`
       : `<input data-k="${i}" data-feld="${f}" value="${esc(wert ?? "")}" maxlength="${max}"${art === "strafe" ? ' list="k-strafen" autocomplete="off"' : ""}>`}</label>`;
     const zeile = (i) => { const x = k.eintraege[i]; return `<div class="a-kz">${kf(i, "nr", "Nr", x.nr, "", 10)}${kf(i, "vergehen", "Vergehen", x.vergehen, "", 80)}${kf(i, "abschnitt", "Abschnitt", x.abschnitt, "", 30)}${kf(i, "erklaerung", "Wann liegt ein Verstoß vor?", x.erklaerung, "text", 500)}${kf(i, "min", "Regelstrafe", x.min, "strafe", 40)}${kf(i, "max", "Erhöhte Strafe", x.max, "strafe", 40)}${kf(i, "sp", "SP", x.sp, "", 12)}${kf(i, "hinweis", "Wann gilt die erhöhte Strafe?", x.hinweis, "text", 300)}<button type="button" class="a-loeschen" data-k-weg="${i}" title="Zeile ${esc(x.nr)} löschen" aria-label="Zeile ${esc(x.nr)} löschen">${MUELL}</button></div>`; };
-    const karten = gruppen.map((g) => { const e = k.eintraege[g[0]]; const nr = String(e.nr || "").split(".")[0].trim(); return `<section class="a-kg">
-      <div class="a-kg-kopf"><span class="a-kg-nr">${esc(nr || "–")}</span><b class="a-kg-name">${esc(katalogGruppe(e) || "Neues Vergehen")}</b><span class="a-chip">${g.length} ${g.length === 1 ? "Eintrag" : "Einträge"}</span><button type="button" class="a-knopf zweit klein" data-k-stufe="${g[g.length - 1]}">Eintrag hinzufügen</button></div>
+    const karten = gruppen.map((g) => { const e = k.eintraege[g[0]]; const nr = kGruppe(e.nr); return `<details class="a-kg" data-kg="${esc(nr)}"${kAuf.has(nr) ? " open" : ""}>
+      <summary class="a-kg-kopf"><span class="a-kg-nr">${esc(nr || "–")}</span><span class="a-kg-name"><b>${esc(katalogGruppe(e) || "Neues Vergehen")}</b><small>${esc(g.map((i) => k.eintraege[i].vergehen).filter(Boolean).join(" · "))}</small></span><span class="a-chip">${g.length} ${g.length === 1 ? "Eintrag" : "Einträge"}</span></summary>
       <div class="a-kg-zeilen">${g.map(zeile).join("")}</div>
-    </section>`; }).join("");
+      <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-k-stufe="${g[g.length - 1]}">Eintrag hinzufügen</button></div>
+    </details>`; }).join("");
     const punkte = k.strafpunkte.map((x, i) => `<tr data-p-zeile="${i}">${zelle("strafe", x.strafe, 20)}${zelle("punkte", x.punkte, 5, "number")}<td><button type="button" class="a-loeschen" data-p-weg="${i}" title="Strafe löschen" aria-label="Strafe löschen">${MUELL}</button></td></tr>`).join("");
     setTimeout(() => { kFiltern(); alleTextHoehen(app); });
     return `${strafHilfe()}<form id="f-katalog" novalidate>
       <section class="a-karte"><div class="a-kartenkopf"><h2>Vergehen und Strafen</h2><div class="a-leiste"><span class="a-chip">${k.eintraege.length} Vergehen</span><span class="a-chip">Stand ${esc(datumKurz(k.stand || d.katalog.stand))}</span><a class="a-knopf zweit klein" href="/regelwerk?teil=strafen" target="_blank" rel="noopener">Öffentliche Ansicht</a></div></div>
-        <p class="a-hinweis">Die Karten sind nach der Zahl vor dem Punkt gruppiert. SP in derselben Reihenfolge wie die Strafen, 0* heißt ab der zweiten Verwarnung 1 SP. Änderungen erscheinen nach dem Speichern im Regelwerk und in den Vorlagen bei Urteilen. Bereits gesprochene Urteile bleiben unverändert. Bei den Strafen schlägt das Feld die bisher verwendeten Strafen vor.</p>
+        <p class="a-hinweis">Klick auf eine Gruppe, um ihre Einträge zu bearbeiten. SP in derselben Reihenfolge wie die Strafen, 0* heißt ab der zweiten Verwarnung 1 SP. Änderungen erscheinen nach dem Speichern im Regelwerk und in den Vorlagen bei Urteilen. Bereits gesprochene Urteile bleiben unverändert. Bei den Strafen schlägt das Feld die bisher verwendeten Strafen vor.</p>
         ${suchFeld("k-suche", kSuche, "Im Strafenkatalog suchen, z. B. Kollision")}
         <datalist id="k-strafen">${strafen.map((s) => `<option value="${esc(s)}">`).join("")}</datalist>
-        <div class="a-kg-liste">${karten}</div>
+        <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-k-alle="1">Alle aufklappen</button></div>
+        <div class="a-kg-liste" id="k-gruppen">${karten}</div>
         <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-k-neu="1">Vergehen hinzufügen</button></div>
       </section>
-      <section class="a-karte"><h2>Strafpunkte je Strafe</h2>
+      <section class="a-karte"><details class="a-kg" data-kg="punkte"${kAuf.has("punkte") ? " open" : ""}><summary class="a-kg-kopf"><b class="a-kg-name">Strafpunkte je Strafe</b><span class="a-chip">${k.strafpunkte.length} Strafen</span></summary>
         <div class="a-scroll a-katalog a-katalog-klein"><table><thead><tr><th>Strafe</th><th>Punkte</th><th></th></tr></thead><tbody>${punkte}</tbody></table></div>
         <div class="a-leiste"><button type="button" class="a-knopf zweit klein" data-p-neu="1">Strafe hinzufügen</button></div>
-      </section>
+      </details></section>
       ${speicherLeiste("katalog", "Strafenkatalog speichern")}
     </form>`;
   }
@@ -3070,6 +3084,14 @@
     if (h) h.querySelector(`[data-rg-sum="h-${t.dataset.rg}"]`).textContent = t.value;
   });
   app.addEventListener("toggle", (e) => { if (e.target.dataset && e.target.dataset.briefingKarte) briefingAuf.set(e.target.dataset.briefingKarte, e.target.open); }, true);
+  // Strafenkatalog: offene Karten merken. Was nur die Suche aufklappt, zählt nicht.
+  app.addEventListener("toggle", (e) => {
+    const kg = e.target.dataset && e.target.dataset.kg;
+    if (kg === undefined) return;
+    if (!kSuche.trim() || kg === "hilfe" || kg === "punkte") { if (e.target.open) kAuf.add(kg); else kAuf.delete(kg); }
+    if (e.target.open) alleTextHoehen(e.target);
+    kAlleKnopf();
+  }, true);
   app.addEventListener("toggle", (e) => { if (e.target.closest && e.target.closest("#f-reglement")) alleTextHoehen(e.target); }, true);
   app.addEventListener("click", (e) => {
     const v = e.target.closest && e.target.closest("[data-verwerfen]");
@@ -3435,11 +3457,14 @@
       regelnOffen.flaggen = true;
       return zeichne();
     }
+    if (b.dataset.kAlle) { const auf = kZu().length > 0; document.querySelectorAll("#k-gruppen .a-kg").forEach((g) => { g.open = auf; }); return; }
     if (b.dataset.kNeu || b.dataset.kStufe || b.dataset.kWeg || b.dataset.pNeu || b.dataset.pWeg) {
       // Eingaben zuerst übernehmen, sonst gingen sie beim Neuzeichnen verloren.
       katalogEntwurf = { ...katalogAusFormular(b.form), stand: d.katalog.stand };
       const liste = katalogEntwurf.eintraege;
-      if (b.dataset.kNeu) liste.push({ ...KATALOG_LEER, nr: naechstesVergehen(liste), vergehen: "Neues Vergehen" });
+      if (b.dataset.kNeu) { const nr = naechstesVergehen(liste); liste.push({ ...KATALOG_LEER, nr, vergehen: "Neues Vergehen" }); kAuf.add(kGruppe(nr)); }
+      // Die neue Zeile passt noch zu keiner Suche, ohne Leeren bliebe sie unsichtbar
+      if (b.dataset.kNeu || b.dataset.kStufe) { kSuche = ""; if (b.dataset.kStufe) kAuf.add(kGruppe(liste[Number(b.dataset.kStufe)].nr)); }
       if (b.dataset.kStufe) { const i = Number(b.dataset.kStufe); liste.splice(i + 1, 0, { ...KATALOG_LEER, nr: naechsteStufe(liste[i].nr) }); }
       if (b.dataset.kWeg) {
         const i = Number(b.dataset.kWeg), x = liste[i];
@@ -3862,6 +3887,7 @@
     if (t.dataset.feld === "nr" && t.form && t.form.id === "f-katalog") {
       katalogEntwurf = { ...katalogAusFormular(t.form), stand: d.katalog.stand };
       nachNummer(katalogEntwurf.eintraege);
+      kAuf.add(kGruppe(t.value));
       regelnOffen.katalog = true;
       return zeichne();
     }

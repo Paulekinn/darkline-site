@@ -162,6 +162,21 @@ textarea.a-wachsen{resize:vertical;overflow:hidden;line-height:1.5}
 .a-kg-nr{min-width:40px;padding:6px 8px;border-radius:6px;background:var(--a-flaeche2);font:700 .9rem var(--a-mono);color:var(--a-gelb);text-align:center}
 .a-kg-name{flex:1 1 220px;font-weight:700}
 .a-kg-zeilen{display:grid;gap:8px}
+/* Karten im Strafenkatalog zum Aufklappen */
+#k-gruppen{grid-template-columns:minmax(0,1fr)}
+#f-katalog,#f-katalog>*{min-width:0;max-width:100%}
+details.a-kg{min-width:0;padding:0}
+details.a-kg>summary{margin:0;padding:10px 12px;border-radius:8px;cursor:pointer;list-style:none;flex-wrap:nowrap}
+details.a-kg>summary::-webkit-details-marker{display:none}
+details.a-kg>summary::after{content:"";flex:0 0 auto;width:8px;height:8px;margin:0 4px 4px;border:solid var(--a-leise);border-width:0 2px 2px 0;transform:rotate(45deg)}
+details.a-kg[open]>summary::after{margin-bottom:-4px;transform:rotate(225deg)}
+details.a-kg>summary:hover{background:var(--a-flaeche2)}
+details.a-kg>summary:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+details.a-kg>:not(summary){margin:0 12px 12px}
+details.a-kg .a-kg-name{flex:1 1 auto;min-width:0}
+.a-kg-name small{display:block;overflow:hidden;margin-top:2px;font-weight:400;font-size:.8rem;color:var(--a-leise);white-space:nowrap;text-overflow:ellipsis}
+.a-kg-liste:has(details){gap:6px}
+.a-kz[hidden],details.a-kg[hidden]{display:none}
 /* Anlage C: Flaggenbild wie im Regelwerk */
 .a-fg .a-kg-kopf select{flex:0 0 auto;padding:6px 8px;font-size:.86rem}
 .a-fg .a-kg-kopf .a-loeschen{margin-left:auto}
