@@ -47,12 +47,34 @@
 #rw-inhalt td.rw-zahl{font-weight:700;font-size:.95rem;color:var(--ink)}
 #rw-inhalt td.rw-zahl,#rw-inhalt th.rw-zahl,#rw-inhalt tbody tr:nth-child(even) td.rw-zahl{background:rgba(255,255,255,.035)}
 #rw-inhalt th.rw-zahl{color:var(--ink)}
-/* Strafenkatalog: Linie vor jeder neuen Regelgruppe, Nebenspalten leiser */
-.rw-katalog tr.start td{border-top:1px solid rgba(255,255,255,.16)}
+/* Strafenkatalog: Gruppen zum Aufklappen, Nebenspalten leiser */
+.rw-klappen{display:grid;gap:6px;margin-bottom:12px}
+.rw-klappe{min-width:0;border-radius:12px;background:var(--paper);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.rw-klappe[open]{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.rw-klappe summary{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;cursor:pointer;list-style:none}
+.rw-klappe summary::-webkit-details-marker{display:none}
+.rw-klappe summary::after{content:"";flex:0 0 auto;width:8px;height:8px;margin:0 4px 4px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+.rw-klappe[open] summary::after{margin-bottom:-4px;transform:rotate(225deg)}
+.rw-klappe summary:hover{background:rgba(255,255,255,.04)}
+.rw-klappe summary:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+#rw-inhalt .rw-klappe summary .rw-nr{flex:0 0 auto;min-width:26px;font:800 .95rem/1.2 var(--f-wide);color:#ff6b73}
+.rw-klappe-text{display:flex;flex:1 1 auto;align-items:baseline;gap:12px;min-width:0}
+.rw-klappe-text b{flex:0 0 auto;font:700 .95rem/1.25 var(--f-wide);color:var(--ink)}
+.rw-klappe-text small{overflow:hidden;min-width:0;font-size:.82rem;color:var(--muted);white-space:nowrap;text-overflow:ellipsis}
+.rw-klappe-zahl{flex:0 0 auto;min-width:24px;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.07);font:600 .76rem/1.2 var(--f-wide);text-align:center;color:var(--muted)}
+.rw-klappe-inhalt{padding:2px 10px 10px}
+.rw-klappe-inhalt .rw-karte-liste>div{background:var(--monitor)}
+.rw-katalog{table-layout:fixed}
+.rw-katalog th:nth-child(1){width:56px}.rw-katalog th:nth-child(2){width:17%}.rw-katalog th:nth-child(4),.rw-katalog th:nth-child(5){width:128px}.rw-katalog th:nth-child(6){width:104px}.rw-katalog th:nth-child(7){width:26%}
+#rw-inhalt .rw-katalog th{white-space:normal}
+.rw-strafwerkzeug{margin-bottom:8px}
+.rw-alle{flex:0 0 auto;padding:10px 14px;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:var(--paper);color:var(--ink);font:600 .84rem/1.2 var(--f-wide);cursor:pointer}
+.rw-alle:hover{background:rgba(255,255,255,.1)}
+.rw-treffer:empty{display:none}
+#rw-straftreffer{margin-bottom:8px}
 .rw-katalog td:nth-child(3),.rw-katalog td:nth-child(7){color:#a9b1ae;font-size:.84rem}
 .rw-katalog td.rw-zahl{white-space:nowrap}
 .rw-abschnitt{display:block;margin-top:2px;font-weight:400;font-size:.74rem;line-height:1.3;color:#8d9693}
-.rw-strafregeln{margin-bottom:8px}
 
 /* Strafmaß-Chips nach Schwere */
 .rw-chip{display:inline-block;padding:3px 9px;border-radius:999px;font:600 .8rem/1.3 var(--f-wide);white-space:nowrap;background:rgba(255,255,255,.07);color:#d8ddda}
@@ -64,8 +86,16 @@
 #rw-inhalt .rw-strafe{font-weight:600}
 
 /* Strafkarten auf dem Handy */
-.rw-strafkarte{border-radius:12px;border-left:0;box-shadow:inset 3px 0 0 var(--scan)}
-.rw-strafkarte.start{box-shadow:inset 3px 0 0 var(--red)}
+.rw-strafkarte{border-radius:12px;border-left:0;background:var(--monitor)}
+.rw-strafkarte[hidden]{display:none}
+@media (max-width:760px){
+  .rw-klappe-text{display:block}
+  .rw-klappe-text b,.rw-klappe-text small{display:block}
+  .rw-klappe-text small{margin-top:2px;font-size:.78rem}
+  .rw-klappe summary{padding:10px 12px;gap:10px}
+  .rw-klappe-inhalt{padding:0 8px 8px}
+  .rw-klappe-inhalt .rw-strafkarten{margin-bottom:0}
+}
 .rw-strafkarte dt{font-family:var(--f-wide);letter-spacing:0;text-transform:none;font-size:.74rem;font-weight:500}
 .rw-strafkarte dd .rw-chip{margin-top:2px}
 

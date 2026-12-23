@@ -116,26 +116,54 @@
   };
   const strafChip = (t) => { const art = schwere(t); return art ? `<span class="rw-chip s-${art}">${abk(t)}</span>` : abk(t || "–"); };
 
+  // Ein Abschnitt zum Aufklappen. In der Zeile stehen keine Abkürzungen mit Erklärung, dort klappt ein Antippen auf und zu.
+  const klappe = (nr, titel, unter, zusatz, inhalt, art = "") => `<details class="rw-klappe${art}"><summary>${nr ? `<span class="rw-nr">${esc(nr)}</span>` : ""}<span class="rw-klappe-text"><b>${esc(titel)}</b>${unter ? `<small>${esc(unter)}</small>` : ""}</span>${zusatz ? `<span class="rw-klappe-zahl">${esc(zusatz)}</span>` : ""}</summary><div class="rw-klappe-inhalt">${inhalt}</div></details>`;
+
   function strafen(k) {
-    // Eine neue Gruppe beginnt, wenn sich die Zahl vor dem Punkt ändert
-    const neu = (x, i) => !i || k.eintraege[i - 1].nr.split(".")[0] !== x.nr.split(".")[0];
-    const zeilen = k.eintraege.map((x, i) => `<tr class="${neu(x, i) ? "start" : ""}"><td class="rw-nr">${esc(x.nr)}</td><td><b>${abk(x.vergehen)}</b>${x.abschnitt ? `<small class="rw-abschnitt">Abschnitt ${esc(x.abschnitt)}</small>` : ""}</td><td>${abk(x.erklaerung)}</td><td class="rw-strafe">${strafChip(x.min)}</td><td class="rw-strafe">${strafChip(x.max)}</td><td class="rw-zahl">${esc(x.sp || "")}</td><td>${abk(x.hinweis || "–")}</td></tr>`).join("");
+    const zeile = (x) => `<tr data-suchtext="${suchtext(x)}"><td class="rw-nr">${esc(x.nr)}</td><td><b>${abk(x.vergehen)}</b>${x.abschnitt ? `<small class="rw-abschnitt">Abschnitt ${esc(x.abschnitt)}</small>` : ""}</td><td>${abk(x.erklaerung)}</td><td class="rw-strafe">${strafChip(x.min)}</td><td class="rw-strafe">${strafChip(x.max)}</td><td class="rw-zahl">${esc(x.sp || "")}</td><td>${abk(x.hinweis || "–")}</td></tr>`;
     // Handy: eine Karte je Eintrag
-    const karten = k.eintraege.map((x, i) => {
+    const karte = (x) => {
       const feld = (titel, wert, chip) => (wert ? `<div><dt>${titel}</dt><dd>${chip ? strafChip(wert) : abk(wert)}</dd></div>` : "");
-      return `<article class="rw-strafkarte${neu(x, i) ? " start" : ""}"><header><span class="rw-nr">${esc(x.nr)}</span><b>${abk(x.vergehen)}${x.abschnitt ? `<small class="rw-abschnitt">Abschnitt ${esc(x.abschnitt)}</small>` : ""}</b></header>${x.erklaerung ? `<p>${abk(x.erklaerung)}</p>` : ""}<dl class="rw-strafmass">${feld("Regelstrafe", x.min || "–", true)}${feld("Erhöhte Strafe", x.max || "–", true)}${x.sp ? feld("Strafpunkte", x.sp) : ""}</dl>${x.hinweis ? `<dl class="rw-strafinfo">${feld("Wann gilt die erhöhte Strafe?", x.hinweis)}</dl>` : ""}</article>`;
-    }).join("");
+      return `<article class="rw-strafkarte" data-suchtext="${suchtext(x)}"><header><span class="rw-nr">${esc(x.nr)}</span><b>${abk(x.vergehen)}${x.abschnitt ? `<small class="rw-abschnitt">Abschnitt ${esc(x.abschnitt)}</small>` : ""}</b></header>${x.erklaerung ? `<p>${abk(x.erklaerung)}</p>` : ""}<dl class="rw-strafmass">${feld("Regelstrafe", x.min || "–", true)}${feld("Erhöhte Strafe", x.max || "–", true)}${x.sp ? feld("Strafpunkte", x.sp) : ""}</dl>${x.hinweis ? `<dl class="rw-strafinfo">${feld("Wann gilt die erhöhte Strafe?", x.hinweis)}</dl>` : ""}</article>`;
+    };
+    // Eine Gruppe je Zahl vor dem Punkt
+    const gruppen = [...k.eintraege.reduce((m, x) => { const g = x.nr.split(".")[0]; return m.set(g, [...(m.get(g) || []), x]); }, new Map())];
+    const kopf = `<thead><tr><th>Nr</th><th>Vergehen</th><th>Wann liegt ein Verstoß vor?</th><th>Regelstrafe</th><th>Erhöhte Strafe</th><th class="rw-zahl" title="Strafpunkte zusätzlich zur Strafe">SP</th><th>Wann gilt die erhöhte Strafe?</th></tr></thead>`;
+    const liste = gruppen.map(([g, l]) => klappe(g, (k.gruppen || {})[g] || l[0].vergehen, l.map((x) => x.vergehen).join(" · "), String(l.length), `<div class="rw-scroll rw-nur-breit"><table class="rw-katalog">${kopf}<tbody>${l.map(zeile).join("")}</tbody></table></div><div class="rw-strafkarten">${l.map(karte).join("")}</div>`, " rw-gruppe")).join("");
     return `<div class="rw-kopfzeile"><span class="lbl">Anlage A · Strafen · Aktueller Stand ${esc(deDatum(k.stand))}</span>${pdfLink("strafen")}</div>
       <p class="rw-hinweis">SP sind die Strafpunkte, die zusätzlich zur Strafe aufs Strafpunktekonto kommen (Reglement 8.5). Sie stehen in derselben Reihenfolge wie die Strafen. 0* bedeutet: ab der zweiten Verwarnung 1 SP. Maßgeblich ist der hier gezeigte aktuelle Stand, bereits gesprochene Urteile bleiben unverändert. Abkürzungen wie <abbr title="Durchfahrtsstrafe (Drive-Through)" tabindex="0">DT</abbr> erklären sich beim Antippen.</p>
       <h2 class="wide rw-unter">Vergehen und Strafen</h2>
-      <div class="rw-scroll rw-nur-breit"><table class="rw-katalog"><thead><tr><th>Nr</th><th>Vergehen</th><th>Wann liegt ein Verstoß vor?</th><th>Regelstrafe</th><th>Erhöhte Strafe</th><th class="rw-zahl" title="Strafpunkte zusätzlich zur Strafe">SP</th><th>Wann gilt die erhöhte Strafe?</th></tr></thead><tbody>${zeilen}</tbody></table></div>
-      <div class="rw-strafkarten">${karten}</div>
-      ${(k.hinweise || []).map((b) => `<h2 class="wide rw-unter">${esc(b.titel)}</h2>${b.text ? `<p class="rw-hinweis">${esc(b.text)}</p>` : ""}<dl class="rw-karte-liste rw-strafregeln">${b.punkte.map(([t, x]) => `<div><dt>${abk(t)}</dt><dd>${abk(x)}</dd></div>`).join("")}</dl>`).join("")}
-      <div class="rw-zwei">
-        <div><h2 class="wide rw-unter">Strafpunkte</h2><div class="rw-scroll"><table><thead><tr><th>Strafe</th><th class="rw-zahl">Punkte</th></tr></thead><tbody>${k.strafpunkte.map((p) => `<tr><td>${strafChip(p.strafe)}</td><td class="rw-zahl">${esc(p.punkte)}</td></tr>`).join("")}</tbody></table></div></div>
-        <div><h2 class="wide rw-unter">Legende</h2><div class="rw-scroll"><table><thead><tr><th>Abkürzung</th><th>Bedeutung</th></tr></thead><tbody>${LEGENDE.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div></div>
+      <div class="rw-werkzeug rw-strafwerkzeug"><input type="search" id="rw-strafsuche" class="rw-suche" placeholder="Suchen, z. B. Kollision" aria-label="Im Strafenkatalog suchen" autocomplete="off"><button type="button" class="rw-alle" id="rw-alle">Alle aufklappen</button></div>
+      <p class="rw-treffer" id="rw-straftreffer" role="status"></p>
+      <div class="rw-klappen" id="rw-gruppen">${liste}</div>
+      <h2 class="wide rw-unter">Regeln und Strafpunkte</h2>
+      <div class="rw-klappen">
+        ${klappe("", "Strafpunkte je Strafe", "", "", `<div class="rw-scroll"><table><thead><tr><th>Strafe</th><th class="rw-zahl">Punkte</th></tr></thead><tbody>${k.strafpunkte.map((p) => `<tr><td>${strafChip(p.strafe)}</td><td class="rw-zahl">${esc(p.punkte)}</td></tr>`).join("")}</tbody></table></div>`)}
+        ${(k.hinweise || []).map((b) => klappe("", b.titel, "", "", `${b.text ? `<p class="rw-hinweis">${esc(b.text)}</p>` : ""}<dl class="rw-karte-liste">${b.punkte.map(([t, x]) => `<div><dt>${abk(t)}</dt><dd>${abk(x)}</dd></div>`).join("")}</dl>`)).join("")}
+        ${klappe("", "Abkürzungen", LEGENDE.map(([a]) => a).join(" · "), "", `<div class="rw-scroll"><table><tbody>${LEGENDE.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div>`)}
       </div>`;
   }
+  const suchtext = (x) => esc([x.nr, x.vergehen, x.erklaerung, x.min, x.max, x.hinweis].join(" ").toLowerCase());
+
+  // Suche: zeigt nur passende Einträge und klappt ihre Gruppen auf. Leeres Feld: alles wieder zu.
+  function strafenSuchen(wert) {
+    const q = wert.trim().toLowerCase();
+    const nummern = new Set();
+    document.querySelectorAll("#rw-gruppen .rw-gruppe").forEach((g) => {
+      let n = 0;
+      g.querySelectorAll("[data-suchtext]").forEach((el) => {
+        el.hidden = !!q && !el.dataset.suchtext.includes(q);
+        if (!el.hidden) { n++; nummern.add(el.querySelector(".rw-nr").textContent); }
+      });
+      g.hidden = !n;
+      g.open = !!q && n > 0;
+    });
+    document.getElementById("rw-straftreffer").textContent = !q ? "" : nummern.size === 1 ? "1 Vergehen gefunden" : nummern.size ? `${nummern.size} Vergehen gefunden` : "Nichts gefunden. Versuch ein anderes Wort.";
+    alleKnopf();
+  }
+  // Der Knopf richtet sich danach, ob noch eine Gruppe zu ist
+  const alleZu = () => [...document.querySelectorAll("#rw-gruppen .rw-gruppe:not([hidden])")].filter((g) => !g.open);
+  function alleKnopf() { const b = document.getElementById("rw-alle"); if (b) b.textContent = alleZu().length ? "Alle aufklappen" : "Alle zuklappen"; }
 
   // Anlage C kommt vom Server: gespeicherte Fassung aus dem Cockpit, sonst der Stand des Dokuments.
   // Die Nummern C.2 … vergibt die Anzeige, damit sie nach dem Hinzufügen oder Löschen einer Flagge stimmen.
@@ -263,6 +291,7 @@
     if (b) return springen(b.dataset.ziel, true);
     const l = e.target.closest("[data-teil-link]");
     if (l && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); return wechsle(l.dataset.teilLink, true); }
+    if (e.target.closest("#rw-alle")) { const auf = alleZu().length > 0; document.querySelectorAll("#rw-gruppen .rw-gruppe").forEach((g) => { g.open = auf; }); return alleKnopf(); }
     const fs = e.target.closest("[data-fz-season]");
     if (fs) { fahrzeugSeason = fs.dataset.fzSeason; return zeige(); }
     const a = e.target.closest("[data-anker]");
@@ -280,7 +309,9 @@
   });
   inhalt.addEventListener("change", (e) => { if (e.target.id === "rw-sprung" && e.target.value) { springen(e.target.value, true); e.target.value = ""; } });
   let suchUhr = 0;
+  inhalt.addEventListener("toggle", alleKnopf, true);
   inhalt.addEventListener("input", (e) => {
+    if (e.target.id === "rw-strafsuche") return strafenSuchen(e.target.value);
     if (e.target.id !== "rw-suche") return;
     suche = e.target.value;
     clearTimeout(suchUhr);
