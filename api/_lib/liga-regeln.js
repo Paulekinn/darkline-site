@@ -10,8 +10,19 @@ const STANDARD = require("./liga-strafenkatalog");
 
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
 
+// Gruppennamen und Hinweise ändern sich nur, wenn Nummern nachrücken. Sonst gilt weiter die mitgelieferte Fassung und nichts wird gespeichert.
+function katalogTexte(e) {
+  const block = (h) => ({ titel: text(h && h.titel, 120), ...(h && h.text ? { text: text(h.text, 1000) } : {}), punkte: (Array.isArray(h && h.punkte) ? h.punkte : []).slice(0, 40).map((p) => [text(p && p[0], 120), text(p && p[1], 1500)]) });
+  const neu = {
+    gruppen: e.gruppen && typeof e.gruppen === "object" ? Object.fromEntries(Object.entries(e.gruppen).filter(([g]) => /^\d{1,3}$/.test(g)).map(([g, t]) => [g, text(t, 80)])) : STANDARD.gruppen,
+    hinweise: Array.isArray(e.hinweise) ? e.hinweise.slice(0, 10).map(block) : STANDARD.hinweise,
+    intern: e.intern ? block(e.intern) : STANDARD.intern,
+  };
+  return Object.fromEntries(Object.entries(neu).filter(([f, wert]) => JSON.stringify(wert) !== JSON.stringify(STANDARD[f])));
+}
+
 function pruefeKatalog(e, jetzt = new Date()) {
-  const eintraege = (Array.isArray(e && e.eintraege) ? e.eintraege : []).map((x) => ({ nr: text(x.nr, 10), vergehen: text(x.vergehen, 80), abschnitt: text(x.abschnitt, 30), erklaerung: text(x.erklaerung, 500), min: text(x.min, 40), max: text(x.max, 40), sp: text(x.sp, 12), hinweis: text(x.hinweis, 300) }));
+  const eintraege = (Array.isArray(e && e.eintraege) ? e.eintraege : []).map((x) => ({ id: text(x.id, 24) || text(x.nr, 10), nr: text(x.nr, 10), vergehen: text(x.vergehen, 80), abschnitt: text(x.abschnitt, 30), erklaerung: text(x.erklaerung, 500), min: text(x.min, 40), max: text(x.max, 40), sp: text(x.sp, 12), hinweis: text(x.hinweis, 300) }));
   const strafpunkte = (Array.isArray(e && e.strafpunkte) ? e.strafpunkte : []).map((x) => ({ strafe: text(x.strafe, 40), punkte: Number(String(x.punkte ?? "").trim() || NaN) }));
   // Eine noch offene Seite mit dem alten Katalog darf den neuen nicht überschreiben
   if (e && e.fassung !== STANDARD.fassung) throw new Hinweis("Der Strafenkatalog wurde inzwischen erneuert. Bitte lade die Seite neu und trag deine Änderung noch einmal ein.");
@@ -20,8 +31,9 @@ function pruefeKatalog(e, jetzt = new Date()) {
   if (eintraege.some((x) => !x.nr)) throw new Hinweis("Jeder Eintrag im Strafenkatalog braucht eine Nummer.");
   const doppelt = eintraege.map((x) => x.nr).find((n, i, l) => l.indexOf(n) !== i);
   if (doppelt) throw new Hinweis(`Die Nummer ${doppelt} steht mehrfach im Strafenkatalog.`);
+  if (new Set(eintraege.map((x) => x.id)).size !== eintraege.length) throw new Hinweis("Zwei Vergehen im Strafenkatalog haben dieselbe Kennung. Bitte lade die Seite neu.");
   if (strafpunkte.some((x) => !x.strafe || !Number.isInteger(x.punkte) || x.punkte < 0 || x.punkte > 100)) throw new Hinweis("Bitte gib bei jeder Strafe einen Namen und die Punkte als ganze Zahl von 0 bis 100 an.");
-  return { fassung: STANDARD.fassung, stand: jetzt.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }), eintraege: sortiert(eintraege), strafpunkte };
+  return { fassung: STANDARD.fassung, stand: jetzt.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }), eintraege: sortiert(eintraege), strafpunkte, ...katalogTexte(e) };
 }
 
 const sortiert = (liste) => [...liste].sort((a, b) => nummerVergleich(a.nr, b.nr));
@@ -77,16 +89,19 @@ async function flaggenLesen() {
 }
 const flaggenSpeichern = (f) => blobPut(FLAGGEN_PFAD, JSON.stringify(f), "application/json");
 
-async function katalogLesen() {
+async function katalogCockpit() {
   const t = await blobGet(PFAD);
   // Gespeichertes aus einer älteren Fassung der Anlage A gilt nicht mehr, so setzt sich ein neues PDF durch.
   const gespeichert = t ? JSON.parse(t) : null;
-  // „intern“ darf nicht mit hinaus, diese Antwort ist öffentlich
-  const { intern, ...k } = gespeichert && gespeichert.fassung === STANDARD.fassung ? gespeichert : STANDARD;
-  return { ...k, eintraege: sortiert(k.eintraege), gruppen: STANDARD.gruppen, hinweise: STANDARD.hinweise };
+  const k = gespeichert && gespeichert.fassung === STANDARD.fassung ? gespeichert : STANDARD;
+  const { gruppen, hinweise, intern } = STANDARD;
+  return { gruppen, hinweise, intern, ...k, eintraege: sortiert(k.eintraege.map((x) => ({ id: x.nr, ...x }))) };
 }
-// Fürs Cockpit kommt die Anleitung für Rennleitung und Stewards dazu
-const katalogCockpit = async () => ({ ...(await katalogLesen()), intern: STANDARD.intern });
+// Öffentlich, ohne die Anleitung für Rennleitung und Stewards
+async function katalogLesen() {
+  const { intern, ...k } = await katalogCockpit();
+  return k;
+}
 const katalogSpeichern = (k) => blobPut(PFAD, JSON.stringify(k), "application/json");
 
 // null heißt: Es gilt die Fassung aus dem PDF, die mit der Seite ausgeliefert wird (assets/liga-reglement.js).

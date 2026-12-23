@@ -166,6 +166,28 @@ const tests = {
     assert.throws(() => K.pruefeFlaggen({ flaggen: [{ ...gelb, art: "lila" }] }), /Flaggenbild/);
     assert.throws(() => K.pruefeFlaggen({ flaggen: [{ ...gelb, text: " " }] }), /Titel und eine Erklärung/);
   },
+  "Strafenkatalog: gelöschte Gruppe, die folgenden rücken nach": () => {
+    const F = require("../assets/liga-reglement-format.js");
+    const ohne = (g) => F.katalogNachruecken({ ...K.STANDARD, eintraege: K.STANDARD.eintraege.filter((x) => !x.nr.startsWith(g)) });
+    const k = ohne("15.");
+    const alt = (id) => k.eintraege.find((x) => x.id === id);
+    assert.deepStrictEqual(["14.6", "16.0", "19.4"].map((id) => alt(id).nr), ["14.6", "15.0", "18.4"]);
+    assert.deepStrictEqual([k.gruppen["15"], k.gruppen["18"], k.gruppen["19"]], ["Kommunikation, Verweise", "Sicherheit und Anweisungen", undefined]);
+    assert.deepStrictEqual(F.katalogLuecken(k.eintraege), []);
+    const alles = JSON.stringify([k.hinweise, k.intern]);
+    assert.ok(alles.includes("14 · Positionswechsel") && alles.includes("nach 14.3 ahnden") && alles.includes("zuerst 14, bei lokalem Gelb 07"));
+    // Sekunden, Strafpunkte, Minuten und Abschnitte des Reglements bleiben unberührt
+    assert.ok(alles.includes("Die 15 Sekunden") && alles.includes("von 15, 20 und 25") && alles.includes("5.10 · Restart") && alles.includes("5.9 / 5.10"));
+    const l = ohne("07.");
+    assert.strictEqual(l.eintraege.find((x) => x.id === "08.1").erklaerung.slice(0, 40), "Nach einer Entscheidung nach 07.0 oder 0");
+    assert.ok(/gilt 11\.0\. .* unter 11\.2\./.test(l.eintraege.find((x) => x.id === "16.0").erklaerung));
+    assert.ok(l.intern.punkte[2][1].includes("Gelb (gestrichen) prüfen") && l.intern.punkte[2][1].includes("zuerst 13 bzw. 14"));
+    // Ohne Lücke ändert sich nichts, Gespeichertes bleibt nach dem Prüfen gleich
+    assert.deepStrictEqual(F.katalogNachruecken(K.STANDARD), { ...K.STANDARD });
+    const g = K.pruefeKatalog(k);
+    assert.deepStrictEqual([g.eintraege, g.gruppen, g.hinweise, g.intern], [k.eintraege, k.gruppen, k.hinweise, k.intern]);
+    assert.strictEqual(K.pruefeKatalog(K.STANDARD).hinweise, undefined);
+  },
   "Strafenkatalog: Eingaben werden geprüft": () => {
     const zeile = { nr: "1", vergehen: "A", erklaerung: "b", min: "5 Sek.", max: "", hinweis: "", kommentar: "" };
     const p = [{ strafe: "DT", punkte: "3" }];

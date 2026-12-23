@@ -1,8 +1,9 @@
 // Anlage A – Strafenkatalog zum Reglement 1.3.1, wörtlich aus dem PDF des Teams vom 23.12.2026.
 // Eine neue Fassung bekommt eine neue Kennung in „fassung“: Eine im Cockpit gespeicherte ältere Fassung gilt dann nicht mehr (liga-regeln.js).
+//   id bleibt gleich, auch wenn die Nummern nachrücken: Urteile und Stimmen merken sich die id, nicht die Nummer
 //   min = Regelstrafe, max = erhöhte Strafe, hinweis = wann die erhöhte Strafe gilt
 //   sp steht in derselben Reihenfolge wie die Strafen, 0* heißt: ab der zweiten Verwarnung 1 SP
-const z = (nr, vergehen, abschnitt, erklaerung, min, max, sp, hinweis) => ({ nr, vergehen, abschnitt, erklaerung, min, max, sp, hinweis });
+const z = (nr, vergehen, abschnitt, erklaerung, min, max, sp, hinweis) => ({ id: nr, nr, vergehen, abschnitt, erklaerung, min, max, sp, hinweis });
 
 module.exports = {
   fassung: "1.3.1",

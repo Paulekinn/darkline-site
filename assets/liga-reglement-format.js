@@ -65,5 +65,43 @@
   const zuBearbeitung = (r) => ({ titel: r.titel, version: r.version, stand: r.stand, abschnitte: r.abschnitte.map((h) => ({ nr: h.nr, titel: h.titel, unter: h.unter.map((u) => ({ nr: u.nr, titel: u.titel, text: u.text !== undefined ? u.text : bloeckeZuText(u.bloecke) })) })) });
   const zuAnzeige = (r) => ({ ...r, abschnitte: r.abschnitte.map((h) => ({ ...h, unter: h.unter.map((u) => ({ nr: u.nr, titel: u.titel, bloecke: u.bloecke || textZuBloecke(u.text) })) })) });
 
-  return { nummerVergleich, ordneReglement, bloeckeZuText, textZuBloecke, zuBearbeitung, zuAnzeige };
+  /* ---------- Strafenkatalog: Hauptnummern ---------- */
+  const katalogGruppe = (nr) => String(nr || "").split(".")[0].trim();
+  const zweistellig = (n) => String(n).padStart(2, "0");
+  // Fehlende Hauptnummern zwischen 1 und der höchsten
+  function katalogLuecken(eintraege) {
+    const da = new Set(eintraege.map((x) => Number(katalogGruppe(x.nr))).filter((n) => n > 0));
+    return Array.from({ length: Math.max(0, ...da) }, (_, i) => i + 1).filter((n) => !da.has(n)).map(zweistellig);
+  }
+  // Macht die Hauptnummern lückenlos: Fehlt 15, wird aus 16 die 15. Die Unterpunkte behalten ihre Nummer (16.1 → 15.1).
+  // Verweise in den Texten rücken mit. Zeigt einer auf eine gelöschte Nummer, fällt er aus einem Paar heraus („14 bzw. 15“ → „14“), sonst steht dort „(gestrichen)“.
+  function katalogNachruecken(k) {
+    const alt = [...new Set(k.eintraege.map((x) => Number(katalogGruppe(x.nr))).filter((n) => n > 0))].sort((a, b) => a - b);
+    const hoechste = Math.max(0, ...alt, ...Object.keys(k.gruppen || {}).map(Number));
+    const neu = new Map(alt.map((n, i) => [n, zweistellig(i + 1)]));
+    // Ergebnis: neue Nummer, null = gelöscht, undefined = keine Katalognummer
+    const eine = (ref) => { const [g, stufe] = ref.split("."); const n = Number(g); return neu.has(n) ? neu.get(n) + (stufe ? "." + stufe : "") : n > 0 && n <= hoechste ? null : undefined; };
+    const nr = "\\d\\d(?:\\.\\d{1,2})?", ende = "(?![\\d]|\\.\\d| ?(?:Sek|Min|SP|Uhr|%))";
+    // Paare, einzelne Nummern mit Unterpunkt oder führender Null, „Gruppe 12“ und „Nr. 12“. Reglement-Abschnitte wie 5.10 sind einstellig und bleiben.
+    const muster = new RegExp("(?<![\\d.])(" + nr + ")( bzw\\. | / | oder |–)(" + nr + ")" + ende + "|(?<![\\d.])(\\d\\d\\.\\d{1,2}|0[1-9])" + ende + "|((?:Gruppe|Nr\\.) )(\\d\\d)" + ende, "g");
+    const text = (t) => String(t || "").replace(muster, (m, a, zwischen, b, einzeln, wort, nummer) => {
+      if (a) {
+        const x = eine(a), y = eine(b);
+        if (x === undefined || y === undefined) return m;
+        return x && y ? x + zwischen + y : x || y || "(gestrichen)";
+      }
+      const x = eine(einzeln || nummer);
+      return x === undefined ? m : (wort || "") + (x || "(gestrichen)");
+    });
+    const block = (h) => ({ ...h, titel: text(h.titel), ...(h.text ? { text: text(h.text) } : {}), punkte: h.punkte.map((p) => p.map(text)) });
+    return {
+      ...k,
+      eintraege: k.eintraege.map((x) => ({ ...x, nr: neu.has(Number(katalogGruppe(x.nr))) ? eine(String(x.nr).trim()) : x.nr, erklaerung: text(x.erklaerung), hinweis: text(x.hinweis) })),
+      gruppen: Object.fromEntries(Object.entries(k.gruppen || {}).filter(([g]) => neu.has(Number(g))).map(([g, t]) => [neu.get(Number(g)), t])),
+      ...(k.hinweise ? { hinweise: k.hinweise.map(block) } : {}),
+      ...(k.intern ? { intern: block(k.intern) } : {}),
+    };
+  }
+
+  return { katalogGruppe, katalogLuecken, katalogNachruecken, nummerVergleich, ordneReglement, bloeckeZuText, textZuBloecke, zuBearbeitung, zuAnzeige };
 });
