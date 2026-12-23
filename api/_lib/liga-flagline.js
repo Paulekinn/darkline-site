@@ -1,5 +1,5 @@
 // Updates für Flagline, das PC-Programm der Stewards. Die Exe liegt in Stücken im privaten Speicher, weil eine Anfrage auf Vercel höchstens 4,5 MB groß sein darf.
-//   flagline/aktuell.json      { kopf, signatur, teile, von, am }   kopf ist der unterschriebene Text { nr, sha256, groesse, neu }
+//   flagline/aktuell.json      { kopf, signatur, teile, von, am }   kopf ist der unterschriebene Text { nr, version, sha256, groesse, neu }
 //   flagline/<nr>/<teil>       Stück der Exe
 // Angenommen wird nur, was mit dem geheimen Schlüssel unterschrieben ist. Flagline prüft dieselbe Unterschrift noch einmal, bevor es sich austauscht.
 const crypto = require("crypto");
@@ -32,7 +32,7 @@ async function ansicht() {
   const a = await lesen();
   if (!a) return null;
   const k = JSON.parse(a.kopf);
-  return { nr: k.nr, neu: k.neu, groesse: k.groesse, teile: a.teile, von: a.von, am: a.am };
+  return { nr: k.nr, version: k.version || "", neu: k.neu, groesse: k.groesse, teile: a.teile, von: a.von, am: a.am };
 }
 
 async function teilSenden(req, res) {

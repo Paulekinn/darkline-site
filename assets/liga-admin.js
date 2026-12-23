@@ -2923,7 +2923,7 @@
   function flaglineKarte() {
     if (flagline === undefined) flaglineLaden();
     const f = flagline, lauf = flaglineLaeuft ? `<p class="a-hinweis" id="fl-lauf" role="status">${esc(flaglineLaeuft)}</p>` : '<p class="a-hinweis" id="fl-lauf" role="status" hidden></p>';
-    const stand = f ? `<p class="a-hinweis">Stand vom ${esc(zeit(f.am))}, veröffentlicht von ${esc(f.von)}. Wer Flagline schon hat, bekommt die neue Version dort angeboten.</p>${(f.neu || []).length ? `<ul>${f.neu.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`
+    const stand = f ? `<p class="a-hinweis">${f.version ? `<b>Version ${esc(f.version)}</b>, ` : ""}Stand vom ${esc(zeit(f.am))}, veröffentlicht von ${esc(f.von)}. Wer Flagline schon hat, bekommt die neue Version dort angeboten.</p>${(f.neu || []).length ? `<ul>${f.neu.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`
       : flagline === null ? '<p class="a-hinweis">Hier ist noch keine Version veröffentlicht.</p>' : "";
     const neu = istSteward() ? "" : `<label class="a-knopf zweit klein" for="fl-datei">Neue Version veröffentlichen</label><input type="file" id="fl-datei" accept=".flagline" hidden${flaglineLaeuft ? " disabled" : ""}>`;
     return `<section class="a-karte"><h2>Flagline</h2>${stand}<div class="a-leiste">${f ? `<button type="button" class="a-knopf klein" data-flagline-laden="1"${flaglineLaeuft ? " disabled" : ""}>Herunterladen</button>` : ""}${neu}</div>${lauf}</section>`;
