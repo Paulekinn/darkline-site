@@ -18,13 +18,16 @@
     "keine-rolle": "Dein Discord-Konto hat keine Rolle für die Rennleitung.",
     technik: "Technischer Fehler. Bitte versuche es gleich noch einmal.",
   };
-  // Navigation in Gruppen nach Aufgabe. Stewards sehen nur Reports und die Bereiche zum Nachlesen.
+  // Links stehen nur die Bereiche, ihre Seiten als Reiter über dem Inhalt. Neue Seiten kommen in einen Bereich, nicht als eigener Punkt nach links.
+  // [Bereich, Symbol, Seiten]. Stewards sehen nur, was STEWARD_TABS erlaubt.
   const NAV = [
-    ["Rennleitung", "rot", [["cockpit", "Cockpit"], ["reports", "Reports"], ["vorfaelle", "Vorfälle"], ["briefing", "Briefing"], ["ergebnisse", "Ergebnisse"], ["strafkonto", "Strafpunkte"]]],
-    ["Liga", "blau", [["serien", "Seasons &amp; Events"], ["rennen", "Rennen"], ["strecken", "Strecken"], ["sichtung", "Sichtung"], ["partner", "Partner"]]],
-    ["Fahrer", "gruen", [["fahrer", "Fahrer"], ["teams", "Teams"]]],
-    ["Regeln", "gelb", [["reglement", "Reglement"], ["katalog", "Strafenkatalog"], ["flaggen", "Flaggen"]]],
-    ["", "", [["protokoll", "Protokoll"]]],
+    ["Cockpit", "cockpit", [["cockpit", "Cockpit"]]],
+    ["Entscheiden", "katalog", [["reports", "Reports"], ["vorfaelle", "Vorfälle"]]],
+    ["Renntag", "rennen", [["rennen", "Rennen"], ["briefing", "Briefing"], ["ergebnisse", "Ergebnisse"]]],
+    ["Liga", "ergebnisse", [["serien", "Seasons &amp; Events"], ["strecken", "Strecken"], ["sichtung", "Sichtung"], ["partner", "Partner"]]],
+    ["Fahrer", "fahrer", [["fahrer", "Fahrer"], ["teams", "Teams"], ["strafkonto", "Strafpunkte"]]],
+    ["Regeln", "reglement", [["reglement", "Reglement"], ["katalog", "Strafenkatalog"], ["flaggen", "Flaggen"]]],
+    ["Protokoll", "protokoll", [["protokoll", "Protokoll"]]],
   ];
   // Strichsymbole im Menü, 24er-Raster, Farbe kommt von der Schrift
   const NAV_BILD = {
@@ -2496,8 +2499,7 @@
     regelnOffen[art] = true;
     const l = app.querySelector(`[data-leiste="${art}"]`);
     if (l) l.classList.add("offen");
-    const nav = app.querySelector(`nav [data-tab="${art}"]`);
-    if (nav && !nav.querySelector(".a-ungespeichert")) nav.insertAdjacentHTML("beforeend", '<i class="a-ungespeichert" title="Ungespeicherte Änderungen"></i>');
+    for (const nav of app.querySelectorAll(`.a-unternav [data-tab="${art}"], .a-nav [aria-current]`)) if (!nav.querySelector(".a-ungespeichert")) nav.insertAdjacentHTML("beforeend", '<i class="a-ungespeichert" title="Ungespeicherte Änderungen"></i>');
   }
   // Textfelder wachsen mit dem Inhalt, statt in sich zu scrollen
   const textHoehe = (t) => { if (!t.offsetParent) return; t.style.height = "auto"; t.style.height = `${t.scrollHeight + 2}px`; };
@@ -2923,7 +2925,7 @@
   function flaglineKarte() {
     if (flagline === undefined) flaglineLaden();
     const f = flagline, lauf = flaglineLaeuft ? `<p class="a-hinweis" id="fl-lauf" role="status">${esc(flaglineLaeuft)}</p>` : '<p class="a-hinweis" id="fl-lauf" role="status" hidden></p>';
-    const stand = f ? `<p class="a-hinweis">${f.version ? `<b>Version ${esc(f.version)}</b>, ` : ""}Stand vom ${esc(zeit(f.am))}, veröffentlicht von ${esc(f.von)}. Wer Flagline schon hat, bekommt die neue Version dort angeboten.</p>${(f.neu || []).length ? `<ul>${f.neu.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`
+    const stand = f ? `<p class="a-hinweis">${f.version ? `<b>Version ${esc(f.version)}</b>, ` : ""}Stand vom ${esc(zeit(f.am))}, veröffentlicht von ${esc(f.von)}. Wer Flagline schon hat, bekommt die neue Version dort angeboten.</p>${(f.neu || []).length ? `<details class="a-fl-neu"><summary>Was ist neu?</summary><ul>${f.neu.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}`
       : flagline === null ? '<p class="a-hinweis">Hier ist noch keine Version veröffentlicht.</p>' : "";
     const neu = istSteward() ? "" : `<label class="a-knopf zweit klein" for="fl-datei">Neue Version veröffentlichen</label><input type="file" id="fl-datei" accept=".flagline" hidden${flaglineLaeuft ? " disabled" : ""}>`;
     return `<section class="a-karte"><h2>Flagline</h2>${stand}<div class="a-leiste">${f ? `<button type="button" class="a-knopf klein" data-flagline-laden="1"${flaglineLaeuft ? " disabled" : ""}>Herunterladen</button>` : ""}${neu}</div>${lauf}</section>`;
@@ -3130,8 +3132,7 @@
     document.title = `${offene ? `(${offene}) ` : ""}Rennleitung · Darkline Simracing Series`;
     const platz = document.getElementById("a-alarm");
     if (platz) platz.outerHTML = alarmHtml();
-    const zaehler = document.getElementById("a-zaehler");
-    if (zaehler) { zaehler.textContent = offene; zaehler.hidden = !offene; }
+    app.querySelectorAll(".a-zaehler").forEach((z) => { const n = offene + Number(z.dataset.dazu); z.textContent = n; z.hidden = !n; });
   }
 
   let reportStand = null;
@@ -3183,37 +3184,27 @@
     const offene = d.reports.filter(braucht).length;
     // Zahlen an den Punkten, wo etwas wartet
     const zahlen = { reports: offene, vorfaelle: vOffenZahl(), fahrer: steward ? 0 : (d.nummernWuensche || []).length, briefing: steward ? 0 : briefingFehlend() };
-    const punkt = ([id, t]) => `<button type="button" data-tab="${id}"${tab === id ? ' aria-current="page"' : ""}>${navBild(id)}<span>${t}</span>${regelnOffen[id] ? '<i class="a-ungespeichert" title="Ungespeicherte Änderungen"></i>' : ""}${id === "reports" ? `<em id="a-zaehler"${offene ? "" : " hidden"}>${offene}</em>` : zahlen[id] ? `<em>${zahlen[id]}</em>` : ""}</button>`;
-    const nav = NAV.map(([titel, farbe, punkte]) => {
-      const sichtbar = punkte.filter(([id]) => tabErlaubt(id));
-      if (!sichtbar.length) return "";
-      return `<div class="a-nav-gruppe${farbe ? ` g-${farbe}` : " ohne"}">${titel ? `<span class="a-nav-titel">${titel}</span>` : ""}${sichtbar.map(punkt).join("")}</div>`;
-    }).join("");
-    // Handy: Kopfzeile mit aktuellem Bereich und Menüknopf, die Punkte klappen als Liste auf. Die Zahl am Knopf zählt alles, was wartet.
-    const gruppe = NAV.find(([, , punkte]) => punkte.some(([id]) => id === tab)) || NAV[0];
-    const aktuell = (gruppe[2].find(([id]) => id === tab) || [, ""])[1];
+    const marken = (ids) => {
+      const n = ids.reduce((s, id) => s + (zahlen[id] || 0), 0);
+      return `${ids.some((id) => regelnOffen[id]) ? '<i class="a-ungespeichert" title="Ungespeicherte Änderungen"></i>' : ""}${n || ids.includes("reports") ? `<em${ids.includes("reports") ? ` class="a-zaehler" data-dazu="${n - offene}"` : ""}${n ? "" : " hidden"}>${n}</em>` : ""}`;
+    };
+    const bereiche = NAV.map(([titel, bild, seiten]) => [titel, bild, seiten.filter(([id]) => tabErlaubt(id))]).filter(([, , seiten]) => seiten.length);
+    const bereich = bereiche.find(([, , seiten]) => seiten.some(([id]) => id === tab));
+    const nav = bereiche.map((b) => `<button type="button" data-tab="${b[2][0][0]}"${b === bereich ? ' aria-current="true"' : ""}>${navBild(b[1])}<span>${b[0]}</span>${marken(b[2].map(([id]) => id))}</button>`).join("");
+    const unternav = bereich[2].length < 2 ? "" : `<nav class="a-unternav" aria-label="Seiten in ${bereich[0]}">${bereich[2].map(([id, t]) => `<button type="button" data-tab="${id}"${tab === id ? ' aria-current="page"' : ""}>${navBild(id)}<span>${t}</span>${marken([id])}</button>`).join("")}</nav>`;
+    // Handy: Kopfzeile mit aktuellem Bereich und Menüknopf, die Bereiche klappen als Liste auf. Die Zahl am Knopf zählt alles, was wartet.
     const wartet = offene + zahlen.vorfaelle + zahlen.fahrer + zahlen.briefing;
     document.body.classList.remove("a-menue-sperre");
     app.innerHTML = `<div class="a-rahmen">
       <aside class="a-seite">
         <a class="a-marke" href="/liga"><img src="img/brand/dsrs-logo.png" alt="Darkline Simracing Series" width="660" height="165"><span>${steward ? "Stewards" : "Rennleitung"}</span></a>
-        <button type="button" class="a-menue-knopf${gruppe[1] ? ` g-${gruppe[1]}` : ""}" aria-expanded="false" aria-controls="a-nav"><span class="a-menue-ort">${aktuell}</span><span class="a-menue-wort">Menü${wartet ? `<em>${wartet}</em>` : ""}</span><i aria-hidden="true"></i></button>
+        <button type="button" class="a-menue-knopf" aria-expanded="false" aria-controls="a-nav"><span class="a-menue-ort">${bereich[0]}</span><span class="a-menue-wort">Menü${wartet ? `<em>${wartet}</em>` : ""}</span><i aria-hidden="true"></i></button>
         <nav class="a-nav" id="a-nav" aria-label="Bereiche">${nav}</nav>
         <div class="a-nutzer"><b>${esc(d.name)}</b><a href="/liga">Zur Liga</a><a href="/fahrerbereich">Fahrerbereich</a><button type="button" id="a-logout">Ausloggen</button></div>
       </aside>
-      <main class="a-inhalt">${alarmHtml()}${meldung ? `<p class="a-meldung${meldung.fehler ? " fehler" : ""}" role="status">${esc(meldung.text)}</p>` : ""}${inhalt}</main>
+      <main class="a-inhalt">${unternav}${alarmHtml()}${meldung ? `<p class="a-meldung${meldung.fehler ? " fehler" : ""}" role="status">${esc(meldung.text)}</p>` : ""}${inhalt}</main>
     </div>`;
     document.title = `${offene ? `(${offene}) ` : ""}Rennleitung · Darkline Simracing Series`;
-    // Handy: Die Reiterleiste ist wischbar. Der aktive Reiter soll sichtbar sein, ohne die Seite zu verschieben.
-    const leiste = app.querySelector(".a-nav");
-    const aktiv = leiste && leiste.querySelector('[aria-current="page"]');
-    if (aktiv && leiste.scrollWidth > leiste.clientWidth) leiste.scrollLeft = Math.max(0, aktiv.getBoundingClientRect().left - leiste.getBoundingClientRect().left + leiste.scrollLeft - 24);
-    // Verlauf am rechten Rand nur, solange rechts noch Reiter folgen
-    if (leiste) {
-      const rand = () => leiste.classList.toggle("am-ende", leiste.scrollLeft + leiste.clientWidth >= leiste.scrollWidth - 4);
-      leiste.addEventListener("scroll", rand, { passive: true });
-      rand();
-    }
     klassenKontrolle();
     serienCheck();
     rennenCheck();

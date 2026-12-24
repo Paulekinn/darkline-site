@@ -22,29 +22,19 @@ a{color:inherit}
 /* Menüknopf gibt es nur auf dem Handy */
 .a-menue-knopf{all:unset;box-sizing:border-box;display:none;align-items:center;gap:10px;margin-left:auto;padding:8px 10px 8px 12px;min-height:44px;cursor:pointer;background:var(--a-flaeche);border:1px solid var(--a-linie);border-left:3px solid var(--g,var(--a-rot));font:800 .72rem/1 var(--a-breit);text-transform:uppercase;color:var(--a-text)}
 .a-menue-knopf:focus-visible{outline:2px solid var(--a-text);outline-offset:2px}
-.a-menue-knopf.g-rot{--g:var(--a-rot)} .a-menue-knopf.g-blau{--g:#3b82f6} .a-menue-knopf.g-gruen{--g:var(--a-ok)} .a-menue-knopf.g-gelb{--g:var(--a-gelb)}
 .a-menue-ort{max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .a-menue-wort{display:flex;align-items:center;gap:6px;padding-left:10px;border-left:1px solid var(--a-linie);color:var(--a-leise)}
 .a-menue-wort em{min-width:20px;padding:3px 5px;background:var(--a-rot);color:#fff;font:900 .7rem/1 var(--a-breit);font-style:normal;text-align:center}
 .a-menue-knopf i{width:16px;height:12px;background:linear-gradient(currentColor 0 0) top/100% 2px no-repeat,linear-gradient(currentColor 0 0) center/100% 2px no-repeat,linear-gradient(currentColor 0 0) bottom/100% 2px no-repeat}
 .a-menue-knopf[aria-expanded="true"] i{background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
 body.a-menue-sperre{overflow:hidden}
-/* Gruppen: Überschrift mit dezentem Farbstrich, Punkte darunter ruhig */
-.a-nav-gruppe{display:grid;gap:2px}
-.a-nav-titel{display:flex;align-items:center;gap:8px;padding:0 12px 4px;font:600 .62rem/1 var(--a-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--a-leise);opacity:.75}
-.a-nav-titel::before{content:"";width:14px;height:3px;background:var(--g,var(--a-linie))}
-.a-nav-gruppe.g-rot{--g:var(--a-rot)}
-.a-nav-gruppe.g-blau{--g:#3b82f6}
-.a-nav-gruppe.g-gruen{--g:var(--a-ok)}
-.a-nav-gruppe.g-gelb{--g:var(--a-gelb)}
-.a-nav-gruppe.ohne{padding-top:8px;border-top:1px solid var(--a-linie)}
-.a-nav em:not(#a-zaehler){animation:none;background:var(--a-flaeche2);color:var(--a-text)}
+.a-nav em:not(.a-zaehler),.a-unternav em:not(.a-zaehler){animation:none;background:var(--a-flaeche2);color:var(--a-text)}
 .a-regeln-lesen{width:100%;height:75vh;border:1px solid var(--a-linie);background:#fff}
 .a-nav button{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;font:800 .8rem/1 var(--a-breit);font-variation-settings:"wdth" 110;text-transform:uppercase;color:var(--a-leise);border-left:3px solid transparent;white-space:nowrap}
 .a-nav button:hover{color:var(--a-text);background:var(--a-flaeche)}
-.a-nav button[aria-current="page"]{color:var(--a-text);background:linear-gradient(90deg,color-mix(in srgb,var(--a-rot) 30%,var(--a-flaeche)),var(--a-flaeche));border-left-color:var(--a-rot)}
+.a-nav button[aria-current]{color:var(--a-text);background:linear-gradient(90deg,color-mix(in srgb,var(--a-rot) 30%,var(--a-flaeche)),var(--a-flaeche));border-left-color:var(--a-rot)}
 .a-nav button:focus-visible{outline:2px solid var(--a-text);outline-offset:-2px}
-.a-nav em{min-width:22px;padding:3px 6px;background:var(--a-rot);color:#fff;font:900 .74rem/1 var(--a-breit);font-style:normal;text-align:center;animation:a-puls 1.8s ease-in-out infinite}
+.a-nav em,.a-unternav em{min-width:22px;padding:3px 6px;background:var(--a-rot);color:#fff;font:900 .74rem/1 var(--a-breit);font-style:normal;text-align:center;animation:a-puls 1.8s ease-in-out infinite}
 .a-nutzer{display:grid;gap:7px;margin-top:auto;padding:12px 6px 0;border-top:1px solid var(--a-linie);font:.76rem/1.2 var(--a-mono);color:var(--a-leise)}
 .a-nutzer b{color:var(--a-text);overflow-wrap:anywhere}
 .a-nutzer a{text-decoration:none}
@@ -393,18 +383,14 @@ details.a-rennen summary:focus-visible{outline:2px solid var(--a-text);outline-o
   .a-marke img{width:112px}
   .a-nutzer{display:flex;flex-wrap:wrap;gap:4px 10px;margin:0;padding:0;border:0;font-size:.68rem}
   .a-nutzer b{display:none}
-  /* Handy-Menü: zu sieht man nur Kopfzeile und Knopf, offen die Gruppen mit Überschrift, je zwei Punkte nebeneinander */
+  /* Handy-Menü: zu sieht man nur Kopfzeile und Knopf, offen die Bereiche, je zwei nebeneinander */
   .a-menue-knopf{display:flex}
   .a-marke span{display:none}
   .a-seite{padding-bottom:9px}
   .a-nav,.a-nutzer{display:none}
   .a-seite.menue-offen{max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding-bottom:14px}
-  .a-seite.menue-offen .a-nav{flex:1 0 100%;display:grid;gap:14px;padding-top:12px;border-top:1px solid var(--a-linie)}
-  .a-nav-gruppe{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-  .a-nav-gruppe.ohne{padding-top:0;border-top:0}
-  .a-nav-titel{grid-column:1/-1;padding:0 2px 2px}
+  .a-seite.menue-offen .a-nav{flex:1 0 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:12px;border-top:1px solid var(--a-linie)}
   .a-nav button{padding:13px 12px;font-size:.74rem;background:var(--a-flaeche);border-left:3px solid var(--g,var(--a-linie));white-space:normal}
-  .a-nav button[aria-current="page"]{border-left-color:var(--a-rot)}
   .a-nav button{min-width:0;overflow-wrap:anywhere}
   .a-seite.menue-offen .a-nutzer{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px 18px;padding-top:12px;border-top:1px solid var(--a-linie);font-size:.78rem}
   .a-seite.menue-offen .a-nutzer b{display:block;flex:1 0 100%}
@@ -418,7 +404,7 @@ details.a-rennen summary:focus-visible{outline:2px solid var(--a-text);outline-o
   .a-plan-zeile{grid-template-columns:32px minmax(0,1fr)}
   .a-plan-zeile input[name="p_strecke"]{grid-column:2}
 }
-@media (prefers-reduced-motion:reduce){.a-nav em,.a-alarm i,.a-alarm.neu{animation:none}.a-kennzahl,.a-strecke{transition:none}}
+@media (prefers-reduced-motion:reduce){.a-nav em,.a-unternav em,.a-alarm i,.a-alarm.neu{animation:none}.a-kennzahl,.a-strecke{transition:none}}
 
 /* Steward-Werkzeuge */
 .a-abschluss small.a-pruefung{color:var(--a-gelb)}
