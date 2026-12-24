@@ -472,5 +472,6 @@ details.a-einstellung:not([open]){gap:0}
 @media (max-width:480px){.a-nav button{gap:8px;padding-inline:9px;font-size:.68rem;font-variation-settings:"wdth" 100}.a-nav-bild{width:16px;height:16px}}
 @media (max-width:820px){.a-unternav{gap:6px}.a-unternav button{flex-basis:calc(50% - 3px);min-height:46px;padding-inline:8px;font-size:.88rem;gap:7px}}
 /* Versionshinweise von Flagline, zugeklappt */
+.a-fl-logo img{display:block;width:auto;height:30px}
 .a-fl-neu ul{margin:10px 0 4px;padding-left:20px;color:var(--a-leise);font-size:.9rem;line-height:1.5}
 @media (max-width:480px){.a-unternav .a-nav-bild{display:none}.a-unternav button{padding-inline:6px;font-size:.86rem}}

@@ -2928,7 +2928,7 @@
     const stand = f ? `<p class="a-hinweis">${f.version ? `<b>Version ${esc(f.version)}</b>, ` : ""}Stand vom ${esc(zeit(f.am))}, veröffentlicht von ${esc(f.von)}. Wer Flagline schon hat, bekommt die neue Version dort angeboten.</p>${(f.neu || []).length ? `<details class="a-fl-neu"><summary>Was ist neu?</summary><ul>${f.neu.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}`
       : flagline === null ? '<p class="a-hinweis">Hier ist noch keine Version veröffentlicht.</p>' : "";
     const neu = istSteward() ? "" : `<label class="a-knopf zweit klein" for="fl-datei">Neue Version veröffentlichen</label><input type="file" id="fl-datei" accept=".flagline" hidden${flaglineLaeuft ? " disabled" : ""}>`;
-    return `<section class="a-karte"><h2>Flagline</h2>${stand}<div class="a-leiste">${f ? `<button type="button" class="a-knopf klein" data-flagline-laden="1"${flaglineLaeuft ? " disabled" : ""}>Herunterladen</button>` : ""}${neu}</div>${lauf}</section>`;
+    return `<section class="a-karte"><h2 class="a-fl-logo"><img src="/img/brand/flagline.svg" alt="Flagline" width="190" height="30"></h2>${stand}<div class="a-leiste">${f ? `<button type="button" class="a-knopf klein" data-flagline-laden="1"${flaglineLaeuft ? " disabled" : ""}>Herunterladen</button>` : ""}${neu}</div>${lauf}</section>`;
   }
   function flaglineSagt(text) {
     flaglineLaeuft = text;
