@@ -4,9 +4,9 @@
   const inhalt = document.getElementById("rw-inhalt");
   const knoepfe = [...document.querySelectorAll("[data-teil]")];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  // PDFs. Die Anlagen gibt es nur als Ansicht hier, immer aktuell.
-  const PDF = { reglement: ["Reglement_DSRS_1.3.3.pdf", "Reglement 1.3.3 als PDF"] };
-  const pdfLink = (t) => (PDF[t] ? `<a class="rw-pdf" href="dokumente/${PDF[t][0]}" target="_blank" rel="noopener">${PDF[t][1]} ↓</a>` : "");
+  // PDFs. Der Strafenkatalog wird bei jedem Aufruf aus dem aktuellen Stand erzeugt, die übrigen Anlagen gibt es nur als Ansicht.
+  const PDF = { reglement: ["dokumente/Reglement_DSRS_1.3.3.pdf", "Reglement 1.3.3 als PDF"], strafen: ["/strafenkatalog.pdf", "Strafenkatalog als PDF"] };
+  const pdfLink = (t) => (PDF[t] ? `<a class="rw-pdf" href="${PDF[t][0]}" target="_blank" rel="noopener">${PDF[t][1]} ↓</a>` : "");
   // Anlagen zum Reglement: Buchstabe, Reiter und Titel
   const ANLAGEN = [["A", "strafen", "Strafen", "Vergehen, Strafrahmen und Strafpunkte"], ["B", "fahrzeuge", "Fahrzeugklassen und Fahrzeugübersicht", "Klassen und erlaubte Fahrzeuge je Season"], ["C", "flaggen", "Flaggensignale und deren Bedeutung", "Was jede Flagge bedeutet und was zu tun ist"], ["F", "boxenausfahrt", "Positionsbestimmung an der Boxenausfahrt", "Wer hinter dem Safety Car Anspruch auf die Position hat"]];
   const TEILE = new Set(["reglement", "karte", ...ANLAGEN.map(([, t]) => t)]);

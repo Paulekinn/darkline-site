@@ -444,6 +444,7 @@ fetch("/api/liga?r=teams").then((r) => r.json()).then((d) => { const t = (d.team
 </script></html>`);
   }
   if (u.pathname === "/logout") { res.writeHead(302, { "Set-Cookie": ["dpm_liga=; Path=/; Max-Age=0", "dpm_liga_admin=; Path=/; Max-Age=0"], Location: "/liga" }); return res.end(); }
+  if (u.pathname === "/strafenkatalog.pdf") { u.pathname = "/api/liga"; u.searchParams.set("r", "strafen-pdf"); } // wie in vercel.json
   if (u.pathname === "/api/liga") {
     // Auf Vercel hat die Laufzeit den Inhalt schon gelesen (req.body), lokal lesen wir ihn selbst
     const setze = (k, v) => Object.defineProperty(req, k, { value: v, writable: true, configurable: true, enumerable: true });

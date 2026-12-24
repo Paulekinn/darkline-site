@@ -1,7 +1,7 @@
 // Erzeugt das Reglement als PDF aus der Fassung, die auf der Website gilt. Im Cockpit gemachte Änderungen sind also enthalten.
 // Aufruf: node scripts/reglement-pdf.js   → dokumente/Reglement_DSRS_<Version>.pdf (braucht Microsoft Edge)
 // Mit --lokal gilt die Fassung aus assets/liga-reglement.js, z. B. für eine neue Version vor der Veröffentlichung.
-// Danach in assets/regelwerk.js bei PDF den neuen Dateinamen eintragen.
+// Danach in assets/regelwerk.js bei PDF den neuen Dateinamen eintragen (dokumente/…).
 const fs = require("fs");
 const os = require("os");
 const path = require("path");

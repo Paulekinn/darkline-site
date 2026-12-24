@@ -33,6 +33,10 @@
       "destination": "/api/liga?r=teilen"
     },
     {
+      "source": "/strafenkatalog.pdf",
+      "destination": "/api/liga?r=strafen-pdf"
+    },
+    {
       "source": "/api/wach",
       "destination": "/api/liga?r=wach"
     },

@@ -200,6 +200,32 @@ const tests = {
     assert.deepStrictEqual([g.eintraege, g.gruppen, g.hinweise, g.intern || K.STANDARD.intern], [k.eintraege, k.gruppen, k.hinweise, k.intern]);
     assert.strictEqual(K.pruefeKatalog(K.STANDARD).hinweise, undefined);
   },
+  "Strafenkatalog als PDF: vollständig, Text bleibt in den Spalten, ohne interne Anleitung": () => {
+    const P = require("../api/_lib/liga-strafen-pdf.js"), zlib = require("zlib");
+    const lesen = (pdf) => {
+      const teile = [], s = pdf.toString("latin1"), re = /\/FlateDecode \/Length (\d+) >>\nstream\n/g;
+      for (let m; (m = re.exec(s));) teile.push(zlib.inflateSync(pdf.subarray(re.lastIndex, re.lastIndex + Number(m[1]))).toString("latin1"));
+      return teile;
+    };
+    const texte = (seite) => [...seite.matchAll(/ ([\d.]+) ([\d.]+) Td <([0-9a-f]*)>/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]), t: Buffer.from(m[3], "hex").toString("latin1") }));
+    const pdf = P.strafenPdf(K.STANDARD), seiten = lesen(pdf);
+    assert.ok(pdf.subarray(0, 5).toString() === "%PDF-" && seiten.length > 3);
+    // Jedes Objekt steht dort, wo das Verzeichnis es angibt
+    const s = pdf.toString("latin1"), ab = Number(/startxref\n(\d+)/.exec(s)[1]);
+    assert.strictEqual(s.slice(ab, ab + 4), "xref");
+    [...s.slice(ab).matchAll(/(\d{10}) 00000 n/g)].forEach((m, i) => assert.ok(s.startsWith(`${i + 1} 0 obj`, Number(m[1]))));
+    const alle = seiten.flatMap(texte);
+    K.STANDARD.eintraege.forEach((x) => assert.ok(alle.some((a) => a.t === x.nr), x.nr));
+    assert.ok(alle.every((a) => a.x >= 40 && a.x < 802 && a.y >= 24 && a.y < 560));
+    assert.ok(!alle.some((a) => /\?./.test(a.t)), "nicht darstellbares Zeichen");
+    const wort = (t) => t.replace(/[^\x20-\x7e]/g, "").replace(/\s/g, "");
+    const inhalt = wort(alle.map((a) => a.t).join(""));
+    K.STANDARD.eintraege.forEach((x) => P.umbrechen(x.erklaerung, 218, 8.5).forEach((z) => assert.ok(inhalt.includes(wort(z)), z)));
+    assert.ok(!inhalt.includes(wort(K.STANDARD.intern.titel)));
+    assert.ok(P.umbrechen("Donaudampfschifffahrtsgesellschaft " + "x".repeat(200), 60, 8.5).every((z) => P.breite(z, 8.5) <= 60));
+    // Leere Felder und fremde Zeichen dürfen nichts abbrechen
+    assert.ok(P.strafenPdf({ stand: "", eintraege: [{ nr: "1", vergehen: "🏁 Test → ≥ 3", erklaerung: "" }], strafpunkte: [], gruppen: {} }).length > 1000);
+  },
   "Strafenkatalog: Eingaben werden geprüft": () => {
     const zeile = { nr: "1", vergehen: "A", erklaerung: "b", min: "5 Sek.", max: "", hinweis: "", kommentar: "" };
     const p = [{ strafe: "DT", punkte: "3" }];
