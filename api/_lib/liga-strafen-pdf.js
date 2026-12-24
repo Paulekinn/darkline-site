@@ -171,4 +171,5 @@ async function ausliefern(req, res) {
   return res.status(200).send(strafenPdf(k));
 }
 
-module.exports = { strafenPdf, umbrechen, breite, ausliefern };
+// Die Bausteine nutzt auch das Flagline-Protokoll (liga-flagline-protokoll.js)
+module.exports = { strafenPdf, umbrechen, breite, ausliefern, dokument, SCHWARZ, GRAU, ROT, RAND, BREIT };

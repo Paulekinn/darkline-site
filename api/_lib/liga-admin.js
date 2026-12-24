@@ -4,6 +4,7 @@ const { getLigaAdminSession, clearLigaAdminSession, fahrerKennung } = require(".
 const P = require("./liga-profil");
 const { blobPut, blobGet, blobDelete, blobList } = require("./blob");
 const Flagline = require("./liga-flagline");
+const FlaglineProtokoll = require("./liga-flagline-protokoll");
 const A = require("./liga-anmeldung");
 const D = require("./liga-daten");
 const Aktivitaet = require("./liga-aktivitaet");
@@ -1459,7 +1460,7 @@ module.exports = async (req, res) => {
     if (!s) return res.status(200).json({ angemeldet: false });
     if ((req.query || {}).nur === "status") return res.status(200).json({ angemeldet: true });
     if ((req.query || {}).nur === "stand") return res.status(200).json({ angemeldet: true, stand: (await Promise.all([R.stand(), Vorfaelle.stand()])).join("|") });
-    if (istSteward(s) && ["protokoll", "fahrerprotokoll", "teams", "zugang", "discordrollen"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
+    if (istSteward(s) && ["protokoll", "fahrerprotokoll", "flaglineprotokoll", "flaglineprotokoll-pdf", "teams", "zugang", "discordrollen"].includes((req.query || {}).nur)) return res.status(403).json({ error: NUR_LEITUNG });
     // Wer Zugriff auf die Rennleitung hat, nur für die volle Rennleitung und nur beim Öffnen des Protokolls
     if ((req.query || {}).nur === "zugang") {
       const [zugang, aktivitaet] = await Promise.all([Dc.zugangLesen(), Aktivitaet.lesen().catch(() => ({}))]);
@@ -1471,6 +1472,9 @@ module.exports = async (req, res) => {
     if ((req.query || {}).nur === "protokoll") return res.status(200).json({ angemeldet: true, protokoll: await protokollLesen().catch(() => []) });
     // Was Fahrer im Fahrerbereich geändert haben. Ein Lesefehler soll nicht wie ein leeres Protokoll aussehen.
     if ((req.query || {}).nur === "fahrerprotokoll") return res.status(200).json({ angemeldet: true, eintraege: await Verlauf.lesen() });
+    // Wer hat im Rennen über Flagline was ausgelöst? Als Liste und als PDF.
+    if ((req.query || {}).nur === "flaglineprotokoll") return res.status(200).json({ angemeldet: true, rennen: await FlaglineProtokoll.ansicht(await D.katalog(true, true)) });
+    if ((req.query || {}).nur === "flaglineprotokoll-pdf") return FlaglineProtokoll.pdfSenden(req, res, s, await D.katalog(true, true));
     // Flagline, das PC-Programm der Stewards: Stand und Stücke zum Herunterladen
     if ((req.query || {}).nur === "flagline") return res.status(200).json({ angemeldet: true, flagline: await Flagline.ansicht() });
     if ((req.query || {}).nur === "flagline-teil") return Flagline.teilSenden(req, res);

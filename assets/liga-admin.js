@@ -1747,9 +1747,35 @@
       <p class="a-hinweis">Zugriff gebt ihr über die Rollen in Discord, nicht hier. Ein Login gilt 12 Stunden: Wird eine Rolle entzogen, endet der Zugriff spätestens dann. „Gesehen“ wird höchstens alle 10 Minuten aktualisiert, erfasst seit dem 15.12.2026.</p></section>`;
   }
 
+  // Wer hat im Rennen über Flagline was ausgelöst? Nur zum Lesen und als PDF.
+  let flaglineProtokoll = null; // null: noch nicht geladen, false: Laden fehlgeschlagen
+  let flaglineProtokollLaedt = false;
+  let flaglineProtokollRennen = "";
+  async function flaglineProtokollLaden() {
+    flaglineProtokollLaedt = true;
+    const a = await fetch(`${API}&nur=flaglineprotokoll`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    flaglineProtokollLaedt = false;
+    flaglineProtokoll = (a && a.rennen) || false;
+    if (tab === "protokoll" && protokollSeite === "flagline") zeichne();
+  }
+  function flaglineProtokollKarte() {
+    if (flaglineProtokoll === null && !flaglineProtokollLaedt) flaglineProtokollLaden();
+    const kopf = '<div class="a-kartenkopf"><h2>Befehle aus Flagline</h2><span class="a-chip">Letzte 180 Tage</span></div>';
+    const fuss = '<p class="a-hinweis">Der Name kommt aus der Anmeldung mit Discord. Einträge lassen sich hier weder ändern noch löschen. Tippt jemand einen Befehl direkt in iRacing, steht dort „Unbekannt“, denn iRacing verrät nicht, wer es war.</p>';
+    if (!flaglineProtokoll) return `<section class="a-karte">${kopf}<p class="${flaglineProtokoll === false ? "a-meldung fehler" : "a-leer"}">${flaglineProtokoll === false ? "Das Protokoll konnte nicht geladen werden. Öffne den Bereich noch einmal." : "Wird geladen …"}</p></section>`;
+    if (!flaglineProtokoll.length) return `<section class="a-karte">${kopf}<p class="a-leer">Noch keine Einträge. Sie entstehen, sobald ein angemeldeter Steward im Rennen etwas über Flagline auslöst.</p>${fuss}</section>`;
+    const r = flaglineProtokoll.find((x) => x.aufzeichnung === flaglineProtokollRennen) || flaglineProtokoll[0];
+    const name = (x) => `${datumKurz(new Date(x.beginn).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }))} · ${x.titel}${x.serie ? ` · ${x.serie}` : ""}${x.strecke && x.strecke !== x.titel ? ` · ${x.strecke}` : ""}`;
+    const uhr = (iso) => new Date(iso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin" });
+    const zeilen = r.zeilen.map((z) => `<tr><td>${esc(uhr(z.zeit))}</td><td>${esc(z.t)}<br><small>${esc(z.session)}</small></td><td>${z.wer ? `<b>${esc(z.wer)}</b>${z.rolle ? `<br><small>${esc(z.rolle)}</small>` : ""}` : "–"}</td><td class="umbruch">${z.art === "gelb" || z.art === "fremd" ? `<span class="a-chip ${z.art === "gelb" ? "gelb" : "rot"}">${esc(z.was)}</span>` : esc(z.was)}</td><td class="umbruch">${esc(z.hinweis)}</td></tr>`).join("");
+    return `<section class="a-karte">${kopf}<div class="a-leiste"><select id="a-flp-rennen" aria-label="Rennen">${flaglineProtokoll.map((x) => `<option value="${esc(x.aufzeichnung)}"${x === r ? " selected" : ""}>${esc(name(x))}</option>`).join("")}</select><a class="a-knopf klein" href="${API}&nur=flaglineprotokoll-pdf&aufzeichnung=${esc(r.aufzeichnung)}" download>Als PDF herunterladen</a></div>
+      <div class="a-scroll"><table><thead><tr><th>Uhrzeit</th><th>Zeit in Session</th><th>Wer</th><th>Was</th><th>Hinweis</th></tr></thead><tbody>${zeilen}</tbody></table></div>${fuss}</section>`;
+  }
+
   function protokollTab() {
-    const reiter = `<div class="a-unterreiter" role="tablist" aria-label="Protokoll">${[["leitung", "Rennleitung"], ["fahrer", "Fahrer"]].map(([id, t]) => `<button type="button" role="tab" data-protokoll-seite="${id}" aria-selected="${protokollSeite === id}">${t}</button>`).join("")}</div>`;
+    const reiter = `<div class="a-unterreiter" role="tablist" aria-label="Protokoll">${[["leitung", "Rennleitung"], ["fahrer", "Fahrer"], ["flagline", "Flagline"]].map(([id, t]) => `<button type="button" role="tab" data-protokoll-seite="${id}" aria-selected="${protokollSeite === id}">${t}</button>`).join("")}</div>`;
     if (protokollSeite === "fahrer") return reiter + fahrerProtokollKarte();
+    if (protokollSeite === "flagline") return reiter + flaglineProtokollKarte();
     if (protokoll === null && !protokollLaedt) protokollLaden();
     const zeilen = (protokoll || []).map((e) => `<tr><td>${esc(zeit(e.zeit))}</td><td>${esc(e.wer)}</td><td class="umbruch">${esc(e.text)}</td></tr>`).join("");
     // Ergebnis des Garage-61-Zugriffstests für die Sichtung: je Schritt ok oder Fehler, dazu die gelieferten Daten
@@ -3575,13 +3601,13 @@
       return;
     }
     if (b.dataset.flaglineLaden) return flaglineHolen();
-    if (b.dataset.protokollSeite) { protokollSeite = b.dataset.protokollSeite; if (protokollSeite === "fahrer") fahrerProtokoll = null; return zeichne(); }
+    if (b.dataset.protokollSeite) { protokollSeite = b.dataset.protokollSeite; if (protokollSeite === "fahrer") fahrerProtokoll = null; if (protokollSeite === "flagline") flaglineProtokoll = null; return zeichne(); }
     if (b.dataset.protokollFilter !== undefined) {
       fahrerProtokollArt = b.dataset.protokollFilter;
       app.querySelectorAll("[data-protokoll-filter]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       return fahrerProtokollFiltern();
     }
-    if (b.dataset.tab) { regelnSichern(); tab = b.dataset.tab; protokoll = null; fahrerProtokoll = null; alleFahrer = null; teamsDaten = null; teamEdit = null; sichtung = null; sichtungForm = null; form = null; planer = null; reportId = null; vorfallId = null; akte = null; setzeMeldung(""); if (tab === "reports") reportsAlsGesehen(); zeichne(); return window.scrollTo(0, 0); }
+    if (b.dataset.tab) { regelnSichern(); tab = b.dataset.tab; protokoll = null; fahrerProtokoll = null; flaglineProtokoll = null; alleFahrer = null; teamsDaten = null; teamEdit = null; sichtung = null; sichtungForm = null; form = null; planer = null; reportId = null; vorfallId = null; akte = null; setzeMeldung(""); if (tab === "reports") reportsAlsGesehen(); zeichne(); return window.scrollTo(0, 0); }
     if (b.dataset.vorfall) { tab = "vorfaelle"; vorfallId = b.dataset.vorfall; fallId = ""; setzeMeldung(""); zeichne(); return window.scrollTo({ top: 0, behavior: "instant" }); }
     if (b.dataset.vorfallZurueck) { vorfallId = null; setzeMeldung(""); return zeichne(); }
     if (b.dataset.vSprung) return imReplay(vorfaelleAlle().find((x) => x.id === vorfallId), b.dataset.vSprung);
@@ -4267,6 +4293,7 @@
     if (t.closest && t.closest("#a-klassen")) { klassenKontrolle(); return serienCheck(); }
     if (t.closest && t.closest("#f-serie")) serienCheck();
     if (t.id === "a-strecken-suche") { streckenSuche = t.value; streckenAlle = false; return streckenListeNeu(); }
+    if (t.id === "a-flp-rennen") { flaglineProtokollRennen = t.value; return zeichne(); }
     if (t.id === "a-protokoll-suche") { fahrerProtokollSuche = t.value; return fahrerProtokollFiltern(); }
     if (t.id === "a-fahrer-suche") {
       const q = t.value.trim().toLowerCase();

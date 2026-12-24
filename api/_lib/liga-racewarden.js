@@ -1,5 +1,5 @@
 // Verbindung für Flagline, das PC-Programm der Stewards. Es liest Rennen, Fahrer mit Wertung und Reports.
-// Schreiben kann es nur in die gemeinsame Liste der Stewards (liga-racewarden-team.js) und einzelne Vorfälle ins Cockpit schicken (liga-vorfaelle.js), nie in Reports oder Urteile.
+// Schreiben kann es nur in die gemeinsame Liste der Stewards (liga-racewarden-team.js) einzelne Vorfälle ins Cockpit schicken (liga-vorfaelle.js) und Befehle protokollieren (liga-flagline-protokoll.js), nie in Reports oder Urteile.
 //
 // Anmeldung:
 //   1. Flagline öffnet im Browser ?r=racewarden&port=…&state=…&pruef=…   (pruef = SHA-256 eines Geheimnisses, das nur das Programm kennt)
@@ -13,6 +13,7 @@ const D = require("./liga-daten");
 const A = require("./liga-anmeldung");
 const R = require("./liga-reports");
 const Flagline = require("./liga-flagline");
+const Protokoll = require("./liga-flagline-protokoll");
 const { klassenFarbwert } = require("./liga-farben");
 
 const TAGE = 30;
@@ -57,7 +58,7 @@ function verbindenSeite(req, res) {
   const s = getLigaAdminSession(req);
   if (!s) return res.redirect(302, "/api/discord-login?ziel=racewarden");
   return seite(res, 200, "Flagline verbinden", `<h1>Flagline verbinden?</h1><p>Du bist angemeldet als <strong>${esc(s.name)}</strong> (${s.rolle === "steward" ? "Steward" : "Rennleitung"}).</p>
-<p>Flagline darf dann auf diesem PC:</p><ul><li>Rennen, gemeldete Fahrer und Reports lesen</li><li>Vorfälle, Haken und Notizen mit den anderen Stewards teilen, mit deinem Namen</li><li>Vorfälle ins Cockpit schicken, wenn du auf „Ins Cockpit“ drückst</li></ul>
+<p>Flagline darf dann auf diesem PC:</p><ul><li>Rennen, gemeldete Fahrer und Reports lesen</li><li>Vorfälle, Haken und Notizen mit den anderen Stewards teilen, mit deinem Namen</li><li>Vorfälle ins Cockpit schicken, wenn du auf „Ins Cockpit“ drückst</li><li>Safety Car, Ansagen und andere Befehle mit deinem Namen und der Uhrzeit protokollieren, sichtbar für die Rennleitung</li></ul>
 <form method="post" action="/api/liga?r=racewarden&amp;was=verbinden"><button>Verbinden</button></form><p class="klein">Abgestimmt und entschieden wird weiter nur im Cockpit.</p>`);
 }
 
@@ -146,6 +147,7 @@ async function fahrerZu(kat, serieId) {
 const SCHREIBEN = {
   team: (b, s) => require("./liga-racewarden-team")(b, s),
   vorfall: (b, s) => require("./liga-vorfaelle").senden(b, s),
+  protokoll: (b, s) => Protokoll.annehmen(b, s),
   "vorfall-zurueck": (b) => require("./liga-vorfaelle").entfernen(b.rennen, b.id, false),
 };
 async function schreiben(req, res, was) {

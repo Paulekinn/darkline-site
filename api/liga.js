@@ -19,6 +19,7 @@ const wachhalten = async (req, res) => {
   await blobGet("wachhalten");
   // Einträge im Fahrer-Protokoll nach 90 Tagen löschen
   await require("./_lib/liga-verlauf").aufraeumen().catch((e) => console.error("Fahrer-Protokoll:", e.message));
+  await require("./_lib/liga-flagline-protokoll").aufraeumen().catch((e) => console.error("Flagline-Protokoll:", e.message));
   // Briefing-Bestätigungen: Altes löschen. Die Erinnerungen laufen hier nur zur Sicherheit mit, den genauen Takt gibt ?r=takt vor.
   await Briefing.aufraeumen().catch((e) => console.error("Briefing aufräumen:", e.message));
   await Tippspiel.aufraeumen().catch((e) => console.error("Tippspiel aufräumen:", e.message));
