@@ -1,6 +1,6 @@
 // Gemeinsame Liste der Stewards in RaceWarden: Vorfälle, Haken und Notizen eines Rennens. Nur für Stewards und Rennleitung, Fahrer sehen davon nichts.
 //   liga/daten/racewarden/<rennen>/<discordId>~<geraet>.json        was dieser Steward auf diesem PC festgehalten hat
-//   liga/daten/racewarden-da/<rennen>/<discordId>~<geraet>.json     wer gerade da ist und welchen Vorfall er offen hat
+//   liga/daten/racewarden-da/<rennen>/<discordId>~<geraet>.json     wer gerade da ist, welchen Vorfall er offen hat und welche Ansagen von diesem PC schon raus sind
 // Jeder PC schreibt nur seine eigene Datei, deshalb kann niemand die Einträge eines anderen überschreiben. Zusammengeführt wird in RaceWarden.
 const crypto = require("crypto");
 const { blobPut, blobGet, blobDelete, blobList, blobInhalte } = require("./blob");
@@ -45,6 +45,11 @@ function pruefeVorfall(e, jetzt) {
   };
 }
 
+// „Chat aus“ und die Ansagen zum Boxenfenster gelten für alle. Die PCs schicken das Alter in Sekunden, weil ihre Uhren verschieden gehen.
+const ANSAGEN = ["chat_aus", "auf", "bald", "zu"];
+const pruefeAnsagen = (liste, jetzt) => (Array.isArray(liste) ? liste : []).slice(-30).map(objekt).filter((x) => ANSAGEN.includes(x.was) && Number.isInteger(x.session) && x.session >= 0 && x.session <= 99 && Number.isFinite(x.t))
+  .map((x) => ({ was: x.was, session: x.session, t: zahl(x.t, 0, 1e6), auto: x.auto === true, zeit: jetzt - zahl(x.vor, 0, 1e7) }));
+
 async function aufraeumen() {
   const grenze = Date.now() - BEHALTEN_TAGE * 864e5;
   const alt = (await Promise.all([blobList(LISTE), blobList(DA)])).flat().filter((d) => Date.parse(d.uploadedAt) < grenze).map((d) => d.pathname);
@@ -71,7 +76,7 @@ module.exports = async (b, s) => {
   }
   const o = objekt(b.offen);
   const offen = Number.isInteger(o.session) && Number.isFinite(o.t) ? { session: o.session, t: o.t, autos: (Array.isArray(o.autos) ? o.autos : []).filter((n) => NUMMER.test(n)).slice(0, 80), manuell: o.manuell === true } : null;
-  await blobPut(da + eigene, JSON.stringify({ name: s.name, aufzeichnung: b.aufzeichnung, zeit: jetzt, offen }), "application/json");
+  await blobPut(da + eigene, JSON.stringify({ name: s.name, aufzeichnung: b.aufzeichnung, zeit: jetzt, offen, ansagen: pruefeAnsagen(b.ansagen, jetzt), auto: Number.isFinite(b.auto) ? jetzt - zahl(b.auto, 0, 1e9) : null }), "application/json");
 
   const [dateien, anwesend, cockpit] = await Promise.all([blobList(ordner), blobInhalte(da), Vorfaelle.fuerRaceWarden(b.rennen, b.aufzeichnung, s, vorfaelle)]);
   const kennt = objekt(b.kennt), fremd = dateien.filter((d) => d.pathname !== ordner + eigene);
@@ -82,9 +87,14 @@ module.exports = async (b, s) => {
     // Eine andere Aufzeichnung: Dieser Steward hat wohl das falsche Rennen gewählt oder schaut ein anderes Replay
     return { id, stand: d.uploadedAt, name: x.name || "", vorfaelle: x.aufzeichnung === b.aufzeichnung ? x.vorfaelle : [] };
   }));
+  const uebrige = anwesend.filter(([p]) => p !== da + eigene).map(([, t]) => JSON.parse(t)).filter((x) => x.aufzeichnung === b.aufzeichnung);
+  // Nur einer sagt von selbst an: wer es zuletzt eingeschaltet hat und noch da ist
+  const ansager = uebrige.filter((x) => Number.isFinite(x.auto) && jetzt - x.zeit < DA_S).sort((x, y) => y.auto - x.auto)[0];
   return {
+    ansagen: uebrige.flatMap((x) => (x.ansagen || []).map(({ zeit, ...a }) => ({ ...a, vor: Math.max(0, jetzt - zeit), name: x.name }))),
+    ansager: ansager ? { name: ansager.name, vor: Math.max(0, jetzt - ansager.auto) } : null,
     jetzt: Date.now() / 1000, andere, cockpit,
     da: anwesend.filter(([p]) => !p.startsWith(`${da}${s.id}~`)).map(([, t]) => JSON.parse(t)).filter((x) => jetzt - x.zeit < DA_S).map((x) => ({ name: x.name, offen: x.aufzeichnung === b.aufzeichnung ? x.offen : null })),
   };
 };
-Object.assign(module.exports, { pruefeVorfall, listen });
+Object.assign(module.exports, { pruefeVorfall, pruefeAnsagen, listen });
