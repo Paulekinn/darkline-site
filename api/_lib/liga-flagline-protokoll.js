@@ -14,6 +14,7 @@ const GELB_NACH_S = 20;               // so lange nach dem Befehl gilt die gelbe
 const BEFEHLE = {
   sc: "Gelb ausgelöst, Safety Car raus", sc_ende: "Safety Car reingeholt", sc_plus: "Safety Car eine Runde länger", chat_aus: "Chat ausgeschaltet, Text und Voice",
   auf: "Ansage „Boxenfenster offen“", zu: "Ansage „Boxenfenster geschlossen“",
+  q_frei: "Quali: Anstellen erlaubt", q_ende: "Quali: Runde beenden angesagt",
   cockpit: "Vorfall ins Cockpit geschickt", cockpit_weg: "Vorfall aus dem Cockpit zurückgeholt",
   start: "Rennstart für das Boxenfenster von Hand gesetzt", start_weg: "Rennstart von Hand zurückgenommen", reifen: "Reifenwechsel von Hand bestätigt", reifen_weg: "Bestätigten Reifenwechsel zurückgenommen",
   nachricht: "Nachricht an einen Fahrer", dt: "Drive-Through vergeben", sg: "Stop-and-Go 10 Sekunden vergeben", dq: "Fahrer disqualifiziert", raus: "Fahrer vom Server entfernt", strafe_weg: "Strafe zurückgenommen", ende: "Fahrer ans Ende der Schlange geschickt",

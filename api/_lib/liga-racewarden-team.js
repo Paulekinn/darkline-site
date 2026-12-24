@@ -45,10 +45,12 @@ function pruefeVorfall(e, jetzt) {
   };
 }
 
-// „Chat aus“ und die Ansagen zum Boxenfenster gelten für alle. Die PCs schicken das Alter in Sekunden, weil ihre Uhren verschieden gehen.
-const ANSAGEN = ["chat_aus", "auf", "bald", "zu"];
+// „Chat aus“ und die Ansagen zu Boxenfenster und Quali gelten für alle. Die PCs schicken das Alter in Sekunden, weil ihre Uhren verschieden gehen.
+const ANSAGEN = ["chat_aus", "auf", "bald", "zu", "q_frei", "q_ende", "q_zeit"];
+const QUALI_ARTEN = ["klasse", "klasse_um", "wertung", "wertung_um", "alle"];
+const qualiFelder = (x) => (x.was.startsWith("q_") ? { gruppe: text(x.gruppe, 40), min: zahl(x.min, 1, 240), art: QUALI_ARTEN.includes(x.art) ? x.art : "klasse", ...(Number.isFinite(x.start) ? { start: zahl(x.start, 0, 86400) } : {}) } : {});
 const pruefeAnsagen = (liste, jetzt) => (Array.isArray(liste) ? liste : []).slice(-30).map(objekt).filter((x) => ANSAGEN.includes(x.was) && Number.isInteger(x.session) && x.session >= 0 && x.session <= 99 && Number.isFinite(x.t))
-  .map((x) => ({ was: x.was, session: x.session, t: zahl(x.t, 0, 1e6), auto: x.auto === true, zeit: jetzt - zahl(x.vor, 0, 1e7) }));
+  .map((x) => ({ was: x.was, session: x.session, t: zahl(x.t, 0, 1e6), auto: x.auto === true, zeit: jetzt - zahl(x.vor, 0, 1e7), ...qualiFelder(x) }));
 
 async function aufraeumen() {
   const grenze = Date.now() - BEHALTEN_TAGE * 864e5;
