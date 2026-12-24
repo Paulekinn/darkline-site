@@ -58,7 +58,7 @@ function verbindenSeite(req, res) {
   const s = getLigaAdminSession(req);
   if (!s) return res.redirect(302, "/api/discord-login?ziel=racewarden");
   return seite(res, 200, "Flagline verbinden", `<h1>Flagline verbinden?</h1><p>Du bist angemeldet als <strong>${esc(s.name)}</strong> (${s.rolle === "steward" ? "Steward" : "Rennleitung"}).</p>
-<p>Flagline darf dann auf diesem PC:</p><ul><li>Rennen, gemeldete Fahrer und Reports lesen</li><li>Vorfälle, Haken und Notizen mit den anderen Stewards teilen, mit deinem Namen</li><li>Vorfälle ins Cockpit schicken, wenn du auf „Ins Cockpit“ drückst</li><li>Safety Car, Ansagen und andere Befehle mit deinem Namen und der Uhrzeit protokollieren, sichtbar für die Rennleitung</li></ul>
+<p>Flagline darf dann auf diesem PC:</p><ul><li>Rennen, gemeldete Fahrer und Reports lesen</li><li>Vorfälle, Haken und Notizen mit den anderen Stewards teilen, mit deinem Namen</li><li>Vorfälle ins Cockpit schicken, wenn du auf „Ins Cockpit“ drückst</li><li>Safety Car, Ansagen, Nachrichten an Fahrer, Strafen und andere Befehle mit deinem Namen und der Uhrzeit protokollieren, sichtbar für die Rennleitung</li></ul>
 <form method="post" action="/api/liga?r=racewarden&amp;was=verbinden"><button>Verbinden</button></form><p class="klein">Abgestimmt und entschieden wird weiter nur im Cockpit.</p>`);
 }
 

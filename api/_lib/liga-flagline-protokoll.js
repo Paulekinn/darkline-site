@@ -16,7 +16,11 @@ const BEFEHLE = {
   auf: "Ansage „Boxenfenster offen“", zu: "Ansage „Boxenfenster geschlossen“",
   cockpit: "Vorfall ins Cockpit geschickt", cockpit_weg: "Vorfall aus dem Cockpit zurückgeholt",
   start: "Rennstart für das Boxenfenster von Hand gesetzt", start_weg: "Rennstart von Hand zurückgenommen", reifen: "Reifenwechsel von Hand bestätigt", reifen_weg: "Bestätigten Reifenwechsel zurückgenommen",
+  nachricht: "Nachricht an einen Fahrer", dt: "Drive-Through vergeben", sg: "Stop-and-Go 10 Sekunden vergeben", dq: "Fahrer disqualifiziert", raus: "Fahrer vom Server entfernt", strafe_weg: "Strafe zurückgenommen", ende: "Fahrer ans Ende der Schlange geschickt",
 };
+const STRAFEN = ["dt", "sg", "dq", "raus"];
+// Das meldet Flagline selbst, sobald sich die schwarze Flagge ändert. Es ist keine Handlung einer Person.
+const FOLGEN = { strafe_fertig: "Strafe erledigt, schwarze Flagge ist weg", strafe_ohne: "Keine schwarze Flagge nach der Strafe gesehen", strafe_dq: "Strafe nicht erledigt, Fahrer disqualifiziert" };
 const GESEHEN = ["gelb", "gruen"];
 const MUSTER = new RegExp(`^${PREFIX}(\\d{15})~([a-f0-9]{24})~(\\d+)~([a-f0-9]{16})\\.json$`);
 
@@ -26,11 +30,11 @@ const berlin = (ms, mehr) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europ
 const mitUhr = (ms) => berlin(ms, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 function pruefe(e) {
-  if (!e || typeof e !== "object" || !(Object.prototype.hasOwnProperty.call(BEFEHLE, e.art) || GESEHEN.includes(e.art))) return null;
+  if (!e || typeof e !== "object" || !(Object.prototype.hasOwnProperty.call(BEFEHLE, e.art) || Object.prototype.hasOwnProperty.call(FOLGEN, e.art) || GESEHEN.includes(e.art))) return null;
   if (!/^[a-f0-9]{16}$/.test(String(e.id || "")) || !/^[a-f0-9]{24}$/.test(String(e.aufzeichnung || "")) || !Number.isInteger(e.session) || !Number.isFinite(e.t)) return null;
   return {
     art: e.art, rennen: D.istId(e.rennen) ? e.rennen : "", strecke: text(e.strecke, 80), session: Math.min(99, Math.max(0, e.session)), sessionName: text(e.sessionName, 30),
-    t: Math.min(1e6, Math.max(0, e.t)), auto: e.auto === true, bei: text(e.bei, 120), programm: text(e.programm, 12),
+    t: Math.min(1e6, Math.max(0, e.t)), auto: e.auto === true, bei: text(e.bei, 220), programm: text(e.programm, 12),
   };
 }
 
@@ -73,10 +77,11 @@ function zeilen(eintraege) {
   const basis = (e) => ({ nr: e.session, s: e.t, zeit: new Date(e.zeit).toISOString(), session: e.sessionName, t: dauer(e.t) });
   const spaet = (e) => (e.empfangen - e.zeit > 60e3 ? `Erst um ${berlin(e.empfangen, { hour: "2-digit", minute: "2-digit" })} Uhr übertragen.` : "");
   const aus = befehle.map((e) => {
+    if (FOLGEN[e.art]) return { ...basis(e), ms: e.zeit, wer: "", rolle: "", was: FOLGEN[e.art], hinweis: [e.bei, `Gemeldet vom Flagline von ${e.name}.`, spaet(e)].filter(Boolean).join(" "), art: "ablauf" };
     const f = folge.get(e);
     const hinweis = [e.auto && "Von Flagline selbst geschickt, eingeschaltet auf dem PC dieses Stewards.", e.bei,
       e.art === "sc" && (f ? `iRacing zeigte bei ${dauer(f.t)} Gelb.` : "iRacing hat danach keine gelbe Flagge gemeldet."), spaet(e)].filter(Boolean).join(" ");
-    return { ...basis(e), ms: e.zeit, wer: e.name, rolle: e.rolle === "steward" ? "Steward" : "Rennleitung", was: BEFEHLE[e.art], hinweis, art: e.art === "sc" ? "gelb" : "befehl" };
+    return { ...basis(e), ms: e.zeit, wer: e.name, rolle: e.rolle === "steward" ? "Steward" : "Rennleitung", was: BEFEHLE[e.art], hinweis, art: e.art === "sc" ? "gelb" : STRAFEN.includes(e.art) ? "strafe" : "befehl" };
   });
   flaggen.forEach((f) => {
     if (erklaert.has(f)) return;
@@ -124,7 +129,7 @@ function pdf(k, liste, wer, jetzt = Date.now()) {
   };
   tabelle();
   liste.forEach((z) => {
-    const rot = z.art === "gelb" || z.art === "fremd";
+    const rot = ["gelb", "fremd", "strafe"].includes(z.art);
     const felder = [mitUhr(z.zeit), z.session || "–", z.t, z.wer ? `${z.wer}${z.rolle ? ` (${z.rolle})` : ""}` : "–", z.was, z.hinweis || "–"].map((t, s) => umbrechen(t, SPALTEN[s][1] - 8, 8.5, s === 3 || s === 4));
     const h = Math.max(...felder.map((f) => f.length)) * 10.5 + 7;
     if (d.platz(h)) tabelle();
