@@ -2,8 +2,8 @@
 //   liga/daten/vorfaelle/<rennen>/<id>.json     Vorfall, Beteiligte, Notizen der Stewards, Fälle mit Stimmen und Urteil
 // Fahrer sehen davon nichts. Erst ein Urteil mit Verwarnung oder Strafe legt einen entschiedenen Report an, von dort laufen
 // Fahrerbereich, Strafpunktekonto und Tabelle wie bei jedem anderen Report. „Kein Vergehen“ bleibt hier.
-// Aus einer Mehrfachkollision schickt Flagline einzelne Tickets: eigenständige Vorfälle mit den ausgewählten Fahrern, erkennbar an „ticket“.
-// Ein Vorfall hat mindestens einen Fall. Werden mehrere Fahrer bestraft, bekommt jeder einen eigenen.
+// Ein Eintrag ist immer ein Vergehen von einem Fahrer („vergehen“: { fahrer, nr, name }), nie ein ganzer Vorfall. Wer sonst dabei war, steht in „dabei“.
+// Bis zum 25.12.2026 gab es ganze Vorfälle mit mehreren Beteiligten und Fällen. Solche Einträge lassen sich weiter entscheiden.
 const { blobPut, blobGet, blobDelete, blobList, blobInhalte } = require("./blob");
 const D = require("./liga-daten");
 const A = require("./liga-anmeldung");
@@ -11,8 +11,7 @@ const R = require("./liga-reports");
 const { Hinweis } = D;
 
 const V = "liga/daten/vorfaelle/";
-const MAX_JE_RENNEN = 200;
-const MAX_FAELLE = 10;
+const MAX_JE_RENNEN = 300;
 const NAH_S = 4;             // wie in RaceWarden: so weit dürfen die Zeiten zweier PCs für denselben Vorfall auseinanderliegen
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
 
@@ -70,7 +69,7 @@ function notizenAus(liste, v) {
   const m = treffer(liste, v);
   if (!m.length) return null;
   const autos = Object.assign({}, ...m.map((x) => x.notizen || {}));
-  return { text: [...new Set(m.map((x) => x.notiz).filter(Boolean))].join("\n").slice(0, 1000), autos: v.ticket ? Object.fromEntries(Object.entries(autos).filter(([nr]) => v.autos.includes(nr))) : autos };
+  return { text: [...new Set(m.map((x) => x.notiz).filter(Boolean))].join("\n").slice(0, 1000), autos: v.vergehen ? Object.fromEntries(Object.entries(autos).filter(([nr]) => nr === v.vergehen.fahrer)) : autos };
 }
 function notizSetzen(v, wer, neu) {
   const war = (v.notizen || {})[wer.id] || {}, n = { ...war, ...neu, name: wer.name };
@@ -83,22 +82,20 @@ function notizSetzen(v, wer, neu) {
 const zeitText = (t) => { const s = Math.max(0, Math.floor(t)), z = (x) => String(x).padStart(2, "0"), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${z(m)}:${z(s % 60)}` : `${m}:${z(s % 60)}`; };
 const sessionArt = (typ) => (/race/i.test(typ) ? "rennen" : /qual/i.test(typ) ? "qualifying" : "training");
 
-// b: { rennen, aufzeichnung, vorfall (wie in der gemeinsamen Liste), titel, fahrer: { Startnummer: { name, cust } }, ticket: [Startnummern], wenn nur diese Fahrer hineingehören }
+// b: { rennen, aufzeichnung, vorfall (wie in der gemeinsamen Liste), fahrer: { Startnummer: { name, cust } }, vergehen: { fahrer: Startnummer, nr, name } }
 async function senden(b, s) {
   const { pruefeVorfall, listen } = require("./liga-racewarden-team");
   const e = pruefeVorfall(b.vorfall, Date.now() / 1000);
   if (!D.istId(b.rennen) || !/^[\w-]{3,120}$/.test(String(b.aufzeichnung || "")) || !e) throw new Hinweis("Bitte wähle ein Rennen aus.");
-  const ticket = Array.isArray(b.ticket) ? [...new Set(b.ticket.map(String))].sort() : null;
-  if (ticket) {
-    if (!ticket.length || !ticket.every((nr) => nr in e.autos || e.nahe.includes(nr))) throw new Hinweis("Bitte wähle Fahrer aus, die an diesem Vorfall beteiligt waren.");
-    Object.assign(e, { autos: Object.fromEntries(ticket.map((nr) => [nr, e.autos[nr] || {}])), nahe: [], massencrash: false });
-  }
+  const g = b.vergehen && typeof b.vergehen === "object" ? b.vergehen : null;
+  if (!g) throw new Hinweis("Bitte aktualisiere Flagline. Ins Cockpit geht jetzt immer ein Vergehen von einem Fahrer, kein ganzer Vorfall mehr.");
+  const vergehen = { fahrer: text(g.fahrer, 10), nr: text(g.nr, 10), name: text(g.name, 60) };
+  if (!vergehen.name || !(vergehen.fahrer in e.autos || e.nahe.includes(vergehen.fahrer))) throw new Hinweis("Bitte wähle einen Fahrer aus diesem Vorfall und sein Vergehen aus.");
   if (!Object.keys(e.autos).length) throw new Hinweis("Dieser Vorfall hat noch keinen beteiligten Fahrer.");
   const kat = await D.katalog(true, true), r = kat.rennen.find((x) => x.id === b.rennen), serie = r && kat.serien.find((x) => x.id === r.serie);
   const ms = serie ? A.berlinNachUtc(r.datum, r.startzeit) : null;
   if (ms === null) throw new Hinweis("Dieses Rennen gibt es nicht mehr. Bitte wähle ein anderes.");
-  const da = async () => (await zuRennen(b.rennen)).filter((v) => v.aufzeichnung === b.aufzeichnung && !!v.ticket === !!ticket && (!ticket || [...v.autos].sort().join() === ticket.join()));
-  // Tickets aus demselben Vorfall dürfen sich Fahrer teilen, doppelt ist nur dieselbe Auswahl
+  const da = async () => (await zuRennen(b.rennen)).filter((v) => v.aufzeichnung === b.aufzeichnung && v.vergehen && ["fahrer", "nr", "name"].every((k) => v.vergehen[k] === vergehen[k]));
   const vorhanden = await da();
   const schon = treffer(vorhanden, e)[0];
   if (schon) return { id: schon.id, schon: schon.von.name };
@@ -106,15 +103,15 @@ async function senden(b, s) {
 
   // Über die iRacing-ID kommt das Discord-Konto dazu, damit niemand über sich selbst abstimmt und der Fahrer sein Urteil sieht
   const [{ fahrer: gemeldet }, je] = await Promise.all([require("./liga-admin").serienDetails(kat, serie.id), listen(b.rennen, b.aufzeichnung)]);
-  const beteiligte = [...Object.keys(e.autos).map((nr) => [nr, false]), ...e.nahe.filter((nr) => !(nr in e.autos)).map((nr) => [nr, true])].map(([nr, nahe]) => {
+  const person = (nr) => {
     const f = (b.fahrer && typeof b.fahrer === "object" && b.fahrer[nr]) || {}, cust = /^\d{1,12}$/.test(String(f.cust)) && +f.cust > 0 ? String(f.cust) : "";
     const liga = cust ? gemeldet.find((x) => String(x.custId) === cust) : null;
-    return { nr, name: liga ? liga.name : text(f.name, 60) || `Startnummer ${nr}`, cust, discordId: liga ? liga.discordId : "", ...(nahe ? { nahe } : {}) };
-  });
+    return { nr, name: liga ? liga.name : text(f.name, 60) || `Startnummer ${nr}`, cust, discordId: liga ? liga.discordId : "" };
+  };
   const v = {
     rennen: r.id, rennenTitel: r.titel || r.strecke || "Rennen", serie: serie.id, serieName: serie.name, serieFarbe: serie.farbe || "rot", start: new Date(ms).toISOString(),
-    aufzeichnung: b.aufzeichnung, erstellt: new Date().toISOString(), von: { id: s.id, name: s.name }, titel: text(b.titel, 60) || "Vorfall",
-    session: e.session, art: sessionArt(e.typ), t: e.t, tEnde: e.tEnde, runde: e.runde, pct: e.pct, massencrash: e.massencrash, manuell: e.manuell, ...(ticket ? { ticket: true } : {}), autos: Object.keys(e.autos), beteiligte,
+    aufzeichnung: b.aufzeichnung, erstellt: new Date().toISOString(), von: { id: s.id, name: s.name }, titel: `${vergehen.nr} ${vergehen.name}`.trim(), vergehen,
+    session: e.session, art: sessionArt(e.typ), t: e.t, tEnde: e.tEnde, runde: e.runde, pct: e.pct, manuell: e.manuell, autos: Object.keys(e.autos), beteiligte: [person(vergehen.fahrer)], dabei: Object.keys(e.autos).filter((nr) => nr !== vergehen.fahrer).map(person),
     notizen: {}, faelle: [{ id: "1", stimmen: [], urteil: null }],
   };
   je.forEach((l) => { const n = l.wer.id !== s.id && notizenAus(l.vorfaelle, v); if (n) notizSetzen(v, l.wer, n); });
@@ -152,7 +149,7 @@ async function fuerRaceWarden(rennen, aufzeichnung, s, eigene) {
     await aendern(rennen, v.id, (x) => notizSetzen(x, s, n)).catch((e) => { if (!(e instanceof Hinweis)) throw e; });
   }
   return liste.map((v) => ({
-    id: v.id, session: v.session, t: v.t, tEnde: v.tEnde, autos: v.autos, manuell: !!v.manuell, ...(v.ticket ? { ticket: true } : {}), von: v.von.name, stimmen: Math.max(...v.faelle.map((f) => f.stimmen.length)), entschieden: entschieden(v),
+    id: v.id, session: v.session, t: v.t, tEnde: v.tEnde, autos: v.autos, manuell: !!v.manuell, ...(v.vergehen ? { vergehen: v.vergehen } : {}), von: v.von.name, stimmen: Math.max(...v.faelle.map((f) => f.stimmen.length)), entschieden: entschieden(v),
     urteil: v.faelle.filter((f) => f.urteil).map((f) => urteilText(v, f)).join(", "),
   }));
 }
@@ -169,7 +166,7 @@ const fallVon = (v, id) => {
   return f;
 };
 // Beteiligt ist, wer im Vorfall steckt, und wer nur in der Nähe war, sobald jemand gegen ihn stimmt.
-const beteiligt = (v, discordId) => v.beteiligte.some((x) => x.discordId === discordId && (!x.nahe || v.faelle.some((f) => f.gegen === x.nr || (f.fuer && f.fuer.gegen === x.nr) || f.stimmen.some((y) => y.gegen === x.nr))));
+const beteiligt = (v, discordId) => (v.dabei || []).some((x) => x.discordId === discordId) || v.beteiligte.some((x) => x.discordId === discordId && (!x.nahe || v.faelle.some((f) => f.gegen === x.nr || f.stimmen.some((y) => y.gegen === x.nr))));
 
 // Gleich ist eine Stimme nur, wenn Entscheidung und Fahrer übereinstimmen.
 function mehrheit(stimmen) {
@@ -179,45 +176,23 @@ function mehrheit(stimmen) {
   return { ...m, art, gegen };
 }
 
-// Ein Fahrer kann in einem Vorfall für mehrere eigenständige Vergehen bestraft werden (Reglement 8.5), für dasselbe aber nur einmal.
-function doppelt(v, fall, nr, vergehen) {
-  const andere = v.faelle.filter((f) => f !== fall).map((f) => f.fuer || (f.urteil && f.gegen ? { gegen: f.gegen, vergehen: f.urteil.vergehen || "" } : {})).filter((x) => x.gegen === nr);
-  if (!andere.length) return;
-  if (!vergehen) throw new Hinweis("Gegen diesen Fahrer läuft in diesem Vorfall schon etwas. Bitte wähle das Vergehen aus dem Strafenkatalog, damit klar ist, dass es ein anderes ist.");
-  if (andere.some((x) => x.vergehen === vergehen)) throw new Hinweis("Dieses Vergehen habt ihr in diesem Vorfall bei diesem Fahrer schon. Dasselbe Vergehen zählt nur einmal.");
-}
-// Ein weiterer Fall steht von Anfang an für einen Fahrer und ein Vergehen, damit alle über dasselbe abstimmen.
-const vorgabe = (f) => (f.fuer ? { gegen: f.fuer.gegen, ...(f.fuer.vergehen ? { vergehen: f.fuer.vergehen } : {}) } : {});
+// Bei einem Vergehen steht der Fahrer fest.
+const gegenWen = (v, nr) => fahrerVon(v, v.vergehen ? v.vergehen.fahrer : nr);
 function stimmen(v, fallId, wer, e) {
   const f = fallVon(v, fallId), stimme = R.pruefeStimme(e);
   if (f.urteil) throw new Hinweis("Darüber ist schon entschieden.");
   if (stimme.art !== "kein-vergehen") {
-    Object.assign(stimme, vorgabe(f));
-    stimme.gegen = fahrerVon(v, stimme.gegen || e.gegen).nr;
-    doppelt(v, f, stimme.gegen, stimme.vergehen);
+    stimme.gegen = gegenWen(v, e.gegen).nr;
   }
   R.stimmeSetzen(f, wer, stimme);
 }
-function fallNeu(v, e) {
-  if (v.faelle.length >= MAX_FAELLE) throw new Hinweis(`Mehr als ${MAX_FAELLE} Vergehen gehen in einem Vorfall nicht.`);
-  const fuer = { gegen: fahrerVon(v, e.gegen).nr, vergehen: String(e.vergehen || "").trim().slice(0, 60) };
-  doppelt(v, null, fuer.gegen, fuer.vergehen);
-  if (v.faelle.some((f) => !f.urteil && f.stimmen.some((x) => x.gegen === fuer.gegen && (x.vergehen || "") === fuer.vergehen))) throw new Hinweis("Darüber stimmt ihr in diesem Vorfall schon ab.");
-  v.faelle.push({ id: String(Math.max(...v.faelle.map((f) => +f.id)) + 1), fuer, stimmen: [], urteil: null });
-}
-function fallWeg(v, id) {
-  const f = fallVon(v, id);
-  if (f.stimmen.length || f.urteil || v.faelle.length < 2) throw new Hinweis("Entfernen geht nur, solange niemand abgestimmt hat.");
-  v.faelle = v.faelle.filter((x) => x !== f);
-}
-
 // Der entschiedene Report zu einem Urteil mit Folgen. Die Kennung steht fest, damit nie zwei Strafen für denselben Fall entstehen.
 const reportId = (v, f) => `rw-${v.id}-${f.id}`;
 function alsReport(v, f, gegen, urteil) {
   return {
     id: reportId(v, f), quelle: "racewarden", vorfall: v.id, rennen: v.rennen, rennenTitel: v.rennenTitel, serie: v.serie, serieName: v.serieName, serieFarbe: v.serieFarbe, start: v.start, erstellt: urteil.zeit,
     von: { discordId: "", name: "Rennleitung", cust: "" }, gegen: { discordId: gegen.discordId, name: gegen.name, cust: gegen.cust },
-    session: v.art, zeitstempel: zeitText(v.t), stelle: v.runde > 0 ? `Runde ${v.runde}` : "", beschreibung: `Von der Rennleitung untersuchter Vorfall: ${v.titel}.`, clip: "",
+    session: v.art, zeitstempel: zeitText(v.t), stelle: v.runde > 0 ? `Runde ${v.runde}` : "", beschreibung: v.vergehen ? "Von der Rennleitung untersuchter Vorfall." : `Von der Rennleitung untersuchter Vorfall: ${v.titel}.`, clip: "",
     stimmen: f.stimmen.map(({ gegen: _, ...x }) => x), status: "entschieden", notizen: "", urteil, endgueltig: false,
   };
 }
@@ -230,10 +205,10 @@ async function nachziehen(report) {
 const sekunden = (z) => String(z || "").split(":").reduce((n, x) => n * 60 + Number(x), 0);
 // Reports von Fahrern, die denselben Vorfall meinen könnten: beide beteiligt, oder einer davon zur selben Zeit
 function passendeReports(v, reports) {
-  const dabei = (p) => !!p.cust && v.beteiligte.some((x) => x.cust === String(p.cust));
+  const in_ = (liste, p) => !!p.cust && liste.some((x) => x.cust === String(p.cust)), alle_ = [...v.beteiligte, ...(v.dabei || [])];
   return reports.filter((r) => r.rennen === v.rennen && r.quelle !== "racewarden" && (!r.session || r.session === v.art)).filter((r) => {
-    const a = dabei(r.von), b = dabei(r.gegen), nah = r.zeitstempel && Math.abs(sekunden(r.zeitstempel) - v.t) <= 60;
-    return (a && b) || (nah && (a || b));
+    const a = in_(alle_, r.von), b = in_(v.beteiligte, r.gegen), nah = r.zeitstempel && Math.abs(sekunden(r.zeitstempel) - v.t) <= 60;
+    return (a && b) || (nah && (b || (a && !v.vergehen)));
   }).map((r) => ({ id: r.id, von: r.von.name, gegen: r.gegen.name, ort: R.vorfallOrt(r), urteil: r.urteil ? URTEIL[r.urteil.art] || R.strafeText(r.urteil) : "" }));
 }
 
@@ -247,7 +222,7 @@ function sicht(v, s, reports) {
     faelle: faelle.map((f) => {
       if (ich) return { id: f.id, urteil: null, stimmen: { anzahl: 0, noetig: R.STIMMEN_NOETIG, eigene: null, liste: null, mehrheit: null } };
       const eigene = f.stimmen.find((x) => x.von === s.id) || null;
-      return { id: f.id, ...(f.fuer ? { fuer: f.fuer } : {}), gegen: f.gegen || "", urteil: f.urteil, report: f.urteil && f.urteil.art !== "kein-vergehen" || f.reportId ? reportId(v, f) : "",
+      return { id: f.id, gegen: f.gegen || "", urteil: f.urteil, report: f.urteil && f.urteil.art !== "kein-vergehen" || f.reportId ? reportId(v, f) : "",
         stimmen: { anzahl: f.stimmen.length, noetig: R.STIMMEN_NOETIG, eigene, liste: eigene || f.urteil ? f.stimmen.map(({ von: _, ...x }) => x) : null, mehrheit: eigene ? mehrheit(f.stimmen) : null } };
     }),
   };
@@ -267,4 +242,4 @@ async function derSerieLoeschen(serieId) {
   verwerfen();
 }
 
-module.exports = { senden, entfernen, fuerRaceWarden, lesen, aendern, notizSetzen, beteiligt, fahrerVon, fallVon, mehrheit, doppelt, vorgabe, stimmen, fallNeu, fallWeg, alsReport, nachziehen, zeitText, fuerCockpit, mitOffenen, stand, derSerieLoeschen };
+module.exports = { senden, entfernen, fuerRaceWarden, lesen, aendern, notizSetzen, beteiligt, fahrerVon, fallVon, mehrheit, gegenWen, stimmen, alsReport, nachziehen, zeitText, fuerCockpit, mitOffenen, stand, derSerieLoeschen };

@@ -100,7 +100,7 @@ const hash = (t) => crypto.createHash("sha256").update(t).digest("base64url");
     if (erg && !lauf && kat.serien.find((y) => y.id === serie).typ !== "event") lauf = { id: r.id, serie, erg };
   }
   assert.ok(lauf, "Die Demo braucht ein Rennen mit Ergebnis");
-  const [f1, f2] = lauf.erg.fahrer, mitte = { rennen: lauf.id, aufzeichnung: "555-Spa", titel: "Car Contact" };
+  const [f1, f2] = lauf.erg.fahrer, mitte = { rennen: lauf.id, aufzeichnung: "555-Spa", vergehen: { fahrer: "14", nr: "04.0", name: "Vermeidbare Kollision" } };
   const vf = { session: 2, typ: "Race", t: 200, tEnde: 204, runde: 3, pct: 0.5, stufe: 3, autos: { 14: { gruende: { steht: 200 } }, 15: { gruende: {} } }, nahe: ["7"], notizen: { 14: "zu spät gebremst" }, notiz: "Kurve 5" };
   const fahrerliste = { 14: { name: "Eins", cust: f1.cust }, 15: { name: "Zwei", cust: f2.cust }, 7: { name: "Sieben", cust: "-1" } };
   // Lisa hat denselben Vorfall schon notiert, ihre Notiz kommt mit
@@ -112,35 +112,38 @@ const hash = (t) => crypto.createHash("sha256").update(t).digest("base64url");
   const nochmal = await schick(lisa, "vorfall", { ...mitte, vorfall: { ...vf, t: 201 }, fahrer: fahrerliste });
   assert.deepStrictEqual([nochmal.id, nochmal.schon], [neu.id, "Steward Test"], "Nicht doppelt");
   assert.strictEqual((await schick(schluessel, "vorfall", { ...mitte, vorfall: { ...vf, autos: {} }, fahrer: {} })).code, 400);
+  // Ganze Vorfälle nimmt das Cockpit nicht mehr, auch nicht von älteren Versionen
+  for (const falsch of [{ vergehen: undefined }, { vergehen: undefined, ticket: ["14", "15"] }, { vergehen: { ...mitte.vergehen, fahrer: "99" } }, { vergehen: { ...mitte.vergehen, name: " " } }]) assert.strictEqual((await schick(schluessel, "vorfall", { ...mitte, ...falsch, vorfall: vf, fahrer: fahrerliste })).code, 400);
   assert.strictEqual((await schick("x", "vorfall", { ...mitte, vorfall: vf })).code, 401);
   let c = (await teile(lisa, geraet.b)).cockpit;
   assert.deepStrictEqual([c.length, c[0].von, c[0].stimmen, c[0].entschieden, c[0].autos], [1, "Steward Test", 0, false, ["14", "15"]]);
+  assert.deepStrictEqual(c[0].vergehen, mitte.vergehen);
   // Eine spätere Notiz zieht im Cockpit nach
   await teile(schluessel, geraet.a, [{ ...vf, notiz: "Kurve 6" }]);
   const vorfall = async (als) => (await cockpit(als)).vorfaelle.find((y) => y.id === neu.id);
   let vo = await vorfall("steward");
-  assert.deepStrictEqual([vo.zeit, vo.runde, vo.titel, vo.von, vo.beteiligte.map((y) => y.nr)], ["3:20", 3, "Car Contact", "Steward Test", ["14", "15", "7"]]);
+  assert.deepStrictEqual([vo.zeit, vo.runde, vo.titel, vo.von, vo.beteiligte.map((y) => y.nr), vo.dabei.map((y) => y.nr)], ["3:20", 3, "04.0 Vermeidbare Kollision", "Steward Test", ["14"], ["15"]]);
   assert.deepStrictEqual(vo.notizen.map((n) => [n.name, n.ich, n.text, n.autos]).sort(), [["Lisa", false, "von Lisa", {}], ["Steward Test", true, "Kurve 6", { 14: "zu spät gebremst" }]]);
   // Fahrer erfahren nichts, nur das Ergebnis bleibt vorläufig
   const fahrerSieht = async () => JSON.stringify(await (await hole(`${basis}/api/liga?r=fahrer`, { headers: { cookie: wer.anna } })).json());
   assert.ok(!(await fahrerSieht()).includes("Von der Rennleitung untersuchter"));
   assert.strictEqual((await tue("anna", "vorfall-stimme", { rennen: lauf.id, id: neu.id })).code >= 400, true);
-  assert.strictEqual((await hole(`${basis}/api/liga?r=admin`)).status === 200 && JSON.stringify(await (await hole(`${basis}/api/liga?r=admin`)).json()).includes("Car Contact"), false);
+  assert.strictEqual((await hole(`${basis}/api/liga?r=admin`)).status === 200 && JSON.stringify(await (await hole(`${basis}/api/liga?r=admin`)).json()).includes("Vermeidbare Kollision\",\"vergehen"), false);
   const ziel1 = { rennen: lauf.id, id: neu.id, fall: "1" };
   assert.strictEqual((await tue("leitung", "ergebnis-endgueltig", { serie: lauf.serie, id: lauf.erg.id })).code, 400);
-  // Abstimmen: Fahrer Pflicht, fremde Stimmen erst nach der eigenen, gleich nur bei demselben Fahrer
-  assert.strictEqual((await tue("steward", "vorfall-stimme", { ...ziel1, stimme: { art: "zeitstrafe", sekunden: 5 } })).code, 400);
-  assert.strictEqual((await tue("steward", "vorfall-stimme", { ...ziel1, stimme: { art: "zeitstrafe", sekunden: 5, gegen: "14" } })).code, 200);
+  // Abstimmen: Der Fahrer steht fest, fremde Stimmen erst nach der eigenen, gleich nur bei derselben Strafe
+  assert.strictEqual((await tue("steward", "vorfall-stimme", { ...ziel1, stimme: { art: "zeitstrafe", sekunden: 5, gegen: "15" } })).code, 200);
+  assert.strictEqual((await vorfall("steward")).faelle[0].stimmen.eigene.gegen, "14");
   assert.strictEqual((await schick(schluessel, "vorfall-zurueck", { rennen: lauf.id, id: neu.id })).code, 400, "Nach einer Stimme nicht mehr");
   assert.strictEqual((await tue("steward", "vorfall-entfernen", { rennen: lauf.id, id: neu.id })).code, 400);
   vo = await vorfall("leitung");
   assert.deepStrictEqual([vo.faelle[0].stimmen.anzahl, vo.faelle[0].stimmen.liste], [1, null]);
-  await tue("leitung", "vorfall-stimme", { ...ziel1, stimme: { art: "zeitstrafe", sekunden: 5, gegen: "15" } });
-  assert.strictEqual((await vorfall("leitung")).faelle[0].stimmen.mehrheit, null, "Zwei Stimmen gegen verschiedene Fahrer sind keine Mehrheit");
+  await tue("leitung", "vorfall-stimme", { ...ziel1, stimme: { art: "verwarnung" } });
+  assert.strictEqual((await vorfall("leitung")).faelle[0].stimmen.mehrheit, null, "Zwei verschiedene Stimmen sind keine Mehrheit");
   const straf = { ...ziel1, urteil: { art: "zeitstrafe", sekunden: 5, gegen: "14", begruendung: "Auffahrunfall verursacht" } };
   assert.strictEqual((await tue("steward", "vorfall-urteil", straf)).code, 400);
   await tue("leitung", "vorfall-stimme", { ...ziel1, stimme: { art: "zeitstrafe", sekunden: 5, gegen: "14" } });
-  assert.strictEqual((await tue("steward", "vorfall-urteil", { ...straf, urteil: { ...straf.urteil, gegen: "15" } })).code, 400, "Nur im Sinn der Mehrheit");
+  assert.strictEqual((await tue("steward", "vorfall-urteil", { ...straf, urteil: { ...straf.urteil, art: "verwarnung" } })).code, 400, "Nur im Sinn der Mehrheit");
   assert.strictEqual((await R.alleReports(true)).length, reportsVorher);
   const u = await tue("steward", "vorfall-urteil", straf);
   assert.strictEqual(u.code, 200, JSON.stringify(u));
@@ -152,18 +155,18 @@ const hash = (t) => crypto.createHash("sha256").update(t).digest("base64url");
   assert.ok(beiAnna.includes("Von der Rennleitung untersuchter Vorfall") && !beiAnna.includes("von Lisa") && !beiAnna.includes("zu spät gebremst"));
   c = (await teile(lisa, geraet.b)).cockpit;
   assert.ok(c[0].entschieden && c[0].urteil.startsWith("5 Sekunden Zeitstrafe gegen 14"));
-  // Weiteres Vergehen im selben Vorfall: steht für Fahrer und Vergehen fest, „Kein Vergehen“ legt keinen Report an
-  const weiter = (e) => tue("steward", "vorfall-fall", { rennen: lauf.id, id: neu.id, ...e });
-  assert.strictEqual((await weiter({})).code, 400);
-  assert.strictEqual((await weiter({ gegen: "14" })).code, 400, "Beim selben Fahrer muss das Vergehen dabeistehen");
-  assert.strictEqual((await weiter({ gegen: "15" })).fall, "2");
-  assert.strictEqual((await weiter({ gegen: "15" })).code, 400);
-  const ziel2 = { ...ziel1, fall: "2" };
-  assert.strictEqual((await tue("steward", "vorfall-stimme", { ...ziel1, stimme: { art: "verwarnung", gegen: "14" } })).code, 400);
-  await tue("steward", "vorfall-stimme", { ...ziel2, stimme: { art: "kein-vergehen" } });
-  await tue("leitung", "vorfall-stimme", { ...ziel2, stimme: { art: "kein-vergehen" } });
-  assert.strictEqual((await tue("steward", "vorfall-urteil", { ...ziel2, urteil: { art: "kein-vergehen" } })).code, 200);
-  assert.strictEqual((await R.alleReports(true)).filter((y) => y.quelle === "racewarden").length, 1);
+  // Zweites Vergehen desselben Fahrers und eins vom anderen: jedes ist ein eigener Eintrag, „Kein Vergehen“ legt keinen Report an
+  const sende = (wen, fahrer, nr, name, t = 0) => schick(wen, "vorfall", { ...mitte, vergehen: { fahrer, nr, name }, vorfall: { ...vf, t: vf.t + t }, fahrer: fahrerliste });
+  const z2 = await sende(schluessel, "14", "07.1", "Unsicheres Zurückkehren"), z3 = await sende(lisa, "7", "04.0", "Vermeidbare Kollision");
+  assert.strictEqual(new Set([neu.id, z2.id, z3.id]).size, 3);
+  assert.deepStrictEqual(await sende(lisa, "14", "07.1", "Unsicheres Zurückkehren", 1), { code: 200, id: z2.id, schon: "Steward Test" });
+  assert.deepStrictEqual((await cockpit("steward")).vorfaelle.find((y) => y.id === z3.id).dabei.map((y) => y.nr), ["14", "15"]);
+  const ziel2 = { ...ziel1, id: z2.id }, ziel3 = { ...ziel1, id: z3.id };
+  for (const als of ["steward", "leitung"]) { await tue(als, "vorfall-stimme", { ...ziel2, stimme: { art: "zeitstrafe", sekunden: 3 } }); await tue(als, "vorfall-stimme", { ...ziel3, stimme: { art: "kein-vergehen" } }); }
+  assert.strictEqual((await tue("steward", "vorfall-urteil", { ...ziel2, urteil: { art: "zeitstrafe", sekunden: 3, begruendung: "Unsicher zurück" } })).code, 200);
+  assert.strictEqual((await tue("steward", "vorfall-urteil", { ...ziel3, urteil: { art: "kein-vergehen" } })).code, 200);
+  assert.strictEqual((await R.alleReports(true)).filter((y) => y.quelle === "racewarden").length, 2);
+  assert.deepStrictEqual(((await D.privatLesen(lauf.serie)).zeitstrafen || []).filter((y) => String(y.reportId).startsWith("rw-")).map((y) => [y.cust, y.sekunden]), [[f1.cust, 5], [f1.cust, 3]]);
   assert.strictEqual((await vorfall("steward")).entschieden, true);
   // Ändert ein Liga-Admin den Report, steht das neue Urteil auch am Vorfall, die Strafe zählt weiter nur einmal
   assert.strictEqual((await tue("leitung", "vorfall-urteil", straf)).code, 400);
@@ -171,63 +174,25 @@ const hash = (t) => crypto.createHash("sha256").update(t).digest("base64url");
   assert.deepStrictEqual([(await vorfall("steward")).faelle[0].urteil.sekunden, (await zeitstrafen()).map((y) => y.sekunden)], [10, [10]]);
   // Wer beteiligt ist, sieht weder Notizen noch Stimmen und darf nicht abstimmen
   const V = require("../api/_lib/liga-vorfaelle.js");
-  await V.aendern(lauf.id, neu.id, (y) => { y.beteiligte[1].discordId = "888888888888888888"; });
+  await V.aendern(lauf.id, neu.id, (y) => { y.dabei[0].discordId = "888888888888888888"; });
   vo = await vorfall("steward");
   assert.ok(vo.ichBeteiligt && !vo.notizen.length && !vo.faelle.some((y) => y.urteil || y.stimmen.anzahl));
   assert.ok((await tue("steward", "vorfall-notiz", { rennen: lauf.id, id: neu.id, notiz: "x" })).error.includes("beteiligt"));
   // Zurückziehen, solange niemand abgestimmt hat
   const zwei = await schick(schluessel, "vorfall", { ...mitte, vorfall: { ...vf, t: 900, tEnde: 901 }, fahrer: fahrerliste });
   assert.strictEqual((await schick(lisa, "vorfall-zurueck", { rennen: lauf.id, id: zwei.id })).code, 200);
-  assert.strictEqual((await teile(lisa, geraet.b)).cockpit.length, 1);
+  assert.strictEqual((await teile(lisa, geraet.b)).cockpit.length, 3);
   assert.strictEqual((await schick(lisa, "vorfall-zurueck", { rennen: "../x", id: zwei.id })).code, 400);
 
-  // Mehrfachkollision: einzelne Tickets mit ausgewählten Fahrern, jedes steht im Cockpit für sich
-  const masse = { ...vf, t: 1500, tEnde: 1504, massencrash: true, autos: { 14: { gruende: {} }, 15: { gruende: {} }, 21: { gruende: {} } }, nahe: ["7"], notizen: { 14: "drängt ab", 21: "steht quer" }, notiz: "" };
-  const crash = { ...mitte, titel: "Teil einer Mehrfachkollision", vorfall: masse, fahrer: { ...fahrerliste, 21: { name: "Einundzwanzig", cust: "-1" } } };
-  assert.strictEqual((await schick(schluessel, "vorfall", { ...crash, ticket: ["99"] })).code, 400);
-  assert.strictEqual((await schick(schluessel, "vorfall", { ...crash, ticket: [] })).code, 400);
-  const t1 = await schick(schluessel, "vorfall", { ...crash, ticket: ["15", "14"] }), t2 = await schick(schluessel, "vorfall", { ...crash, ticket: ["15", "7"] });
-  assert.ok(t1.code === 200 && t2.code === 200 && t1.id !== t2.id && !t2.schon, "Zwei Tickets dürfen sich einen Fahrer teilen");
-  assert.deepStrictEqual(await schick(lisa, "vorfall", { ...crash, vorfall: { ...masse, t: 1501 }, ticket: ["14", "15"] }), { code: 200, id: t1.id, schon: "Steward Test" });
-  let einzeln = (await cockpit("steward")).vorfaelle;
-  const x1 = einzeln.find((y) => y.id === t1.id), x2 = einzeln.find((y) => y.id === t2.id);
-  assert.deepStrictEqual([x1.beteiligte.map((y) => [y.nr, !!y.nahe]), x2.beteiligte.map((y) => y.nr), x1.massencrash, x1.faelle.length], [[["14", false], ["15", false]], ["7", "15"], false, 1]);
-  assert.deepStrictEqual([x1.notizen[0].autos, x2.notizen], [{ 14: "drängt ab" }, []], "Nur Notizen zu den Fahrern im Ticket");
-  await teile(schluessel, geraet.a, [{ ...masse, notizen: { 21: "steht quer", 15: "bremst spät" } }]);
-  einzeln = (await cockpit("steward")).vorfaelle;
-  assert.deepStrictEqual([t1, t2].map((y) => einzeln.find((z) => z.id === y.id).notizen[0].autos), [{ 15: "bremst spät" }, { 15: "bremst spät" }]);
-  c = (await teile(lisa, geraet.b)).cockpit.filter((y) => y.ticket);
-  assert.deepStrictEqual(c.map((y) => y.autos.join()).sort(), ["14,15", "7,15"]);
-  // Jedes Ticket wird für sich entschieden und zurückgezogen
-  for (const als of ["steward", "leitung"]) await tue(als, "vorfall-stimme", { rennen: lauf.id, id: t1.id, fall: "1", stimme: { art: "verwarnung", gegen: "15" } });
-  assert.strictEqual((await tue("steward", "vorfall-urteil", { rennen: lauf.id, id: t1.id, fall: "1", urteil: { art: "verwarnung", gegen: "15", begruendung: "Zu dicht aufgefahren" } })).code, 200);
-  assert.strictEqual((await schick(lisa, "vorfall-zurueck", { rennen: lauf.id, id: t1.id })).code, 400);
-  assert.strictEqual((await schick(lisa, "vorfall-zurueck", { rennen: lauf.id, id: t2.id })).code, 200);
-  c = (await teile(lisa, geraet.b)).cockpit.filter((y) => y.ticket);
-  assert.ok(c.length === 1 && c[0].entschieden && c[0].urteil.startsWith("Verwarnung gegen 15"));
-
-  // Zwei Vergehen desselben Fahrers in einem Vorfall: zwei Abstimmungen, zwei Reports, beide Strafen zählen
-  const zf = await schick(schluessel, "vorfall", { ...mitte, vorfall: { ...vf, t: 2100, tEnde: 2101 }, fahrer: fahrerliste }), zv = { rennen: lauf.id, id: zf.id };
-  const zfall = async () => (await cockpit("steward")).vorfaelle.find((y) => y.id === zf.id).faelle;
-  const strafe = async (fall, sekunden, vergehen, gegen = "14") => {
-    for (const als of ["steward", "leitung"]) assert.strictEqual((await tue(als, "vorfall-stimme", { ...zv, fall, stimme: { art: "zeitstrafe", sekunden, gegen, vergehen } })).code, 200);
-    return tue("steward", "vorfall-urteil", { ...zv, fall, urteil: { art: "zeitstrafe", sekunden, gegen, vergehen, begruendung: `Vergehen ${vergehen}` } });
-  };
-  assert.strictEqual((await tue("steward", "vorfall-stimme", { ...zv, fall: "1", stimme: { art: "verwarnung", gegen: "14", vergehen: "v-a" } })).code, 200);
-  assert.strictEqual((await tue("steward", "vorfall-fall", { ...zv, gegen: "14", vergehen: "v-a" })).code, 400, "Darüber wird schon abgestimmt");
-  assert.strictEqual((await tue("steward", "vorfall-fall", { ...zv, gegen: "14", vergehen: "v-b" })).fall, "2");
-  assert.strictEqual((await tue("leitung", "vorfall-stimme", { ...zv, fall: "1", stimme: { art: "verwarnung", gegen: "14", vergehen: "v-b" } })).code, 400, "Gehört in den anderen Fall");
-  assert.strictEqual((await tue("leitung", "vorfall-stimme", { ...zv, fall: "1", stimme: { art: "verwarnung", gegen: "14" } })).code, 400);
-  assert.strictEqual((await strafe("1", 5, "v-a")).code, 200);
-  const zweites = await strafe("2", 10, "v-quatsch", "15");      // Fahrer und Vergehen gibt der Fall vor
-  assert.strictEqual(zweites.code, 200, JSON.stringify(zweites));
-  assert.deepStrictEqual((await zfall()).map((y) => [y.gegen, y.urteil.vergehen, y.urteil.sekunden]), [["14", "v-a", 5], ["14", "v-b", 10]]);
-  const beide = ((await D.privatLesen(lauf.serie)).zeitstrafen || []).filter((y) => y.reportId.includes(zf.id));
-  assert.deepStrictEqual(beide.map((y) => [y.cust, y.sekunden]), [[f1.cust, 5], [f1.cust, 10]]);
-  assert.strictEqual((await R.alleReports(true)).filter((y) => y.vorfall === zf.id).length, 2);
-  assert.strictEqual((await tue("steward", "vorfall-fall", { ...zv, gegen: "14", vergehen: "v-a" })).code, 400);
-  c = (await teile(lisa, geraet.b)).cockpit.find((y) => y.id === zf.id);
-  assert.ok(c.entschieden && c.urteil.split(", ").length === 2);
+  // Notizen: nur die zu diesem Fahrer
+  const mass = { ...vf, t: 1500, tEnde: 1504, massencrash: true, notizen: { 14: "drängt ab", 15: "steht quer" }, notiz: "" };
+  const m1 = await schick(schluessel, "vorfall", { ...mitte, vorfall: mass, fahrer: fahrerliste });
+  assert.deepStrictEqual((await cockpit("steward")).vorfaelle.find((y) => y.id === m1.id).notizen[0].autos, { 14: "drängt ab" });
+  // Ältere Einträge mit mehreren Beteiligten lassen sich weiter entscheiden
+  await V.aendern(lauf.id, m1.id, (y) => { delete y.vergehen; y.beteiligte = [...y.beteiligte, ...y.dabei]; delete y.dabei; });
+  assert.strictEqual((await tue("steward", "vorfall-stimme", { ...ziel1, id: m1.id, stimme: { art: "verwarnung" } })).code, 400);
+  for (const als of ["steward", "leitung"]) assert.strictEqual((await tue(als, "vorfall-stimme", { ...ziel1, id: m1.id, stimme: { art: "verwarnung", gegen: "15" } })).code, 200);
+  assert.strictEqual((await tue("steward", "vorfall-urteil", { ...ziel1, id: m1.id, urteil: { art: "verwarnung", gegen: "15", begruendung: "Zu dicht aufgefahren" } })).code, 200);
 
   // Update: nur unterschriebene Versionen, nur vollständig, laden nur mit Anmeldung
   const paar = crypto.generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } });

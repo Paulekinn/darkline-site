@@ -39,7 +39,7 @@ const { leseErgebnis, berechneTabelle, klasseFuer } = require("../../assets/liga
 // Ältere Sitzungen ohne Rolle gelten als volle Rennleitung.
 const istSteward = (s) => !!s && s.rolle === "steward";
 // Strafen nach einem Rennen (etwa Runde 1) tragen Stewards selbst ein. Löschen darf nur die volle Rennleitung.
-const STEWARD_AKTIONEN = new Set(["report-stimme", "report-status", "report-uebernehmen", "report-notiz", "report-urteil", "vorfall-stimme", "vorfall-fall", "vorfall-notiz", "vorfall-urteil", "vorfall-entfernen", "strafe-hinzufuegen", "fahrzeug-entscheiden", "nummer-bestaetigen", "nummer-ablehnen"]);
+const STEWARD_AKTIONEN = new Set(["report-stimme", "report-status", "report-uebernehmen", "report-notiz", "report-urteil", "vorfall-stimme", "vorfall-notiz", "vorfall-urteil", "vorfall-entfernen", "strafe-hinzufuegen", "fahrzeug-entscheiden", "nummer-bestaetigen", "nummer-ablehnen"]);
 // Über den eigenen Wechsel entscheidet ein Steward nicht selbst.
 const WECHSEL_AKTIONEN = new Set(["fahrzeug-entscheiden", "nummer-bestaetigen", "nummer-ablehnen"]);
 const NUR_LEITUNG = "Das darf nur die volle Rennleitung.";
@@ -252,7 +252,7 @@ async function protokollText(b, kat) {
   const serie = (id) => (kat.serien.find((s) => s.id === id) || {}).name || id;
   const rennen = (id) => (kat.rennen.find((r) => r.id === id) || {}).titel || id;
   const strecke = (id) => (kat.strecken.find((s) => s.id === id) || {}).name || id;
-  const vorfall = async () => { const v = await Vorfaelle.lesen(b.rennen, b.id); return `${v.rennenTitel}, ${v.titel} bei ${Vorfaelle.zeitText(v.t)}`; };
+  const vorfall = async () => { const v = await Vorfaelle.lesen(b.rennen, b.id); return `${v.rennenTitel}, ${v.titel}${v.vergehen ? ` von ${v.beteiligte[0].name}` : ""} bei ${Vorfaelle.zeitText(v.t)}`; };
   const report = async () => { const r = await R.lesen(b.id); return `${r.rennenTitel}, ${r.von.name} gegen ${r.gegen.name}`; };
   const texte = {
     "serie-speichern": () => `${b.id ? "Serie geändert" : "Serie angelegt"}: ${(b.serie || {}).name}`,
@@ -1318,15 +1318,6 @@ const aktionen = {
     });
     return {};
   },
-  async "vorfall-fall"(b, kat, s) {
-    let fall = "";
-    await Vorfaelle.aendern(b.rennen, b.id, (v) => {
-      darfVorfall(v, s);
-      if (b.weg) Vorfaelle.fallWeg(v, b.weg); else Vorfaelle.fallNeu(v, b);
-      fall = v.faelle[v.faelle.length - 1].id;
-    });
-    return { fall };
-  },
   async "vorfall-notiz"(b, kat, s) {
     await Vorfaelle.aendern(b.rennen, b.id, (v) => { darfVorfall(v, s); Vorfaelle.notizSetzen(v, s, { cockpit: String(b.notiz || "").trim().slice(0, 1000) }); });
     return {};
@@ -1338,12 +1329,12 @@ const aktionen = {
   },
   // Wie bei Reports: Stewards entscheiden nach einer Mehrheit und in deren Sinn, ein Liga-Admin auch ohne.
   async "vorfall-urteil"(b, kat, s) {
-    const v = await Vorfaelle.lesen(b.rennen, b.id), fall = Vorfaelle.fallVon(v, b.fall), frei = (b.urteil || {}).art === "kein-vergehen", e = { ...b.urteil, ...(frei ? {} : Vorfaelle.vorgabe(fall)) };
+    const v = await Vorfaelle.lesen(b.rennen, b.id), fall = Vorfaelle.fallVon(v, b.fall), e = b.urteil || {}, frei = e.art === "kein-vergehen";
     darfVorfall(v, s);
     serieFinden(kat, v.serie);
     if (fall.reportId) throw new Hinweis("Dieses Urteil steht schon bei den Reports. Bitte ändere es dort.");
     const urteil = R.pruefeUrteil({ ...e, begruendung: frei ? "Kein Vergehen" : e.begruendung });
-    const gegen = frei ? null : Vorfaelle.fahrerVon(v, e.gegen);
+    const gegen = frei ? null : Vorfaelle.gegenWen(v, e.gegen);
     if (istSteward(s)) {
       if (fall.urteil) throw new Hinweis("Ein gesprochenes Urteil kann nur ein Liga-Admin ändern.");
       const m = Vorfaelle.mehrheit(fall.stimmen);
@@ -1351,7 +1342,6 @@ const aktionen = {
       if (m.art !== urteil.art || (gegen && m.gegen !== gegen.nr)) throw new Hinweis("Als Steward musst du so entscheiden, wie die Mehrheit abgestimmt hat.");
     }
     keinePunkteBeiEvents(kat, v.serie, urteil.art);
-    if (gegen) Vorfaelle.doppelt(v, fall, gegen.nr, urteil.vergehen);
     let ziel = null;
     if (R.istStrafend(urteil)) {
       const ab = (x) => Math.abs(new Date(x.start) - new Date(v.start));
