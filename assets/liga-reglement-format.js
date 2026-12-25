@@ -116,5 +116,13 @@
   // Was für ein Vergehen zur Wahl steht: Regelstrafe und erhöhte Strafe. Leer, wenn sich nichts davon abbilden lässt (z. B. Startplätze).
   const strafenZu = (k) => [["Regelstrafe", k.min], ["Erhöhte Strafe", k.max]].map(([stufe, text]) => ({ stufe, text, ...strafeAus(text) })).filter((x) => x.art);
 
-  return { strafeAus, strafenZu, katalogGruppe, katalogLuecken, katalogNachruecken, nummerVergleich, ordneReglement, bloeckeZuText, textZuBloecke, zuBearbeitung, zuAnzeige };
+  // Punkte aus Anlage A. Steht die genaue Sekundenzahl nicht in der Tabelle, gilt die nächstkleinere Stufe.
+  function punkteAusKatalog(katalog, typ, sekunden) {
+    const liste = (katalog && katalog.strafpunkte) || [];
+    if (typ === "dsq") return Number((liste.find((x) => /^(DQ|DSQ|Disqualifikation)$/i.test(String(x.strafe).trim())) || {}).punkte) || 0;
+    const stufen = liste.map((x) => ({ s: Number((/^0*(\d+)\s*(?:s|Sek\.?)\s*Zeitstrafe$/i.exec(String(x.strafe).trim()) || [])[1]), punkte: Number(x.punkte) || 0 })).filter((x) => x.s > 0 && x.s <= sekunden);
+    return stufen.length ? stufen.reduce((a, b) => (b.s > a.s ? b : a)).punkte : 0;
+  }
+
+  return { strafeAus, strafenZu, punkteAusKatalog, katalogGruppe, katalogLuecken, katalogNachruecken, nummerVergleich, ordneReglement, bloeckeZuText, textZuBloecke, zuBearbeitung, zuAnzeige };
 });

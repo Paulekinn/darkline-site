@@ -2811,11 +2811,20 @@
   const strafWert = (x) => String((x.art === "zeitstrafe" ? x.sekunden : x.art === "strafpunkte" ? x.punkte : "") || "");
   const nurMehrheit = (m) => (istSteward() && m ? `${m.art}:${strafWert(m)}` : "");
   const ohnePunkte = (r) => urteileFuer(r).length < URTEILE.length;
+  // Strafpunkte zu einer Strafe, nur in Seasons mit Wertung nach Reglement. Steht der Fahrer fest (cust), zählt seine bisherige Zahl an Verwarnungen.
+  function strafPunkteText(x, serie, cust) {
+    if (!(serieVon(serie) || {}).nachReglement) return "";
+    const wort = (n) => (n === 1 ? "1 Strafpunkt" : `${n} Strafpunkte`);
+    if (x.art !== "verwarnung") return ` · ${wort(window.LigaReglementFormat.punkteAusKatalog(d.katalog, x.art, x.sekunden))}`;
+    if (!cust) return " · 0 Strafpunkte, ab der 2. Verwarnung 1";
+    const n = ((d.strafkonten || []).find((k) => k.serie === serie && String(k.cust) === String(cust)) || {}).verwarnungen || 0;
+    return n ? ` · 1 Strafpunkt (${n + 1}. Verwarnung)` : " · 0 Strafpunkte (erste Verwarnung)";
+  }
   // Zur Wahl stehen nur die Strafen des gewählten Vergehens: Regelstrafe und erhöhte Strafe. Beide sind oft Zeitstrafen, die Sekunden hängen deshalb an der Option.
   // Lässt sich keine davon eintragen (z. B. Startplätze), bleibt die freie Wahl. nurArt: Stewards entscheiden im Sinn der Mehrheit. bisher: Beim Ändern bleibt das alte Urteil wählbar.
-  function strafOptionen(k, e, ohneP, nurArt, bisher) {
+  function strafOptionen(k, e, ohneP, nurArt, bisher, serie, cust) {
     const kein = { art: "kein-vergehen", titel: "Kein Vergehen" }, stufen = k ? window.LigaReglementFormat.strafenZu(k) : [];
-    let liste = !k ? [kein] : stufen.length ? [...stufen.map((x) => ({ ...x, titel: `${x.stufe}: ${x.text}${/^dt$/i.test(x.text.trim()) ? " (nach dem Rennen 30 Sek.)" : ""}`, fest: true })), kein]
+    let liste = !k ? [kein] : stufen.length ? [...stufen.map((x) => ({ ...x, titel: `${x.stufe}: ${x.text}${/^dt$/i.test(x.text.trim()) ? " (nach dem Rennen 30 Sek.)" : ""}${strafPunkteText(x, serie, cust)}`, fest: true })), kein]
       : URTEILE.filter(([a]) => !(ohneP && a === "strafpunkte")).map(([art, titel]) => ({ art, titel }));
     const gleich = (x) => x.art === e.art && (!x.fest || x.art !== "zeitstrafe" || x.sekunden === Number(e.sekunden));
     if (bisher && e.art && !liste.some(gleich)) liste = [{ art: e.art, sekunden: e.sekunden, punkte: e.punkte, titel: `Bisher: ${urteilKurz(e)}`, fest: true }, ...liste];
@@ -2827,7 +2836,7 @@
   // Nach dem Wechsel des Vergehens: passende Strafen anbieten, die Regelstrafe ist vorgewählt
   function strafenNeu(f, k) {
     const a = f.elements.art, kein = a.value === "kein-vergehen";
-    a.innerHTML = strafOptionen(k, (k && vorlageAus(k)) || (!k && kein ? { art: "kein-vergehen" } : {}), !!a.dataset.ohnePunkte, a.dataset.nurArt);
+    a.innerHTML = strafOptionen(k, (k && vorlageAus(k)) || (!k && kein ? { art: "kein-vergehen" } : {}), !!a.dataset.ohnePunkte, a.dataset.nurArt, false, a.dataset.serie, a.dataset.cust);
     a.dispatchEvent(new Event("change", { bubbles: true }));
   }
   // Feste Strafen aus dem Katalog brauchen kein Zahlenfeld
@@ -2846,7 +2855,7 @@
     const form = r.urteil ? "" : `<form id="f-stimme" class="a-felder" novalidate>
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
         <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${(() => { const k = e.vergehen && katalogVorlagen().find((x) => x.id === e.vergehen); return k ? esc(strafrahmen(k)) : "Wähle ein Vergehen, dann siehst du die möglichen Strafen."; })()}</small></div>
-        ${feld("Deine Stimme", `<select name="art" data-ohne-punkte="${ohnePunkte(r) ? 1 : ""}" data-nur-art="${""}">${strafOptionen(vKatalog(e.vergehen), e, ohnePunkte(r), "", false)}</select>`)}
+        ${feld("Deine Stimme", `<select name="art" data-ohne-punkte="${ohnePunkte(r) ? 1 : ""}" data-nur-art="" data-serie="${esc(r.serie)}" data-cust="${esc(r.gegen.cust || "")}">${strafOptionen(vKatalog(e.vergehen), e, ohnePunkte(r), "", false, r.serie, r.gegen.cust)}</select>`, true)}
         <div class="a-feld" data-stimme-wert${zahlFeld(vKatalog(e.vergehen), e.art) ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
         ${feld("Kurze Notiz (optional, nur intern)", `<input name="notiz" maxlength="300" value="${esc(e.notiz || "")}">`, true)}
         <p class="a-meldung fehler breit" data-art-fehler hidden>Bitte wähle zuerst deine Stimme.</p>
@@ -2893,7 +2902,7 @@
       <div class="a-felder">
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "u-katalog", u.vergehen), true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle(u.vergehen, r.id)}</div>
-        ${feld("Urteil", `<select name="art" id="u-art" data-ohne-punkte="${ohnePunkte(r) ? 1 : ""}" data-nur-art="${nurMehrheit(m)}">${strafOptionen(vKatalog(u.vergehen), u, ohnePunkte(r), nurMehrheit(m), !!r.urteil)}</select>`)}
+        ${feld("Urteil", `<select name="art" id="u-art" data-ohne-punkte="${ohnePunkte(r) ? 1 : ""}" data-nur-art="${nurMehrheit(m)}" data-serie="${esc(r.serie)}" data-cust="${esc((!r.urteil && r.gegen.cust) || "")}">${strafOptionen(vKatalog(u.vergehen), u, ohnePunkte(r), nurMehrheit(m), !!r.urteil, r.serie, !r.urteil && r.gegen.cust)}</select>`, true)}
         <div class="a-feld" data-nur="strafpunkte"${art === "strafpunkte" && zahlFeld(vKatalog(u.vergehen), art) ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(u.punkte ?? "")}"></div>
         <div class="a-feld" data-nur="zeitstrafe"${art === "zeitstrafe" && zahlFeld(vKatalog(u.vergehen), art) ? "" : " hidden"}><label>Sekunden</label><input name="sekunden" type="number" min="1" value="${esc(u.sekunden ?? "")}"></div>
         <div class="a-feld" data-nur="strafe"${strafend ? "" : " hidden"}><label>Eingelesenes Ergebnis</label><select name="ergebnis" id="u-ergebnis">${det.ergebnisse.map((e) => `<option value="${esc(e.id)}"${naechstes && e.id === naechstes.id ? " selected" : ""}>${esc(e.strecke)} · ${esc(zeit(e.start))}</option>`).join("")}</select></div>
@@ -3113,6 +3122,9 @@
   const vVergehen = (v) => v.vergehen && (katalogVorlagen().find((k) => k.nr === v.vergehen.nr && k.vergehen === v.vergehen.name) || katalogVorlagen().find((k) => k.nr === v.vergehen.nr));
   const vThema = (v) => `<input type="hidden" name="gegen" value="${esc(v.vergehen.fahrer)}"><p class="a-v-thema breit">${vNr(v.vergehen.fahrer)}<b>${esc(vFahrer(v, v.vergehen.fahrer).name)}</b></p>`;
 
+  // iRacing-ID nur, wenn der Fahrer feststeht. Bei freier Auswahl bleibt sie leer.
+  const vCust = (v) => (v.vergehen && vFahrer(v, v.vergehen.fahrer).cust) || "";
+
   function vAbstimmung(v, f) {
     const s = f.stimmen, e = s.eigene || {};
     const vergehen = (id) => { const k = id && katalogVorlagen().find((x) => x.id === id); return k ? `${k.nr} ${k.vergehen}` : ""; };
@@ -3124,7 +3136,7 @@
         ${v.vergehen ? vThema(v) : vGegen(v, "vs-gegen", e.gegen || (nur.length === 1 ? nur[0].nr : ""), e.art === "kein-vergehen")}
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
         <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${k ? esc(strafrahmen(k)) : "Wähle ein Vergehen, dann siehst du die möglichen Strafen."}</small></div>
-        ${feld("Deine Stimme", `<select name="art" data-ohne-punkte="${ohnePunkte(v) ? 1 : ""}" data-nur-art="${""}">${strafOptionen(k, e, ohnePunkte(v), "", false)}</select>`)}
+        ${feld("Deine Stimme", `<select name="art" data-ohne-punkte="${ohnePunkte(v) ? 1 : ""}" data-nur-art="" data-serie="${esc(v.serie)}" data-cust="${esc(vCust(v))}">${strafOptionen(k, e, ohnePunkte(v), "", false, v.serie, vCust(v))}</select>`, true)}
         <div class="a-feld" data-stimme-wert${zahlFeld(k, e.art) ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
         ${feld("Kurze Notiz zur Stimme (optional, nur intern)", `<input name="notiz" maxlength="300" value="${esc(e.notiz || "")}">`, true)}
         <p class="a-meldung fehler breit" data-art-fehler hidden>Bitte wähle zuerst deine Stimme.</p><p class="a-meldung fehler breit" data-gegen-fehler hidden>Bitte wähle aus, gegen welchen Fahrer.</p>
@@ -3150,7 +3162,7 @@
         ${v.vergehen ? vThema(v) : vGegen(v, "vu-gegen", w.gegen || "", frei, nur)}
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "u-katalog", (k || {}).id), true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle((k || {}).id, f.report)}</div>
-        ${feld("Urteil", `<select name="art" id="u-art" data-ohne-punkte="${ohnePunkte(v) ? 1 : ""}" data-nur-art="${nurMehrheit(m)}">${strafOptionen(k, w, ohnePunkte(v), nurMehrheit(m), false)}</select>`)}
+        ${feld("Urteil", `<select name="art" id="u-art" data-ohne-punkte="${ohnePunkte(v) ? 1 : ""}" data-nur-art="${nurMehrheit(m)}" data-serie="${esc(v.serie)}" data-cust="${esc(vCust(v))}">${strafOptionen(k, w, ohnePunkte(v), nurMehrheit(m), false, v.serie, vCust(v))}</select>`, true)}
         <div class="a-feld" data-nur="strafpunkte"${w.art === "strafpunkte" && zahlFeld(k, w.art) ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(w.punkte ?? "")}"></div>
         <div class="a-feld" data-nur="zeitstrafe"${w.art === "zeitstrafe" && zahlFeld(k, w.art) ? "" : " hidden"}><label>Sekunden</label><input name="sekunden" type="number" min="1" value="${esc(w.sekunden ?? "")}"></div>
         <div class="a-feld breit" data-nicht-frei${frei ? " hidden" : ""}><label>Begründung (sehen alle angemeldeten Fahrer, deinen Namen nicht)</label><textarea name="begruendung" maxlength="2000" data-vorlage="${esc(k ? `${k.nr} ${k.vergehen}.` : "")}">${esc(k ? `${k.nr} ${k.vergehen}.` : "")}</textarea></div>

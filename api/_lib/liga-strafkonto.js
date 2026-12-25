@@ -5,13 +5,7 @@
 //   Eine verbüßte Rennsperre löscht alle Punkte bis zu dem Eintrag, mit dem die Grenze erreicht wurde. Spätere Punkte bleiben.
 // Seasons ohne „Wertung nach Reglement“ zählen wie früher nur die eingetragenen Strafpunkte.
 
-// Punkte aus Anlage A. Steht die genaue Sekundenzahl nicht in der Tabelle, gilt die nächstkleinere Stufe.
-function punkteAusKatalog(katalog, typ, sekunden) {
-  const liste = (katalog && katalog.strafpunkte) || [];
-  if (typ === "dsq") return Number((liste.find((x) => /^(DQ|DSQ|Disqualifikation)$/i.test(String(x.strafe).trim())) || {}).punkte) || 0;
-  const stufen = liste.map((x) => ({ s: Number((/^0*(\d+)\s*(?:s|Sek\.?)\s*Zeitstrafe$/i.exec(String(x.strafe).trim()) || [])[1]), punkte: Number(x.punkte) || 0 })).filter((x) => x.s > 0 && x.s <= sekunden);
-  return stufen.length ? stufen.reduce((a, b) => (b.s > a.s ? b : a)).punkte : 0;
-}
+const { punkteAusKatalog } = require("../../assets/liga-reglement-format.js");
 
 // ergebnisse: eingelesene Rennen, für Rennen und Datum der Einträge. Rückgabe nur für Fahrer mit Einträgen, höchster Stand zuerst.
 function konten(serie, privat, reports, katalog, ergebnisse = []) {
