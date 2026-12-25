@@ -782,7 +782,8 @@
         const daten = `data-serie="${esc(p.serie)}" data-discord="${esc(f.discordId || "")}" data-name="${esc(f.name)}"`;
         return `<small class="a-pruefung">Anderes Fahrzeug: ${esc(f.name)} fuhr ${esc(f.gefahren)} statt ${esc(f.gemeldet)}</small><span class="a-pruefung-knoepfe"><button type="button" class="a-knopf ja klein" data-fahrzeug-genehmigen="1" ${daten} data-modell="${esc(f.gefahren)}">Wechsel genehmigen</button><button type="button" class="a-knopf gefahr klein" data-fahrzeug-streichen="1" ${daten} data-rennen="${esc(p.id)}" data-cust="${esc(f.cust)}">Ergebnis streichen</button></span>`;
       }).join("");
-      zeileF("Nach dem Rennen", "gelb", serienFarbe(p.serie), p.strecke, `<small>${esc([p.serieName, zeit(p.start)].join(" · "))}</small>${teile.map((t) => `<small class="a-pruefung">${esc(t)}</small>`).join("")}${fz}`, `<button type="button" class="a-knopf ja klein" data-pruefung-erledigt="${esc(p.id)}" data-serie="${esc(p.serie)}">Erledigt</button>`);
+      const ir = (p.iratings || []).map((f) => `<small class="a-pruefung">Über der iRating-Grenze: ${mitAkte(f.name, f.cust, f.discordId || "")} startete mit ${zahl(f.irating)}, erlaubt sind ${zahl(f.grenze)}${f.angabe ? `, bei der Anmeldung waren es ${zahl(f.angabe)}` : ""}</small>`).join("");
+      zeileF("Nach dem Rennen", "gelb", serienFarbe(p.serie), p.strecke, `<small>${esc([p.serieName, zeit(p.start)].join(" · "))}</small>${teile.map((t) => `<small class="a-pruefung">${esc(t)}</small>`).join("")}${ir}${fz}`, `<button type="button" class="a-knopf ja klein" data-pruefung-erledigt="${esc(p.id)}" data-serie="${esc(p.serie)}">Erledigt</button>`);
     });
     (d.gastHinweise || []).forEach((h) => {
       const daten = `data-rennen="${esc(h.rennen)}" data-discord="${esc(h.discordId)}" data-name="${esc(h.name || "")}"`;
@@ -866,7 +867,7 @@
       if (fehler) return;
       if (!k.name || k.min === null) fehler = "Jede Klasse braucht einen Namen und einen Startwert.";
       else if (i === 0 && k.min !== 0) fehler = "Die unterste Klasse muss bei 0 beginnen.";
-      else if (i === zeilen.length - 1 && k.max !== null) fehler = "Bei der obersten Klasse bleibt „bis“ leer.";
+      else if (i === zeilen.length - 1 && k.max !== null) fehler = "Bei der obersten Klasse bleibt „bis“ leer. Das höchste erlaubte iRating stellst du in Abschnitt 2 ein.";
       else if (i < zeilen.length - 1 && (k.max === null || k.max + 1 !== zeilen[i + 1].min)) fehler = `Zwischen ${k.name || "dieser Klasse"} und ${zeilen[i + 1].name || "der nächsten"} ist eine Lücke oder Überschneidung.`;
     });
     // Vorschau mit der gewählten Farbe, sonst automatisch nach Position
@@ -1168,10 +1169,11 @@
     const klassen = [...f.querySelectorAll('#a-klassen [name="k_name"]')].map((x) => x.value.trim()).filter(Boolean);
     const punkte = wert("punkte").split(/[\s,;]+/).filter(Boolean);
     const partner = [...f.querySelectorAll('select[name="partnerTitel"], select[name^="pk__"]')].filter((s) => s.value).length;
+    const zahlDe = (n) => Number(n).toLocaleString("de-DE");
     const zahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
     const kurz = {
       grund: [wert("name") || "Noch ohne Namen", event ? `Event${wert("eventReihe") ? ` · ${wert("eventReihe")}` : ""}` : wert("saison"), text(el.kategorie)],
-      anmeldung: [text(el.status), /^(anmeldung|laeuft)$/.test(wert("status")) && !an("anmeldungOffen") && "Anmeldung gestoppt", an("entwurf") && "Entwurf", an("testlauf") && "Testlauf", !event && wert("discordRolle") && (wert("discordRolle") === "neu" ? `Neue Rolle ${wert("discordRolleNeu") || "ohne Namen"}` : `Rolle ${text(el.discordRolle)}`), !event && an("aufAnfrage") && "Privat", Number(wert("anmeldeschlussMinuten")) ? `Schluss ${((m) => (m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? "Tag" : "Tage"}` : m % 60 === 0 ? `${m / 60} Std.` : `${m} Min.`))(Number(wert("anmeldeschlussMinuten")))} vor Start` : "Anmeldung bis zum Start"],
+      anmeldung: [text(el.status), /^(anmeldung|laeuft)$/.test(wert("status")) && !an("anmeldungOffen") && "Anmeldung gestoppt", an("entwurf") && "Entwurf", an("testlauf") && "Testlauf", !event && wert("discordRolle") && (wert("discordRolle") === "neu" ? `Neue Rolle ${wert("discordRolleNeu") || "ohne Namen"}` : `Rolle ${text(el.discordRolle)}`), !event && an("aufAnfrage") && "Privat", Number(wert("iratingGrenze")) > 0 && /^(Sports_Car|Formula)$/.test(wert("kategorie")) && `Bis ${zahlDe(wert("iratingGrenze"))} iRating`, Number(wert("anmeldeschlussMinuten")) ? `Schluss ${((m) => (m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? "Tag" : "Tage"}` : m % 60 === 0 ? `${m / 60} Std.` : `${m} Min.`))(Number(wert("anmeldeschlussMinuten")))} vor Start` : "Anmeldung bis zum Start"],
       rennen: [!event && `${wert("gewerteteRennen")} von ${wert("rennenGesamt")} gewertet`, `Report-Frist ${wert("reportStunden")} h`, Number(wert("strafpunkteGrenze")) ? `Strafpunkte-Grenze ${wert("strafpunkteGrenze")}` : "Strafpunkte-Grenze aus"],
       streaming: [wert("streamArt") !== "ja" ? "Kein Stream" : wert("uebertragung") ? wert("uebertragung").replace(/^https?:\/\/(www\.)?/, "") : "Link fehlt noch"],
       fahrzeuge: [fz.klassen.length > 1 && fz.multi ? `Multiclass: ${fz.klassen.join(", ")}` : fz.klassen.join(", "), autos ? zahl(autos, "Auto erlaubt", "Autos erlaubt") : fz.frei ? "Freie Fahrzeugwahl" : "", Number(wert("freieWechsel")) ? zahl(Number(wert("freieWechsel")), "freier Wechsel", "freie Wechsel") : ""],
@@ -1218,7 +1220,9 @@
       <div data-nur-liga${nurLiga}>
       <div class="a-felder" id="s-voraussetzungen"${w.aufAnfrage ? "" : " hidden"}>${feld("Voraussetzungen (öffentlich sichtbar, leer lassen ohne)", `<textarea name="voraussetzungen" maxlength="400" style="min-height:60px" placeholder="z. B. iRating ab 1.500, Teilnahme am Pre-Test">${esc(w.voraussetzungen || "")}</textarea>`, true)}</div>
       </div>
-      <div class="a-felder zwei">${zahlWahl("anmeldeschlussMinuten", w.anmeldeschlussMinuten, "Anmeldeschluss in Minuten vor dem Start", [[0, "Zum Start"], [30, "30 Min."], [60, "1 Std."], [1440, "1 Tag"]])}</div>
+      <div class="a-felder zwei">${zahlWahl("anmeldeschlussMinuten", w.anmeldeschlussMinuten, "Anmeldeschluss in Minuten vor dem Start", [[0, "Zum Start"], [30, "30 Min."], [60, "1 Std."], [1440, "1 Tag"]])}
+        ${zahlWahl("iratingGrenze", w.iratingGrenze || 0, "iRating höchstens", [[0, "Ohne Grenze"], [4000, "4.000"], [5500, "5.500"]], 'min="0" max="20000" step="1"')}</div>
+      <p class="a-hinweis">Wer mehr iRating im Profil hat, kann sich nicht anmelden. Es zählt der Wert bei der Anmeldung, danach darf er steigen. Gäste prüft ihr selbst. Gilt für Sports Car und Formula, bei Oval und Dirt gibt es kein iRating im Profil.</p>
       <div data-nur-liga${nurLiga}><div class="a-felder unten">
         <div class="a-feld"><label for="s-discord-rolle">Discord-Rolle der Season</label><select name="discordRolle" id="s-discord-rolle">${rollenOptionen(w.discordRolle || "")}</select></div>
         <div class="a-feld" id="s-rolle-neu"${w.discordRolle === "neu" ? "" : " hidden"}><label for="s-rolle-name">Name der neuen Rolle</label>${eingabe("discordRolleNeu", w.discordRolleNeu || "", 'id="s-rolle-name" maxlength="40" placeholder="z. B. GT S1" autocomplete="off"')}</div>

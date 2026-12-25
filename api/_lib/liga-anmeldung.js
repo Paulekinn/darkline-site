@@ -219,6 +219,15 @@ function iratingFuer(profil, kategorie) {
 // Formula-Serie mit Klassen nach iRating: Für die Anmeldung braucht es das Formula-iRating.
 const formulaIratingNoetig = (s) => s.kategorie === "Formula" && !s.ohneKlassen && s.einstufungArt !== "sichtung";
 
+// iRating-Grenze der Season: Darf dieser Fahrer sich anmelden? Liefert den Grund, wenn nicht, sonst "".
+function iratingSperre(s, profil) {
+  if (!((s && s.iratingGrenze) > 0) || !profil) return "";
+  const grenze = s.iratingGrenze.toLocaleString("de-DE");
+  const ir = iratingFuer(profil, s.kategorie);
+  if (ir === null) return `Für diese Season gilt eine Grenze von ${grenze} iRating. Bitte trage dein ${s.kategorie === "Formula" ? "Formula-iRating" : "iRating"} in deinem Profil ein.`;
+  return ir > s.iratingGrenze ? `Diese Season ist für Fahrer bis ${grenze} iRating. In deinem Profil stehen ${ir.toLocaleString("de-DE")}.` : "";
+}
+
 // Serien für Übersicht und Fahrerbereich, mit Status des angemeldeten Fahrers
 function baueSerien(serienListe, eintraege, { discordId, profil, klasseFuer, anfragen = new Set() }) {
   return serienListe.map((s) => {
@@ -234,7 +243,7 @@ function baueSerien(serienListe, eintraege, { discordId, profil, klasseFuer, anf
     // Bei Sichtung steht die Klasse erst nach dem Sichtungsrennen fest, eine Vorhersage aus dem iRating wäre irreführend.
     const klasse = s.einstufungArt === "sichtung" && !s.ohneKlassen ? "Einstufung nach Sichtung" : rating !== null && !s.ohneKlassen ? (klasseFuer(rating, s.klassen || []) || {}).name || "" : "";
     const sportsCar = mitIrating;
-    return { id: s.id, name: s.name, typ: s.typ || "liga", saison: s.saison || "", status: s.status || "anmeldung", anmeldungOffen: s.anmeldungOffen !== false && s.status !== "beendet" && s.status !== "geplant", farbe: s.farbe || "rot", bildVersion: s.bildVersion || 0, fahrzeugklassen: s.fahrzeugklassen || [], fahrer: mitglieder.length, ich: !!eigen, warteliste: warten, belegung: s.typ === "event" ? {} : klassenBelegung(s, anzahl), season: s.typ === "event" ? null : seasonBelegung(s, mitglieder.length), fahrzeugklasse: eigen ? eigen.fahrzeugklasse : "", klasse, einstufungDurchRennleitung: !sportsCar && !s.ohneKlassen, kategorie: s.kategorie || "Sports_Car", formulaIratingFehlt: formulaIratingNoetig(s) && rating === null, modelle: s.modelle || [], modellKlassen: require("./fahrzeugklassen").zuordnen(s.fahrzeugklassen || [], s.modelle || []), freieWechsel: s.freieWechsel || 0, aufAnfrage: !!s.aufAnfrage, voraussetzungen: s.voraussetzungen || "", anfrage: !eigen && anfragen.has(s.id) };
+    return { id: s.id, name: s.name, typ: s.typ || "liga", saison: s.saison || "", status: s.status || "anmeldung", anmeldungOffen: s.anmeldungOffen !== false && s.status !== "beendet" && s.status !== "geplant", farbe: s.farbe || "rot", bildVersion: s.bildVersion || 0, fahrzeugklassen: s.fahrzeugklassen || [], fahrer: mitglieder.length, ich: !!eigen, warteliste: warten, belegung: s.typ === "event" ? {} : klassenBelegung(s, anzahl), season: s.typ === "event" ? null : seasonBelegung(s, mitglieder.length), fahrzeugklasse: eigen ? eigen.fahrzeugklasse : "", klasse, einstufungDurchRennleitung: !sportsCar && !s.ohneKlassen, kategorie: s.kategorie || "Sports_Car", formulaIratingFehlt: formulaIratingNoetig(s) && rating === null, modelle: s.modelle || [], modellKlassen: require("./fahrzeugklassen").zuordnen(s.fahrzeugklassen || [], s.modelle || []), freieWechsel: s.freieWechsel || 0, aufAnfrage: !!s.aufAnfrage, voraussetzungen: s.voraussetzungen || "", iratingGrenze: s.iratingGrenze || 0, iratingSperre: eigen || anfragen.has(s.id) ? "" : iratingSperre(s, profil), anfrage: !eigen && anfragen.has(s.id) };
   });
 }
 
@@ -291,4 +300,4 @@ function pruefeProfil(p) {
   return { iracingName: name, custId, irating: +irating, iratingFormula: formula ? +formula : null };
 }
 
-module.exports = { nachrueckerMelden, serienWarteliste, klassenBelegung, seasonBelegung, wartePlatz, PREFIX, anmeldungPfad, mitgliedPfad, abmeldungPfad, profilPfad, leseEintrag, berlinNachUtc, dauerMinuten, sessionMinuten, ordne, baueRennen, baueSerien, kollisionen, eigeneKarten, klassenFarbeAus, iratingFuer, fahrzeugeVon, fahrzeugeVonSerie, formulaIratingNoetig, pruefeProfil, pruefeExtras, nummerPflicht };
+module.exports = { iratingSperre, nachrueckerMelden, serienWarteliste, klassenBelegung, seasonBelegung, wartePlatz, PREFIX, anmeldungPfad, mitgliedPfad, abmeldungPfad, profilPfad, leseEintrag, berlinNachUtc, dauerMinuten, sessionMinuten, ordne, baueRennen, baueSerien, kollisionen, eigeneKarten, klassenFarbeAus, iratingFuer, fahrzeugeVon, fahrzeugeVonSerie, formulaIratingNoetig, pruefeProfil, pruefeExtras, nummerPflicht };

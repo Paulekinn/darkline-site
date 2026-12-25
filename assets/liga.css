@@ -253,6 +253,7 @@
 .liga-sichtung-strecken li::before{content:counter(strecke);font:900 1.1rem/1 var(--f-wide);color:var(--red)}
 .liga-melden.zweit{background:none;box-shadow:inset 0 0 0 1.5px #3a4144;color:var(--ink)}
 .liga-melden.zweit:hover{background:var(--scan)}
+.liga-sperre{flex:1 1 100%;font-size:.86rem;line-height:1.45;color:#ffb020}
 .liga-folgt{flex:1 1 100%;padding-top:2px;font:500 .68rem/1.2 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:#aeb6b3;text-align:center}
 #liga-cta .liga-folgt{flex:0 1 auto;padding:0 8px}
 .liga-dabei{background:color-mix(in srgb,var(--liga-gruen) 15%,#07090a);box-shadow:inset 0 0 0 1.5px var(--liga-gruen);color:var(--liga-gruen)}

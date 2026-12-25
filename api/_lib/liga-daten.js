@@ -100,6 +100,8 @@ function pruefeSerie(e) {
     // Plätze je Fahrzeugklasse, leer heißt unbegrenzt. Ist eine Klasse voll, kommen weitere Fahrer auf die Warteliste.
     // Startplätze der ganzen Season über alle Fahrzeugklassen zusammen (0 = ohne Grenze). Damit entfallen die Plätze je Klasse. Events zählen je Rennen.
     startplaetze: e.typ === "event" ? 0 : ganzzahl(e.startplaetze || 0, "Startplätze der Season", 0, 200),
+    // Höchstes iRating für die Teilnahme (0 = ohne Grenze), geprüft bei der Anmeldung zur Season. Oval und Dirt haben kein iRating im Profil.
+    iratingGrenze: ["Sports_Car", "Formula"].includes(KATEGORIEN.includes(e.kategorie) ? e.kategorie : "Sports_Car") ? ganzzahl(e.iratingGrenze || 0, "iRating höchstens", 0, 20000) : 0,
     klassenPlaetze: e.typ !== "event" && Number(e.startplaetze) > 0 ? {} : klassenPlaetzePruefen(e.klassenPlaetze, e.fahrzeugklassen),
     rennenGesamt: ganzzahl(e.rennenGesamt, "Rennen gesamt", 1, 100),
     gewerteteRennen: ganzzahl(e.gewerteteRennen, "Gewertete Rennen", 1, 100),
@@ -343,13 +345,22 @@ function abgleichen(ergebnis, gemeldet, zugelassen, stammfahrer) {
 // starter: [{ name, cust, discordId }]. Ohne Auffälligkeit ergibt das null.
 const INCIDENTS_MIN = 8;
 // fahrzeuge: Fahrer, die ein anderes Auto als gemeldet gefahren sind (aus liga-fahrzeuge.abweichungen)
-function pruefungNachRennen(ergebnis, starter, fahrzeuge = []) {
+// iratings: Fahrer über der iRating-Grenze der Season (aus ueberGrenze)
+function pruefungNachRennen(ergebnis, starter, fahrzeuge = [], iratings = []) {
   const dabei = new Set(ergebnis.fahrer.map((f) => f.cust));
   const noShows = starter.filter((f) => f.cust && !dabei.has(String(f.cust))).map(({ name, discordId }) => ({ name, discordId }));
   const schnitt = ergebnis.fahrer.reduce((t, f) => t + f.incidents, 0) / Math.max(1, ergebnis.fahrer.length);
   const grenze = Math.max(INCIDENTS_MIN, Math.ceil(schnitt * 2));
   const incidents = ergebnis.fahrer.filter((f) => f.incidents >= grenze).map(({ name, cust, incidents: anzahl }) => ({ name, cust, incidents: anzahl }));
-  return noShows.length || incidents.length || fahrzeuge.length ? { noShows, incidents, fahrzeuge, erledigt: false } : null;
+  return noShows.length || incidents.length || fahrzeuge.length || iratings.length ? { noShows, incidents, fahrzeuge, ...(iratings.length ? { iratings } : {}), erledigt: false } : null;
+}
+
+// Stammfahrer, die im ersten Rennen der Season über der iRating-Grenze liegen. Nur ein Hinweis: Nach der Anmeldung darf das iRating steigen (Reglement 2.1).
+// bisher: schon eingelesene Ergebnisse der Season, stamm: iRacing-IDs der Season-Fahrer
+function ueberGrenze(serie, ergebnis, bisher, stamm) {
+  if (!(serie.iratingGrenze > 0)) return [];
+  const frueher = new Set(bisher.filter((e) => e.id !== ergebnis.id && String(e.start) < String(ergebnis.start)).flatMap((e) => e.fahrer.map((f) => String(f.cust))));
+  return ergebnis.fahrer.filter((f) => !f.gast && f.irating > serie.iratingGrenze && !frueher.has(String(f.cust)) && (!stamm || stamm.has(f.cust))).map((f) => ({ name: f.name, cust: f.cust, irating: f.irating, grenze: serie.iratingGrenze }));
 }
 
 const MAX_BILD_BYTES = 3 * 1024 * 1024;
@@ -534,4 +545,4 @@ async function tabelleNeu(serie, regeln, alleErgebnisse, rennen) {
   return warnungen;
 }
 
-module.exports = { rennenTitel, pruefePartner, oeffentlichePartner, partnerSpeichern, hinweiseAnhaengen, streckeZumRennen, istSichtung, wertungsErgebnisse, sichtungVorschlag, SICHTUNG_STANDARD, SICHTUNG_FELDER,pruefungNachRennen, streckenZusammen, streckenImportSpeichern, streckeAusImportEntfernen, datumPlus, rennenOhneErgebnis, wirksamerStatus, pruefeStrecke, streckeSpeichern, streckeLoeschen, serieDatenLoeschen, pruefeBild, bildTyp, einstellungenSpeichern, bildSpeichern, bildLesen, bildLoeschen, abgleichen, ordner, Hinweis, istId, brauchtId, slug, pruefeSerie, pruefeRennen, oeffentlichesRennen, neueRennenId, katalog, katalogVerwerfen, serieSpeichern, rennenSpeichern, serieLoeschen, rennenLoeschen, tabelleLesen, privatLesen, privatSchreiben, privatAendern, jsonAendern, nochAktuell, nichtUeberschreiben, konflikt, ergebnisseLesen, ergebnisSpeichern, ergebnisLoeschen, tabelleNeu };
+module.exports = { ueberGrenze, rennenTitel, pruefePartner, oeffentlichePartner, partnerSpeichern, hinweiseAnhaengen, streckeZumRennen, istSichtung, wertungsErgebnisse, sichtungVorschlag, SICHTUNG_STANDARD, SICHTUNG_FELDER,pruefungNachRennen, streckenZusammen, streckenImportSpeichern, streckeAusImportEntfernen, datumPlus, rennenOhneErgebnis, wirksamerStatus, pruefeStrecke, streckeSpeichern, streckeLoeschen, serieDatenLoeschen, pruefeBild, bildTyp, einstellungenSpeichern, bildSpeichern, bildLesen, bildLoeschen, abgleichen, ordner, Hinweis, istId, brauchtId, slug, pruefeSerie, pruefeRennen, oeffentlichesRennen, neueRennenId, katalog, katalogVerwerfen, serieSpeichern, rennenSpeichern, serieLoeschen, rennenLoeschen, tabelleLesen, privatLesen, privatSchreiben, privatAendern, jsonAendern, nochAktuell, nichtUeberschreiben, konflikt, ergebnisseLesen, ergebnisSpeichern, ergebnisLoeschen, tabelleNeu };

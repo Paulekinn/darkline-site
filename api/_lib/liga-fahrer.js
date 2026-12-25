@@ -243,6 +243,14 @@ function formulaIratingPruefen(serie, profil) {
   if (A.formulaIratingNoetig(serie) && A.iratingFuer(profil, "Formula") === null) throw new Hinweis("Diese Season wird nach Formula-iRating eingestuft. Bitte trage es zuerst in deinem Profil ein.");
 }
 
+// iRating-Grenze der Season. Geprüft wird nur beim Anmelden, spätere Änderungen am iRating haben keine Folgen (Reglement 2.1).
+function iratingGrenzePruefen(serie, profil) {
+  const grund = A.iratingSperre(serie, profil);
+  if (grund) throw new Hinweis(grund);
+}
+// Inhalt der Season-Anmeldung: das iRating zu diesem Zeitpunkt, zum Nachprüfen durch die Rennleitung
+const anmeldeStand = (serie, profil) => JSON.stringify({ irating: A.iratingFuer(profil, serie.kategorie) });
+
 async function anmelden(s, profil, body, alle, kat, communityListe = []) {
   profilVollstaendig(profil);
   const { rennen, stand } = rennenPruefen(s, kat, alle, body.rennen);
@@ -254,6 +262,9 @@ async function anmelden(s, profil, body, alle, kat, communityListe = []) {
   if (stand.anmeldungFolgt) throw new Hinweis("Die Anmeldung für diese Serie ist noch nicht geöffnet.");
   if (stand.anmeldungZu) throw new Hinweis("Die Anmeldung für diese Serie ist geschlossen.");
   if (stand.nurFreigegeben) throw new Hinweis("Diese Season ist privat. Bitte stelle zuerst eine Beitrittsanfrage.");
+  // Bei Events meldet man sich je Rennen an, dort gilt die Grenze hier. In einer Season wurde sie schon bei der Season-Anmeldung geprüft.
+  const event = kat.serien.find((x) => x.id === rennen.serie && x.typ === "event");
+  if (event) iratingGrenzePruefen(event, profil);
   if (stand.gastNoetig) throw new Hinweis(rennen.ohneGaeste ? "Du bist nicht in dieser Season, und in diesem Rennen sind keine Gaststarter zugelassen. Melde dich für die Season an." : "Du bist nicht in dieser Season. Melde dich für die Season an oder stelle für dieses Rennen eine Gastanfrage, die Rennleitung gibt dich dann frei.");
   const parallel = A.kollisionen(kat.rennen, rennen.id, alle, optionen(s, kat));
   if (parallel.length) throw new Hinweis(`Dieses Rennen überschneidet sich mit: ${parallel.join(", ")}. Melde dich dort zuerst ab.`);
@@ -287,12 +298,13 @@ async function serieAnmelden(s, profil, body, alle, kat) {
   if (alle.some((e) => e.typ === "serie" && e.serieId === serie.id && e.discordId === s.id)) return alle;
   if (serie.aufAnfrage) throw new Hinweis("Diese Season ist privat. Bitte stelle eine Beitrittsanfrage, die Rennleitung gibt dich dann frei.");
   formulaIratingPruefen(serie, profil);
+  iratingGrenzePruefen(serie, profil);
   // Das Fahrzeug wird vor der Anmeldung geprüft, damit niemand ohne Auto in der Season steht.
   F.modellPruefen(serie, String(body.modell || ""));
   F.klassePruefen(serie, String(body.modell || ""), fahrzeugklasseWaehlen(serie.fahrzeugklassen || [], String(body.fahrzeugklasse || "")));
   const pfad = A.mitgliedPfad(serie.id, s.id, fahrzeugklasseWaehlen(serie.fahrzeugklassen || [], String(body.fahrzeugklasse || "")), profil.iracingName);
   await F.waehlen(serie, s.id, String(body.modell || ""), profil.iracingName);
-  await blobPut(pfad, "1", "text/plain");
+  await blobPut(pfad, anmeldeStand(serie, profil), "text/plain");
   // Bei Sichtung: Direktnachricht mit Team-Link und Steckbrief. Scheitert sie, bleibt die Anmeldung gültig.
   if (serie.einstufungArt === "sichtung" && !serie.ohneKlassen) await Dc.nachricht(s.id, Sichtung.einladungText(serie, F.modellPruefen(serie, String(body.modell || "")))).catch(() => {});
   return merke([...alle, jetztEintrag(pfad)]);
@@ -308,6 +320,7 @@ async function serieAnfragen(s, profil, body, alle, kat) {
   if (alle.some((e) => e.typ === "serie" && e.serieId === serie.id && e.discordId === s.id)) return;
   if (await Anfragen.lesen(serie.id, s.id)) return;
   formulaIratingPruefen(serie, profil);
+  iratingGrenzePruefen(serie, profil);
   F.klassePruefen(serie, String(body.modell || ""), fahrzeugklasseWaehlen(serie.fahrzeugklassen || [], String(body.fahrzeugklasse || "")));
   const anfrage = {
     name: profil.iracingName, custId: profil.custId || "", irating: A.iratingFuer(profil, serie.kategorie) ?? profil.irating ?? null,

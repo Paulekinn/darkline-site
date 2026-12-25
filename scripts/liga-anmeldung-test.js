@@ -2386,6 +2386,34 @@ const tests = {
     assert.deepStrictEqual([k.startplaetze, k.klassenPlaetze], [0, { GT3: 30 }], "Ohne Zahl bleibt alles wie bisher");
     assert.throws(() => D.pruefeSerie({ ...basis, startplaetze: 500 }), /Startplätze der Season/);
   },
+  "iRating-Grenze der Season: Sperre bei der Anmeldung, Hinweis nur beim ersten Rennen": () => {
+    const basis = { name: "GT", fahrzeugklassen: ["GT3"], rennenGesamt: 8, gewerteteRennen: 8, punkte: "25 18", punkteDanach: 0, bonusPole: 0, bonusSchnellsteRunde: 0, mindestRundenProzent: 75, anmeldeschlussMinuten: 60, klassen: [{ name: "PRO", min: 2500, max: "" }, { name: "AM", min: 0, max: 2499 }] };
+    assert.strictEqual(D.pruefeSerie(basis).iratingGrenze, 0, "Ohne Angabe keine Grenze");
+    assert.strictEqual(D.pruefeSerie({ ...basis, iratingGrenze: "" }).iratingGrenze, 0);
+    assert.strictEqual(D.pruefeSerie({ ...basis, iratingGrenze: "5500" }).iratingGrenze, 5500);
+    assert.strictEqual(D.pruefeSerie({ ...basis, kategorie: "Oval", iratingGrenze: "5500" }).iratingGrenze, 0, "Oval hat kein iRating im Profil");
+    assert.throws(() => D.pruefeSerie({ ...basis, iratingGrenze: -5 }), /iRating höchstens/);
+    const s = { id: "s1", name: "GT", iratingGrenze: 5500, kategorie: "Sports_Car", klassen: [] };
+    assert.strictEqual(A.iratingSperre(s, { irating: 5500 }), "", "Genau an der Grenze ist erlaubt");
+    assert.match(A.iratingSperre(s, { irating: 5501 }), /bis 5\.500 iRating.*5\.501/);
+    assert.strictEqual(A.iratingSperre({ ...s, iratingGrenze: 0 }, { irating: 9000 }), "");
+    assert.strictEqual(A.iratingSperre(s, null), "", "Ohne Profil entscheidet das Profilformular");
+    const formel = { ...s, kategorie: "Formula" };
+    assert.match(A.iratingSperre(formel, { irating: 1000 }), /Formula-iRating/);
+    assert.strictEqual(A.iratingSperre(formel, { irating: 9000, iratingFormula: 3000 }), "", "Bei Formula zählt nur das Formula-iRating");
+    const m = A.leseEintrag({ pathname: A.mitgliedPfad("s1", "1", "GT3", "F1"), uploadedAt: iso(100) });
+    const fuer = (id) => A.baueSerien([s], [m], { discordId: id, profil: { irating: 6000 }, klasseFuer: () => null })[0].iratingSperre;
+    assert.strictEqual(fuer("1"), "", "Wer schon dabei ist, bleibt dabei");
+    assert.match(fuer("2"), /5\.500/);
+    const f = (cust, irating, gast) => ({ cust, name: `F${cust}`, irating, incidents: 0, ...(gast ? { gast } : {}) });
+    const erstes = { id: "a", start: "2027-01-01", fahrer: [f("1", 5400), f("2", 5600)] };
+    const zweites = { id: "b", start: "2027-01-08", fahrer: [f("1", 5600), f("2", 5700), f("3", 5800), f("4", 6000, true)] };
+    assert.deepStrictEqual(D.ueberGrenze(s, erstes, [], new Set(["1", "2"])).map((x) => x.cust), ["2"]);
+    assert.deepStrictEqual(D.ueberGrenze(s, zweites, [erstes], new Set(["1", "2", "3"])).map((x) => x.cust), ["3"], "Aufsteiger und Gäste lösen keinen Hinweis aus");
+    assert.deepStrictEqual(D.ueberGrenze({ ...s, iratingGrenze: 0 }, erstes, [], null), []);
+    const p = D.pruefungNachRennen({ fahrer: [f("2", 5600)] }, [], [], D.ueberGrenze(s, erstes, [], null));
+    assert.deepStrictEqual(p.iratings, [{ name: "F2", cust: "2", irating: 5600, grenze: 5500 }]);
+  },
   "Doppelte Anmeldung zählt nur einmal": () => {
     assert.strictEqual(A.ordne([eintrag("r1", "1", 100), eintrag("r1", "1", 500)], 5).starter.length, 1);
   },

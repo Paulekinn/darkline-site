@@ -780,6 +780,7 @@
       start ? ["uhr", "Start", `${start} Uhr`] : null,
       ablaufTeile.length ? ["stopp", "Ablauf", ablaufTeile, true] : null,
       wetter ? ["wetter", "Wetter", wetter] : null,
+      s.iratingGrenze > 0 ? ["person", "iRating", `höchstens ${s.iratingGrenze.toLocaleString("de-DE")}`] : null,
       schlussText && s.status !== "beendet" ? ["schluss", "Anmeldeschluss", schlussText] : null,
     ].filter(Boolean);
     const ICONS = {
@@ -787,6 +788,7 @@
       uhr: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
       stopp: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 3h5M12 3v3"/>',
       wetter: '<path d="M7 17.5h10a4 4 0 0 0 .4-8A5.5 5.5 0 0 0 6.8 10 3.8 3.8 0 0 0 7 17.5Z"/>',
+      person: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
       schluss: '<rect x="4.5" y="5.5" width="15" height="14" rx="1.5"/><path d="M4.5 10h15M8.5 3.5v4M15.5 3.5v4M9.5 14.5l2 2 3.5-3.5"/>',
     };
     const kachel = ([icon, titel, wert, breit]) => `<div class="liga-eck-kachel${breit ? " breit" : ""}"><svg class="liga-eck-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><div><span>${esc(titel)}</span>${Array.isArray(wert) ? `<b class="liga-eck-teile">${wert.map(([t, w]) => `<em><small>${esc(t)}</small>${esc(w)}</em>`).join("")}</b>` : `<b>${esc(wert)}</b>`}</div></div>`;
@@ -900,6 +902,7 @@
     if (eigen && eigen.anfrage) return `<span class="liga-folgt">Anfrage gestellt, die Rennleitung entscheidet</span><button type="button" class="liga-abmelden" data-serie-aktion="serie-anfrage-zurueck" data-serie="${esc(s.id)}">Anfrage zurückziehen</button>`;
     if (!offen) return geschlossen;
     if (!fahrerStand.fahrer.profil) return `<a class="liga-melden" href="/fahrerbereich">${s.aufAnfrage ? "Beitritt anfragen" : seasonVoll(s) ? "Auf die Warteliste" : "Jetzt anmelden"}</a>`;
+    if (eigen && eigen.iratingSperre) return `<span class="liga-sperre">${esc(eigen.iratingSperre)}</span>`;
     const klassen = s.fahrzeugklassen || [];
     const auswahl = klassen.length > 1 ? `<select id="fz-${esc(s.id)}" class="liga-auswahl" aria-label="Fahrzeugklasse wählen"><option value="">Klasse</option>${klassen.map((k) => { const b = ((eigen && eigen.belegung) || {})[k]; return `<option value="${esc(k)}">${esc(!b ? k : b.belegt >= b.plaetze ? `${k} · voll, Warteliste` : `${k} · ${b.plaetze - b.belegt} frei`)}</option>`; }).join("")}</select>` : "";
     // Fahrzeugwahl der Season: Die erlaubten Modelle kommen mit dem Fahrerstand.

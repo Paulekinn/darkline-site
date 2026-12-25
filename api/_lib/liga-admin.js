@@ -90,6 +90,19 @@ async function kontenZuFahrer(kat, privatJeSerie, cust) {
   }).map(({ serieName, punkte, grenze, verwarnungen, faellig }) => ({ serieName, punkte, grenze, verwarnungen, faellig }));
 }
 
+// Fahrer über der iRating-Grenze, ergänzt um das iRating bei der Anmeldung (ältere Anmeldungen haben es nicht gespeichert, dann null)
+async function mitAnmeldung(serie, liste, discord) {
+  if (!liste.length) return [];
+  const mitglieder = (await eintraege()).filter((e) => e.typ === "serie" && e.serieId === serie.id);
+  return Promise.all(liste.map(async (f) => {
+    const discordId = discord.get(String(f.cust)) || "";
+    const e = mitglieder.find((x) => x.discordId === discordId);
+    let angabe = null;
+    try { angabe = e ? JSON.parse(await blobGet(e.pfad)).irating ?? null : null; } catch (x) { angabe = null; }
+    return { ...f, discordId, angabe };
+  }));
+}
+
 // Details einer Serie: Fahrer mit Profil, Rennen mit Listen, Ergebnisse und Strafen
 async function serienDetails(kat, id) {
   const serie = serieFinden(kat, id);
@@ -363,7 +376,7 @@ async function cockpitHinweise(kat) {
   const serien = kat.serien.filter((s) => s.status !== "beendet");
   const rennen = kat.rennen.filter((r) => serien.some((s) => s.id === r.serie));
   const ergebnisse = new Map(await Promise.all(serien.map(async (s) => [s.id, await D.ergebnisseLesen(s.id)])));
-  const pruefungen = serien.flatMap((s) => ergebnisse.get(s.id).filter((e) => e.pruefung && !e.pruefung.erledigt).map((e) => ({ serie: s.id, serieName: s.name, id: e.id, strecke: e.strecke, start: e.start, noShows: e.pruefung.noShows, incidents: e.pruefung.incidents, fahrzeuge: e.pruefung.fahrzeuge || [] })));
+  const pruefungen = serien.flatMap((s) => ergebnisse.get(s.id).filter((e) => e.pruefung && !e.pruefung.erledigt).map((e) => ({ serie: s.id, serieName: s.name, id: e.id, strecke: e.strecke, start: e.start, noShows: e.pruefung.noShows, incidents: e.pruefung.incidents, fahrzeuge: e.pruefung.fahrzeuge || [], iratings: e.pruefung.iratings || [] })));
   const [reports, katalog] = await Promise.all([R.alleReports(false), Regeln.katalogLesen()]);
   const strafkonten = (await Promise.all(serien.map(async (s) => Strafkonto.konten(s, await D.privatLesen(s.id), reports, katalog)))).flat().map(({ verlauf, ...k }) => k);
   const mitSichtung = serien.filter((s) => s.einstufungArt === "sichtung");
@@ -708,7 +721,7 @@ const aktionen = {
       let modell = "";
       try { modell = F.modellPruefen(serie, anfrage.modell || ""); } catch (e) { modell = ""; }
       if (modell) await F.waehlen(serie, discordId, modell, anfrage.name);
-      await blobPut(A.mitgliedPfad(serie.id, discordId, anfrage.fahrzeugklasse || "", anfrage.name || "Fahrer"), "1", "text/plain");
+      await blobPut(A.mitgliedPfad(serie.id, discordId, anfrage.fahrzeugklasse || "", anfrage.name || "Fahrer"), JSON.stringify({ irating: anfrage.irating ?? null }), "text/plain");
       if (serie.einstufungArt === "sichtung" && !serie.ohneKlassen) await Dc.nachricht(discordId, Sichtung.einladungText(serie, modell)).catch(() => {});
     }
     await Anfragen.loeschen(serie.id, discordId);
@@ -1035,9 +1048,11 @@ const aktionen = {
     if (!ergebnis.fahrer.length) throw new Hinweis("Keiner der Fahrer in dieser Datei ist für diese Serie gemeldet. Prüfe die Serie und die Datei oder lasse einzelne Fahrer als Gast zu.");
     // Ein Fehler bei der Zusatzprüfung darf das Veröffentlichen nicht verhindern.
     const fahrzeuge =(serie.modelle || []).length ? F.abweichungen(ergebnis, discord, await F.derSerie(b.serie).catch(() => new Map())) : [];
-    const pruefung = D.pruefungNachRennen(ergebnis, await erwarteteStarter(kat, serie, ergebnis).catch(() => []), fahrzeuge);
+    const vorhanden = await D.ergebnisseLesen(b.serie);
+    const iratings = await mitAnmeldung(serie, D.ueberGrenze(serie, ergebnis, vorhanden, stamm), discord).catch(() => []);
+    const pruefung = D.pruefungNachRennen(ergebnis, await erwarteteStarter(kat, serie, ergebnis).catch(() => []), fahrzeuge, iratings);
     // Wird eine korrigierte Datei erneut eingelesen, bleibt die Markierung für die verkürzte Distanz erhalten.
-    const bisher = (await D.ergebnisseLesen(b.serie)).find((e) => e.id === ergebnis.id);
+    const bisher = vorhanden.find((e) => e.id === ergebnis.id);
     await D.ergebnisSpeichern(b.serie, { ...ergebnis, ...(pruefung ? { pruefung } : {}), ...renndaten(bisher, stamm) });
     const warnungen = (await neuBerechnen(kat, b.serie)) || [];
     const berichtOffen = !!process.env.LIGA_DISCORD_WEBHOOK && !(await Renntag.berichtSchonGepostet(ergebnis.id));

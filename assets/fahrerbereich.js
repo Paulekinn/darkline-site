@@ -138,7 +138,8 @@
       modell.innerHTML = modellOptionen(s, auto, k);
     }
   });
-  const seasonKnopf = (s) => `${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">${seasonVoll(s) ? "Auf die Warteliste der Season" : "Für die Season anmelden"}</button>`;
+  // Über der iRating-Grenze der Season: statt des Knopfs steht der Grund
+  const seasonKnopf = (s) => s.iratingSperre ? `<span class="fb-klein fb-sperre">${esc(s.iratingSperre)}</span>` : `${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">${seasonVoll(s) ? "Auf die Warteliste der Season" : "Für die Season anmelden"}</button>`;
   // Begründung für einen Antrag an die Rennleitung. Das Feld erscheint erst, wenn wirklich etwas anderes gewählt ist.
   const grundFeld = (id, frage, beispiel) => `<div class="fb-feld fb-grund" hidden><label for="${esc(id)}">${frage}</label><textarea id="${esc(id)}" maxlength="300" rows="3" placeholder="${beispiel}"></textarea><small class="fb-klein">Pflichtfeld, die Rennleitung liest es bei ihrer Entscheidung.</small></div>`;
   // Liefert die Begründung. Fehlt sie, wird das Feld markiert und null zurückgegeben.
@@ -376,10 +377,11 @@
       let aktion = "";
       if (s.ich) aktion = `<span class="fb-dabei${s.warteliste ? " warten" : ""}"><i aria-hidden="true">${s.warteliste ? "⏳" : "✓"}</i>${s.warteliste ? `Warteliste · Platz ${s.warteliste}` : "Dabei"}</span><button type="button" class="fb-abmelden fb-a-neutral" data-serie-aktion="serie-abmelden" data-serie="${esc(s.id)}" data-name="${esc(s.name)}" data-typ="${esc(s.typ)}">${window.LigaKarte.verlassenText(s.typ)}</button>`;
       else if (s.anfrage) aktion = anfrageAktion(s);
+      else if (s.iratingSperre && s.anmeldungOffen && profilFertig()) aktion = `<span class="fb-klein fb-sperre">${esc(s.iratingSperre)}</span>`;
       else if (s.aufAnfrage && s.anmeldungOffen && profilFertig()) aktion = anfrageAktion(s);
       else if (s.anmeldungOffen && profilFertig()) aktion = `${klassenAuswahl("s-" + s.id, s.fahrzeugklassen, s.belegung)}${modellAuswahl(s)}<button type="button" class="fb-knopf fb-melden" data-serie-aktion="serie-anmelden" data-serie="${esc(s.id)}">${seasonVoll(s) ? "Auf die Warteliste" : "Jetzt anmelden"}</button>${s.typ !== "event" && stand.rennen.some((r) => r.serie === s.id && r.gastNoetig && r.offen && !r.ohneGaeste) ? `<button type="button" class="fb-abmelden fb-gast-link" data-gast-serie="${esc(s.id)}">oder einzelne Rennen als Gast</button>` : ""}`;
       else if (!s.anmeldungOffen) aktion = s.status === "geplant" ? FOLGT : GESCHLOSSEN;
-      const info = [s.aufAnfrage && !s.ich ? `Privat${s.voraussetzungen ? `: ${s.voraussetzungen}` : ""}` : "", s.ich ? `${s.warteliste ? `Warteliste Platz ${s.warteliste}` : "Dabei"}${s.fahrzeugklasse ? ` · ${s.fahrzeugklasse}` : ""}` : "", s.einstufungDurchRennleitung ? "Einstufung durch Rennleitung" : s.formulaIratingFehlt ? "Formula-iRating im Profil fehlt" : s.klasse].filter(Boolean).join(" · ");
+      const info = [s.aufAnfrage && !s.ich ? `Privat${s.voraussetzungen ? `: ${s.voraussetzungen}` : ""}` : "", !s.ich && s.iratingGrenze ? `Bis ${Number(s.iratingGrenze).toLocaleString("de-DE")} iRating` : "", s.ich ? `${s.warteliste ? `Warteliste Platz ${s.warteliste}` : "Dabei"}${s.fahrzeugklasse ? ` · ${s.fahrzeugklasse}` : ""}` : "", s.einstufungDurchRennleitung ? "Einstufung durch Rennleitung" : s.formulaIratingFehlt ? "Formula-iRating im Profil fehlt" : s.klasse].filter(Boolean).join(" · ");
       return `<li class="${farbe(s.farbe)}${s.ich ? " dabei" : ""}"><span class="fb-serie-bild" ${motiv(bildVon(s.id, s.bildVersion, s))} aria-hidden="true"></span><div>${artBadge(s.typ)} ${katBadge(s.kategorie)} <a href="/liga?serie=${encodeURIComponent(s.id)}">${esc(s.name)}</a>${info ? `<small>${esc(info)}</small>` : ""}</div><div class="fb-serie-aktion">${aktion}</div>${s.ich ? fahrzeugZeile(s) : ""}</li>`;
     }).join("");
     return `<section class="fb-panel"><h3>Serien und Events</h3><ul class="fb-serien">${zeilen}</ul></section>`;
