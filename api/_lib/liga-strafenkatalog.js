@@ -1,4 +1,4 @@
-// Anlage A – Strafenkatalog nach dem PDF des Teams vom 23.12.2026 (Reglement 1.3.1), seit 1.3.2 ohne Full Course Yellow: iRacing kennt nur die Safety-Car-Phase.
+// Anlage A – Strafenkatalog nach dem PDF des Teams vom 23.12.2026 (Reglement 1.3.1), seit 1.3.2 ohne Full Course Yellow: iRacing kennt nur die Safety-Car-Phase, seit 1.3.3 mit 18.5 und 18.6.
 // Eine neue Fassung bekommt eine neue Kennung in „fassung“: Eine im Cockpit gespeicherte ältere Fassung gilt dann nicht mehr (liga-regeln.js).
 //   id bleibt gleich, auch wenn die Nummern nachrücken: Urteile und Stimmen merken sich die id, nicht die Nummer
 //   min = Regelstrafe, max = erhöhte Strafe, hinweis = wann die erhöhte Strafe gilt
@@ -6,8 +6,8 @@
 const z = (nr, vergehen, abschnitt, erklaerung, min, max, sp, hinweis, id = nr) => ({ id, nr, vergehen, abschnitt, erklaerung, min, max, sp, hinweis });
 
 module.exports = {
-  fassung: "1.3.2",
-  stand: "2026-12-23",
+  fassung: "1.3.3",
+  stand: "2026-12-26",
   eintraege: [
     z("01.0", "Leichtes Anschieben", "7.3", "Ein Teilnehmer fährt dem Vordermann leicht ins Heck. Beide halten ihre Linie. Der Hintermann gewinnt weder Zeit noch eine Position.", "Verwarnung", "5 Sek.", "0* oder 1", "Der Hintermann bleibt nach dem ersten Kontakt am Heck und schiebt weiter."),
     z("01.1", "Anschieben mit Vorteil", "7.3", "Der Hintermann schiebt den Vordermann an und gewinnt dadurch nachweislich Zeit oder eine Position. Es entsteht keine Unfallfolge.", "5 Sek.", "10 Sek.", "1 oder 2", "Er gewinnt eine Position und gibt sie bei der ersten sicheren Gelegenheit nicht zurück."),
@@ -65,6 +65,8 @@ module.exports = {
     z("18.2", "Boxenlimit und Linien", "7.7", "Ein Teilnehmer überschreitet das Boxenlimit oder überfährt die Ein- oder Ausfahrtslinie entgegen den Vorgaben von iRacing.", "Verwarnung", "DT", "0* oder 3", "Er wiederholt den Verstoß oder verschafft sich dadurch einen Vorteil.", "19.2"),
     z("18.3", "Anweisung missachtet", "7.1 / 7.9", "Ein Teilnehmer hat eine Anweisung der Rennleitung erhalten und befolgt sie nicht, obwohl er sie umsetzen kann.", "10 Sek.", "DT", "2 oder 3", "Auch nach Wiederholung der Anweisung kommt er ihr nicht nach.", "19.3"),
     z("18.4", "Laufendes Verfahren", "8.6 / 7.9", "Ein Teilnehmer oder Teamangehöriger diskutiert öffentlich über ein laufendes Verfahren oder versucht öffentlich, die Entscheidung der Rennleitung zu beeinflussen.", "Verwarnung", "", "0*", "", "19.4"),
+    z("18.5", "Zu früh aus der Box", "5.3", "Ein Teilnehmer überquert in der Qualifikation die Boxenausfahrt, bevor der Abschnitt seiner Fahrzeugklasse beginnt. Es kommt zu keiner Unfallfolge.", "Verwarnung", "10 Sek.", "0* oder 2", "Er wiederholt den Verstoß."),
+    z("18.6", "Zu früh aus der Box mit Unfallfolge", "5.3", "Ein Teilnehmer überquert in der Qualifikation die Boxenausfahrt, bevor der Abschnitt seiner Fahrzeugklasse beginnt, und verursacht dabei einen Unfall.", "30 Sek.", "", "3", ""),
   ],
   // Punkte für die tatsächlich verhängte Strafe. Aus den Zeitstrafen und „DQ“ rechnet das Strafpunktekonto (liga-strafkonto.js), die Namen dort bitte nicht ändern.
   strafpunkte: [["Erste Verwarnung der Saison", 0], ["Weitere Verwarnung", 1], ["5 Sek. Zeitstrafe", 1], ["10 Sek. Zeitstrafe", 2], ["15 Sek. Zeitstrafe", 2], ["20 Sek. Zeitstrafe", 3], ["30 Sek. Zeitstrafe", 3], ["60 Sek. Zeitstrafe", 4], ["3 Plätze zurück", 1], ["Boxenstart", 4], ["DT", 3], ["DQ", 5], ["S&G, auch mit 10 oder 20 Sek.", 3], ["S&G mit 30 oder 60 Sek.", 5], ["S&H 10 Sek.", 3], ["S&H 20 oder 30 Sek.", 4], ["S&H 60 Sek.", 5], ["Zulässig vorgezogener Pflichtstopp", 0]].map(([strafe, punkte]) => ({ strafe, punkte })),

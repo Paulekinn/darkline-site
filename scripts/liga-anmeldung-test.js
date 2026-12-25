@@ -143,8 +143,8 @@ const tests = {
   },
   "Strafenkatalog: PDF-Stand ist vollständig und gültig": () => {
     const k = K.pruefeKatalog(K.STANDARD, new Date(Date.UTC(2026, 10, 10)));
-    assert.strictEqual(k.eintraege.length, 56);
-    assert.strictEqual(new Set(k.eintraege.map((x) => x.nr)).size, 56);
+    assert.strictEqual(k.eintraege.length, 58);
+    assert.strictEqual(new Set(k.eintraege.map((x) => x.nr)).size, 58);
     // Die Anleitung für die Rennleitung bleibt aus den öffentlichen Hinweisen heraus
     assert.ok(K.STANDARD.intern.punkte.length === 6 && !JSON.stringify(K.STANDARD.hinweise).includes("So findet"));
     // Beim Speichern darf kein Text abgeschnitten werden
@@ -174,7 +174,7 @@ const tests = {
     assert.ok(vergehen.length === 7 && vergehen.every((x) => x.abschnitt.split(" / ")[0] === sc));
     // Urteile merken sich die id: Sie bleibt trotz nachgerückter Nummer
     assert.deepStrictEqual(["16.0", "19.4"].map((id) => K.STANDARD.eintraege.find((x) => x.id === id).nr), ["15.0", "18.4"]);
-    assert.strictEqual(new Set(K.STANDARD.eintraege.map((x) => x.id)).size, 56);
+    assert.strictEqual(new Set(K.STANDARD.eintraege.map((x) => x.id)).size, 58);
   },
   "Strafenkatalog: gelöschte Gruppe, die folgenden rücken nach": () => {
     const F = require("../assets/liga-reglement-format.js");
