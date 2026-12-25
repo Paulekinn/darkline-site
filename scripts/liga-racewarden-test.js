@@ -167,6 +167,14 @@ const hash = (t) => crypto.createHash("sha256").update(t).digest("base64url");
   for (const [strafe, code] of [[{ art: "zeitstrafe", sekunden: 7 }, 400], [{ art: "strafpunkte", punkte: 10 }, 400], [{ art: "dsq" }, 400], [{ art: "zeitstrafe", sekunden: 5 }, 200], [{ art: "zeitstrafe", sekunden: 10 }, 200], [{ art: "kein-vergehen" }, 200]]) {
     assert.strictEqual((await tue("steward", "vorfall-stimme", { ...ziel3, stimme: { ...strafe, vergehen: "04.0" } })).code, code, JSON.stringify(strafe));
   }
+  // 5 und 10 Sekunden sind keine Mehrheit, und ein Steward entscheidet nur die exakt gleiche Strafe
+  const drei = (art, sekunden) => ({ ...ziel3, stimme: { art, sekunden, vergehen: "04.0" } }), spruch = (sekunden) => tue("steward", "vorfall-urteil", { ...ziel3, urteil: { art: "zeitstrafe", sekunden, vergehen: "04.0", begruendung: "Vermeidbar" } });
+  await tue("steward", "vorfall-stimme", drei("zeitstrafe", 5)); await tue("leitung", "vorfall-stimme", drei("zeitstrafe", 10));
+  assert.strictEqual((await cockpit("steward")).vorfaelle.find((y) => y.id === z3.id).faelle[0].stimmen.mehrheit, null);
+  await tue("leitung", "vorfall-stimme", drei("zeitstrafe", 5));
+  assert.strictEqual((await cockpit("steward")).vorfaelle.find((y) => y.id === z3.id).faelle[0].stimmen.mehrheit.sekunden, 5);
+  assert.strictEqual((await spruch(10)).code, 400);
+  for (const als of ["steward", "leitung"]) await tue(als, "vorfall-stimme", { ...ziel3, stimme: { art: "kein-vergehen" } });
   assert.strictEqual((await tue("leitung", "vorfall-urteil", { ...ziel3, urteil: { art: "zeitstrafe", sekunden: 60, vergehen: "04.0", begruendung: "Zu viel" } })).code, 400);
   assert.strictEqual((await tue("steward", "vorfall-urteil", { ...ziel2, urteil: { art: "zeitstrafe", sekunden: 3, begruendung: "Unsicher zurück" } })).code, 200);
   assert.strictEqual((await tue("steward", "vorfall-urteil", { ...ziel3, urteil: { art: "kein-vergehen" } })).code, 200);

@@ -133,13 +133,17 @@ function uebernehmen(report, wer, bisher, abgeben) {
 
 const haeufigster = (werte) => { const je = new Map(); werte.forEach((w) => je.set(w, (je.get(w) || 0) + 1)); return [...je.entries()].sort((a, b) => b[1] - a[1]); };
 
-// Mehrheit: eine Entscheidung mit genügend Stimmen und ohne Gleichstand. Strafmaß und Vergehen aus dem Katalog sind der häufigste Vorschlag.
+// Gleich ist nur exakt dieselbe Strafe: 5 und 10 Sekunden sind zwei verschiedene.
+const strafSchluessel = (x) => `${x.art}:${/^zeitstrafe/.test(x.art) ? x.sekunden || "" : /^strafpunkte/.test(x.art) ? x.punkte || "" : ""}`;
+const gleicheStrafe = (a, b) => strafSchluessel(a) === strafSchluessel(b);
+
+// Mehrheit: dieselbe Strafe mit genügend Stimmen und ohne Gleichstand. Das Vergehen aus dem Katalog ist der häufigste Vorschlag.
 function mehrheit(stimmen) {
-  const [erste, zweite] = haeufigster(stimmen.map((s) => s.art));
+  const [erste, zweite] = haeufigster(stimmen.map(strafSchluessel));
   if (!erste || erste[1] < STIMMEN_NOETIG || (zweite && zweite[1] === erste[1])) return null;
-  const dafuer = stimmen.filter((s) => s.art === erste[0]);
+  const dafuer = stimmen.filter((s) => strafSchluessel(s) === erste[0]);
   const wert = (feld) => { const liste = dafuer.map((s) => s[feld]).filter(Boolean); return liste.length ? haeufigster(liste)[0][0] : undefined; };
-  return { art: erste[0], anzahl: erste[1], punkte: wert("punkte"), sekunden: wert("sekunden"), vergehen: wert("vergehen") };
+  return { art: dafuer[0].art, anzahl: erste[1], punkte: wert("punkte"), sekunden: wert("sekunden"), vergehen: wert("vergehen") };
 }
 
 // Solange jemand nicht selbst abgestimmt hat, sieht er nur die Anzahl. So beeinflussen sich die Stewards nicht.
@@ -393,4 +397,4 @@ async function discordMelden(report, urteil, vorher) {
   }
 }
 
-module.exports = { STIMMEN_NOETIG, strafeText, SESSIONEN, vorfallOrt, cooldownBis, naechstesFenster, REPORT_STUNDEN, ergebnisStand, staendeSetzen, pruefeStimme, stimmeSetzen, uebernehmen, mehrheit, stimmenSicht, rennKontext, reportKarte, einspruchKarte, teamMelden, webhooksTesten, fahrerAkte, stand, derSerieLoeschen, MAX_JE_RENNEN, pruefeMeldung, pruefeUrteil, istStrafend, urteilAnwenden, beteiligt, meldbareRennen, sichtFahrer, einspruchStunden, alleReports, lesen, speichern, aendern, einspruchSpeichern, neueId, discordMelden, urteilKarte };
+module.exports = { STIMMEN_NOETIG, strafeText, SESSIONEN, vorfallOrt, cooldownBis, naechstesFenster, REPORT_STUNDEN, ergebnisStand, staendeSetzen, pruefeStimme, stimmeSetzen, uebernehmen, mehrheit, gleicheStrafe, stimmenSicht, rennKontext, reportKarte, einspruchKarte, teamMelden, webhooksTesten, fahrerAkte, stand, derSerieLoeschen, MAX_JE_RENNEN, pruefeMeldung, pruefeUrteil, istStrafend, urteilAnwenden, beteiligt, meldbareRennen, sichtFahrer, einspruchStunden, alleReports, lesen, speichern, aendern, einspruchSpeichern, neueId, discordMelden, urteilKarte };

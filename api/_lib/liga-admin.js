@@ -1265,7 +1265,7 @@ const aktionen = {
       if (report.urteil) throw new Hinweis("Ein gesprochenes Urteil kann nur ein Liga-Admin ändern.");
       const m = R.mehrheit(report.stimmen || []);
       if (!m) throw new Hinweis("Als Steward kannst du erst entscheiden, wenn mindestens 2 Stimmen gleich sind. Ohne Mehrheit entscheidet ein Liga-Admin.");
-      if (m.art !== urteil.art) throw new Hinweis("Als Steward musst du so entscheiden, wie die Mehrheit abgestimmt hat.");
+      if (!R.gleicheStrafe(m, urteil)) throw new Hinweis("Als Steward musst du so entscheiden, wie die Mehrheit abgestimmt hat.");
     }
     keinePunkteBeiEvents(kat, report.serie, urteil.art);
     // Community-Rennen: Das Urteil wirkt auf das hochgeladene Ergebnis des Rennens, eine Season-Tabelle gibt es nicht.
@@ -1343,7 +1343,7 @@ const aktionen = {
       if (fall.urteil) throw new Hinweis("Ein gesprochenes Urteil kann nur ein Liga-Admin ändern.");
       const m = Vorfaelle.mehrheit(fall.stimmen);
       if (!m) throw new Hinweis("Als Steward kannst du erst entscheiden, wenn mindestens 2 Stimmen gleich sind. Ohne Mehrheit entscheidet ein Liga-Admin.");
-      if (m.art !== urteil.art || (gegen && m.gegen !== gegen.nr)) throw new Hinweis("Als Steward musst du so entscheiden, wie die Mehrheit abgestimmt hat.");
+      if (!R.gleicheStrafe(m, urteil) || (gegen && m.gegen !== gegen.nr)) throw new Hinweis("Als Steward musst du so entscheiden, wie die Mehrheit abgestimmt hat.");
     }
     keinePunkteBeiEvents(kat, v.serie, urteil.art);
     let ziel = null;

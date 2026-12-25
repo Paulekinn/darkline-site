@@ -439,8 +439,11 @@ const tests = {
     assert.strictEqual(R.mehrheit([s("verwarnung")]), null);
     assert.strictEqual(R.mehrheit([s("verwarnung"), s("dsq")]), null);
     assert.strictEqual(R.mehrheit([s("verwarnung"), s("verwarnung"), s("dsq"), s("dsq")]), null);
+    const z = (sekunden) => ({ art: "zeitstrafe", sekunden });
+    assert.strictEqual(R.mehrheit([z(5), z(10)]), null, "5 und 10 Sekunden sind nicht dieselbe Strafe");
+    assert.deepStrictEqual([R.mehrheit([z(5), z(10), z(10)]).sekunden, R.mehrheit([z(5), z(10), z(10)]).anzahl], [10, 2]);
     const m = R.mehrheit([s("strafpunkte", 3), s("strafpunkte", 3), s("strafpunkte", 6), s("dsq")]);
-    assert.deepStrictEqual([m.art, m.anzahl, m.punkte], ["strafpunkte", 3, 3]);
+    assert.deepStrictEqual([m.art, m.anzahl, m.punkte], ["strafpunkte", 2, 3]);
   },
   "Abstimmung: Stimme wird wie ein Urteil geprüft": () => {
     assert.throws(() => R.pruefeStimme({ art: "strafpunkte" }), /ganze Zahl/);

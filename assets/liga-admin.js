@@ -2423,7 +2423,7 @@
   // Die Mehrheit sieht man erst nach der eigenen Stimme, vorher nur die Anzahl.
   const stimmenWort = (n) => (n === 1 ? "1 Stimme" : `${n} Stimmen`);
   function stimmStand(s) {
-    const art = s.mehrheit && ((URTEILE.find(([a]) => a === s.mehrheit.art) || [])[1] || "");
+    const art = s.mehrheit && urteilKurz(s.mehrheit);
     if (!s.anzahl) return ["Noch keine Stimme", ""];
     if (s.mehrheit) return [`Mehrheit: ${art} (${s.mehrheit.anzahl} von ${stimmenWort(s.anzahl)})`, "gruen"];
     if (!s.eigene) return [`${stimmenWort(s.anzahl)} · Ergebnis nach deiner Stimme`, ""];
@@ -2808,6 +2808,8 @@
   // Keine Strafpunkte bei Events und Community-Rennen (dort gibt es keine Season-Tabelle)
   const urteileFuer = (r) => URTEILE.filter(([a]) => a !== "strafpunkte" || ((serieVon(r.serie) || {}).typ !== "event" && !String(r.serie).startsWith("c-")));
 
+  const strafWert = (x) => String((x.art === "zeitstrafe" ? x.sekunden : x.art === "strafpunkte" ? x.punkte : "") || "");
+  const nurMehrheit = (m) => (istSteward() && m ? `${m.art}:${strafWert(m)}` : "");
   const ohnePunkte = (r) => urteileFuer(r).length < URTEILE.length;
   // Zur Wahl stehen nur die Strafen des gewählten Vergehens: Regelstrafe und erhöhte Strafe. Beide sind oft Zeitstrafen, die Sekunden hängen deshalb an der Option.
   // Lässt sich keine davon eintragen (z. B. Startplätze), bleibt die freie Wahl. nurArt: Stewards entscheiden im Sinn der Mehrheit. bisher: Beim Ändern bleibt das alte Urteil wählbar.
@@ -2817,7 +2819,7 @@
       : URTEILE.filter(([a]) => !(ohneP && a === "strafpunkte")).map(([art, titel]) => ({ art, titel }));
     const gleich = (x) => x.art === e.art && (!x.fest || x.art !== "zeitstrafe" || x.sekunden === Number(e.sekunden));
     if (bisher && e.art && !liste.some(gleich)) liste = [{ art: e.art, sekunden: e.sekunden, punkte: e.punkte, titel: `Bisher: ${urteilKurz(e)}`, fest: true }, ...liste];
-    if (nurArt) liste = liste.filter((x) => x.art === nurArt);
+    if (nurArt) liste = liste.filter((x) => x.art === nurArt.split(":")[0] && (!x.fest || strafWert(x) === nurArt.split(":")[1]));
     const da = liste.find(gleich);
     return `${da ? "" : `<option value="" selected disabled>${!liste.length ? "Passt nicht zur Mehrheit der Stimmen" : k ? "Bitte wählen" : "Zuerst ein Vergehen auswählen"}</option>`}${liste.map((x) => `<option value="${x.art}"${x === da ? " selected" : ""}${x.fest ? ` data-fest="${x.sekunden || x.punkte || ""}"` : ""}>${esc(x.titel)}</option>`).join("")}`;
   }
@@ -2840,7 +2842,7 @@
     const liste = s.liste ? `<ul class="a-stimmen">${s.liste.map((x) => `<li><b>${esc(x.name)}</b><span>${esc(stimmeText(x))}</span>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="a-hinweis">${s.anzahl ? "Die anderen Stimmen siehst du, sobald du selbst abgestimmt hast." : "Noch keine Stimme abgegeben."}</p>`;
     const ergebnis = s.mehrheit ? `<p class="a-meldung">Mehrheit: ${esc(stimmeText(s.mehrheit))} (${s.mehrheit.anzahl} Stimmen). Die Entscheidung unten ist damit vorbelegt.</p>` : "";
     const e = s.eigene || {};
-    const erklaerung = r.urteil ? "" : `<p class="a-hinweis">Jeder Steward gibt eine Stimme ab und kann sie bis zum Urteil ändern. Die Stimmen der anderen siehst du erst nach deiner eigenen. Ab ${s.noetig} gleichen Stimmen ist das Urteil vorbelegt.</p>`;
+    const erklaerung = r.urteil ? "" : `<p class="a-hinweis">Jeder Steward gibt eine Stimme ab und kann sie bis zum Urteil ändern. Die Stimmen der anderen siehst du erst nach deiner eigenen. Ab ${s.noetig} gleichen Stimmen ist das Urteil vorbelegt. Gleich heißt: exakt dieselbe Strafe.</p>`;
     const form = r.urteil ? "" : `<form id="f-stimme" class="a-felder" novalidate>
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
         <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${(() => { const k = e.vergehen && katalogVorlagen().find((x) => x.id === e.vergehen); return k ? esc(strafrahmen(k)) : "Wähle ein Vergehen, dann siehst du die möglichen Strafen."; })()}</small></div>
@@ -2887,11 +2889,11 @@
     const strafend = art === "strafpunkte" || art === "zeitstrafe" || art === "dsq";
     return `<form id="f-urteil" class="a-karte" novalidate>
       <h2>${r.urteil ? "Urteil ändern" : "Urteil"}</h2>
-      <p class="a-hinweis">${r.urteil ? "Eine Änderung gilt sofort und ändert auch die Tabelle." : `${m ? (istSteward() ? "Vorbelegt mit der Mehrheit der Stimmen. Als Steward entscheidest du so, wie die Mehrheit abgestimmt hat. Zwischen Regelstrafe und erhöhter Strafe kannst du wählen, wenn beide dazu passen." : "Vorbelegt mit der Mehrheit der Stimmen. Du kannst davon abweichen.") : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."} Das Urteil gilt sofort, ein Einspruch ist nicht möglich.`}</p>
+      <p class="a-hinweis">${r.urteil ? "Eine Änderung gilt sofort und ändert auch die Tabelle." : `${m ? (istSteward() ? "Vorbelegt mit der Mehrheit der Stimmen. Als Steward entscheidest du so, wie die Mehrheit abgestimmt hat." : "Vorbelegt mit der Mehrheit der Stimmen. Du kannst davon abweichen.") : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."} Das Urteil gilt sofort, ein Einspruch ist nicht möglich.`}</p>
       <div class="a-felder">
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "u-katalog", u.vergehen), true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle(u.vergehen, r.id)}</div>
-        ${feld("Urteil", `<select name="art" id="u-art" data-ohne-punkte="${ohnePunkte(r) ? 1 : ""}" data-nur-art="${istSteward() ? art : ""}">${strafOptionen(vKatalog(u.vergehen), u, ohnePunkte(r), istSteward() ? art : "", !!r.urteil)}</select>`)}
+        ${feld("Urteil", `<select name="art" id="u-art" data-ohne-punkte="${ohnePunkte(r) ? 1 : ""}" data-nur-art="${nurMehrheit(m)}">${strafOptionen(vKatalog(u.vergehen), u, ohnePunkte(r), nurMehrheit(m), !!r.urteil)}</select>`)}
         <div class="a-feld" data-nur="strafpunkte"${art === "strafpunkte" && zahlFeld(vKatalog(u.vergehen), art) ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(u.punkte ?? "")}"></div>
         <div class="a-feld" data-nur="zeitstrafe"${art === "zeitstrafe" && zahlFeld(vKatalog(u.vergehen), art) ? "" : " hidden"}><label>Sekunden</label><input name="sekunden" type="number" min="1" value="${esc(u.sekunden ?? "")}"></div>
         <div class="a-feld" data-nur="strafe"${strafend ? "" : " hidden"}><label>Eingelesenes Ergebnis</label><select name="ergebnis" id="u-ergebnis">${det.ergebnisse.map((e) => `<option value="${esc(e.id)}"${naechstes && e.id === naechstes.id ? " selected" : ""}>${esc(e.strecke)} · ${esc(zeit(e.start))}</option>`).join("")}</select></div>
@@ -3118,7 +3120,7 @@
     const liste = s.liste ? (s.liste.length ? `<ul class="a-stimmen">${s.liste.map((x) => `<li><b>${esc(x.name)}</b><span>${esc(wort(x))}</span>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ""}</li>`).join("")}</ul>` : '<p class="a-hinweis">Ohne Abstimmung entschieden.</p>') : s.anzahl ? '<p class="a-hinweis">Die anderen Stimmen siehst du, sobald du selbst abgestimmt hast.</p>' : "";
     const nur = vNamen(v), k = s.eigene ? vKatalog(e.vergehen) : vVergehen(v), regel = !s.eigene && k && vorlageAus(k);
     if (!s.eigene && k) Object.assign(e, { vergehen: k.id }, regel ? { art: regel.art, sekunden: regel.sekunden } : {});      // wie beim Auswählen: vorbelegt mit der Regelstrafe
-    const form = f.urteil ? "" : `<p class="a-hinweis">Jeder stimmt für sich ab. Ab ${s.noetig} gleichen Stimmen kann das Urteil gesprochen werden. Gleich heißt: dieselbe Strafe gegen denselben Fahrer.</p><form id="f-vstimme" class="a-felder" novalidate>
+    const form = f.urteil ? "" : `<p class="a-hinweis">Jeder stimmt für sich ab. Ab ${s.noetig} gleichen Stimmen kann das Urteil gesprochen werden. Gleich heißt: exakt dieselbe Strafe${v.vergehen ? "" : " gegen denselben Fahrer"}.</p><form id="f-vstimme" class="a-felder" novalidate>
         ${v.vergehen ? vThema(v) : vGegen(v, "vs-gegen", e.gegen || (nur.length === 1 ? nur[0].nr : ""), e.art === "kein-vergehen")}
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
         <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${k ? esc(strafrahmen(k)) : "Wähle ein Vergehen, dann siehst du die möglichen Strafen."}</small></div>
@@ -3143,12 +3145,12 @@
     const w = { ...m }, k = vKatalog(w.vergehen) || vVergehen(v), frei = w.art === "kein-vergehen", nur = istSteward() ? w.gegen : "";
     const strafend = ["strafpunkte", "zeitstrafe", "dsq"].includes(w.art);
     return `<form id="f-vurteil" class="a-karte" novalidate><h2>Urteil</h2>
-      <p class="a-hinweis">${m ? `Vorbelegt mit der Mehrheit der Stimmen.${istSteward() ? " Zwischen Regelstrafe und erhöhter Strafe kannst du wählen, wenn beide dazu passen." : " Als Liga-Admin kannst du davon abweichen."}` : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."}</p>
+      <p class="a-hinweis">${m ? `Vorbelegt mit der Mehrheit der Stimmen.${istSteward() ? "" : " Als Liga-Admin kannst du davon abweichen."}` : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."}</p>
       <div class="a-felder">
         ${v.vergehen ? vThema(v) : vGegen(v, "vu-gegen", w.gegen || "", frei, nur)}
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "u-katalog", (k || {}).id), true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle((k || {}).id, f.report)}</div>
-        ${feld("Urteil", `<select name="art" id="u-art" data-ohne-punkte="${ohnePunkte(v) ? 1 : ""}" data-nur-art="${istSteward() ? w.art : ""}">${strafOptionen(k, w, ohnePunkte(v), istSteward() ? w.art : "", false)}</select>`)}
+        ${feld("Urteil", `<select name="art" id="u-art" data-ohne-punkte="${ohnePunkte(v) ? 1 : ""}" data-nur-art="${nurMehrheit(m)}">${strafOptionen(k, w, ohnePunkte(v), nurMehrheit(m), false)}</select>`)}
         <div class="a-feld" data-nur="strafpunkte"${w.art === "strafpunkte" && zahlFeld(k, w.art) ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(w.punkte ?? "")}"></div>
         <div class="a-feld" data-nur="zeitstrafe"${w.art === "zeitstrafe" && zahlFeld(k, w.art) ? "" : " hidden"}><label>Sekunden</label><input name="sekunden" type="number" min="1" value="${esc(w.sekunden ?? "")}"></div>
         <div class="a-feld breit" data-nicht-frei${frei ? " hidden" : ""}><label>Begründung (sehen alle angemeldeten Fahrer, deinen Namen nicht)</label><textarea name="begruendung" maxlength="2000" data-vorlage="${esc(k ? `${k.nr} ${k.vergehen}.` : "")}">${esc(k ? `${k.nr} ${k.vergehen}.` : "")}</textarea></div>
