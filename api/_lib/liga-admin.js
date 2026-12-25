@@ -1322,7 +1322,7 @@ const aktionen = {
     let fall = "";
     await Vorfaelle.aendern(b.rennen, b.id, (v) => {
       darfVorfall(v, s);
-      if (b.weg) Vorfaelle.fallWeg(v, b.weg); else Vorfaelle.fallNeu(v);
+      if (b.weg) Vorfaelle.fallWeg(v, b.weg); else Vorfaelle.fallNeu(v, b);
       fall = v.faelle[v.faelle.length - 1].id;
     });
     return { fall };
@@ -1338,7 +1338,7 @@ const aktionen = {
   },
   // Wie bei Reports: Stewards entscheiden nach einer Mehrheit und in deren Sinn, ein Liga-Admin auch ohne.
   async "vorfall-urteil"(b, kat, s) {
-    const v = await Vorfaelle.lesen(b.rennen, b.id), fall = Vorfaelle.fallVon(v, b.fall), e = b.urteil || {}, frei = e.art === "kein-vergehen";
+    const v = await Vorfaelle.lesen(b.rennen, b.id), fall = Vorfaelle.fallVon(v, b.fall), frei = (b.urteil || {}).art === "kein-vergehen", e = { ...b.urteil, ...(frei ? {} : Vorfaelle.vorgabe(fall)) };
     darfVorfall(v, s);
     serieFinden(kat, v.serie);
     if (fall.reportId) throw new Hinweis("Dieses Urteil steht schon bei den Reports. Bitte ändere es dort.");
@@ -1351,7 +1351,7 @@ const aktionen = {
       if (m.art !== urteil.art || (gegen && m.gegen !== gegen.nr)) throw new Hinweis("Als Steward musst du so entscheiden, wie die Mehrheit abgestimmt hat.");
     }
     keinePunkteBeiEvents(kat, v.serie, urteil.art);
-    if (gegen) Vorfaelle.doppelt(v, fall, gegen.nr);
+    if (gegen) Vorfaelle.doppelt(v, fall, gegen.nr, urteil.vergehen);
     let ziel = null;
     if (R.istStrafend(urteil)) {
       const ab = (x) => Math.abs(new Date(x.start) - new Date(v.start));

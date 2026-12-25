@@ -169,7 +169,7 @@ const fallVon = (v, id) => {
   return f;
 };
 // Beteiligt ist, wer im Vorfall steckt, und wer nur in der Nähe war, sobald jemand gegen ihn stimmt.
-const beteiligt = (v, discordId) => v.beteiligte.some((x) => x.discordId === discordId && (!x.nahe || v.faelle.some((f) => f.gegen === x.nr || f.stimmen.some((y) => y.gegen === x.nr))));
+const beteiligt = (v, discordId) => v.beteiligte.some((x) => x.discordId === discordId && (!x.nahe || v.faelle.some((f) => f.gegen === x.nr || (f.fuer && f.fuer.gegen === x.nr) || f.stimmen.some((y) => y.gegen === x.nr))));
 
 // Gleich ist eine Stimme nur, wenn Entscheidung und Fahrer übereinstimmen.
 function mehrheit(stimmen) {
@@ -179,17 +179,31 @@ function mehrheit(stimmen) {
   return { ...m, art, gegen };
 }
 
-const doppelt = (v, fall, nr) => { if (v.faelle.some((f) => f !== fall && f.urteil && f.gegen === nr)) throw new Hinweis("Gegen diesen Fahrer habt ihr in diesem Vorfall schon entschieden."); };
+// Ein Fahrer kann in einem Vorfall für mehrere eigenständige Vergehen bestraft werden (Reglement 8.5), für dasselbe aber nur einmal.
+function doppelt(v, fall, nr, vergehen) {
+  const andere = v.faelle.filter((f) => f !== fall).map((f) => f.fuer || (f.urteil && f.gegen ? { gegen: f.gegen, vergehen: f.urteil.vergehen || "" } : {})).filter((x) => x.gegen === nr);
+  if (!andere.length) return;
+  if (!vergehen) throw new Hinweis("Gegen diesen Fahrer läuft in diesem Vorfall schon etwas. Bitte wähle das Vergehen aus dem Strafenkatalog, damit klar ist, dass es ein anderes ist.");
+  if (andere.some((x) => x.vergehen === vergehen)) throw new Hinweis("Dieses Vergehen habt ihr in diesem Vorfall bei diesem Fahrer schon. Dasselbe Vergehen zählt nur einmal.");
+}
+// Ein weiterer Fall steht von Anfang an für einen Fahrer und ein Vergehen, damit alle über dasselbe abstimmen.
+const vorgabe = (f) => (f.fuer ? { gegen: f.fuer.gegen, ...(f.fuer.vergehen ? { vergehen: f.fuer.vergehen } : {}) } : {});
 function stimmen(v, fallId, wer, e) {
   const f = fallVon(v, fallId), stimme = R.pruefeStimme(e);
   if (f.urteil) throw new Hinweis("Darüber ist schon entschieden.");
-  if (stimme.art !== "kein-vergehen") { stimme.gegen = fahrerVon(v, e.gegen).nr; doppelt(v, f, stimme.gegen); }
+  if (stimme.art !== "kein-vergehen") {
+    Object.assign(stimme, vorgabe(f));
+    stimme.gegen = fahrerVon(v, stimme.gegen || e.gegen).nr;
+    doppelt(v, f, stimme.gegen, stimme.vergehen);
+  }
   R.stimmeSetzen(f, wer, stimme);
 }
-function fallNeu(v) {
-  if (v.faelle.length >= Math.min(MAX_FAELLE, v.beteiligte.length)) throw new Hinweis("Mehr Fahrer gibt es in diesem Vorfall nicht.");
-  if (v.faelle.some((f) => !f.urteil && !f.stimmen.length)) throw new Hinweis("Es gibt schon einen Fall ohne Stimme. Stimmt zuerst dort ab.");
-  v.faelle.push({ id: String(Math.max(...v.faelle.map((f) => +f.id)) + 1), stimmen: [], urteil: null });
+function fallNeu(v, e) {
+  if (v.faelle.length >= MAX_FAELLE) throw new Hinweis(`Mehr als ${MAX_FAELLE} Vergehen gehen in einem Vorfall nicht.`);
+  const fuer = { gegen: fahrerVon(v, e.gegen).nr, vergehen: String(e.vergehen || "").trim().slice(0, 60) };
+  doppelt(v, null, fuer.gegen, fuer.vergehen);
+  if (v.faelle.some((f) => !f.urteil && f.stimmen.some((x) => x.gegen === fuer.gegen && (x.vergehen || "") === fuer.vergehen))) throw new Hinweis("Darüber stimmt ihr in diesem Vorfall schon ab.");
+  v.faelle.push({ id: String(Math.max(...v.faelle.map((f) => +f.id)) + 1), fuer, stimmen: [], urteil: null });
 }
 function fallWeg(v, id) {
   const f = fallVon(v, id);
@@ -233,7 +247,7 @@ function sicht(v, s, reports) {
     faelle: faelle.map((f) => {
       if (ich) return { id: f.id, urteil: null, stimmen: { anzahl: 0, noetig: R.STIMMEN_NOETIG, eigene: null, liste: null, mehrheit: null } };
       const eigene = f.stimmen.find((x) => x.von === s.id) || null;
-      return { id: f.id, gegen: f.gegen || "", urteil: f.urteil, report: f.urteil && f.urteil.art !== "kein-vergehen" || f.reportId ? reportId(v, f) : "",
+      return { id: f.id, ...(f.fuer ? { fuer: f.fuer } : {}), gegen: f.gegen || "", urteil: f.urteil, report: f.urteil && f.urteil.art !== "kein-vergehen" || f.reportId ? reportId(v, f) : "",
         stimmen: { anzahl: f.stimmen.length, noetig: R.STIMMEN_NOETIG, eigene, liste: eigene || f.urteil ? f.stimmen.map(({ von: _, ...x }) => x) : null, mehrheit: eigene ? mehrheit(f.stimmen) : null } };
     }),
   };
@@ -253,4 +267,4 @@ async function derSerieLoeschen(serieId) {
   verwerfen();
 }
 
-module.exports = { senden, entfernen, fuerRaceWarden, lesen, aendern, notizSetzen, beteiligt, fahrerVon, fallVon, mehrheit, doppelt, stimmen, fallNeu, fallWeg, alsReport, nachziehen, zeitText, fuerCockpit, mitOffenen, stand, derSerieLoeschen };
+module.exports = { senden, entfernen, fuerRaceWarden, lesen, aendern, notizSetzen, beteiligt, fahrerVon, fallVon, mehrheit, doppelt, vorgabe, stimmen, fallNeu, fallWeg, alsReport, nachziehen, zeitText, fuerCockpit, mitOffenen, stand, derSerieLoeschen };

@@ -3033,9 +3033,16 @@
   };
   // Auswahl des Fahrers. nur: Stewards sprechen das Urteil gegen den Fahrer, für den die Mehrheit gestimmt hat.
   function vGegen(v, id, gewaehlt, frei, nur) {
-    const erlaubt = v.beteiligte.filter((x) => (!nur || x.nr === nur) && !v.faelle.some((f) => f.urteil && f.gegen === x.nr));
+    const erlaubt = v.beteiligte.filter((x) => !nur || x.nr === nur);
     const opt = (x) => `<option value="${esc(x.nr)}"${x.nr === gewaehlt ? " selected" : ""}>${esc(`${x.nr} ${x.name}`)}</option>`, nah = erlaubt.filter((x) => x.nahe);
     return `<div class="a-feld breit" data-nicht-frei${frei ? " hidden" : ""}><label for="${id}">Gegen welchen Fahrer?</label><select name="gegen" id="${id}">${gewaehlt ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${erlaubt.filter((x) => !x.nahe).map(opt).join("")}${nah.length ? `<optgroup label="In der Nähe">${nah.map(opt).join("")}</optgroup>` : ""}</select></div>`;
+  }
+
+  // Ein weiterer Fall steht schon für Fahrer und Vergehen fest, beides wird nur noch angezeigt.
+  const vKatalog = (id) => id && katalogVorlagen().find((x) => x.id === id);
+  function vThema(v, f) {
+    const k = vKatalog(f.fuer.vergehen);
+    return `<input type="hidden" name="gegen" value="${esc(f.fuer.gegen)}"><p class="a-v-thema breit">${vNr(f.fuer.gegen)}<b>${esc(vFahrer(v, f.fuer.gegen).name)}</b>${k ? `<span>${esc(`${k.nr} ${k.vergehen}`)}</span><input type="hidden" name="vergehen" value="${esc(k.id)}">` : ""}</p>`;
   }
 
   function vAbstimmung(v, f) {
@@ -3043,10 +3050,11 @@
     const vergehen = (id) => { const k = id && katalogVorlagen().find((x) => x.id === id); return k ? `${k.nr} ${k.vergehen}` : ""; };
     const wort = (x) => [(URTEILE.find(([a]) => a === x.art) || [])[1], x.punkte ? `${x.punkte} Punkte` : "", x.sekunden ? `${x.sekunden} s` : "", x.gegen ? `gegen ${x.gegen} ${vFahrer(v, x.gegen).name}` : "", vergehen(x.vergehen)].filter(Boolean).join(", ");
     const liste = s.liste ? (s.liste.length ? `<ul class="a-stimmen">${s.liste.map((x) => `<li><b>${esc(x.name)}</b><span>${esc(wort(x))}</span>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ""}</li>`).join("")}</ul>` : '<p class="a-hinweis">Ohne Abstimmung entschieden.</p>') : s.anzahl ? '<p class="a-hinweis">Die anderen Stimmen siehst du, sobald du selbst abgestimmt hast.</p>' : "";
-    const nur = vNamen(v).filter((x) => !v.faelle.some((y) => y.urteil && y.gegen === x.nr)), k = e.vergehen && katalogVorlagen().find((x) => x.id === e.vergehen);
+    const nur = vNamen(v), fest = f.fuer && f.fuer.vergehen, k = vKatalog(e.vergehen || fest), regel = !s.eigene && fest && k && vorlageAus(k);
+    if (regel) Object.assign(e, { art: regel.art, sekunden: regel.sekunden });      // wie beim Auswählen: vorbelegt mit der Regelstrafe
     const form = f.urteil ? "" : `<p class="a-hinweis">Jeder stimmt für sich ab. Ab ${s.noetig} gleichen Stimmen kann das Urteil gesprochen werden. Gleich heißt: dieselbe Strafe gegen denselben Fahrer.</p><form id="f-vstimme" class="a-felder" novalidate>
-        ${vGegen(v, "vs-gegen", e.gegen || (nur.length === 1 ? nur[0].nr : ""), e.art === "kein-vergehen")}
-        ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
+        ${f.fuer ? vThema(v, f) : vGegen(v, "vs-gegen", e.gegen || (nur.length === 1 ? nur[0].nr : ""), e.art === "kein-vergehen")}
+        ${fest && k ? "" : feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
         <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${k ? esc(strafrahmen(k)) : "Wählst du ein Vergehen, wird die Stimme mit der Regelstrafe vorbelegt."}</small></div>
         ${feld("Deine Stimme", `<select name="art">${e.art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(v).map(([w, t]) => `<option value="${w}"${w === e.art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
         <div class="a-feld" data-stimme-wert${e.art === "strafpunkte" || e.art === "zeitstrafe" ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
@@ -3066,13 +3074,13 @@
       return `<section class="a-karte"><h2>Urteil</h2><p class="a-meldung">${esc(text)}</p>${u.art === "kein-vergehen" ? "" : `<p class="a-text">${esc(u.begruendung)}</p>`}<p class="a-hinweis">Von ${esc(u.von)}, ${esc(zeit(u.zeit))}. ${folge}</p>${f.report && d.reports.some((r) => r.id === f.report) ? `<div><button type="button" class="a-knopf zweit klein" data-report="${esc(f.report)}">${istSteward() ? "Report ansehen" : "Im Report ändern"}</button></div>` : ""}</section>`;
     }
     if (istSteward() && !m) return `<section class="a-karte"><h2>Urteil</h2><p class="a-hinweis">${f.stimmen.eigene ? `Das Urteil kannst du sprechen, sobald ${f.stimmen.noetig} Stimmen gleich sind.` : "Gib zuerst deine Stimme ab."} Ohne Mehrheit entscheidet ein Liga-Admin.</p></section>`;
-    const w = m || {}, k = w.vergehen && katalogVorlagen().find((x) => x.id === w.vergehen), frei = w.art === "kein-vergehen", nur = istSteward() ? w.gegen : "";
+    const w = { ...m, ...f.fuer }, k = vKatalog(w.vergehen), frei = w.art === "kein-vergehen", nur = istSteward() ? w.gegen : "";
     const strafend = ["strafpunkte", "zeitstrafe", "dsq"].includes(w.art);
     return `<form id="f-vurteil" class="a-karte" novalidate><h2>Urteil</h2>
       <p class="a-hinweis">${m ? `Vorbelegt mit der Mehrheit der Stimmen.${istSteward() ? " Das Strafmaß kannst du anpassen." : " Als Liga-Admin kannst du davon abweichen."}` : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."}</p>
       <div class="a-felder">
-        ${vGegen(v, "vu-gegen", w.gegen || "", frei, nur)}
-        ${feld("Vergehen laut Strafenkatalog (optional)", katalogAuswahl("vergehen", "u-katalog", w.vergehen), true)}
+        ${f.fuer ? vThema(v, f) : vGegen(v, "vu-gegen", w.gegen || "", frei, nur)}
+        ${f.fuer && k ? "" : feld("Vergehen laut Strafenkatalog (optional)", katalogAuswahl("vergehen", "u-katalog", w.vergehen), true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle(w.vergehen, f.report)}</div>
         ${feld("Urteil", `<select name="art" id="u-art">${w.art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(v).filter(([x]) => !istSteward() || x === w.art).map(([x, t]) => `<option value="${x}"${x === w.art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
         <div class="a-feld" data-nur="strafpunkte"${w.art === "strafpunkte" ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(w.punkte ?? "")}"></div>
@@ -3099,11 +3107,14 @@
     const zeilen = v.notizen.filter((n) => n.text || Object.keys(n.autos).length || (n.cockpit && !n.ich)).map((n) => `<li><b>${esc(n.name)}</b>${[n.text, n.ich ? "" : n.cockpit].filter(Boolean).map((t) => `<span class="a-text">${esc(t)}</span>`).join("")}${Object.entries(n.autos).map(([nr, t]) => `<span class="a-text">${vNr(nr)}${esc(vFahrer(v, nr).name)}: ${esc(t)}</span>`).join("")}</li>`).join("");
     const notizen = `<form id="f-vnotiz" class="a-karte" novalidate><h2>Notizen der Stewards</h2>${zeilen ? `<ul class="a-stimmen a-v-notizen">${zeilen}</ul>` : '<p class="a-hinweis">Aus Flagline gibt es noch keine Notiz zu diesem Vorfall.</p>'}
       <label class="a-beschriftung" for="v-notiz">Deine Notiz im Cockpit</label><textarea id="v-notiz" name="notiz" maxlength="1000" placeholder="Nur intern, die anderen Stewards sehen sie mit deinem Namen">${esc((alt && alt.cockpit) || "")}</textarea><div><button type="submit" class="a-knopf zweit">Notiz speichern</button></div></form>`;
-    // Mehrere Fahrer in einem Vorfall: jeder bekommt einen eigenen Fall mit eigener Abstimmung
-    const name = (x, i) => (x.urteil ? vUrteil(v, x) : x.stimmen.eigene && x.stimmen.eigene.gegen ? `Gegen ${x.stimmen.eigene.gegen}` : `Fall ${i + 1}`);
-    const frei = v.beteiligte.length > v.faelle.length && v.faelle.every((x) => x.urteil || x.stimmen.anzahl);
-    const faelle = v.faelle.length > 1 || frei ? `<div class="a-leiste a-v-faelle">${v.faelle.length > 1 ? v.faelle.map((x, i) => `<button type="button" class="a-filter" data-fall="${esc(x.id)}" aria-pressed="${x === f}">${esc(name(x, i))}</button>`).join("") : ""}${frei ? '<button type="button" class="a-knopf zweit klein" data-fall-neu="1" title="Für eine zweite Strafe im selben Vorfall">Weiteren Fahrer prüfen</button>' : ""}${v.faelle.length > 1 && !f.urteil && !f.stimmen.anzahl ? `<button type="button" class="a-knopf zweit klein" data-fall-weg="${esc(f.id)}">Diesen Fall entfernen</button>` : ""}</div>` : "";
-    return `<div class="a-report-raster"><div class="a-report-spalte">${fall}${notizen}</div><div class="a-report-spalte">${faelle}${vAbstimmung(v, f)}${vUrteilForm(v, f)}</div></div>`;
+    // Mehrere Vergehen in einem Vorfall, auch vom selben Fahrer: jedes ist ein eigener Fall mit eigener Abstimmung
+    const nr = (id) => { const k = vKatalog(id); return k ? ` · ${k.nr}` : ""; };
+    const name = (x, i) => (x.urteil ? `${vUrteil(v, x)}${x.gegen ? nr(x.urteil.vergehen) : ""}` : x.fuer ? `Gegen ${x.fuer.gegen}${nr(x.fuer.vergehen)}` : x.stimmen.eigene && x.stimmen.eigene.gegen ? `Gegen ${x.stimmen.eigene.gegen}` : `Fall ${i + 1}`);
+    const weg2 = v.faelle.length > 1 && !f.urteil && !f.stimmen.anzahl ? `<button type="button" class="a-knopf zweit klein" data-fall-weg="${esc(f.id)}">Diesen Fall entfernen</button>` : "";
+    const faelle = v.faelle.length > 1 ? `<div class="a-leiste a-v-faelle">${v.faelle.map((x, i) => `<button type="button" class="a-filter" data-fall="${esc(x.id)}" aria-pressed="${x === f}">${esc(name(x, i))}</button>`).join("")}${weg2}</div>` : "";
+    const neu = `<details class="a-karte a-v-neu"><summary>Weiteres Vergehen prüfen</summary><p class="a-hinweis">Für ein zweites Vergehen im selben Vorfall, auch vom selben Fahrer. Darüber stimmt ihr getrennt ab, und es bekommt ein eigenes Urteil. Dasselbe Vergehen zählt bei einem Fahrer nur einmal.</p>
+      <form id="f-vfall" class="a-felder" novalidate>${vGegen(v, "vf-gegen", "", false)}${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "vf-katalog", ""), true)}<p class="a-meldung fehler breit" data-gegen-fehler hidden>Bitte wähle aus, gegen welchen Fahrer.</p><div><button type="submit" class="a-knopf zweit">Vergehen anlegen</button></div></form></details>`;
+    return `<div class="a-report-raster"><div class="a-report-spalte">${fall}${notizen}</div><div class="a-report-spalte">${faelle}${vAbstimmung(v, f)}${vUrteilForm(v, f)}${neu}</div></div>`;
   }
 
   // Springt in Flagline auf diesem PC an die Stelle. Meldungen stehen direkt am Knopf, damit ein halb ausgefülltes Formular stehen bleibt.
@@ -3613,11 +3624,8 @@
     if (b.dataset.vSprung) return imReplay(vorfaelleAlle().find((x) => x.id === vorfallId), b.dataset.vSprung);
     if (b.dataset.vStand) { vStand = b.dataset.vStand; return zeichne(); }
     if (b.dataset.fall) { fallId = b.dataset.fall; return zeichne(); }
-    if (b.dataset.fallNeu || b.dataset.fallWeg) {
-      const war = fallId;
-      fallId = "";
-      const a = await vAktion("vorfall-fall", b.dataset.fallWeg ? { weg: b.dataset.fallWeg } : {}, b.dataset.fallWeg ? "Fall entfernt." : "Wähle jetzt den weiteren Fahrer aus und stimmt darüber ab.");
-      fallId = a && !b.dataset.fallWeg ? a.fall : war;
+    if (b.dataset.fallWeg) {
+      if (await vAktion("vorfall-fall", { weg: b.dataset.fallWeg }, "Fall entfernt.")) fallId = "";
       return zeichne();
     }
     if (b.dataset.vorfallWeg) {
@@ -4040,9 +4048,14 @@
       f.elements.art.focus();
       return;
     }
-    if ((f.id === "f-vstimme" || f.id === "f-vurteil") && w.art !== "kein-vergehen" && !w.gegen) {
+    if ((f.id === "f-vfall" || ((f.id === "f-vstimme" || f.id === "f-vurteil") && w.art !== "kein-vergehen")) && !w.gegen) {
       f.querySelector("[data-gegen-fehler]").hidden = false;
       f.elements.gegen.focus();
+      return;
+    }
+    if (f.id === "f-vfall") {
+      const a = await vAktion("vorfall-fall", { gegen: w.gegen, vergehen: w.vergehen }, "Vergehen angelegt. Stimmt jetzt darüber ab.");
+      if (a) { fallId = a.fall; zeichne(); }
       return;
     }
     if (f.id === "f-vnotiz") return vAktion("vorfall-notiz", { notiz: w.notiz }, "Notiz gespeichert.");

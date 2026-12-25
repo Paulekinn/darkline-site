@@ -460,6 +460,11 @@ details.a-einstellung:not([open]){gap:0}
 .a-meldung.a-v-report{display:grid;gap:6px;border-color:var(--a-gelb);background:color-mix(in srgb,var(--a-gelb) 10%,var(--a-flaeche));color:var(--a-text)}
 .a-v-notizen li{display:grid;gap:4px}
 .a-v-faelle{margin:0}
+.a-v-thema{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;padding:9px 12px;background:var(--a-flaeche2);border-radius:var(--r-klein)}
+.a-v-thema .a-v-nr{margin-right:0}
+.a-v-neu summary{cursor:pointer;font-weight:600}
+.a-v-neu[open] summary{margin-bottom:8px}
+.a-v-neu form{margin-top:12px}
 /* Seiten eines Bereichs als große Reiter über dem Inhalt. Sie müssen auffallen, denn links steht nur der Bereich. */
 .a-unternav{display:flex;flex-wrap:wrap;gap:8px;padding:6px;border:var(--rahmen);border-radius:var(--r-karte);background:var(--a-seite)}
 .a-unternav button{all:unset;box-sizing:border-box;flex:1 1 0;min-width:max-content;display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 18px;cursor:pointer;font:800 1rem/1 var(--a-breit);color:var(--a-text);background:var(--a-flaeche2);border-radius:var(--r-klein);white-space:nowrap;transition:background .15s}

@@ -40,7 +40,7 @@ function pruefeVorfall(e, jetzt) {
   return {
     session: v.session, typ: text(v.typ, 30), t: zahl(v.t, 0, 1e6), tEnde: zahl(v.tEnde, 0, 1e6), runde: zahl(v.runde, -1, 9999), pct: zahl(v.pct, 0, 1), stufe: zahl(v.stufe, 1, 3),
     massencrash: v.massencrash === true, manuell: v.manuell === true, autos: jeAuto(v.autos, auto), nahe: (Array.isArray(v.nahe) ? v.nahe : []).filter((n) => NUMMER.test(n)).slice(0, 80),
-    haken: jeAuto(v.haken, (h) => (Array.isArray(h) ? [h[0] === true, wann(h[1])] : null)), notizen: jeAuto(v.notizen, (n) => text(n, 500) || null),
+    haken: jeAuto(v.haken, (h) => (Array.isArray(h) ? [h[0] === true, wann(h[1])] : null)), notizen: jeAuto(v.notizen, (n) => text(n, 1100) || null),
     ...(status ? { status } : {}), ...(notiz ? { notiz } : {}),
   };
 }
