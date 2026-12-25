@@ -188,7 +188,7 @@ module.exports = async (req, res) => {
     return res.status(200).json(q.stand === stand ? { ich, stand } : { ich, stand, reports: await reportsZu(q.rennen, s.id) });
   }
   const kat = await D.katalog(true, true);
-  if (q.was === "liste") return res.status(200).json({ ich, rennen: rennenListe(kat) });
+  if (q.was === "liste") return res.status(200).json({ ich, rennen: rennenListe(kat), gehoert: await require("./liga-racewarden-team").gehoertZu(q.aufzeichnung) });
   if (q.was === "rennen") {
     const rennen = rennenListe(kat).find((r) => r.id === q.rennen);
     if (!rennen) return res.status(404).json({ error: "Dieses Rennen gibt es nicht mehr. Bitte wähle ein anderes." });

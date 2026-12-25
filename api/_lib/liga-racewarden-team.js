@@ -1,6 +1,7 @@
 // Gemeinsame Liste der Stewards in RaceWarden: Vorfälle, Haken und Notizen eines Rennens. Nur für Stewards und Rennleitung, Fahrer sehen davon nichts.
 //   liga/daten/racewarden/<rennen>/<discordId>~<geraet>.json        was dieser Steward auf diesem PC festgehalten hat
 //   liga/daten/racewarden-da/<rennen>/<discordId>~<geraet>.json     wer gerade da ist, welchen Vorfall er offen hat und welche Ansagen von diesem PC schon raus sind
+//   liga/daten/racewarden-zu/<aufzeichnung>.json                    zu welchem Ligarennen eine Aufzeichnung gehört. Wählt einer das Rennen, finden es die anderen von selbst
 // Jeder PC schreibt nur seine eigene Datei, deshalb kann niemand die Einträge eines anderen überschreiben. Zusammengeführt wird in RaceWarden.
 const crypto = require("crypto");
 const { blobPut, blobGet, blobDelete, blobList, blobInhalte } = require("./blob");
@@ -9,6 +10,7 @@ const Vorfaelle = require("./liga-vorfaelle");
 
 const LISTE = "liga/daten/racewarden/";
 const DA = "liga/daten/racewarden-da/";
+const ZU = "liga/daten/racewarden-zu/";
 const DA_S = 150;            // so lange gilt jemand nach dem letzten Lebenszeichen als anwesend
 const BEHALTEN_TAGE = 90;
 const MAX_VORFAELLE = 600;
@@ -54,7 +56,7 @@ const pruefeAnsagen = (liste, jetzt) => (Array.isArray(liste) ? liste : []).slic
 
 async function aufraeumen() {
   const grenze = Date.now() - BEHALTEN_TAGE * 864e5;
-  const alt = (await Promise.all([blobList(LISTE), blobList(DA)])).flat().filter((d) => Date.parse(d.uploadedAt) < grenze).map((d) => d.pathname);
+  const alt = (await Promise.all([blobList(LISTE), blobList(DA), blobList(ZU)])).flat().filter((d) => Date.parse(d.uploadedAt) < grenze).map((d) => d.pathname);
   if (alt.length) await blobDelete(alt);
 }
 
@@ -62,9 +64,12 @@ async function aufraeumen() {
 const listen = async (rennen, aufzeichnung) => (await blobInhalte(`${LISTE}${rennen}/`)).map(([p, t]) => ({ wer: { id: p.split("/").pop().split("~")[0] }, ...JSON.parse(t) }))
   .filter((x) => x.aufzeichnung === aufzeichnung).map((x) => ({ wer: { ...x.wer, name: x.name }, vorfaelle: x.vorfaelle }));
 
+const AUFZEICHNUNG = /^[\w-]{3,120}$/;
+const gehoertZu = async (aufzeichnung) => (AUFZEICHNUNG.test(String(aufzeichnung || "")) ? JSON.parse((await blobGet(`${ZU}${aufzeichnung}.json`)) || "{}").rennen || null : null);
+
 // Ein Aufruf für alles: eigene Einträge abgeben, geänderte der anderen abholen, zeigen wer da ist und was im Cockpit liegt.
 module.exports = async (b, s) => {
-  if (!D.istId(b.rennen) || !/^[a-f0-9]{16}$/.test(String(b.geraet || "")) || !/^[\w-]{3,120}$/.test(String(b.aufzeichnung || ""))) throw new D.Hinweis("Bitte wähle ein Rennen aus.");
+  if (!D.istId(b.rennen) || !/^[a-f0-9]{16}$/.test(String(b.geraet || "")) || !AUFZEICHNUNG.test(String(b.aufzeichnung || ""))) throw new D.Hinweis("Bitte wähle ein Rennen aus.");
   const jetzt = Date.now() / 1000, eigene = `${s.id}~${b.geraet}.json`, ordner = `${LISTE}${b.rennen}/`, da = `${DA}${b.rennen}/`;
   const vorfaelle = Array.isArray(b.vorfaelle) ? b.vorfaelle.slice(0, MAX_VORFAELLE).map((v) => pruefeVorfall(v, jetzt)).filter(Boolean) : null;
   if (vorfaelle) {
@@ -75,6 +80,7 @@ module.exports = async (b, s) => {
       await aufraeumen();
     }
     await blobPut(ordner + eigene, inhalt, "application/json");
+    if ((await gehoertZu(b.aufzeichnung)) !== b.rennen) await blobPut(`${ZU}${b.aufzeichnung}.json`, JSON.stringify({ rennen: b.rennen }), "application/json");
   }
   const o = objekt(b.offen);
   const offen = Number.isInteger(o.session) && Number.isFinite(o.t) ? { session: o.session, t: o.t, autos: (Array.isArray(o.autos) ? o.autos : []).filter((n) => NUMMER.test(n)).slice(0, 80), manuell: o.manuell === true } : null;
@@ -99,4 +105,4 @@ module.exports = async (b, s) => {
     da: anwesend.filter(([p]) => !p.startsWith(`${da}${s.id}~`)).map(([, t]) => JSON.parse(t)).filter((x) => jetzt - x.zeit < DA_S).map((x) => ({ name: x.name, offen: x.aufzeichnung === b.aufzeichnung ? x.offen : null })),
   };
 };
-Object.assign(module.exports, { pruefeVorfall, pruefeAnsagen, listen });
+Object.assign(module.exports, { pruefeVorfall, pruefeAnsagen, listen, gehoertZu });
