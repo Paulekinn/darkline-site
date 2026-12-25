@@ -148,7 +148,7 @@ const SCHREIBEN = {
   team: (b, s) => require("./liga-racewarden-team")(b, s),
   vorfall: (b, s) => require("./liga-vorfaelle").senden(b, s),
   protokoll: (b, s) => Protokoll.annehmen(b, s),
-  "vorfall-zurueck": (b) => (b.ticket ? require("./liga-vorfaelle").ticketEntfernen(b.rennen, b.id, b.ticket) : require("./liga-vorfaelle").entfernen(b.rennen, b.id, false)),
+  "vorfall-zurueck": (b) => require("./liga-vorfaelle").entfernen(b.rennen, b.id, false),
 };
 async function schreiben(req, res, was) {
   const s = await anmeldung(req);
