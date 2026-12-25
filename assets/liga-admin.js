@@ -2477,7 +2477,61 @@
   }
 
   // Für die Auswahl beim Urteil: Vorlagen nach Vergehen gruppiert, damit man nicht durch 40 Zeilen scrollen muss
-  const katalogAuswahl = (name, id, gewaehlt) => `<select name="${name}" id="${id}"><option value="">Keins ausgewählt</option>${katalogGruppen().map(([gruppe, liste]) => `<optgroup label="${esc(gruppe)}">${liste.map((k) => `<option value="${esc(k.id)}"${k.id === gewaehlt ? " selected" : ""}>${esc(`${k.nr} ${k.vergehen}`)}</option>`).join("")}</optgroup>`).join("")}</select>`;
+  // Suchfeld über der eigentlichen Auswahl. Das versteckte <select> behält den Wert, damit Formulare und Vorbelegung wie gewohnt laufen.
+  const katalogAuswahl = (name, id, gewaehlt) => `<div class="a-ks"><input type="text" class="a-ks-feld" role="combobox" aria-expanded="false" aria-controls="${id}-liste" aria-autocomplete="list" aria-label="Strafenkatalog durchsuchen" autocomplete="off" spellcheck="false" placeholder="${KS_TEXT}" value="${esc(katalogName(gewaehlt))}"><ul class="a-ks-liste" id="${id}-liste" role="listbox" aria-label="Vergehen" hidden></ul><select hidden name="${name}" id="${id}"><option value="">Keins ausgewählt</option>${katalogGruppen().map(([gruppe, liste]) => `<optgroup label="${esc(gruppe)}">${liste.map((k) => `<option value="${esc(k.id)}"${k.id === gewaehlt ? " selected" : ""}>${esc(`${k.nr} ${k.vergehen}`)}</option>`).join("")}</optgroup>`).join("")}</select></div>`;
+  const katalogName = (id) => { const k = id && katalogVorlagen().find((x) => x.id === id); return k ? `${k.nr} ${k.vergehen}` : ""; };
+  // Jedes Wort muss vorkommen. Treffer in Nummer und Name stehen vor denen, die es nur in der Erklärung haben. Genauso sucht Flagline.
+  function katalogSuche(suche) {
+    const einfach = (t) => t.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+    const w = einfach(suche).split(/\s+/).filter(Boolean), mit = (...t) => { const x = einfach(t.filter(Boolean).join(" ")); return w.every((y) => x.includes(y)); };
+    const stufe = (k) => (mit(k.nr, k.vergehen) ? 0 : mit(k.nr, k.vergehen, katalogGruppe(k), k.min, k.max) ? 1 : mit(k.nr, k.vergehen, katalogGruppe(k), k.min, k.max, k.erklaerung, k.hinweis) ? 2 : 3);
+    return katalogVorlagen().map((k) => [stufe(k), k]).filter(([s]) => s < 3).sort((a, b) => a[0] - b[0]).map(([, k]) => k);
+  }
+  // Beim Öffnen ist das Feld leer, damit man gleich tippen kann. Das Gewählte steht so lange blass darin.
+  const KS_TEXT = "Suchen: Wort, Nummer oder Strafe";
+  function ksAuf(ks) {
+    const feld = ks.querySelector("input");
+    feld.placeholder = katalogName(ks.querySelector("select").value) || KS_TEXT;
+    feld.value = "";
+    ksZeichnen(ks, "");
+  }
+  function ksZeichnen(ks, suche) {
+    const wahl = ks.querySelector("select").value, liste = ks.querySelector("ul"), feld = ks.querySelector("input");
+    const zeile = (k) => `<li role="option" id="${liste.id}-${esc(k.id)}" data-ks="${esc(k.id)}" aria-selected="${k.id === wahl}"><b>${esc(k.nr)}</b><span>${esc(k.vergehen)}</span><small>${esc([k.min, k.max].filter(Boolean).join(" / "))}</small></li>`;
+    const treffer = suche ? katalogSuche(suche) : [];
+    liste.innerHTML = suche ? treffer.map(zeile).join("") || '<li class="a-ks-leer">Dazu steht nichts im Strafenkatalog. Versuch ein anderes Wort.</li>'
+      : `${wahl ? '<li role="option" data-ks="" aria-selected="false"><b></b><span>Auswahl entfernen</span></li>' : ""}${katalogGruppen().map(([g, l]) => `<li class="a-ks-gruppe" role="presentation">${esc(g)}</li>${l.map(zeile).join("")}`).join("")}`;
+    liste.hidden = false;
+    ks.classList.add("offen");
+    feld.setAttribute("aria-expanded", "true");
+    liste.scrollTop = 0;
+    ksAktiv(ks, liste.querySelector(suche ? "[data-ks]" : '[aria-selected="true"]'));
+  }
+  function ksAktiv(ks, li) {
+    ks.querySelectorAll(".aktiv").forEach((x) => x.classList.remove("aktiv"));
+    const feld = ks.querySelector("input");
+    if (!li) return feld.removeAttribute("aria-activedescendant");
+    li.classList.add("aktiv");
+    feld.setAttribute("aria-activedescendant", li.id);
+    const l = li.parentElement, oben = li.offsetTop, unten = oben + li.offsetHeight;
+    if (oben < l.scrollTop || unten > l.scrollTop + l.clientHeight) l.scrollTop = oben - l.clientHeight / 3;
+  }
+  // Ohne Auswahl bleibt, was vorher gewählt war
+  function ksZu(ks) {
+    ks.classList.remove("offen");
+    ks.querySelector("ul").hidden = true;
+    const feld = ks.querySelector("input");
+    feld.setAttribute("aria-expanded", "false");
+    feld.removeAttribute("aria-activedescendant");
+    feld.placeholder = KS_TEXT;
+    feld.value = katalogName(ks.querySelector("select").value);
+  }
+  function ksWaehlen(ks, id) {
+    const s = ks.querySelector("select"), neu = s.value !== id;
+    s.value = id;
+    ksZu(ks);
+    if (neu) s.dispatchEvent(new Event("change", { bubbles: true }));
+  }
   const katalogGruppen = () => [...katalogVorlagen().reduce((m, k) => { const g = `${String(k.nr).split(".")[0]} ${katalogGruppe(k)}`; m.set(g, [...(m.get(g) || []), k]); return m; }, new Map())];
   const katalogGruppe = (k) => (d.katalog.gruppen || {})[String(k.nr).split(".")[0].trim()] || k.vergehen;
   // „Verweis“ zeigt nur auf eine andere Nummer, „Straffrei“ ist kein Verstoß: beides lässt sich nicht als Strafe wählen
@@ -3163,7 +3217,11 @@
     document.title = `${offene ? `(${offene}) ` : ""}Rennleitung · Darkline Simracing Series`;
     const platz = document.getElementById("a-alarm");
     if (platz) platz.outerHTML = alarmHtml();
-    app.querySelectorAll(".a-zaehler").forEach((z) => { const n = offene + Number(z.dataset.dazu); z.textContent = n; z.hidden = !n; });
+    app.querySelectorAll(".a-zaehler").forEach((z) => {
+      const n = z.dataset.von.split(" ").reduce((s, id) => s + (id === "reports" ? offene : vOffenZahl()), 0);
+      z.textContent = n; z.hidden = !n;
+      z.parentElement.classList.toggle("a-dringend", n > 0);
+    });
   }
 
   let reportStand = null;
@@ -3215,14 +3273,17 @@
     const offene = d.reports.filter(braucht).length;
     // Zahlen an den Punkten, wo etwas wartet
     const zahlen = { reports: offene, vorfaelle: vOffenZahl(), fahrer: steward ? 0 : (d.nummernWuensche || []).length, briefing: steward ? 0 : briefingFehlend() };
+    // Offene Reports und Vorfälle leuchten, links am Bereich und oben am Reiter
+    const eilig = (ids) => ids.filter((id) => id === "reports" || id === "vorfaelle");
     const marken = (ids) => {
       const n = ids.reduce((s, id) => s + (zahlen[id] || 0), 0);
-      return `${ids.some((id) => regelnOffen[id]) ? '<i class="a-ungespeichert" title="Ungespeicherte Änderungen"></i>' : ""}${n || ids.includes("reports") ? `<em${ids.includes("reports") ? ` class="a-zaehler" data-dazu="${n - offene}"` : ""}${n ? "" : " hidden"}>${n}</em>` : ""}`;
+      return `${ids.some((id) => regelnOffen[id]) ? '<i class="a-ungespeichert" title="Ungespeicherte Änderungen"></i>' : ""}${n || eilig(ids).length ? `<em${eilig(ids).length ? ` class="a-zaehler" data-von="${eilig(ids).join(" ")}"` : ""}${n ? "" : " hidden"}>${n}</em>` : ""}`;
     };
+    const dringend = (id) => (eilig([id]).length && zahlen[id] ? ' class="a-dringend"' : "");
     const bereiche = NAV.map(([titel, bild, seiten]) => [titel, bild, seiten.filter(([id]) => tabErlaubt(id))]).filter(([, , seiten]) => seiten.length);
     const bereich = bereiche.find(([, , seiten]) => seiten.some(([id]) => id === tab));
     const nav = bereiche.map((b) => `<button type="button" data-tab="${b[2][0][0]}"${b === bereich ? ' aria-current="true"' : ""}>${navBild(b[1])}<span>${b[0]}</span>${marken(b[2].map(([id]) => id))}</button>`).join("");
-    const unternav = bereich[2].length < 2 ? "" : `<nav class="a-unternav" aria-label="Seiten in ${bereich[0]}">${bereich[2].map(([id, t]) => `<button type="button" data-tab="${id}"${tab === id ? ' aria-current="page"' : ""}>${navBild(id)}<span>${t}</span>${marken([id])}</button>`).join("")}</nav>`;
+    const unternav = bereich[2].length < 2 ? "" : `<nav class="a-unternav" aria-label="Seiten in ${bereich[0]}">${bereich[2].map(([id, t]) => `<button type="button" data-tab="${id}"${dringend(id)}${tab === id ? ' aria-current="page"' : ""}>${navBild(id)}<span>${t}</span>${marken([id])}</button>`).join("")}</nav>`;
     // Handy: Kopfzeile mit aktuellem Bereich und Menüknopf, die Bereiche klappen als Liste auf. Die Zahl am Knopf zählt alles, was wartet.
     const wartet = offene + zahlen.vorfaelle + zahlen.fahrer + zahlen.briefing;
     document.body.classList.remove("a-menue-sperre");
@@ -3426,6 +3487,28 @@
     document.getElementById("r-keine").hidden = treffer > 0;
   }
   app.addEventListener("input", (e) => { if (e.target.id === "r-suche") reportFilter(); });
+  // Suche im Strafenkatalog
+  const ksVon = (e) => e.target.closest && e.target.closest(".a-ks");
+  app.addEventListener("focusin", (e) => { const ks = ksVon(e); if (ks && e.target.matches(".a-ks-feld")) ksAuf(ks); });
+  app.addEventListener("focusout", (e) => { const ks = ksVon(e); if (ks) ksZu(ks); });
+  app.addEventListener("input", (e) => { const ks = ksVon(e); if (ks && e.target.matches(".a-ks-feld")) ksZeichnen(ks, e.target.value.trim()); });
+  app.addEventListener("mousedown", (e) => { const ks = ksVon(e); if (ks && e.target.closest(".a-ks-liste")) e.preventDefault(); });
+  app.addEventListener("click", (e) => {
+    const ks = ksVon(e), li = ks && e.target.closest("[data-ks]");
+    if (li) ksWaehlen(ks, li.dataset.ks);
+    else if (ks && e.target.matches(".a-ks-feld") && !ks.classList.contains("offen")) ksAuf(ks);
+  });
+  app.addEventListener("keydown", (e) => {
+    const ks = ksVon(e);
+    if (!ks || !e.target.matches(".a-ks-feld")) return;
+    const offen = ks.classList.contains("offen"), alle = [...ks.querySelectorAll("[data-ks]")], i = alle.findIndex((x) => x.classList.contains("aktiv"));
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!offen) return ksAuf(ks);
+      if (alle.length) ksAktiv(ks, alle[e.key === "ArrowDown" ? Math.min(i + 1, alle.length - 1) : Math.max(i - 1, 0)]);
+    } else if (e.key === "Enter") { e.preventDefault(); if (offen && i >= 0) ksWaehlen(ks, alle[i].dataset.ks); }
+    else if (e.key === "Escape" && offen) { e.stopPropagation(); ksZu(ks); }
+  });
   app.addEventListener("input", (e) => {
     if (e.target.id === "a-br-vorlaeufig" && briefingEdit) briefingEdit.vorlaeufig = e.target.checked;
     if (e.target.id !== "a-br-text" || !briefingEdit) return;
