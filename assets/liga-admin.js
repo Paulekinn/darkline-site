@@ -2153,8 +2153,8 @@
     return `${akteHtml()}${nummernKarte()}<section class="a-karte">${kopf}
       <div class="a-kennzahlen">${kachel("alle", "Registriert")}${kachel("pro", `PRO ab ${zahl(PRO_AB)}`)}${kachel("am", `AM bis ${zahl(PRO_AB - 1)}`)}${kachel("season", "In einer Season")}${kachel("ohne", "Ohne Season")}${kachel("sichtbar", "In der Fahrerübersicht")}${kachel("g61team", "Im Garage-61-Team")}${kachel("g61wartet", "Garage 61 wartet", "warnung")}</div>
       ${liste.length ? `<div class="a-leiste">${chips}<input type="search" id="a-fahrer-suche" class="a-suche" placeholder="Fahrer, ID, Team oder Season suchen" aria-label="Fahrer suchen"></div>
-      ${gezeigt.length ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>iRacing-ID</th><th class="rechts">iRating</th><th>Seasons</th><th>Fahrerübersicht</th><th>Garage 61</th><th>Discord</th><th>Gespeichert</th></tr></thead>${proAmTabelle(gezeigt, 8, alleFahrerZeile)}</table></div>` : '<p class="a-leer">Keine Fahrer in dieser Ansicht.</p>'}
-      <p class="a-hinweis">Alle Fahrer mit Profil im Fahrerbereich, auch ohne Season. PRO und AM richten sich nach dem Sports-Car-iRating und sind nur hier im Cockpit zu sehen. „Gespeichert“ ist die letzte Änderung am Profil. Garage 61 wird über den Namen erkannt. Die Fahrerübersicht entscheidet jeder Fahrer selbst.</p>` : '<p class="a-leer">Noch niemand registriert.</p>'}
+      ${gezeigt.length ? `<div class="a-scroll"><table><thead><tr><th>Fahrer</th><th>iRacing-ID</th><th class="rechts">iRating</th><th>Seasons</th><th>Fahrerübersicht</th><th>Garage 61</th><th>Discord</th><th>Gespeichert</th></tr></thead><tbody>${gezeigt.map(alleFahrerZeile).join("")}</tbody></table></div>` : '<p class="a-leer">Keine Fahrer in dieser Ansicht.</p>'}
+      <p class="a-hinweis">Alle Fahrer mit Profil im Fahrerbereich, auch ohne Season. Die Kacheln PRO und AM filtern nach dem Sports-Car-iRating, nur hier im Cockpit. „Gespeichert“ ist die letzte Änderung am Profil. Garage 61 wird über den Namen erkannt. Die Fahrerübersicht entscheidet jeder Fahrer selbst.</p>` : '<p class="a-leer">Noch niemand registriert.</p>'}
     </section>`;
   }
 
