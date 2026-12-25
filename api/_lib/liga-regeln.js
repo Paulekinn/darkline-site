@@ -1,7 +1,7 @@
 // Strafenkatalog (Anlage A). Die Rennleitung kann ihn selbst bearbeiten, ohne Livegang. Ohne gespeicherte Fassung gilt der Stand des PDFs (liga-strafenkatalog.js).
 const { blobGet, blobPut } = require("./blob");
 const { Hinweis } = require("./liga-daten");
-const { nummerVergleich, ordneReglement } = require("../../assets/liga-reglement-format.js");
+const { nummerVergleich, ordneReglement, strafenZu } = require("../../assets/liga-reglement-format.js");
 
 const PFAD = "liga/daten/strafenkatalog.json";
 const REGLEMENT_PFAD = "liga/daten/reglement.json";
@@ -101,6 +101,14 @@ async function katalogLesen() {
   const { intern, ...k } = await katalogCockpit();
   return k;
 }
+// Stimme oder Urteil: Steht das Vergehen fest, gibt es nur dessen Regelstrafe und erhöhte Strafe. bisher: unverändertes altes Urteil, das darf bleiben.
+async function strafePruefen(u, bisher) {
+  if (u.art === "kein-vergehen" || !u.vergehen) return;
+  const gleich = (x) => x.art === u.art && (u.art !== "zeitstrafe" || x.sekunden === u.sekunden) && (u.art !== "strafpunkte" || x.punkte === u.punkte);
+  if (bisher && bisher.vergehen === u.vergehen && gleich(bisher)) return;
+  const k = (await katalogLesen()).eintraege.find((x) => x.id === u.vergehen), wahl = k ? strafenZu(k) : [];
+  if (wahl.length && !wahl.some(gleich)) throw new Hinweis(`Für ${k.nr} ${k.vergehen} gibt es nur: ${wahl.map((x) => `${x.stufe} ${x.text}`).join(", ")}.`);
+}
 const katalogSpeichern = (k) => blobPut(PFAD, JSON.stringify(k), "application/json");
 
 // null heißt: Es gilt die Fassung aus dem PDF, die mit der Seite ausgeliefert wird (assets/liga-reglement.js).
@@ -138,4 +146,4 @@ async function regeln(req, res) {
   return res.status(200).json({ katalog, reglement, fahrzeuge, flaggen });
 }
 
-module.exports = { STANDARD, pruefeKatalog, pruefeReglement, katalogLesen, katalogCockpit, katalogSpeichern, reglementLesen, reglementSpeichern, regeln, fahrzeugUebersicht, FLAGGEN_ARTEN, FLAGGEN_STANDARD, pruefeFlaggen, flaggenLesen, flaggenSpeichern };
+module.exports = { STANDARD, strafePruefen, pruefeKatalog, pruefeReglement, katalogLesen, katalogCockpit, katalogSpeichern, reglementLesen, reglementSpeichern, regeln, fahrzeugUebersicht, FLAGGEN_ARTEN, FLAGGEN_STANDARD, pruefeFlaggen, flaggenLesen, flaggenSpeichern };

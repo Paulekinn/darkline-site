@@ -2537,16 +2537,7 @@
   // „Verweis“ zeigt nur auf eine andere Nummer, „Straffrei“ ist kein Verstoß: beides lässt sich nicht als Strafe wählen
   const katalogVorlagen = () => d.katalog.eintraege.filter((k) => (k.min || k.max) && !/^(verweis|straffrei)/i.test(k.min));
   // Nur Verwarnung, Sekunden und DQ lassen sich als Urteil abbilden. Alles andere zeigt der Strafrahmen, die Rennleitung wählt selbst.
-  function vorlageAus(k) {
-    const t = String(k.min || "").toLowerCase();
-    const sekunden = /^(\d+)\s*sek/.exec(t);
-    if (t.startsWith("verwarn")) return { art: "verwarnung" };
-    if (sekunden) return { art: "zeitstrafe", sekunden: Number(sekunden[1]) };
-    if (t.startsWith("dq")) return { art: "dsq" };
-    // Nach Rennende wird aus einer Durchfahrtsstrafe eine Zeitstrafe von 30 Sekunden (Anlage A)
-    if (t === "dt") return { art: "zeitstrafe", sekunden: 30 };
-    return null;
-  }
+  const vorlageAus = (k) => window.LigaReglementFormat.strafeAus(k.min);
   const strafrahmen = (k) => `${k.nr} ${k.vergehen}: ${k.erklaerung} Regelstrafe: ${k.min || "–"}${k.max ? `, erhöhte Strafe: ${k.max}` : ""}${k.sp ? ` · Strafpunkte: ${k.sp}` : ""}${k.hinweis ? ` · Erhöht, wenn: ${k.hinweis}` : ""}`;
 
   // Direkte Strafe (Ergebnisse und Akte): Das Vergehen aus dem Katalog füllt Strafe, Wert und Grund vor, alles bleibt änderbar.
@@ -2817,6 +2808,29 @@
   // Keine Strafpunkte bei Events und Community-Rennen (dort gibt es keine Season-Tabelle)
   const urteileFuer = (r) => URTEILE.filter(([a]) => a !== "strafpunkte" || ((serieVon(r.serie) || {}).typ !== "event" && !String(r.serie).startsWith("c-")));
 
+  const ohnePunkte = (r) => urteileFuer(r).length < URTEILE.length;
+  // Zur Wahl stehen nur die Strafen des gewählten Vergehens: Regelstrafe und erhöhte Strafe. Beide sind oft Zeitstrafen, die Sekunden hängen deshalb an der Option.
+  // Lässt sich keine davon eintragen (z. B. Startplätze), bleibt die freie Wahl. nurArt: Stewards entscheiden im Sinn der Mehrheit. bisher: Beim Ändern bleibt das alte Urteil wählbar.
+  function strafOptionen(k, e, ohneP, nurArt, bisher) {
+    const kein = { art: "kein-vergehen", titel: "Kein Vergehen" }, stufen = k ? window.LigaReglementFormat.strafenZu(k) : [];
+    let liste = !k ? [kein] : stufen.length ? [...stufen.map((x) => ({ ...x, titel: `${x.stufe}: ${x.text}${/^dt$/i.test(x.text.trim()) ? " (nach dem Rennen 30 Sek.)" : ""}`, fest: true })), kein]
+      : URTEILE.filter(([a]) => !(ohneP && a === "strafpunkte")).map(([art, titel]) => ({ art, titel }));
+    const gleich = (x) => x.art === e.art && (!x.fest || x.art !== "zeitstrafe" || x.sekunden === Number(e.sekunden));
+    if (bisher && e.art && !liste.some(gleich)) liste = [{ art: e.art, sekunden: e.sekunden, punkte: e.punkte, titel: `Bisher: ${urteilKurz(e)}`, fest: true }, ...liste];
+    if (nurArt) liste = liste.filter((x) => x.art === nurArt);
+    const da = liste.find(gleich);
+    return `${da ? "" : `<option value="" selected disabled>${!liste.length ? "Passt nicht zur Mehrheit der Stimmen" : k ? "Bitte wählen" : "Zuerst ein Vergehen auswählen"}</option>`}${liste.map((x) => `<option value="${x.art}"${x === da ? " selected" : ""}${x.fest ? ` data-fest="${x.sekunden || x.punkte || ""}"` : ""}>${esc(x.titel)}</option>`).join("")}`;
+  }
+  const zahlFeld = (k, art) => ["strafpunkte", "zeitstrafe"].includes(art) && !!k && !window.LigaReglementFormat.strafenZu(k).length;
+  // Nach dem Wechsel des Vergehens: passende Strafen anbieten, die Regelstrafe ist vorgewählt
+  function strafenNeu(f, k) {
+    const a = f.elements.art, kein = a.value === "kein-vergehen";
+    a.innerHTML = strafOptionen(k, (k && vorlageAus(k)) || (!k && kein ? { art: "kein-vergehen" } : {}), !!a.dataset.ohnePunkte, a.dataset.nurArt);
+    a.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  // Feste Strafen aus dem Katalog brauchen kein Zahlenfeld
+  const strafeFest = (a) => a.selectedOptions[0] && a.selectedOptions[0].dataset.fest;
+
   // Stimmen der Stewards. Solange man nicht selbst abgestimmt hat, bleiben die anderen verborgen.
   function abstimmung(r) {
     if (r.ichBeteiligt) return "";
@@ -2829,9 +2843,9 @@
     const erklaerung = r.urteil ? "" : `<p class="a-hinweis">Jeder Steward gibt eine Stimme ab und kann sie bis zum Urteil ändern. Die Stimmen der anderen siehst du erst nach deiner eigenen. Ab ${s.noetig} gleichen Stimmen ist das Urteil vorbelegt.</p>`;
     const form = r.urteil ? "" : `<form id="f-stimme" class="a-felder" novalidate>
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
-        <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${(() => { const k = e.vergehen && katalogVorlagen().find((x) => x.id === e.vergehen); return k ? esc(strafrahmen(k)) : "Wählst du ein Vergehen, wird die Stimme mit der Regelstrafe vorbelegt."; })()}</small></div>
-        ${feld("Deine Stimme", `<select name="art">${e.art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(r).map(([v, t]) => `<option value="${v}"${v === e.art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
-        <div class="a-feld" data-stimme-wert${e.art === "strafpunkte" || e.art === "zeitstrafe" ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
+        <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${(() => { const k = e.vergehen && katalogVorlagen().find((x) => x.id === e.vergehen); return k ? esc(strafrahmen(k)) : "Wähle ein Vergehen, dann siehst du die möglichen Strafen."; })()}</small></div>
+        ${feld("Deine Stimme", `<select name="art" data-ohne-punkte="${ohnePunkte(r) ? 1 : ""}" data-nur-art="${""}">${strafOptionen(vKatalog(e.vergehen), e, ohnePunkte(r), "", false)}</select>`)}
+        <div class="a-feld" data-stimme-wert${zahlFeld(vKatalog(e.vergehen), e.art) ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
         ${feld("Kurze Notiz (optional, nur intern)", `<input name="notiz" maxlength="300" value="${esc(e.notiz || "")}">`, true)}
         <p class="a-meldung fehler breit" data-art-fehler hidden>Bitte wähle zuerst deine Stimme.</p>
         <div><button type="submit" class="a-knopf zweit klein">${s.eigene ? "Stimme ändern" : "Stimme abgeben"}</button></div>
@@ -2851,7 +2865,7 @@
       return `<div class="a-bet${rolle === "Gemeldet" ? " gemeldet" : ""}">${kopf}
         <div class="a-bet-weg"><span><small>Start</small><b>${f.start ? `P${f.start}` : "–"}</b></span><i aria-hidden="true">→</i><span><small>Ziel</small><b>P${f.ziel}</b></span>${bilanz}</div>
         <div class="a-bet-werte"><span><b>${f.runden}</b> ${f.runden === 1 ? "Runde" : "Runden"}</span><span><b>${f.incidents}</b> Incidents</span>${f.fuehrungsrunde === false ? "<span>Nicht in der Führungsrunde</span>" : ""}</div>
-        ${rolle === "Gemeldet" && f.fuehrungsrunde === false && !r.urteil ? '<p class="a-hinweis">Eine Zeitstrafe würde hier nicht wirken, bitte Strafpunkte nehmen.</p>' : ""}</div>`;
+        ${rolle === "Gemeldet" && f.fuehrungsrunde === false && !r.urteil ? '<p class="a-hinweis">Überrundet: Eine Zeitstrafe ändert hier die Platzierung nicht.</p>' : ""}</div>`;
     };
     return `<div class="a-bet-block"><span class="a-beschriftung">Die Beteiligten im Rennen</span><div class="a-bet-karten">${r.quelle ? "" : karte("Melder", r.von, k.von)}${karte("Gemeldet", r.gegen, k.gegen)}</div></div>`;
   }
@@ -2873,18 +2887,18 @@
     const strafend = art === "strafpunkte" || art === "zeitstrafe" || art === "dsq";
     return `<form id="f-urteil" class="a-karte" novalidate>
       <h2>${r.urteil ? "Urteil ändern" : "Urteil"}</h2>
-      <p class="a-hinweis">${r.urteil ? "Eine Änderung gilt sofort und ändert auch die Tabelle." : `${m ? (istSteward() ? "Vorbelegt mit der Mehrheit der Stimmen. Als Steward entscheidest du so, wie die Mehrheit abgestimmt hat. Das Strafmaß kannst du anpassen." : "Vorbelegt mit der Mehrheit der Stimmen. Du kannst davon abweichen.") : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."} Das Urteil gilt sofort, ein Einspruch ist nicht möglich.`}</p>
+      <p class="a-hinweis">${r.urteil ? "Eine Änderung gilt sofort und ändert auch die Tabelle." : `${m ? (istSteward() ? "Vorbelegt mit der Mehrheit der Stimmen. Als Steward entscheidest du so, wie die Mehrheit abgestimmt hat. Zwischen Regelstrafe und erhöhter Strafe kannst du wählen, wenn beide dazu passen." : "Vorbelegt mit der Mehrheit der Stimmen. Du kannst davon abweichen.") : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."} Das Urteil gilt sofort, ein Einspruch ist nicht möglich.`}</p>
       <div class="a-felder">
-        ${feld("Vergehen laut Strafenkatalog (optional)", katalogAuswahl("vergehen", "u-katalog", u.vergehen), true)}
+        ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "u-katalog", u.vergehen), true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle(u.vergehen, r.id)}</div>
-        ${feld("Urteil", `<select name="art" id="u-art">${art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(r).filter(([v]) => !istSteward() || v === art).map(([v, t]) => `<option value="${v}"${v === art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
-        <div class="a-feld" data-nur="strafpunkte"${art === "strafpunkte" ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(u.punkte ?? "")}"></div>
-        <div class="a-feld" data-nur="zeitstrafe"${art === "zeitstrafe" ? "" : " hidden"}><label>Sekunden</label><input name="sekunden" type="number" min="1" value="${esc(u.sekunden ?? "")}"></div>
+        ${feld("Urteil", `<select name="art" id="u-art" data-ohne-punkte="${ohnePunkte(r) ? 1 : ""}" data-nur-art="${istSteward() ? art : ""}">${strafOptionen(vKatalog(u.vergehen), u, ohnePunkte(r), istSteward() ? art : "", !!r.urteil)}</select>`)}
+        <div class="a-feld" data-nur="strafpunkte"${art === "strafpunkte" && zahlFeld(vKatalog(u.vergehen), art) ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(u.punkte ?? "")}"></div>
+        <div class="a-feld" data-nur="zeitstrafe"${art === "zeitstrafe" && zahlFeld(vKatalog(u.vergehen), art) ? "" : " hidden"}><label>Sekunden</label><input name="sekunden" type="number" min="1" value="${esc(u.sekunden ?? "")}"></div>
         <div class="a-feld" data-nur="strafe"${strafend ? "" : " hidden"}><label>Eingelesenes Ergebnis</label><select name="ergebnis" id="u-ergebnis">${det.ergebnisse.map((e) => `<option value="${esc(e.id)}"${naechstes && e.id === naechstes.id ? " selected" : ""}>${esc(e.strecke)} · ${esc(zeit(e.start))}</option>`).join("")}</select></div>
         <div class="a-feld" data-nur="strafe"${strafend ? "" : " hidden"}><label>Fahrer</label><select name="cust" id="u-fahrer">${naechstes ? fahrerOptionen(naechstes, u.cust || r.gegen.cust) : ""}</select></div>
         ${feld("Begründung (sehen alle angemeldeten Fahrer, deinen Namen nicht)", `<textarea name="begruendung" maxlength="2000">${esc(u.begruendung || "")}</textarea>`, true)}
       </div>
-      <p class="a-hinweis" data-nur="strafe"${strafend ? "" : " hidden"}>${String(r.serie).startsWith("c-") ? (det.ergebnisse.length ? "Community-Rennen: Die Strafe ändert das Ergebnis des Rennens. Zeitstrafen wirken nur in der Führungsrunde, bei Überrundeten bitte disqualifizieren oder verwarnen." : "Für eine Strafe muss der Veranstalter zuerst das Ergebnis hochladen.") : det.ergebnisse.length ? "Zeitstrafen wirken nur bei Fahrern in der Führungsrunde. Bei Überrundeten bitte Strafpunkte vergeben." : "Für eine Strafe muss das Rennergebnis zuerst unter „Ergebnisse“ eingelesen werden."}</p>
+      <p class="a-hinweis" data-nur="strafe"${strafend ? "" : " hidden"}>${String(r.serie).startsWith("c-") ? (det.ergebnisse.length ? "Community-Rennen: Die Strafe ändert das Ergebnis des Rennens. Zeitstrafen wirken nur in der Führungsrunde." : "Für eine Strafe muss der Veranstalter zuerst das Ergebnis hochladen.") : det.ergebnisse.length ? "Zeitstrafen wirken nur bei Fahrern in der Führungsrunde. Bei Überrundeten ändert sich die Platzierung nicht." : "Für eine Strafe muss das Rennergebnis zuerst unter „Ergebnisse“ eingelesen werden."}</p>
       <p class="a-meldung fehler" data-art-fehler hidden>Bitte wähle zuerst das Urteil.</p>
       <div class="a-leiste"><button type="submit" class="a-knopf">Urteil speichern</button></div>
     </form>`;
@@ -3107,9 +3121,9 @@
     const form = f.urteil ? "" : `<p class="a-hinweis">Jeder stimmt für sich ab. Ab ${s.noetig} gleichen Stimmen kann das Urteil gesprochen werden. Gleich heißt: dieselbe Strafe gegen denselben Fahrer.</p><form id="f-vstimme" class="a-felder" novalidate>
         ${v.vergehen ? vThema(v) : vGegen(v, "vs-gegen", e.gegen || (nur.length === 1 ? nur[0].nr : ""), e.art === "kein-vergehen")}
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
-        <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${k ? esc(strafrahmen(k)) : "Wählst du ein Vergehen, wird die Stimme mit der Regelstrafe vorbelegt."}</small></div>
-        ${feld("Deine Stimme", `<select name="art">${e.art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(v).map(([w, t]) => `<option value="${w}"${w === e.art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
-        <div class="a-feld" data-stimme-wert${e.art === "strafpunkte" || e.art === "zeitstrafe" ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
+        <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${k ? esc(strafrahmen(k)) : "Wähle ein Vergehen, dann siehst du die möglichen Strafen."}</small></div>
+        ${feld("Deine Stimme", `<select name="art" data-ohne-punkte="${ohnePunkte(v) ? 1 : ""}" data-nur-art="${""}">${strafOptionen(k, e, ohnePunkte(v), "", false)}</select>`)}
+        <div class="a-feld" data-stimme-wert${zahlFeld(k, e.art) ? "" : " hidden"}><label>${e.art === "zeitstrafe" ? "Sekunden" : "Strafpunkte"}</label><input name="wert" type="number" min="1" value="${esc(e.punkte ?? e.sekunden ?? "")}"></div>
         ${feld("Kurze Notiz zur Stimme (optional, nur intern)", `<input name="notiz" maxlength="300" value="${esc(e.notiz || "")}">`, true)}
         <p class="a-meldung fehler breit" data-art-fehler hidden>Bitte wähle zuerst deine Stimme.</p><p class="a-meldung fehler breit" data-gegen-fehler hidden>Bitte wähle aus, gegen welchen Fahrer.</p>
         <div><button type="submit" class="a-knopf${s.eigene ? " zweit klein" : ""}">${s.eigene ? "Stimme ändern" : "Stimme abgeben"}</button></div>
@@ -3129,15 +3143,15 @@
     const w = { ...m }, k = vKatalog(w.vergehen) || vVergehen(v), frei = w.art === "kein-vergehen", nur = istSteward() ? w.gegen : "";
     const strafend = ["strafpunkte", "zeitstrafe", "dsq"].includes(w.art);
     return `<form id="f-vurteil" class="a-karte" novalidate><h2>Urteil</h2>
-      <p class="a-hinweis">${m ? `Vorbelegt mit der Mehrheit der Stimmen.${istSteward() ? " Das Strafmaß kannst du anpassen." : " Als Liga-Admin kannst du davon abweichen."}` : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."}</p>
+      <p class="a-hinweis">${m ? `Vorbelegt mit der Mehrheit der Stimmen.${istSteward() ? " Zwischen Regelstrafe und erhöhter Strafe kannst du wählen, wenn beide dazu passen." : " Als Liga-Admin kannst du davon abweichen."}` : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."}</p>
       <div class="a-felder">
         ${v.vergehen ? vThema(v) : vGegen(v, "vu-gegen", w.gegen || "", frei, nur)}
-        ${feld("Vergehen laut Strafenkatalog (optional)", katalogAuswahl("vergehen", "u-katalog", (k || {}).id), true)}
+        ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "u-katalog", (k || {}).id), true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle((k || {}).id, f.report)}</div>
-        ${feld("Urteil", `<select name="art" id="u-art">${w.art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(v).filter(([x]) => !istSteward() || x === w.art).map(([x, t]) => `<option value="${x}"${x === w.art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
-        <div class="a-feld" data-nur="strafpunkte"${w.art === "strafpunkte" ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(w.punkte ?? "")}"></div>
-        <div class="a-feld" data-nur="zeitstrafe"${w.art === "zeitstrafe" ? "" : " hidden"}><label>Sekunden</label><input name="sekunden" type="number" min="1" value="${esc(w.sekunden ?? "")}"></div>
-        <div class="a-feld breit" data-nicht-frei${frei ? " hidden" : ""}><label>Begründung (sehen alle angemeldeten Fahrer, deinen Namen nicht)</label><textarea name="begruendung" maxlength="2000">${esc(k ? `${k.nr} ${k.vergehen}.` : "")}</textarea></div>
+        ${feld("Urteil", `<select name="art" id="u-art" data-ohne-punkte="${ohnePunkte(v) ? 1 : ""}" data-nur-art="${istSteward() ? w.art : ""}">${strafOptionen(k, w, ohnePunkte(v), istSteward() ? w.art : "", false)}</select>`)}
+        <div class="a-feld" data-nur="strafpunkte"${w.art === "strafpunkte" && zahlFeld(k, w.art) ? "" : " hidden"}><label>Strafpunkte</label><input name="punkte" type="number" min="1" value="${esc(w.punkte ?? "")}"></div>
+        <div class="a-feld" data-nur="zeitstrafe"${w.art === "zeitstrafe" && zahlFeld(k, w.art) ? "" : " hidden"}><label>Sekunden</label><input name="sekunden" type="number" min="1" value="${esc(w.sekunden ?? "")}"></div>
+        <div class="a-feld breit" data-nicht-frei${frei ? " hidden" : ""}><label>Begründung (sehen alle angemeldeten Fahrer, deinen Namen nicht)</label><textarea name="begruendung" maxlength="2000" data-vorlage="${esc(k ? `${k.nr} ${k.vergehen}.` : "")}">${esc(k ? `${k.nr} ${k.vergehen}.` : "")}</textarea></div>
       </div>
       <p class="a-hinweis" data-nur="strafe"${strafend ? "" : " hidden"}>Die Strafe gilt sofort und ändert die Tabelle. Dafür muss das Rennergebnis eingelesen sein. Zeitstrafen wirken nur bei Fahrern in der Führungsrunde.</p>
       <p class="a-hinweis" data-frei${frei ? "" : " hidden"}>„Kein Vergehen“ bleibt intern, die Fahrer erfahren davon nichts.</p>
@@ -3556,7 +3570,9 @@
     if (e.target.name === "art" && e.target.form && ["f-stimme", "f-vstimme"].includes(e.target.form.id)) {
       const feldW = e.target.form.querySelector("[data-stimme-wert]");
       const v = e.target.value;
-      feldW.hidden = v !== "strafpunkte" && v !== "zeitstrafe";
+      const fest = strafeFest(e.target);
+      feldW.hidden = fest !== undefined || (v !== "strafpunkte" && v !== "zeitstrafe");
+      if (fest !== undefined) e.target.form.elements.wert.value = fest;
       feldW.querySelector("label").textContent = v === "zeitstrafe" ? "Sekunden" : "Strafpunkte";
     }
   });
@@ -4292,29 +4308,18 @@
     if (t.id === "straf-katalog") return strafeVorbelegen(t);
     if (t.id === "s-katalog") {
       const k = katalogVorlagen().find((x) => x.id === t.value);
-      document.getElementById("s-rahmen").textContent = k ? strafrahmen(k) : "Wählst du ein Vergehen, wird die Stimme mit der Regelstrafe vorbelegt.";
-      const v = k && vorlageAus(k);
-      if (!v) return;
-      const f = t.form;
-      f.elements.art.value = v.art;
-      f.elements.art.dispatchEvent(new Event("change", { bubbles: true }));
-      f.elements.wert.value = v.sekunden || "";
+      document.getElementById("s-rahmen").textContent = k ? strafrahmen(k) : "Wähle ein Vergehen, dann siehst du die möglichen Strafen.";
+      strafenNeu(t.form, k);
       return;
     }
     if (t.id === "u-katalog") {
       const k = katalogVorlagen().find((x) => x.id === t.value);
       document.getElementById("u-aehnlich").innerHTML = aehnlicheFaelle(t.value, reportId);
-      if (!k) return;
       const f = t.form;
-      // Bei Strafen, die sich nicht abbilden lassen, darf keine Entscheidung der vorherigen Vorlage stehen bleiben.
-      const v = vorlageAus(k);
-      f.elements.art.value = v ? v.art : "";
-      f.elements.punkte.value = "";
-      f.elements.sekunden.value = (v && v.sekunden) || "";
-      f.elements.art.dispatchEvent(new Event("change", { bubbles: true }));
-      if (!v) {
-        document.getElementById("u-aehnlich").insertAdjacentHTML("afterbegin", '<span class="a-hinweis">Diese Strafe lässt sich nicht automatisch eintragen: Entscheidung und Wert bitte selbst wählen.</span>');
-      }
+      f.elements.punkte.value = f.elements.sekunden.value = "";
+      strafenNeu(f, k);
+      if (!k) return;
+      if (!window.LigaReglementFormat.strafenZu(k).length) document.getElementById("u-aehnlich").insertAdjacentHTML("afterbegin", '<span class="a-hinweis">Diese Strafe lässt sich nicht automatisch eintragen: Entscheidung und Wert bitte selbst wählen.</span>');
       // Eigene Begründung bleibt stehen. Ersetzt wird nur ein leeres Feld oder der Text einer früheren Vorlage.
       const b = f.elements.begruendung;
       const vorlageText = `${k.nr} ${k.vergehen}.`;
@@ -4323,7 +4328,10 @@
     }
     if (t.id === "u-art") {
       const strafend = ["strafpunkte", "zeitstrafe", "dsq"].includes(t.value);
-      app.querySelectorAll("[data-nur]").forEach((el) => { el.hidden = el.dataset.nur === "strafe" ? !strafend : el.dataset.nur !== t.value; });
+      const fest = strafeFest(t);
+      app.querySelectorAll("[data-nur]").forEach((el) => { el.hidden = el.dataset.nur === "strafe" ? !strafend : fest !== undefined || el.dataset.nur !== t.value; });
+      if (fest !== undefined && t.value === "zeitstrafe") t.form.elements.sekunden.value = fest;
+      if (fest !== undefined && t.value === "strafpunkte") t.form.elements.punkte.value = fest;
       return;
     }
     if (t.id === "u-ergebnis") {

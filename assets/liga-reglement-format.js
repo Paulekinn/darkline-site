@@ -103,5 +103,18 @@
     };
   }
 
-  return { katalogGruppe, katalogLuecken, katalogNachruecken, nummerVergleich, ordneReglement, bloeckeZuText, textZuBloecke, zuBearbeitung, zuAnzeige };
+  // Nur Verwarnung, Sekunden und DQ lassen sich als Urteil abbilden, alles andere ergibt null.
+  function strafeAus(t) {
+    const s = String(t || "").trim().toLowerCase(), sekunden = /^(\d+)\s*sek/.exec(s);
+    if (s.startsWith("verwarn")) return { art: "verwarnung" };
+    if (sekunden) return { art: "zeitstrafe", sekunden: Number(sekunden[1]) };
+    if (s.startsWith("dq")) return { art: "dsq" };
+    // Nach Rennende wird aus einer Durchfahrtsstrafe eine Zeitstrafe von 30 Sekunden (Anlage A)
+    if (s === "dt") return { art: "zeitstrafe", sekunden: 30 };
+    return null;
+  }
+  // Was für ein Vergehen zur Wahl steht: Regelstrafe und erhöhte Strafe. Leer, wenn sich nichts davon abbilden lässt (z. B. Startplätze).
+  const strafenZu = (k) => [["Regelstrafe", k.min], ["Erhöhte Strafe", k.max]].map(([stufe, text]) => ({ stufe, text, ...strafeAus(text) })).filter((x) => x.art);
+
+  return { strafeAus, strafenZu, katalogGruppe, katalogLuecken, katalogNachruecken, nummerVergleich, ordneReglement, bloeckeZuText, textZuBloecke, zuBearbeitung, zuAnzeige };
 });

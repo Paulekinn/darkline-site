@@ -163,6 +163,11 @@ const hash = (t) => crypto.createHash("sha256").update(t).digest("base64url");
   assert.deepStrictEqual((await cockpit("steward")).vorfaelle.find((y) => y.id === z3.id).dabei.map((y) => y.nr), ["14", "15"]);
   const ziel2 = { ...ziel1, id: z2.id }, ziel3 = { ...ziel1, id: z3.id };
   for (const als of ["steward", "leitung"]) { await tue(als, "vorfall-stimme", { ...ziel2, stimme: { art: "zeitstrafe", sekunden: 3 } }); await tue(als, "vorfall-stimme", { ...ziel3, stimme: { art: "kein-vergehen" } }); }
+  // Steht das Vergehen fest, gehen nur dessen Regelstrafe und erhöhte Strafe (04.0: 5 oder 10 Sekunden)
+  for (const [strafe, code] of [[{ art: "zeitstrafe", sekunden: 7 }, 400], [{ art: "strafpunkte", punkte: 10 }, 400], [{ art: "dsq" }, 400], [{ art: "zeitstrafe", sekunden: 5 }, 200], [{ art: "zeitstrafe", sekunden: 10 }, 200], [{ art: "kein-vergehen" }, 200]]) {
+    assert.strictEqual((await tue("steward", "vorfall-stimme", { ...ziel3, stimme: { ...strafe, vergehen: "04.0" } })).code, code, JSON.stringify(strafe));
+  }
+  assert.strictEqual((await tue("leitung", "vorfall-urteil", { ...ziel3, urteil: { art: "zeitstrafe", sekunden: 60, vergehen: "04.0", begruendung: "Zu viel" } })).code, 400);
   assert.strictEqual((await tue("steward", "vorfall-urteil", { ...ziel2, urteil: { art: "zeitstrafe", sekunden: 3, begruendung: "Unsicher zurück" } })).code, 200);
   assert.strictEqual((await tue("steward", "vorfall-urteil", { ...ziel3, urteil: { art: "kein-vergehen" } })).code, 200);
   assert.strictEqual((await R.alleReports(true)).filter((y) => y.quelle === "racewarden").length, 2);

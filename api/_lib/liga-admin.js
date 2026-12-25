@@ -1112,6 +1112,7 @@ const aktionen = {
   },
   async "report-stimme"(b, kat, s) {
     const stimme = R.pruefeStimme(b.stimme || {});
+    await Regeln.strafePruefen(stimme);
     await R.aendern(b.id, (report) => {
       darfEntscheiden(report, s);
       if (report.urteil) throw new Hinweis("Dieser Report ist bereits entschieden.");
@@ -1258,6 +1259,7 @@ const aktionen = {
     const report = await R.lesen(b.id);
     darfEntscheiden(report, s);
     const urteil = R.pruefeUrteil(b.urteil || {});
+    await Regeln.strafePruefen(urteil, report.urteil);
     // Stewards entscheiden nur nach einer Mehrheit der Stimmen und nur in deren Sinn. Direkt (ohne Mehrheit) oder ein bestehendes Urteil ändern darf nur ein Liga-Admin.
     if (istSteward(s)) {
       if (report.urteil) throw new Hinweis("Ein gesprochenes Urteil kann nur ein Liga-Admin ändern.");
@@ -1311,6 +1313,7 @@ const aktionen = {
   },
   /* ---------- Vorfälle aus RaceWarden ---------- */
   async "vorfall-stimme"(b, kat, s) {
+    await Regeln.strafePruefen(R.pruefeStimme(b.stimme || {}));
     await Vorfaelle.aendern(b.rennen, b.id, (v) => {
       darfVorfall(v, s);
       keinePunkteBeiEvents(kat, v.serie, (b.stimme || {}).art);
@@ -1334,6 +1337,7 @@ const aktionen = {
     serieFinden(kat, v.serie);
     if (fall.reportId) throw new Hinweis("Dieses Urteil steht schon bei den Reports. Bitte ändere es dort.");
     const urteil = R.pruefeUrteil({ ...e, begruendung: frei ? "Kein Vergehen" : e.begruendung });
+    await Regeln.strafePruefen(urteil);
     const gegen = frei ? null : Vorfaelle.gegenWen(v, e.gegen);
     if (istSteward(s)) {
       if (fall.urteil) throw new Hinweis("Ein gesprochenes Urteil kann nur ein Liga-Admin ändern.");
