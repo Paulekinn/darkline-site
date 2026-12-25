@@ -1322,8 +1322,8 @@ const aktionen = {
     let fall = "";
     await Vorfaelle.aendern(b.rennen, b.id, (v) => {
       darfVorfall(v, s);
-      if (b.weg) Vorfaelle.fallWeg(v, b.weg); else Vorfaelle.fallNeu(v);
-      fall = v.faelle[v.faelle.length - 1].id;
+      if (b.weg) Vorfaelle.fallWeg(v, b.weg); else if (b.fuer) fall = Vorfaelle.ticketAnlegen(v, b.fuer).id; else Vorfaelle.fallNeu(v);
+      fall = fall || v.faelle[v.faelle.length - 1].id;
     });
     return { fall };
   },
@@ -1343,7 +1343,7 @@ const aktionen = {
     serieFinden(kat, v.serie);
     if (fall.reportId) throw new Hinweis("Dieses Urteil steht schon bei den Reports. Bitte ändere es dort.");
     const urteil = R.pruefeUrteil({ ...e, begruendung: frei ? "Kein Vergehen" : e.begruendung });
-    const gegen = frei ? null : Vorfaelle.fahrerVon(v, e.gegen);
+    const gegen = frei ? null : Vorfaelle.fahrerVon(v, fall.fuer || e.gegen);
     if (istSteward(s)) {
       if (fall.urteil) throw new Hinweis("Ein gesprochenes Urteil kann nur ein Liga-Admin ändern.");
       const m = Vorfaelle.mehrheit(fall.stimmen);

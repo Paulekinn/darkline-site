@@ -2925,10 +2925,18 @@
   const vUrteil = (v, f) => `${urteilKurz(f.urteil)}${f.gegen ? ` · ${f.gegen}` : ""}`;
   // Ein Fall mit eigener offener Stimme geht vor
   const vFall = (v) => v.faelle.find((f) => f.id === fallId) || v.faelle.find((f) => !f.urteil && !f.stimmen.eigene) || v.faelle.find((f) => !f.urteil) || v.faelle[0];
+  // Ein Massencrash ist eine Gruppe, jedes Fahrzeug darin hat ein eigenes Ticket
+  const vTickets = (v) => v.faelle.filter((f) => f.fuer);
+  const vGruppe = (v) => v.massencrash || vTickets(v).length > 0;
   function vChip(v) {
+    if (v.ichBeteiligt || !vTickets(v).length) return vFallChips(v, v.faelle);
+    const fertig = v.faelle.filter((f) => f.urteil).length, n = v.faelle.length, fehlt = istSteward() ? v.faelle.filter((f) => !f.urteil && !f.stimmen.eigene).length : 0;
+    return `<span class="a-chip ${fertig === n ? "gruen" : "gelb"}">${n === 1 ? "1 Ticket" : `${n} Tickets`}, ${fertig === n ? "alle entschieden" : `${fertig} entschieden`}</span>${fehlt ? `<span class="a-chip rot">${fehlt === 1 ? "1 Stimme" : `${fehlt} Stimmen`} von dir ${fehlt === 1 ? "fehlt" : "fehlen"}</span>` : ""}`;
+  }
+  function vFallChips(v, faelle) {
     if (v.ichBeteiligt) return '<span class="a-chip" title="Darüber entscheiden die anderen">Du bist beteiligt</span>';
-    const fertig = v.faelle.filter((f) => f.urteil).map((f) => `<span class="a-chip a-urteil ${{ "kein-vergehen": "gruen", strafpunkte: "rot", zeitstrafe: "orange", dsq: "rot stark" }[f.urteil.art] || ""}"${f.gegen ? ` title="gegen ${esc(vFahrer(v, f.gegen).name)}"` : ""}>${esc(vUrteil(v, f))}</span>`).join("");
-    return fertig + v.faelle.filter((f) => !f.urteil).map(({ stimmen: s }) => {
+    const fertig = faelle.filter((f) => f.urteil).map((f) => `<span class="a-chip a-urteil ${{ "kein-vergehen": "gruen", strafpunkte: "rot", zeitstrafe: "orange", dsq: "rot stark" }[f.urteil.art] || ""}"${f.gegen ? ` title="gegen ${esc(vFahrer(v, f.gegen).name)}"` : ""}>${esc(f.fuer ? urteilKurz(f.urteil) : vUrteil(v, f))}</span>`).join("");
+    return fertig + faelle.filter((f) => !f.urteil).map(({ stimmen: s }) => {
       const fehlt = istSteward() && !s.eigene ? '<span class="a-chip rot">Deine Stimme fehlt</span>' : "";
       if (!s.anzahl) return `<span class="a-chip gelb">Offen</span>${fehlt}`;
       if (s.mehrheit) return '<span class="a-chip gruen" title="Mindestens 2 Stimmen sind gleich, das Urteil kann gespeichert werden">Mehrheit steht</span>';
@@ -3018,11 +3026,14 @@
     const knopf = (k, t, n) => `<button type="button" class="a-filter" data-v-stand="${k}" aria-pressed="${vStand === k}">${t} <em>${n}</em></button>`;
     const wer = (v) => vNamen(v).slice(0, 4).map((x) => `<span class="a-v-wer">${vNr(x.nr)}${esc(x.name)}</span>`).join("") + (vNamen(v).length > 4 ? `<span class="a-v-wer">und ${vNamen(v).length - 4} mehr</span>` : "");
     const hinweis = (v) => (v.reports.length ? '<span class="a-chip blau" title="Ein Fahrer hat wohl denselben Vorfall gemeldet">Report vorhanden</span>' : "");
-    const zeilen = liste.map((v) => `<tr class="a-r-zeile" data-r-oeffnen><td class="a-v-zeit">${esc(v.zeit)}</td><td>${v.art === "rennen" ? (v.runde > 0 ? v.runde : "–") : esc(V_SESSION[v.art])}</td><td><b>${esc(v.titel)}</b></td><td><div class="a-v-alle">${wer(v)}</div></td><td>${v.notizen.length || "–"}</td><td><div class="a-r-urteil">${vChip(v)}${hinweis(v)}</div></td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-vorfall="${esc(v.id)}">Öffnen</button></td></tr>`).join("");
+    // Bei einem Massencrash steht unter der Gruppe jedes Fahrzeug mit seinem eigenen Stand
+    const tickets = (v) => (v.ichBeteiligt ? [] : vTickets(v).filter((f) => vStand !== "offen" || !f.urteil));
+    const ticketZeilen = (v) => tickets(v).map((f) => `<tr class="a-r-zeile a-v-ticket" data-r-oeffnen><td colspan="2"></td><td>Ticket</td><td><span class="a-v-wer">${vNr(f.fuer)}${esc(vFahrer(v, f.fuer).name)}</span></td><td>${v.notizen.filter((n) => n.autos[f.fuer]).length || "–"}</td><td><div class="a-r-urteil">${vFallChips(v, [f])}</div></td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-vorfall="${esc(v.id)}" data-ticket="${esc(f.id)}">Öffnen</button></td></tr>`).join("");
+    const zeilen = liste.map((v) => `<tr class="a-r-zeile" data-r-oeffnen><td class="a-v-zeit">${esc(v.zeit)}</td><td>${v.art === "rennen" ? (v.runde > 0 ? v.runde : "–") : esc(V_SESSION[v.art])}</td><td><b>${esc(v.titel)}</b></td><td><div class="a-v-alle">${wer(v)}</div></td><td>${v.notizen.length || "–"}</td><td><div class="a-r-urteil">${vChip(v)}${hinweis(v)}</div></td><td class="rechts"><button type="button" class="a-knopf zweit klein" data-vorfall="${esc(v.id)}">Öffnen</button></td></tr>${ticketZeilen(v)}`).join("");
     return `<section class="a-karte"><div class="a-kartenkopf"><h2>Vorfälle</h2><span class="a-chip ${offen.length ? "gelb" : "gruen"}">${offen.length} offen</span></div>
       <p class="a-hinweis">Von Stewards aus Flagline geschickt. Fahrer sehen davon nichts, bis ihr eine Verwarnung oder Strafe aussprecht.</p>
       <div class="a-leiste a-v-filter">${rennen.length > 1 ? `<select id="v-rennen" aria-label="Rennen">${rennen.map((r) => `<option value="${esc(r.rennen)}"${r.rennen === vRennen ? " selected" : ""}>${esc(`${r.serieName}, ${r.rennenTitel} (${datumKurz(r.start)})`)}</option>`).join("")}</select>` : `<b>${esc(hier[0].serieName)}, ${esc(hier[0].rennenTitel)}</b>`}${knopf("offen", "Offen", offen.length)}${knopf("fertig", "Entschieden", fertig.length)}${knopf("alle", "Alle", hier.length)}</div>
-      ${liste.length ? `<div class="a-liste a-nur-handy">${liste.map((v) => `<button type="button" class="a-fall ${serienFarbe(v.serie)}" data-vorfall="${esc(v.id)}"><span class="a-fall-kopf">${vChip(v)}${hinweis(v)}<time>${esc(v.zeit)}</time></span><b>${esc(v.titel)}</b><small>${esc([vOrt(v), vNamen(v).map((x) => `${x.nr} ${x.name}`).join(", ")].filter(Boolean).join(" · "))}</small></button>`).join("")}</div>
+      ${liste.length ? `<div class="a-liste a-nur-handy">${liste.map((v) => `<button type="button" class="a-fall ${serienFarbe(v.serie)}" data-vorfall="${esc(v.id)}"><span class="a-fall-kopf">${vChip(v)}${hinweis(v)}<time>${esc(v.zeit)}</time></span><b>${esc(v.titel)}</b><small>${esc([vOrt(v), vNamen(v).map((x) => `${x.nr} ${x.name}`).join(", ")].filter(Boolean).join(" · "))}</small></button>${tickets(v).map((f) => `<button type="button" class="a-fall a-v-ticket ${serienFarbe(v.serie)}" data-vorfall="${esc(v.id)}" data-ticket="${esc(f.id)}"><span class="a-fall-kopf">${vFallChips(v, [f])}</span><b>${esc(f.fuer)} ${esc(vFahrer(v, f.fuer).name)}</b></button>`).join("")}`).join("")}</div>
       <div class="a-scroll a-nur-breit"><table class="a-r-tabelle"><thead><tr><th>Zeit</th><th>Runde</th><th>Vorfall</th><th>Beteiligt</th><th>Notizen</th><th>Stand</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div>`
     : `<p class="a-leer">${vStand === "offen" ? "Alles entschieden, zu diesem Rennen ist kein Vorfall offen." : "Hier ist noch nichts entschieden."}</p>`}</section>` + flaglineKarte();
   }
@@ -3032,7 +3043,8 @@
     return rest.find((x) => x.faelle.some((f) => !f.urteil && !f.stimmen.eigene)) || rest[0] || null;
   };
   // Auswahl des Fahrers. nur: Stewards sprechen das Urteil gegen den Fahrer, für den die Mehrheit gestimmt hat.
-  function vGegen(v, id, gewaehlt, frei, nur) {
+  function vGegen(v, id, gewaehlt, frei, nur, fuer) {
+    if (fuer) return `<input type="hidden" name="gegen" value="${esc(fuer)}">`;
     const erlaubt = v.beteiligte.filter((x) => (!nur || x.nr === nur) && !v.faelle.some((f) => f.urteil && f.gegen === x.nr));
     const opt = (x) => `<option value="${esc(x.nr)}"${x.nr === gewaehlt ? " selected" : ""}>${esc(`${x.nr} ${x.name}`)}</option>`, nah = erlaubt.filter((x) => x.nahe);
     return `<div class="a-feld breit" data-nicht-frei${frei ? " hidden" : ""}><label for="${id}">Gegen welchen Fahrer?</label><select name="gegen" id="${id}">${gewaehlt ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${erlaubt.filter((x) => !x.nahe).map(opt).join("")}${nah.length ? `<optgroup label="In der Nähe">${nah.map(opt).join("")}</optgroup>` : ""}</select></div>`;
@@ -3044,8 +3056,8 @@
     const wort = (x) => [(URTEILE.find(([a]) => a === x.art) || [])[1], x.punkte ? `${x.punkte} Punkte` : "", x.sekunden ? `${x.sekunden} s` : "", x.gegen ? `gegen ${x.gegen} ${vFahrer(v, x.gegen).name}` : "", vergehen(x.vergehen)].filter(Boolean).join(", ");
     const liste = s.liste ? (s.liste.length ? `<ul class="a-stimmen">${s.liste.map((x) => `<li><b>${esc(x.name)}</b><span>${esc(wort(x))}</span>${x.notiz ? `<small>${esc(x.notiz)}</small>` : ""}</li>`).join("")}</ul>` : '<p class="a-hinweis">Ohne Abstimmung entschieden.</p>') : s.anzahl ? '<p class="a-hinweis">Die anderen Stimmen siehst du, sobald du selbst abgestimmt hast.</p>' : "";
     const nur = vNamen(v).filter((x) => !v.faelle.some((y) => y.urteil && y.gegen === x.nr)), k = e.vergehen && katalogVorlagen().find((x) => x.id === e.vergehen);
-    const form = f.urteil ? "" : `<p class="a-hinweis">Jeder stimmt für sich ab. Ab ${s.noetig} gleichen Stimmen kann das Urteil gesprochen werden. Gleich heißt: dieselbe Strafe gegen denselben Fahrer.</p><form id="f-vstimme" class="a-felder" novalidate>
-        ${vGegen(v, "vs-gegen", e.gegen || (nur.length === 1 ? nur[0].nr : ""), e.art === "kein-vergehen")}
+    const form = f.urteil ? "" : `<p class="a-hinweis">Jeder stimmt für sich ab. Ab ${s.noetig} gleichen Stimmen kann das Urteil gesprochen werden. Gleich heißt: dieselbe Strafe${f.fuer ? "" : " gegen denselben Fahrer"}.</p><form id="f-vstimme" class="a-felder" novalidate>
+        ${vGegen(v, "vs-gegen", e.gegen || (nur.length === 1 ? nur[0].nr : ""), e.art === "kein-vergehen", "", f.fuer)}
         ${feld("Vergehen laut Strafenkatalog", katalogAuswahl("vergehen", "s-katalog", e.vergehen), true)}
         <div class="a-feld breit"><small class="a-hinweis" id="s-rahmen">${k ? esc(strafrahmen(k)) : "Wählst du ein Vergehen, wird die Stimme mit der Regelstrafe vorbelegt."}</small></div>
         ${feld("Deine Stimme", `<select name="art">${e.art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(v).map(([w, t]) => `<option value="${w}"${w === e.art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
@@ -3071,7 +3083,7 @@
     return `<form id="f-vurteil" class="a-karte" novalidate><h2>Urteil</h2>
       <p class="a-hinweis">${m ? `Vorbelegt mit der Mehrheit der Stimmen.${istSteward() ? " Das Strafmaß kannst du anpassen." : " Als Liga-Admin kannst du davon abweichen."}` : "Noch keine Mehrheit der Stimmen. Als Liga-Admin kannst du trotzdem direkt entscheiden."}</p>
       <div class="a-felder">
-        ${vGegen(v, "vu-gegen", w.gegen || "", frei, nur)}
+        ${vGegen(v, "vu-gegen", w.gegen || "", frei, nur, f.fuer)}
         ${feld("Vergehen laut Strafenkatalog (optional)", katalogAuswahl("vergehen", "u-katalog", w.vergehen), true)}
         <div class="a-aehnlich breit" id="u-aehnlich">${aehnlicheFaelle(w.vergehen, f.report)}</div>
         ${feld("Urteil", `<select name="art" id="u-art">${w.art ? "" : '<option value="" selected disabled>Bitte wählen</option>'}${urteileFuer(v).filter(([x]) => !istSteward() || x === w.art).map(([x, t]) => `<option value="${x}"${x === w.art ? " selected" : ""}>${t}</option>`).join("")}</select>`)}
@@ -3102,7 +3114,14 @@
     // Mehrere Fahrer in einem Vorfall: jeder bekommt einen eigenen Fall mit eigener Abstimmung
     const name = (x, i) => (x.urteil ? vUrteil(v, x) : x.stimmen.eigene && x.stimmen.eigene.gegen ? `Gegen ${x.stimmen.eigene.gegen}` : `Fall ${i + 1}`);
     const frei = v.beteiligte.length > v.faelle.length && v.faelle.every((x) => x.urteil || x.stimmen.anzahl);
-    const faelle = v.faelle.length > 1 || frei ? `<div class="a-leiste a-v-faelle">${v.faelle.length > 1 ? v.faelle.map((x, i) => `<button type="button" class="a-filter" data-fall="${esc(x.id)}" aria-pressed="${x === f}">${esc(name(x, i))}</button>`).join("") : ""}${frei ? '<button type="button" class="a-knopf zweit klein" data-fall-neu="1" title="Für eine zweite Strafe im selben Vorfall">Weiteren Fahrer prüfen</button>' : ""}${v.faelle.length > 1 && !f.urteil && !f.stimmen.anzahl ? `<button type="button" class="a-knopf zweit klein" data-fall-weg="${esc(f.id)}">Diesen Fall entfernen</button>` : ""}</div>` : "";
+    const ohne = v.beteiligte.filter((x) => !v.faelle.some((y) => y.fuer === x.nr || (y.urteil && y.gegen === x.nr)));
+    const reiter = (x, i) => (x.fuer ? `${vNr(x.fuer)}${esc(vFahrer(v, x.fuer).name)}${x.urteil ? ` · ${esc(urteilKurz(x.urteil))}` : x.stimmen.eigene ? " · abgestimmt" : ""}` : esc(name(x, i)));
+    const proFahrer = f.fuer ? v.notizen.filter((n) => n.autos[f.fuer]).map((n) => `<li><b>${esc(n.name)}</b><span class="a-text">${esc(n.autos[f.fuer])}</span></li>`).join("") : "";
+    const gruppe = vGruppe(v) ? `<section class="a-karte"><div class="a-kartenkopf"><h2>Tickets in diesem ${v.massencrash ? "Massencrash" : "Vorfall"}</h2></div><p class="a-hinweis">Jedes Fahrzeug hat ein eigenes Ticket mit eigener Abstimmung und eigenem Urteil.</p>
+      <div class="a-leiste a-v-faelle">${v.faelle.length > 1 || f.fuer ? v.faelle.map((x, i) => `<button type="button" class="a-filter" data-fall="${esc(x.id)}" aria-pressed="${x === f}">${reiter(x, i)}</button>`).join("") : ""}</div>
+      <div class="a-leiste">${ohne.length ? `<select id="v-ticket" aria-label="Ticket für ein weiteres Fahrzeug"><option value="">Ticket für ein weiteres Fahrzeug …</option>${ohne.map((x) => `<option value="${esc(x.nr)}">${esc(`${x.nr} ${x.name}`)}${x.nahe ? " (in der Nähe)" : ""}</option>`).join("")}</select>` : ""}${v.faelle.length > 1 && !f.urteil && !f.stimmen.anzahl ? `<button type="button" class="a-knopf zweit klein" data-fall-weg="${esc(f.id)}">${f.fuer ? `Ticket ${esc(f.fuer)} entfernen` : "Diesen Fall entfernen"}</button>` : ""}</div>
+      ${f.fuer ? `<div class="a-kartenkopf"><h3>${vNr(f.fuer)} ${esc(vFahrer(v, f.fuer).name)}</h3><button type="button" class="a-knopf zweit klein" data-v-sprung="${esc(f.fuer)}" title="Stelle mit der Kamera dieses Fahrers ansehen">▶ Kamera</button></div>${proFahrer ? `<ul class="a-stimmen a-v-notizen">${proFahrer}</ul>` : ""}` : ""}</section>` : "";
+    const faelle = gruppe || (v.faelle.length > 1 || frei) ? gruppe || `<div class="a-leiste a-v-faelle">${v.faelle.length > 1 ? v.faelle.map((x, i) => `<button type="button" class="a-filter" data-fall="${esc(x.id)}" aria-pressed="${x === f}">${esc(name(x, i))}</button>`).join("") : ""}${frei ? '<button type="button" class="a-knopf zweit klein" data-fall-neu="1" title="Für eine zweite Strafe im selben Vorfall">Weiteren Fahrer prüfen</button>' : ""}${v.faelle.length > 1 && !f.urteil && !f.stimmen.anzahl ? `<button type="button" class="a-knopf zweit klein" data-fall-weg="${esc(f.id)}">Diesen Fall entfernen</button>` : ""}</div>` : "";
     return `<div class="a-report-raster"><div class="a-report-spalte">${fall}${notizen}</div><div class="a-report-spalte">${faelle}${vAbstimmung(v, f)}${vUrteilForm(v, f)}</div></div>`;
   }
 
@@ -3455,9 +3474,13 @@
   // Eingabetaste in Suche oder Plätzen soll nicht die ganze Season speichern
   app.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.closest("#s-fz,#s-plaetze")) { e.preventDefault(); if (e.target.id === "fz-suche") { const k = document.querySelector("#fz-treffer [data-fz]"); if (k) k.click(); } } });
   // Klick irgendwo in die Zeile eines entschiedenen Reports öffnet ihn wie der Knopf „Öffnen“
-  app.addEventListener("click", (e) => { const z = e.target.closest("[data-r-oeffnen]"); if (z && !e.target.closest("button,a,input,select")) { const k = z.querySelector("[data-report]"); if (k) k.click(); } });
+  app.addEventListener("click", (e) => { const z = e.target.closest("[data-r-oeffnen]"); if (z && !e.target.closest("button,a,input,select")) { const k = z.querySelector("[data-report],[data-vorfall]"); if (k) k.click(); } });
   app.addEventListener("change", (e) => {
     if (e.target.id === "r-serie") return reportFilter();
+    if (e.target.id === "v-ticket" && e.target.value) {
+      const nr = e.target.value;
+      return vAktion("vorfall-fall", { fuer: nr }, `Ticket für ${nr} angelegt.`).then((a) => { if (a) fallId = a.fall; zeichne(); });
+    }
     if (e.target.id === "v-rennen") { vRennen = e.target.value; return zeichne(); }
     // „Kein Vergehen“ gilt für den ganzen Vorfall, dann braucht es keinen Fahrer und keine Begründung
     if (e.target.name === "art" && e.target.form && ["f-vstimme", "f-vurteil"].includes(e.target.form.id)) {
@@ -3608,7 +3631,7 @@
       return fahrerProtokollFiltern();
     }
     if (b.dataset.tab) { regelnSichern(); tab = b.dataset.tab; protokoll = null; fahrerProtokoll = null; flaglineProtokoll = null; alleFahrer = null; teamsDaten = null; teamEdit = null; sichtung = null; sichtungForm = null; form = null; planer = null; reportId = null; vorfallId = null; akte = null; setzeMeldung(""); if (tab === "reports") reportsAlsGesehen(); zeichne(); return window.scrollTo(0, 0); }
-    if (b.dataset.vorfall) { tab = "vorfaelle"; vorfallId = b.dataset.vorfall; fallId = ""; setzeMeldung(""); zeichne(); return window.scrollTo({ top: 0, behavior: "instant" }); }
+    if (b.dataset.vorfall) { tab = "vorfaelle"; vorfallId = b.dataset.vorfall; fallId = b.dataset.ticket || ""; setzeMeldung(""); zeichne(); return window.scrollTo({ top: 0, behavior: "instant" }); }
     if (b.dataset.vorfallZurueck) { vorfallId = null; setzeMeldung(""); return zeichne(); }
     if (b.dataset.vSprung) return imReplay(vorfaelleAlle().find((x) => x.id === vorfallId), b.dataset.vSprung);
     if (b.dataset.vStand) { vStand = b.dataset.vStand; return zeichne(); }

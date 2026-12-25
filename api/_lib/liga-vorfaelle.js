@@ -3,6 +3,7 @@
 // Fahrer sehen davon nichts. Erst ein Urteil mit Verwarnung oder Strafe legt einen entschiedenen Report an, von dort laufen
 // Fahrerbereich, Strafpunktekonto und Tabelle wie bei jedem anderen Report. „Kein Vergehen“ bleibt hier.
 // Ein Vorfall hat mindestens einen Fall. Werden mehrere Fahrer bestraft, bekommt jeder einen eigenen.
+// Ein Massencrash ist eine Gruppe: Jedes Fahrzeug darin bekommt ein eigenes Ticket, das ist ein Fall mit festem Fahrer in „fuer“.
 const { blobPut, blobGet, blobDelete, blobList, blobInhalte } = require("./blob");
 const D = require("./liga-daten");
 const A = require("./liga-anmeldung");
@@ -11,7 +12,7 @@ const { Hinweis } = D;
 
 const V = "liga/daten/vorfaelle/";
 const MAX_JE_RENNEN = 200;
-const MAX_FAELLE = 10;
+const MAX_FAELLE = 40;
 const NAH_S = 4;             // wie in RaceWarden: so weit dürfen die Zeiten zweier PCs für denselben Vorfall auseinanderliegen
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
 
@@ -81,20 +82,37 @@ function notizSetzen(v, wer, neu) {
 const zeitText = (t) => { const s = Math.max(0, Math.floor(t)), z = (x) => String(x).padStart(2, "0"), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h}:${z(m)}:${z(s % 60)}` : `${m}:${z(s % 60)}`; };
 const sessionArt = (typ) => (/race/i.test(typ) ? "rennen" : /qual/i.test(typ) ? "qualifying" : "training");
 
-// b: { rennen, aufzeichnung, vorfall (wie in der gemeinsamen Liste), titel, fahrer: { Startnummer: { name, cust } } }
+// Ticket für ein Fahrzeug. Ein Fall, den noch niemand angefasst hat, wird dafür übernommen. Gibt den Fall zurück.
+function ticketAnlegen(v, nr) {
+  const x = fahrerVon(v, nr), da = v.faelle.find((f) => f.fuer === x.nr || (f.urteil && f.gegen === x.nr));
+  delete x.nahe;
+  if (da) return da;
+  let f = v.faelle.find((y) => !y.fuer && !y.urteil && !y.stimmen.length);
+  if (f) f.fuer = x.nr;
+  else {
+    if (v.faelle.length >= MAX_FAELLE) throw new Hinweis("Zu diesem Vorfall gibt es schon sehr viele Tickets.");
+    f = { id: String(Math.max(...v.faelle.map((y) => +y.id)) + 1), fuer: x.nr, stimmen: [], urteil: null };
+    v.faelle.push(f);
+  }
+  return f;
+}
+
+// b: { rennen, aufzeichnung, vorfall (wie in der gemeinsamen Liste), titel, fahrer: { Startnummer: { name, cust } }, tickets: [Startnummern], sonst ein Fall für alle }
 async function senden(b, s) {
   const { pruefeVorfall, listen } = require("./liga-racewarden-team");
   const e = pruefeVorfall(b.vorfall, Date.now() / 1000);
   if (!D.istId(b.rennen) || !/^[\w-]{3,120}$/.test(String(b.aufzeichnung || "")) || !e) throw new Hinweis("Bitte wähle ein Rennen aus.");
   if (!Object.keys(e.autos).length) throw new Hinweis("Dieser Vorfall hat noch keinen beteiligten Fahrer.");
+  const tickets = Array.isArray(b.tickets) ? [...new Set(b.tickets.map(String))] : null;
+  if (tickets && (!tickets.length || !tickets.every((nr) => nr in e.autos || e.nahe.includes(nr)))) throw new Hinweis("Dieser Fahrer war an dem Vorfall nicht beteiligt.");
   const kat = await D.katalog(true, true), r = kat.rennen.find((x) => x.id === b.rennen), serie = r && kat.serien.find((x) => x.id === r.serie);
   const ms = serie ? A.berlinNachUtc(r.datum, r.startzeit) : null;
   if (ms === null) throw new Hinweis("Dieses Rennen gibt es nicht mehr. Bitte wähle ein anderes.");
   const da = async () => (await zuRennen(b.rennen)).filter((v) => v.aufzeichnung === b.aufzeichnung);
   const vorhanden = await da();
   const schon = treffer(vorhanden, e)[0];
-  if (schon) return { id: schon.id, schon: schon.von.name };
-  if (vorhanden.length >= MAX_JE_RENNEN) throw new Hinweis("Zu diesem Rennen liegen schon sehr viele Vorfälle im Cockpit. Entscheidet zuerst einige davon.");
+  if (schon && !tickets) return { id: schon.id, schon: schon.von.name };
+  if (!schon && vorhanden.length >= MAX_JE_RENNEN) throw new Hinweis("Zu diesem Rennen liegen schon sehr viele Vorfälle im Cockpit. Entscheidet zuerst einige davon.");
 
   // Über die iRacing-ID kommt das Discord-Konto dazu, damit niemand über sich selbst abstimmt und der Fahrer sein Urteil sieht
   const [{ fahrer: gemeldet }, je] = await Promise.all([require("./liga-admin").serienDetails(kat, serie.id), listen(b.rennen, b.aufzeichnung)]);
@@ -103,12 +121,21 @@ async function senden(b, s) {
     const liga = cust ? gemeldet.find((x) => String(x.custId) === cust) : null;
     return { nr, name: liga ? liga.name : text(f.name, 60) || `Startnummer ${nr}`, cust, discordId: liga ? liga.discordId : "", ...(nahe ? { nahe } : {}) };
   });
+  // Kommt ein Ticket zu einem Vorfall, der schon im Cockpit liegt, wächst er um Fahrer, die erst später dazukamen
+  const ergaenzen = (id) => aendern(b.rennen, id, (x) => {
+    beteiligte.forEach((n) => { const da = x.beteiligte.find((y) => y.nr === n.nr); if (!da) x.beteiligte.push(n); else if (!n.nahe) delete da.nahe; });
+    x.autos = [...new Set([...x.autos, ...Object.keys(e.autos)])];
+    x.massencrash = x.massencrash || e.massencrash;
+    tickets.forEach((nr) => ticketAnlegen(x, nr));
+  });
+  if (schon) { await ergaenzen(schon.id); return { id: schon.id, schon: schon.von.name, tickets }; }
   const v = {
     rennen: r.id, rennenTitel: r.titel || r.strecke || "Rennen", serie: serie.id, serieName: serie.name, serieFarbe: serie.farbe || "rot", start: new Date(ms).toISOString(),
     aufzeichnung: b.aufzeichnung, erstellt: new Date().toISOString(), von: { id: s.id, name: s.name }, titel: text(b.titel, 60) || "Vorfall",
     session: e.session, art: sessionArt(e.typ), t: e.t, tEnde: e.tEnde, runde: e.runde, pct: e.pct, massencrash: e.massencrash, manuell: e.manuell, autos: Object.keys(e.autos), beteiligte,
     notizen: {}, faelle: [{ id: "1", stimmen: [], urteil: null }],
   };
+  (tickets || []).forEach((nr) => ticketAnlegen(v, nr));
   je.forEach((l) => { const n = l.wer.id !== s.id && notizenAus(l.vorfaelle, v); if (n) notizSetzen(v, l.wer, n); });
   notizSetzen(v, s, notizenAus([e], v) || {});
   const id = R.neueId();
@@ -116,8 +143,8 @@ async function senden(b, s) {
   verwerfen();
   // Schicken zwei im selben Moment, bleibt nur der erste
   const erster = treffer(await da(), v).sort((x, y) => x.id.localeCompare(y.id))[0];
-  if (erster && erster.id !== id) { await blobDelete([pfad(b.rennen, id)]); return { id: erster.id, schon: erster.von.name }; }
-  return { id };
+  if (erster && erster.id !== id) { await blobDelete([pfad(b.rennen, id)]); if (tickets) await ergaenzen(erster.id); return { id: erster.id, schon: erster.von.name, ...(tickets ? { tickets } : {}) }; }
+  return { id, ...(tickets ? { tickets } : {}) };
 }
 
 // Zurückziehen geht, solange niemand abgestimmt hat. Ein Liga-Admin darf auch danach noch, aber nie nach einem Urteil.
@@ -131,8 +158,21 @@ async function entfernen(rennen, id, leitung) {
   verwerfen();
 }
 
+// Nur das Ticket eines Fahrzeugs zurückziehen. War es das letzte, verschwindet der ganze Vorfall.
+async function ticketEntfernen(rennen, id, nr) {
+  let letztes = false;
+  await aendern(rennen, id, (v) => {
+    const f = v.faelle.find((x) => x.fuer === String(nr));
+    if (!f) throw new Hinweis("Dieses Ticket gibt es nicht mehr.");
+    if (f.stimmen.length || f.urteil) throw new Hinweis("Zu diesem Ticket hat schon jemand abgestimmt.");
+    letztes = v.faelle.length < 2;
+    if (!letztes) v.faelle = v.faelle.filter((x) => x !== f);
+  });
+  if (letztes) await entfernen(rennen, id, false);
+}
+
 const URTEIL = { "kein-vergehen": "Kein Vergehen", verwarnung: "Verwarnung" };
-const urteilText = (v, f) => { const g = f.gegen && v.beteiligte.find((x) => x.nr === f.gegen); return `${URTEIL[f.urteil.art] || R.strafeText(f.urteil)}${g ? ` gegen ${g.nr} ${g.name}` : ""}`; };
+const urteilText = (v, f) => { if (f.fuer) return `${f.fuer} ${fahrerVon(v, f.fuer).name}: ${URTEIL[f.urteil.art] || R.strafeText(f.urteil)}`; const g = f.gegen && v.beteiligte.find((x) => x.nr === f.gegen); return `${URTEIL[f.urteil.art] || R.strafeText(f.urteil)}${g ? ` gegen ${g.nr} ${g.name}` : ""}`; };
 const entschieden = (v) => v.faelle.every((f) => f.urteil);
 
 // Stand im Cockpit für die Liste in RaceWarden. eigene: was der Steward gerade abgegeben hat, seine Notizen ziehen im Cockpit nach.
@@ -146,6 +186,7 @@ async function fuerRaceWarden(rennen, aufzeichnung, s, eigene) {
   return liste.map((v) => ({
     id: v.id, session: v.session, t: v.t, tEnde: v.tEnde, autos: v.autos, manuell: !!v.manuell, von: v.von.name, stimmen: Math.max(...v.faelle.map((f) => f.stimmen.length)), entschieden: entschieden(v),
     urteil: v.faelle.filter((f) => f.urteil).map((f) => urteilText(v, f)).join(", "),
+    tickets: v.faelle.filter((f) => f.fuer).map((f) => ({ nr: f.fuer, stimmen: f.stimmen.length, urteil: f.urteil ? URTEIL[f.urteil.art] || R.strafeText(f.urteil) : "" })),
   }));
 }
 
@@ -161,7 +202,7 @@ const fallVon = (v, id) => {
   return f;
 };
 // Beteiligt ist, wer im Vorfall steckt, und wer nur in der Nähe war, sobald jemand gegen ihn stimmt.
-const beteiligt = (v, discordId) => v.beteiligte.some((x) => x.discordId === discordId && (!x.nahe || v.faelle.some((f) => f.gegen === x.nr || f.stimmen.some((y) => y.gegen === x.nr))));
+const beteiligt = (v, discordId) => v.beteiligte.some((x) => x.discordId === discordId && (!x.nahe || v.faelle.some((f) => f.fuer === x.nr || f.gegen === x.nr || f.stimmen.some((y) => y.gegen === x.nr))));
 
 // Gleich ist eine Stimme nur, wenn Entscheidung und Fahrer übereinstimmen.
 function mehrheit(stimmen) {
@@ -171,11 +212,11 @@ function mehrheit(stimmen) {
   return { ...m, art, gegen };
 }
 
-const doppelt = (v, fall, nr) => { if (v.faelle.some((f) => f !== fall && f.urteil && f.gegen === nr)) throw new Hinweis("Gegen diesen Fahrer habt ihr in diesem Vorfall schon entschieden."); };
+const doppelt = (v, fall, nr) => { if (v.faelle.some((f) => f !== fall && f.fuer === nr)) throw new Hinweis("Für diesen Fahrer gibt es in diesem Vorfall ein eigenes Ticket. Stimmt bitte dort ab."); if (v.faelle.some((f) => f !== fall && f.urteil && f.gegen === nr)) throw new Hinweis("Gegen diesen Fahrer habt ihr in diesem Vorfall schon entschieden."); };
 function stimmen(v, fallId, wer, e) {
   const f = fallVon(v, fallId), stimme = R.pruefeStimme(e);
   if (f.urteil) throw new Hinweis("Darüber ist schon entschieden.");
-  if (stimme.art !== "kein-vergehen") { stimme.gegen = fahrerVon(v, e.gegen).nr; doppelt(v, f, stimme.gegen); }
+  if (stimme.art !== "kein-vergehen") { stimme.gegen = fahrerVon(v, f.fuer || e.gegen).nr; doppelt(v, f, stimme.gegen); }
   R.stimmeSetzen(f, wer, stimme);
 }
 function fallNeu(v) {
@@ -223,9 +264,9 @@ function sicht(v, s, reports) {
     reports: ich ? [] : passendeReports(v, reports),
     notizen: ich ? [] : Object.entries(notizen || {}).map(([id, n]) => ({ name: n.name, ich: id === s.id, text: n.text || "", cockpit: n.cockpit || "", autos: n.autos || {} })),
     faelle: faelle.map((f) => {
-      if (ich) return { id: f.id, urteil: null, stimmen: { anzahl: 0, noetig: R.STIMMEN_NOETIG, eigene: null, liste: null, mehrheit: null } };
+      if (ich) return { id: f.id, fuer: f.fuer || "", urteil: null, stimmen: { anzahl: 0, noetig: R.STIMMEN_NOETIG, eigene: null, liste: null, mehrheit: null } };
       const eigene = f.stimmen.find((x) => x.von === s.id) || null;
-      return { id: f.id, gegen: f.gegen || "", urteil: f.urteil, report: f.urteil && f.urteil.art !== "kein-vergehen" || f.reportId ? reportId(v, f) : "",
+      return { id: f.id, fuer: f.fuer || "", gegen: f.gegen || "", urteil: f.urteil, report: f.urteil && f.urteil.art !== "kein-vergehen" || f.reportId ? reportId(v, f) : "",
         stimmen: { anzahl: f.stimmen.length, noetig: R.STIMMEN_NOETIG, eigene, liste: eigene || f.urteil ? f.stimmen.map(({ von: _, ...x }) => x) : null, mehrheit: eigene ? mehrheit(f.stimmen) : null } };
     }),
   };
@@ -245,4 +286,4 @@ async function derSerieLoeschen(serieId) {
   verwerfen();
 }
 
-module.exports = { senden, entfernen, fuerRaceWarden, lesen, aendern, notizSetzen, beteiligt, fahrerVon, fallVon, mehrheit, doppelt, stimmen, fallNeu, fallWeg, alsReport, nachziehen, zeitText, fuerCockpit, mitOffenen, stand, derSerieLoeschen };
+module.exports = { senden, entfernen, ticketAnlegen, ticketEntfernen, fuerRaceWarden, lesen, aendern, notizSetzen, beteiligt, fahrerVon, fallVon, mehrheit, doppelt, stimmen, fallNeu, fallWeg, alsReport, nachziehen, zeitText, fuerCockpit, mitOffenen, stand, derSerieLoeschen };
